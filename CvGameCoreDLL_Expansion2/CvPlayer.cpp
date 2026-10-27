@@ -1321,6 +1321,68 @@ void CvPlayer::uninit()
 #endif
 	m_iPrestigeExemptAllyCount = 0;
 	m_vecPermanentAllies.clear();
+#if defined(MOD_GLOBAL_SUZERAIN)
+	m_aiVassalLoyalty.clear();
+	m_aiVassalLoyalty.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalRank.clear();
+	m_aiVassalRank.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalGiftCount.clear();
+	m_aiVassalGiftCount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalProtectHandled.clear();
+	m_aiVassalProtectHandled.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalMemorials.clear();
+	m_aiVassalBreachCount.clear();
+	m_aiVassalBreachCount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalPunishRight.clear();
+	m_aiVassalPunishRight.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalWarSeen.clear();
+	m_aiVassalBreachTurn.clear();
+	m_aiVassalBreachTurn.resize(MAX_MAJOR_CIVS, 0);
+	m_iFengshanEra = -1;
+	m_vPrayerRequests.clear();
+	m_aiPrayerDenyStreak.clear();
+	m_aiPrayerDenyStreak.resize(MAX_MAJOR_CIVS, 0);
+	m_aiCourtGiftLog.clear();
+	m_aiMemorialDefault.clear();
+	m_aiMemorialDefault.resize(7, 0);
+	m_aiPrayerBlessing.clear();
+	m_aiPrayerBlessing.resize(NUM_YIELD_TYPES, 0);
+	m_iPrayerBlessingEndTurn = 0;
+	m_iPrayerThresholdTurns = 0;
+	m_iPrayerResearchCostModifier = 0;
+	m_iPrayerPolicyCostModifier = 0;
+	m_iPrayerHappinessEndTurn = 0;
+	m_iPrayerCorruptionTurns = 0;
+	m_iPrayerFreeTechs = 0;
+	m_iDaoPoints = 0;
+	m_iDaoPerks = 0;
+	m_iDaoUCPicks = 0;
+	m_iBlessingFood = 0;
+	m_iBlessingProduction = 0;
+	m_iBlessingCulture = 0;
+	m_iBlessingEndTurn = 0;
+	m_iPunishEndTurn = 0;
+	m_iPunishBy = NO_PLAYER;
+	m_iPunishUnhappiness = 0;
+	m_iPunishFood = 0;
+	m_iPunishProduction = 0;
+	m_aiWonderPool.clear();
+	m_iWonderPoolEra = -1;
+	m_iWonderRequest = NO_BUILDING;
+	m_iWonderConditionType = 0;
+	m_iWonderConditionValue = 0;
+	m_iWonderConditionTarget = NO_PLAYER;
+	m_iWonderConditionDeadline = 0;
+	m_aiVassalWonderApproval.clear();
+	m_aiVassalWonderApproval.resize(MAX_MAJOR_CIVS, NO_BUILDING);
+	m_aiMonopolyResources.clear();
+	m_aiMonopolyYieldBonuses.clear();
+	m_aiMonopolyYieldBonuses.resize(NUM_YIELD_TYPES, 0);
+	m_iMonopolyHappiness = 0;
+	m_aiEmbargoedResources.clear();
+	m_iEmbargoEndTurn = 0;
+	m_iEmbargoBy = NO_PLAYER;
+#endif
 	m_iExtraUnitPlayerInstances = 0;
 	m_iConquestCasualtiesModifier = 0;
 	m_iWaterTileDamageGlobal = 0;
@@ -31695,6 +31757,79 @@ void CvPlayer::Read(FDataStream& kStream)
 		}
 #if defined(MOD_GLOBAL_SUZERAIN)
 		MOD_SERIALIZE_READ(163, kStream, m_eOverlord, NO_PLAYER);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalLoyalty, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalRank, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalGiftCount, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalProtectHandled, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalMemorials, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iVassalCourtPolicy, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalBreachCount, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalPunishRight, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMemorialDefault, 7, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalBreachTurn, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iMandate, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoPoints, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoPerks, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoUCPicks, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iFengshanEra, -1);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingFood, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingProduction, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingCulture, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingEndTurn, 0);
+		{
+			int iPrayerCount = 0;
+			MOD_SERIALIZE_READ(165, kStream, iPrayerCount, 0);
+			m_vPrayerRequests.clear();
+			for (int j = 0; j < iPrayerCount; j++)
+			{
+				TiandaoPrayerRequest req;
+				int iVassal = NO_PLAYER;
+				int iScience = 0, iCulture = 0, iFaith = 0, iGold = 0, iWish = 0, iTurn = 0;
+				MOD_SERIALIZE_READ(165, kStream, iVassal, NO_PLAYER);
+				MOD_SERIALIZE_READ(165, kStream, iScience, 0);
+				MOD_SERIALIZE_READ(165, kStream, iCulture, 0);
+				MOD_SERIALIZE_READ(165, kStream, iFaith, 0);
+				MOD_SERIALIZE_READ(165, kStream, iGold, 0);
+				MOD_SERIALIZE_READ(165, kStream, iWish, 0);
+				MOD_SERIALIZE_READ(165, kStream, iTurn, 0);
+				req.eVassal = (PlayerTypes)iVassal;
+				req.iScience = iScience;
+				req.iCulture = iCulture;
+				req.iFaith = iFaith;
+				req.iGold = iGold;
+				req.iWish = iWish;
+				req.iTurn = iTurn;
+				m_vPrayerRequests.push_back(req);
+			}
+		}
+		MOD_SERIALIZE_READ_VECTOR(166, kStream, m_aiPrayerDenyStreak, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(166, kStream, m_aiPrayerBlessing, NUM_YIELD_TYPES, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerBlessingEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerThresholdTurns, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerResearchCostModifier, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerPolicyCostModifier, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerHappinessEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerCorruptionTurns, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerFreeTechs, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishBy, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishUnhappiness, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishFood, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishProduction, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiWonderPool, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderPoolEra, -1);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderRequest, NO_BUILDING);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionType, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionValue, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionTarget, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionDeadline, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalWonderApproval, MAX_MAJOR_CIVS, NO_BUILDING);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMonopolyResources, 0, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMonopolyYieldBonuses, NUM_YIELD_TYPES, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iMonopolyHappiness, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiEmbargoedResources, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iEmbargoEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iEmbargoBy, NO_PLAYER);
 		{
 			int iVassalCount = 0;
 			MOD_SERIALIZE_READ(163, kStream, iVassalCount, 0);
@@ -34597,6 +34732,3192 @@ int CvPlayer::GetExtraUnitPlayerInstances() const
 
 // Vassal Suzerain Relationship
 #if defined(MOD_GLOBAL_SUZERAIN)
+
+//--------------------------------------------------------------------------------
+// Reads a Tiandao balance value from Defines. A missing row reads as 0, which means
+// "feature off" for the new data columns; there is no hardcoded balance fallback.
+static int TiandaoDefineInt(const char* szName)
+{
+	return GC.getDefineINT(szName, false);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalLoyalty(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalLoyalty.size()) return 0;
+	return m_aiVassalLoyalty[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalLoyaltyCap(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (GetVassalRank(eVassal) > 0)
+		return TiandaoDefineInt("TIANDAO_LOYALTY_MAX_RANKED");
+	return TiandaoDefineInt("TIANDAO_LOYALTY_MAX_UNRANKED");
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalLoyalty(PlayerTypes eVassal, int iValue)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalLoyalty.size())
+		m_aiVassalLoyalty.resize(MAX_MAJOR_CIVS, 0);
+
+	int iCap = GetVassalLoyaltyCap(eVassal);
+	if (iValue < 0) iValue = 0;
+	if (iValue > iCap) iValue = iCap;
+	m_aiVassalLoyalty.setAt((size_t)eVassal, iValue);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeVassalLoyalty(PlayerTypes eVassal, int iDelta)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iDelta == 0) return;
+	SetVassalLoyalty(eVassal, GetVassalLoyalty(eVassal) + iDelta);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalRank(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalRank.size()) return 0;
+	return m_aiVassalRank[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalRank(PlayerTypes eVassal, int iRank)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalRank.size())
+		m_aiVassalRank.resize(MAX_MAJOR_CIVS, 0);
+
+	if (iRank < 0) iRank = 0;
+	m_aiVassalRank.setAt((size_t)eVassal, iRank);
+
+	// Promote/demote may change the cap; re-clamp the current loyalty.
+	SetVassalLoyalty(eVassal, GetVassalLoyalty(eVassal));
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanRankUpVassal(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	return GetVassalRank(eVassal) == 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalRankUp(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!CanRankUpVassal(eVassal)) return;
+
+	SetVassalRank(eVassal, 1);
+	ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_LOYALTY_RANK"));
+	ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_RANK"));
+	ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_RANK"));
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalGiftLoyalty(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+	if ((size_t)eVassal >= m_aiVassalGiftCount.size()) return 0;
+
+	int iGift = TiandaoDefineInt("TIANDAO_LOYALTY_GIFT");
+	if (iGift <= 0) return 0;
+
+	int iStep = TiandaoDefineInt("TIANDAO_LOYALTY_GIFT_DECAY");
+	int iLoyalty = iGift - iStep * m_aiVassalGiftCount[eVassal];
+	return iLoyalty > 0 ? iLoyalty : 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalGift(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsOverlordOf(eVassal)) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+
+	int iGold = TiandaoDefineInt("TIANDAO_GIFT_GOLD");
+	if (iGold <= 0) return; // no configured cost = gift off
+	if (GetTreasury()->GetGold() < iGold) return;
+
+	int iLoyalty = GetVassalGiftLoyalty(eVassal);
+	if (iLoyalty <= 0) return; // nothing left to gain this turn
+
+	if ((size_t)eVassal >= m_aiVassalGiftCount.size())
+		m_aiVassalGiftCount.resize(MAX_MAJOR_CIVS, 0);
+
+	TransferGoldTo(eVassal, iGold);
+	ChangeVassalLoyalty(eVassal, iLoyalty);
+	m_aiVassalGiftCount.setAt((size_t)eVassal, m_aiVassalGiftCount[eVassal] + 1);
+	ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_GIFT"));
+	ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_REWARD"));
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ResetVassalGiftCounts()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	for (size_t i = 0; i < m_aiVassalGiftCount.size(); i++)
+	{
+		if (m_aiVassalGiftCount[i] != 0)
+			m_aiVassalGiftCount.setAt(i, 0);
+	}
+}
+
+//--------------------------------------------------------------------------------
+PlayerTypes CvPlayer::GetVassalAggressor(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return NO_PLAYER;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return NO_PLAYER;
+	if (!IsOverlordOf(eVassal)) return NO_PLAYER;
+
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+	TeamTypes eOurTeam = getTeam();
+	if (eVassalTeam == NO_TEAM || eVassalTeam == eOurTeam) return NO_PLAYER;
+
+	for (int i = 0; i < MAX_CIV_TEAMS; i++)
+	{
+		TeamTypes eTeam = (TeamTypes)i;
+		if (eTeam == eVassalTeam || eTeam == eOurTeam) continue;
+		if (!GET_TEAM(eVassalTeam).isAtWar(eTeam)) continue;
+		PlayerTypes eLeader = GET_TEAM(eTeam).getLeaderID();
+		if (eLeader != NO_PLAYER)
+			return eLeader;
+	}
+	return NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalProtect(PlayerTypes eVassal, bool bProtect)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return false;
+	if ((size_t)eVassal >= m_aiVassalProtectHandled.size())
+		m_aiVassalProtectHandled.resize(MAX_MAJOR_CIVS, 0);
+	if (m_aiVassalProtectHandled[eVassal] != 0) return false;
+
+	PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+	if (eAggressor == NO_PLAYER) return false;
+
+	if (bProtect)
+	{
+		TeamTypes eAggressorTeam = GET_PLAYER(eAggressor).getTeam();
+		if (!GET_TEAM(getTeam()).isAtWar(eAggressorTeam))
+		{
+			if (!GET_TEAM(getTeam()).canDeclareWar(eAggressorTeam, GetID()))
+				return false;
+			GET_TEAM(getTeam()).declareWar(eAggressorTeam, false, GetID());
+		}
+		ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_LOYALTY_PROTECT"));
+		ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_PROTECT"));
+		ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_PROTECT"));
+	}
+	else
+	{
+		ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_LOYALTY_FAIL_PROTECT"));
+	}
+
+	m_aiVassalProtectHandled.setAt((size_t)eVassal, 1);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ResetVassalProtectFlags()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	for (size_t i = 0; i < m_aiVassalProtectHandled.size(); i++)
+	{
+		if (m_aiVassalProtectHandled[i] == 0) continue;
+		PlayerTypes eVassal = (PlayerTypes)i;
+		if (GetVassalAggressor(eVassal) == NO_PLAYER)
+			m_aiVassalProtectHandled.setAt(i, 0);
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanMediateVassals(PlayerTypes eA, PlayerTypes eB) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eA == eB) return false;
+	if (eA < 0 || eA >= MAX_MAJOR_CIVS) return false;
+	if (eB < 0 || eB >= MAX_MAJOR_CIVS) return false;
+	if (!IsOverlordOf(eA) || !IsOverlordOf(eB)) return false;
+
+	TeamTypes eTeamA = GET_PLAYER(eA).getTeam();
+	TeamTypes eTeamB = GET_PLAYER(eB).getTeam();
+	if (eTeamA == NO_TEAM || eTeamB == NO_TEAM || eTeamA == eTeamB) return false;
+	if (!GET_TEAM(eTeamA).isAtWar(eTeamB)) return false;
+	return GET_TEAM(eTeamA).canChangeWarPeace(eTeamB);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalMediate(PlayerTypes eA, PlayerTypes eB)
+{
+	if (!CanMediateVassals(eA, eB)) return false;
+
+	TeamTypes eTeamA = GET_PLAYER(eA).getTeam();
+	TeamTypes eTeamB = GET_PLAYER(eB).getTeam();
+	GET_TEAM(eTeamA).makePeace(eTeamB, true, false, GetID());
+
+	ChangeVassalLoyalty(eA, TiandaoDefineInt("TIANDAO_LOYALTY_MEDIATE"));
+	ChangeVassalLoyalty(eB, TiandaoDefineInt("TIANDAO_LOYALTY_MEDIATE"));
+	ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_MEDIATE"));
+	ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_MEDIATE"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanReturnCityToVassal(CvCity* pCity) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (pCity == NULL) return false;
+	if (pCity->getOwner() != GetID()) return false;
+
+	PlayerTypes eVassal = pCity->getPreviousOwner();
+	if (eVassal == NO_PLAYER) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoReturnCityToVassal(CvCity* pCity)
+{
+	if (!CanReturnCityToVassal(pCity)) return false;
+
+	PlayerTypes eVassal = pCity->getPreviousOwner();
+	GET_PLAYER(eVassal).acquireCity(pCity, false, true);
+	ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_LOYALTY_RETURN_CITY"));
+	ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_RETURN_CITY"));
+	ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_RETURN"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// City-ID wrapper so multiplayer Lua can pass a serializable argument.
+bool CvPlayer::DoReturnCityToVassalByID(int iCityID)
+{
+	CvCity* pCity = getCity(iCityID);
+	if (pCity == NULL) return false;
+	return DoReturnCityToVassal(pCity);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::TransferGoldTo(PlayerTypes eTo, int iGold)
+{
+	if (iGold <= 0) return;
+	if (eTo == NO_PLAYER || !GET_PLAYER(eTo).isAlive()) return;
+	GetTreasury()->ChangeGold(-iGold);
+	GET_PLAYER(eTo).GetTreasury()->ChangeGold(iGold);
+}
+
+//--------------------------------------------------------------------------------
+// Move an offering from a vassal to this overlord. Returns false (and moves
+// nothing) when any part of the offering cannot be paid.
+bool CvPlayer::TransferYieldToOverlord(PlayerTypes eVassal, int iScience, int iCulture, int iFaith, int iGold)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eVassal == NO_PLAYER) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return false;
+
+	TechTypes eResearch = (iScience > 0) ? kVassal.GetPlayerTechs()->GetCurrentResearch() : NO_TECH;
+	if (iScience > 0)
+	{
+		if (eResearch == NO_TECH) return false;
+		if (kVassal.GetPlayerTechs()->GetResearchProgress(eResearch) < iScience) return false;
+	}
+	if (iGold > 0 && kVassal.GetTreasury()->GetGold() < iGold) return false;
+	if (iFaith > 0 && kVassal.GetFaith() < iFaith) return false;
+	if (iCulture > 0 && kVassal.getJONSCulture() < iCulture) return false;
+
+	if (iScience > 0)
+		GET_TEAM(kVassal.getTeam()).GetTeamTechs()->ChangeResearchProgress(eResearch, -iScience, eVassal);
+	if (iCulture > 0)
+		kVassal.changeJONSCulture(-iCulture);
+	if (iFaith > 0)
+		kVassal.ChangeFaith(-iFaith);
+	if (iGold > 0)
+		kVassal.GetTreasury()->ChangeGold(-iGold);
+
+	if (iScience > 0)
+	{
+		TechTypes eOurResearch = GetPlayerTechs()->GetCurrentResearch();
+		if (eOurResearch != NO_TECH)
+			GET_TEAM(getTeam()).GetTeamTechs()->ChangeResearchProgress(eOurResearch, iScience, GetID());
+	}
+	if (iCulture > 0)
+		changeJONSCulture(iCulture);
+	if (iFaith > 0)
+		ChangeFaith(iFaith);
+	if (iGold > 0)
+		GetTreasury()->ChangeGold(iGold);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Prayer: a vassal offers part of its science, culture, faith and gold to the
+// overlord and asks for a grace. The offering is collected immediately; the
+// request waits in the overlord's court queue until adjudicated.
+bool CvPlayer::CanSubmitPrayer() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+	return GetOverlord() != NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::SubmitPrayer(int iScience, int iCulture, int iFaith, int iGold, int iWish)
+{
+	if (!CanSubmitPrayer()) return false;
+	if (iWish < 0 || iWish >= PRAYER_WISH_COUNT) return false;
+	if (iScience < 0 || iCulture < 0 || iFaith < 0 || iGold < 0) return false;
+	if (iScience + iCulture + iFaith + iGold <= 0) return false;
+
+	PlayerTypes eOverlord = GetOverlord();
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	if (!kOverlord.isAlive()) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	int iMaxPerTurn = TiandaoDefineInt("TIANDAO_PRAYER_REQUESTS_PER_TURN");
+	if (iMaxPerTurn > 0)
+	{
+		int iCount = 0;
+		for (size_t i = 0; i < kOverlord.m_vPrayerRequests.size(); i++)
+		{
+			if (kOverlord.m_vPrayerRequests[i].eVassal == GetID()
+				&& kOverlord.m_vPrayerRequests[i].iTurn == iTurn)
+				iCount++;
+		}
+		if (iCount >= iMaxPerTurn) return false;
+	}
+
+	// The offering reaches the overlord immediately.
+	if (!kOverlord.TransferYieldToOverlord(GetID(), iScience, iCulture, iFaith, iGold))
+		return false;
+
+	TiandaoPrayerRequest req;
+	req.eVassal = GetID();
+	req.iScience = iScience;
+	req.iCulture = iCulture;
+	req.iFaith = iFaith;
+	req.iGold = iGold;
+	req.iWish = iWish;
+	req.iTurn = iTurn;
+	kOverlord.m_vPrayerRequests.push_back(req);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerCount() const
+{
+	return (int)m_vPrayerRequests.size();
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerVassal(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return NO_PLAYER;
+	return m_vPrayerRequests[iIndex].eVassal;
+}
+
+int CvPlayer::GetPrayerScience(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iScience;
+}
+
+int CvPlayer::GetPrayerCulture(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iCulture;
+}
+
+int CvPlayer::GetPrayerFaith(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iFaith;
+}
+
+int CvPlayer::GetPrayerGold(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iGold;
+}
+
+int CvPlayer::GetPrayerWish(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iWish;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerChanceForInvestment(int iTotal) const
+{
+	int iBase = TiandaoDefineInt("TIANDAO_PRAYER_CHANCE_BASE");
+	int iUnit = TiandaoDefineInt("TIANDAO_PRAYER_INVEST_UNIT");
+	int iMax = TiandaoDefineInt("TIANDAO_PRAYER_CHANCE_MAX");
+	if (iBase <= 0) iBase = 40;
+	if (iUnit <= 0) iUnit = 200;
+	if (iMax <= 0) iMax = 60;
+
+	int iChance = iBase + iTotal / iUnit;
+	if (iChance > iMax) iChance = iMax;
+	if (iChance < 0) iChance = 0;
+	return iChance;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerChance(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	const TiandaoPrayerRequest& req = m_vPrayerRequests[iIndex];
+	return GetPrayerChanceForInvestment(req.iScience + req.iCulture + req.iFaith + req.iGold);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerDenyStreak(PlayerTypes eVassal) const
+{
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiPrayerDenyStreak.size()) return 0;
+	return m_aiPrayerDenyStreak[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerTechOptionCount() const
+{
+	int iCount = 0;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		TechTypes eTech = (TechTypes)i;
+		if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) continue;
+		if (!GetPlayerTechs()->CanResearch(eTech, false)) continue;
+		iCount++;
+	}
+	return iCount;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerTechOption(int iIndex) const
+{
+	if (iIndex < 0) return NO_TECH;
+	int iCount = 0;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		TechTypes eTech = (TechTypes)i;
+		if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) continue;
+		if (!GetPlayerTechs()->CanResearch(eTech, false)) continue;
+		if (iCount == iIndex) return eTech;
+		iCount++;
+	}
+	return NO_TECH;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ChoosePrayerTech(TechTypes eTech)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (m_iPrayerFreeTechs <= 0) return false;
+	if (eTech == NO_TECH) return false;
+	if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) return false;
+	if (!GetPlayerTechs()->CanResearch(eTech, false)) return false;
+
+	GET_TEAM(getTeam()).setHasTech(eTech, true, GetID(), false, true);
+	m_iPrayerFreeTechs -= 1;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ResolvePrayer(int iIndex, bool bGrant)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return false;
+
+	int iChance = GetPrayerChance(iIndex);
+	TiandaoPrayerRequest req = m_vPrayerRequests[iIndex];
+	m_vPrayerRequests.erase(m_vPrayerRequests.begin() + iIndex);
+
+	if (req.eVassal == NO_PLAYER || !IsOverlordOf(req.eVassal)) return false;
+	CvPlayer& kVassal = GET_PLAYER(req.eVassal);
+	if (!kVassal.isAlive()) return false;
+
+	bool bSuccess = false;
+	if (bGrant)
+		bSuccess = (GC.getGame().getJonRandNum(100, "Tiandao prayer") < iChance);
+
+	if (bSuccess)
+	{
+		ApplyPrayerGrace(req.eVassal, req.iWish);
+		int iGrant = TiandaoDefineInt("TIANDAO_PRAYER_LOYALTY_GRANT");
+		if (iGrant != 0)
+			ChangeVassalLoyalty(req.eVassal, iGrant);
+		if ((size_t)req.eVassal < m_aiPrayerDenyStreak.size())
+			m_aiPrayerDenyStreak[req.eVassal] = 0;
+
+		ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_PRAYER"));
+	}
+	else if (!bGrant)
+	{
+		// Keeping the offering is a betrayal; repeated betrayals end in revolt.
+		int iDeny = TiandaoDefineInt("TIANDAO_PRAYER_LOYALTY_DENY");
+		if (iDeny != 0)
+			ChangeVassalLoyalty(req.eVassal, iDeny);
+		if ((size_t)req.eVassal < m_aiPrayerDenyStreak.size())
+		{
+			m_aiPrayerDenyStreak[req.eVassal] += 1;
+			int iRevolt = TiandaoDefineInt("TIANDAO_PRAYER_DENY_REVOLT");
+			if (iRevolt > 0 && m_aiPrayerDenyStreak[req.eVassal] >= iRevolt)
+				DoVassalRevolt(req.eVassal);
+		}
+	}
+
+	return bSuccess;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyPrayerBlessing(int iYield, int iAmount, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	RemovePrayerBlessing();
+	if (iTurns <= 0 || iAmount <= 0) return;
+	if (m_aiPrayerBlessing.size() != NUM_YIELD_TYPES)
+		m_aiPrayerBlessing.resize(NUM_YIELD_TYPES, 0);
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		{
+			if (iYield >= 0 && i != iYield) continue;
+			pCity->ChangeBaseYieldRateFromMisc((YieldTypes)i, iAmount);
+		}
+	}
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		m_aiPrayerBlessing[i] = (iYield < 0 || i == iYield) ? iAmount : 0;
+	m_iPrayerBlessingEndTurn = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::RemovePrayerBlessing()
+{
+	if (m_iPrayerBlessingEndTurn <= 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		{
+			if (m_aiPrayerBlessing[i] != 0)
+				pCity->ChangeBaseYieldRateFromMisc((YieldTypes)i, -m_aiPrayerBlessing[i]);
+		}
+	}
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		m_aiPrayerBlessing[i] = 0;
+	m_iPrayerBlessingEndTurn = 0;
+}
+
+//--------------------------------------------------------------------------------
+// Shared by the prayer great-person grace and the dao talent grace.
+void CvPlayer::SpawnRandomGreatPersonAtCapital()
+{
+	CvCity* pCapital = getCapitalCity();
+	if (pCapital == NULL) return;
+
+	static const char* aGreatPeople[] = {
+		"UNIT_GREAT_SCIENTIST", "UNIT_GREAT_ENGINEER", "UNIT_GREAT_MERCHANT",
+		"UNIT_GREAT_ARTIST", "UNIT_GREAT_PROPHET", "UNIT_GREAT_WRITER",
+		"UNIT_GREAT_MUSICIAN", "UNIT_GREAT_GENERAL"
+	};
+	int iNum = (int)(sizeof(aGreatPeople) / sizeof(aGreatPeople[0]));
+	int iStart = GC.getGame().getJonRandNum(iNum, "Tiandao great person");
+	for (int i = 0; i < iNum; i++)
+	{
+		UnitTypes eUnit = (UnitTypes)GC.getInfoTypeForString(aGreatPeople[(iStart + i) % iNum], true);
+		if (eUnit != NO_UNIT)
+		{
+			initUnit(eUnit, pCapital->getX(), pCapital->getY(), NO_UNITAI);
+			break;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyPrayerGrace(PlayerTypes eVassal, int iWish)
+{
+	if (eVassal == NO_PLAYER) return;
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return;
+
+	int iTurns = TiandaoDefineInt("TIANDAO_PRAYER_BLESSING_TURNS");
+	if (iTurns <= 0) iTurns = 15;
+
+	switch (iWish)
+	{
+	case PRAYER_WISH_BLESSING:
+	{
+		int iAmount = TiandaoDefineInt("TIANDAO_PRAYER_BLESSING_AMOUNT");
+		if (iAmount <= 0) iAmount = 2;
+		kVassal.ApplyPrayerBlessing(-1, iAmount, iTurns);
+		break;
+	}
+	case PRAYER_WISH_THRESHOLD:
+	{
+		int iPercent = TiandaoDefineInt("TIANDAO_PRAYER_THRESHOLD_PERCENT");
+		if (iPercent <= 0) iPercent = 10;
+		kVassal.m_iPrayerResearchCostModifier = -iPercent;
+		kVassal.m_iPrayerPolicyCostModifier = -iPercent;
+		kVassal.m_iPrayerThresholdTurns = GC.getGame().getGameTurn() + iTurns;
+		break;
+	}
+	case PRAYER_WISH_GREAT_PERSON:
+		kVassal.SpawnRandomGreatPersonAtCapital();
+		break;
+	case PRAYER_WISH_POLICY:
+		kVassal.ChangeNumFreePolicies(1);
+		break;
+	case PRAYER_WISH_TECH:
+	{
+		// Revealed Knowledge works like a free policy: the vassal picks the tech
+		// later from its own list.
+		kVassal.m_iPrayerFreeTechs += 1;
+		break;
+	}
+	case PRAYER_WISH_BELIEF:
+	{
+		CvGameReligions* pReligions = GC.getGame().GetGameReligions();
+		ReligionTypes eReligion = kVassal.GetReligions()->GetReligionCreatedByPlayer();
+		if (pReligions != NULL && eReligion != NO_RELIGION && eReligion != RELIGION_PANTHEON)
+		{
+			std::vector<BeliefTypes> vBeliefs = pReligions->GetAvailableFollowerBeliefs(eVassal, eReligion);
+			if (!vBeliefs.empty())
+			{
+				int iPick = GC.getGame().getJonRandNum((int)vBeliefs.size(), "Tiandao prayer belief");
+				pReligions->AddBeliefToReligion(eVassal, eReligion, vBeliefs[iPick]);
+			}
+		}
+		break;
+	}
+	case PRAYER_WISH_HAPPINESS:
+	{
+		int iHappiness = TiandaoDefineInt("TIANDAO_PRAYER_HAPPINESS");
+		if (iHappiness <= 0) iHappiness = 1;
+		if (kVassal.m_iPrayerHappinessEndTurn > 0)
+			kVassal.ChangeExtraHappinessPerCity(-1);
+		kVassal.ChangeExtraHappinessPerCity(iHappiness);
+		kVassal.m_iPrayerHappinessEndTurn = GC.getGame().getGameTurn() + iTurns;
+		kVassal.ChangeGoldenAgeProgressMeter(100);
+		break;
+	}
+	case PRAYER_WISH_PURCHASE:
+	{
+		// Clean governance: the whole realm sits one corruption level lower.
+		int iCorruptionTurns = TiandaoDefineInt("TIANDAO_PRAYER_CORRUPTION_TURNS");
+		if (iCorruptionTurns <= 0) iCorruptionTurns = 15;
+		if (kVassal.m_iPrayerCorruptionTurns <= 0)
+			kVassal.ChangeCorruptionLevelReduceByOneRC(1);
+		kVassal.m_iPrayerCorruptionTurns = GC.getGame().getGameTurn() + iCorruptionTurns;
+		break;
+	}
+	case PRAYER_WISH_WAR:
+	{
+		int iNegateTurn = GC.getGame().getElapsedGameTurns() + iTurns;
+		for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		{
+			if (i != eVassal)
+				kVassal.SetNegateWarmongerTurn(i, iNegateTurn);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoPrayerTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	if (m_iPrayerBlessingEndTurn > 0 && iTurn >= m_iPrayerBlessingEndTurn)
+		RemovePrayerBlessing();
+	if (m_iPrayerHappinessEndTurn > 0 && iTurn >= m_iPrayerHappinessEndTurn)
+	{
+		ChangeExtraHappinessPerCity(-1);
+		m_iPrayerHappinessEndTurn = 0;
+	}
+	if (m_iPrayerCorruptionTurns > 0 && iTurn >= m_iPrayerCorruptionTurns)
+	{
+		ChangeCorruptionLevelReduceByOneRC(-1);
+		m_iPrayerCorruptionTurns = 0;
+	}
+	if (m_iPrayerThresholdTurns > 0 && iTurn >= m_iPrayerThresholdTurns)
+	{
+		m_iPrayerResearchCostModifier = 0;
+		m_iPrayerPolicyCostModifier = 0;
+		m_iPrayerThresholdTurns = 0;
+	}
+
+	// A pending free tech: humans pick it in the prayer panel; AI picks now.
+	if (m_iPrayerFreeTechs > 0 && !isHuman())
+	{
+		TechTypes eChoice = NO_TECH;
+		TechTypes eCurrent = GetPlayerTechs()->GetCurrentResearch();
+		if (eCurrent != NO_TECH && !GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eCurrent)
+			&& GetPlayerTechs()->CanResearch(eCurrent, false))
+			eChoice = eCurrent;
+		else
+			eChoice = (TechTypes)GetPrayerTechOption(0);
+		if (eChoice != NO_TECH)
+			ChoosePrayerTech(eChoice);
+	}
+
+	// AI vassals offer a small share of their stock on a fixed rhythm.
+	if (isHuman() || GetOverlord() == NO_PLAYER) return;
+	int iInterval = TiandaoDefineInt("TIANDAO_PRAYER_AI_INTERVAL");
+	if (iInterval <= 0) iInterval = 10;
+	if (iTurn % iInterval != 0) return;
+
+	int iPercent = TiandaoDefineInt("TIANDAO_PRAYER_AI_PERCENT");
+	if (iPercent <= 0) iPercent = 5;
+
+	int iScience = 0;
+	TechTypes eTech = GetPlayerTechs()->GetCurrentResearch();
+	if (eTech != NO_TECH)
+		iScience = GetPlayerTechs()->GetResearchProgress(eTech) * iPercent / 100;
+	int iCulture = getJONSCulture() * iPercent / 100;
+	int iFaith = GetFaith() * iPercent / 100;
+	int iGold = GetTreasury()->GetGold() * iPercent / 100;
+	if (iScience + iCulture + iFaith + iGold <= 0) return;
+
+	// Prefer a grace that matches what the vassal lacks.
+	int iWish = GC.getGame().getJonRandNum(PRAYER_WISH_COUNT, "Tiandao prayer wish");
+	SubmitPrayer(iScience, iCulture, iFaith, iGold, iWish);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoPrayerOverlordTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (m_vPrayerRequests.empty()) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	int iInterval = TiandaoDefineInt("TIANDAO_PRAYER_AI_INTERVAL");
+	if (iInterval <= 0) iInterval = 10;
+	if (iTurn % iInterval != 0) return;
+
+	// AI overlords grant most petitions, but not all, so loyalty still moves.
+	int iGrantPercent = TiandaoDefineInt("TIANDAO_PRAYER_AI_GRANT_PERCENT");
+	if (iGrantPercent <= 0) iGrantPercent = 60;
+
+	while (!m_vPrayerRequests.empty())
+	{
+		bool bGrant = (GC.getGame().getJonRandNum(100, "Tiandao prayer ai") < iGrantPercent);
+		ResolvePrayer(0, bGrant);
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalCallToArms()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	TeamTypes eOurTeam = getTeam();
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		TeamTypes eVassalTeam = kVassal.getTeam();
+		if (eVassalTeam == NO_TEAM || eVassalTeam == eOurTeam) continue;
+
+		bool bHasUnansweredEnemy = false;
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+		{
+			TeamTypes eEnemy = (TeamTypes)j;
+			if (eEnemy == eOurTeam || eEnemy == eVassalTeam) continue;
+			if (!GET_TEAM(eOurTeam).isAtWar(eEnemy)) continue;
+			if (GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			bHasUnansweredEnemy = true;
+			break;
+		}
+		if (!bHasUnansweredEnemy) continue;
+
+		// The execution framework decides whether the vassal answers the call.
+		// When the framework is not configured, keep the old automatic behavior.
+		bool bObey = true;
+		if (TiandaoDefineInt("TIANDAO_EXECUTION_WEIGHT_LOYALTY") > 0)
+			bObey = GetVassalExecutionTier(eVassal) >= 3;
+
+		if (!bObey)
+		{
+			int iInterval = TiandaoDefineInt("TIANDAO_BREACH_INTERVAL");
+			if (iInterval > 0)
+			{
+				if ((size_t)eVassal >= m_aiVassalBreachTurn.size())
+					m_aiVassalBreachTurn.resize(MAX_MAJOR_CIVS, 0);
+				int iTurn = GC.getGame().getGameTurn();
+				int iLast = m_aiVassalBreachTurn[eVassal];
+				if (iLast == 0 || iTurn - iLast >= iInterval)
+				{
+					ChangeVassalBreachCount(eVassal, 1);
+					m_aiVassalBreachTurn.setAt((size_t)eVassal, iTurn);
+				}
+			}
+			continue;
+		}
+
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+		{
+			TeamTypes eEnemy = (TeamTypes)j;
+			if (eEnemy == eOurTeam || eEnemy == eVassalTeam) continue;
+			if (!GET_TEAM(eOurTeam).isAtWar(eEnemy)) continue;
+			if (GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			if (!GET_TEAM(eVassalTeam).canDeclareWar(eEnemy, eVassal)) continue;
+			GET_TEAM(eVassalTeam).declareWar(eEnemy, false, eVassal);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// AI overlords keep their court in order: mediate disputes, shore up shaky
+// vassals, and recruit a new one when there is room.
+void CvPlayer::DoVassalAIDiplomacyTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman() || !isAlive() || !isMajorCiv()) return;
+	if (m_vecVassals.empty()) return;
+	if (!IsVassalCourtTurn()) return;
+
+	// Mediate one dispute per court session.
+	for (size_t a = 0; a < m_vecVassals.size(); a++)
+	{
+		PlayerTypes eA = (PlayerTypes)m_vecVassals[a];
+		if (!IsLiveVassal(eA)) continue;
+		for (size_t b = a + 1; b < m_vecVassals.size(); b++)
+		{
+			PlayerTypes eB = (PlayerTypes)m_vecVassals[b];
+			if (!IsLiveVassal(eB)) continue;
+			if (CanMediateVassals(eA, eB))
+			{
+				DoVassalMediate(eA, eB);
+				break;
+			}
+		}
+	}
+
+	// Shore up a shaky vassal: rank first, then a gift if affordable.
+	int iGiftGold = TiandaoDefineInt("TIANDAO_GIFT_GOLD");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GetVassalLoyalty(eVassal) >= 40) continue;
+
+		if (CanRankUpVassal(eVassal))
+		{
+			DoVassalRankUp(eVassal);
+			continue;
+		}
+		if (iGiftGold > 0 && GetVassalGiftLoyalty(eVassal) > 0
+			&& GetTreasury()->GetGold() >= iGiftGold)
+		{
+			DoVassalGift(eVassal);
+		}
+	}
+
+	// Recruit when under the cap.
+	int iMax = TiandaoDefineInt("TIANDAO_AI_MAX_VASSALS");
+	if (iMax <= 0) iMax = 3;
+	if ((int)m_vecVassals.size() >= iMax) return;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (eTarget == GetID()) continue;
+		if (CanInviteVassal(eTarget))
+		{
+			DoInviteVassal(eTarget);
+			break;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A vassal may not start wars on its own, nor attack fellow vassals. Once every
+// turn, scan its wars and count any that the overlord did not authorize. Repeated
+// breaches grant the overlord the right to punish the vassal.
+void CvPlayer::DoVassalBreachTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	int iUnauthorizedBreach = TiandaoDefineInt("TIANDAO_BREACH_UNAUTHORIZED_WAR");
+	int iVassalAttackBreach = TiandaoDefineInt("TIANDAO_BREACH_ATTACK_VASSAL");
+	int iLoyaltyPenalty = TiandaoDefineInt("TIANDAO_BREACH_LOYALTY_PENALTY");
+	int iThreshold = TiandaoDefineInt("TIANDAO_PUNISH_RIGHT_THRESHOLD");
+	int iRightTurns = TiandaoDefineInt("TIANDAO_PUNISH_RIGHT_TURNS");
+	if (iUnauthorizedBreach <= 0) iUnauthorizedBreach = 1;
+	if (iVassalAttackBreach <= 0) iVassalAttackBreach = 2;
+
+	std::vector<int> vSeenNow;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		TeamTypes eVassalTeam = kVassal.getTeam();
+		if (eVassalTeam == NO_TEAM || eVassalTeam == getTeam()) continue;
+
+		for (int t = 0; t < MAX_CIV_TEAMS; t++)
+		{
+			TeamTypes eEnemy = (TeamTypes)t;
+			if (eEnemy == eVassalTeam || eEnemy == getTeam()) continue;
+			if (!GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			// A war we share is authorized; only private wars count.
+			if (GET_TEAM(getTeam()).isAtWar(eEnemy)) continue;
+
+			vSeenNow.push_back((int)eVassal);
+			vSeenNow.push_back((int)eEnemy);
+
+			bool bAlreadyCounted = false;
+			for (size_t k = 0; k + 1 < m_aiVassalWarSeen.size(); k += 2)
+			{
+				if (m_aiVassalWarSeen[k] == (int)eVassal && m_aiVassalWarSeen[k + 1] == (int)eEnemy)
+				{
+					bAlreadyCounted = true;
+					break;
+				}
+			}
+			if (bAlreadyCounted) continue;
+
+			bool bAgainstVassal = false;
+			for (size_t v = 0; v < m_vecVassals.size(); v++)
+			{
+				PlayerTypes eOther = (PlayerTypes)m_vecVassals[v];
+				if (eOther == eVassal) continue;
+				if (GET_PLAYER(eOther).getTeam() == eEnemy)
+				{
+					bAgainstVassal = true;
+					break;
+				}
+			}
+
+			ChangeVassalBreachCount(eVassal, bAgainstVassal ? iVassalAttackBreach : iUnauthorizedBreach);
+			if (iLoyaltyPenalty != 0)
+				ChangeVassalLoyalty(eVassal, iLoyaltyPenalty);
+		}
+
+		if (iThreshold > 0
+			&& GetVassalBreachCount(eVassal) >= iThreshold
+			&& !HasVassalPunishRight(eVassal))
+		{
+			GrantVassalPunishRight(eVassal, iRightTurns);
+		}
+	}
+
+	m_aiVassalWarSeen = vSeenNow;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasVassalPunishRight(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return false;
+	if ((size_t)eVassal >= m_aiVassalPunishRight.size()) return false;
+	int iUntil = m_aiVassalPunishRight[eVassal];
+	return iUntil > 0 && GC.getGame().getGameTurn() < iUntil;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::GrantVassalPunishRight(PlayerTypes eVassal, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if (iTurns <= 0) iTurns = 1;
+	if (m_aiVassalPunishRight.size() != MAX_MAJOR_CIVS)
+		m_aiVassalPunishRight.resize(MAX_MAJOR_CIVS, 0);
+
+	m_aiVassalPunishRight[eVassal] = GC.getGame().getGameTurn() + iTurns;
+
+	int iPenalty = TiandaoDefineInt("TIANDAO_PUNISH_RIGHT_LOYALTY");
+	if (iPenalty != 0)
+		ChangeVassalLoyalty(eVassal, iPenalty);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalPunishRightTurns(PlayerTypes eVassal) const
+{
+	if (!HasVassalPunishRight(eVassal)) return 0;
+	return m_aiVassalPunishRight[eVassal] - GC.getGame().getGameTurn();
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ClearVassalPunishRight(PlayerTypes eVassal)
+{
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalPunishRight.size()) return;
+	m_aiVassalPunishRight[eVassal] = 0;
+}
+
+//--------------------------------------------------------------------------------
+// Five execution tiers: 0 refuse, 1 evade, 2 delay, 3 normal, 4 eager.
+// The loyalty weight is the master switch; a missing row keeps the framework off.
+// Military, distance and interest are reserved slots with zero weight for now.
+int CvPlayer::GetVassalExecutionTier(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+
+	int iLoyaltyWeight = TiandaoDefineInt("TIANDAO_EXECUTION_WEIGHT_LOYALTY");
+	if (iLoyaltyWeight <= 0) return 0;
+
+	int iScore = GetVassalLoyalty(eVassal) * iLoyaltyWeight / 100;
+
+	int iTierActive = TiandaoDefineInt("TIANDAO_EXECUTION_TIER_ACTIVE");
+	int iTierNormal = TiandaoDefineInt("TIANDAO_EXECUTION_TIER_NORMAL");
+	int iTierDelay = TiandaoDefineInt("TIANDAO_EXECUTION_TIER_DELAY");
+	int iTierEvade = TiandaoDefineInt("TIANDAO_EXECUTION_TIER_EVADE");
+
+	if (iTierActive <= 0) return 0;
+	if (iScore >= iTierActive) return 4;
+	if (iTierNormal > 0 && iScore >= iTierNormal) return 3;
+	if (iTierDelay > 0 && iScore >= iTierDelay) return 2;
+	if (iTierEvade > 0 && iScore >= iTierEvade) return 1;
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// Revolt pressure combines the will to leave (low loyalty) with the ability to
+// dare (military share). There is no third-party patron and no garrison mechanic.
+int CvPlayer::GetVassalRevoltScore(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+
+	int iLoyaltyWeight = TiandaoDefineInt("TIANDAO_REVOLT_LOYALTY_WEIGHT");
+	int iMilitaryWeight = TiandaoDefineInt("TIANDAO_REVOLT_MILITARY_WEIGHT");
+	if (iLoyaltyWeight <= 0 && iMilitaryWeight <= 0) return 0;
+
+	int iScore = (100 - GetVassalLoyalty(eVassal)) * iLoyaltyWeight;
+
+	if (iMilitaryWeight > 0)
+	{
+		int iOurMight = GetMilitaryMight();
+		int iVassalMight = GET_PLAYER(eVassal).GetMilitaryMight();
+		int iTotalMight = iOurMight + iVassalMight;
+		if (iTotalMight > 0)
+			iScore += (iVassalMight * 100 / iTotalMight) * iMilitaryWeight;
+	}
+	return iScore;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalRevolt(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	// Repeatedly keeping a vassal's offering leaves it no choice but to rise.
+	int iDenyRevolt = TiandaoDefineInt("TIANDAO_PRAYER_DENY_REVOLT");
+	if (iDenyRevolt > 0 && GetPrayerDenyStreak(eVassal) >= iDenyRevolt)
+		return true;
+
+	// High loyalty means the vassal stays even if the overlord has no army.
+	int iLoyaltyFloor = TiandaoDefineInt("TIANDAO_REVOLT_LOYALTY_FLOOR");
+	if (iLoyaltyFloor > 0 && GetVassalLoyalty(eVassal) >= iLoyaltyFloor)
+		return false;
+
+	int iThreshold = TiandaoDefineInt("TIANDAO_REVOLT_THRESHOLD");
+	if (iThreshold <= 0) return false;
+	return GetVassalRevoltScore(eVassal) >= iThreshold;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalRevolt(PlayerTypes eVassal)
+{
+	if (!CanVassalRevolt(eVassal)) return false;
+
+	TeamTypes eOverlordTeam = getTeam();
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+
+	if (eVassalTeam != NO_TEAM && eVassalTeam != eOverlordTeam
+		&& !GET_TEAM(eVassalTeam).isAtWar(eOverlordTeam)
+		&& GET_TEAM(eVassalTeam).canDeclareWar(eOverlordTeam, eVassal))
+	{
+		GET_TEAM(eVassalTeam).declareWar(eOverlordTeam, false, eVassal);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalRevoltCheck()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	for (size_t i = m_vecVassals.size(); i > 0; i--)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i - 1];
+		if (CanVassalRevolt(eVassal))
+			DoVassalRevolt(eVassal);
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalMemorialCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiVassalMemorials.size() / TIANDAO_MEMORIAL_STRIDE;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalMemorialField(int iIndex, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (iIndex < 0 || iField < 0 || iField >= TIANDAO_MEMORIAL_STRIDE) return 0;
+
+	int iOffset = iIndex * TIANDAO_MEMORIAL_STRIDE + iField;
+	if ((size_t)iOffset >= m_aiVassalMemorials.size()) return 0;
+	return m_aiVassalMemorials[iOffset];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::AddVassalMemorial(int iType, int iLevel, int iMinistry, PlayerTypes eVassal, PlayerTypes eTarget, int iDeadlineTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (iDeadlineTurns <= 0) return -1;
+
+	int iIndex = GetVassalMemorialCount();
+	m_aiVassalMemorials.push_back(iType);
+	m_aiVassalMemorials.push_back(iLevel);
+	m_aiVassalMemorials.push_back(iMinistry);
+	m_aiVassalMemorials.push_back((int)eVassal);
+	m_aiVassalMemorials.push_back((int)eTarget);
+	m_aiVassalMemorials.push_back(GC.getGame().getGameTurn());
+	m_aiVassalMemorials.push_back(GC.getGame().getGameTurn() + iDeadlineTurns);
+	m_aiVassalMemorials.push_back(0);
+	return iIndex;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetVassalMemorialCount()) return false;
+
+	int iStateOffset = iIndex * TIANDAO_MEMORIAL_STRIDE + TIANDAO_MEMORIAL_STATE;
+	if (m_aiVassalMemorials[iStateOffset] != 0) return false;
+
+	int iType = GetVassalMemorialField(iIndex, TIANDAO_MEMORIAL_TYPE);
+	PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(iIndex, TIANDAO_MEMORIAL_VASSAL);
+
+	bool bOk = false;
+	switch (iType)
+	{
+	case 0: // protect request
+		bOk = DoVassalProtect(eVassal, bApprove);
+		break;
+	case 4: // personnel ministry: request for a title
+	{
+		if (bApprove)
+		{
+			bOk = CanRankUpVassal(eVassal);
+			if (bOk) DoVassalRankUp(eVassal);
+		}
+		else
+		{
+			int iLoss = TiandaoDefineInt("TIANDAO_MEMORIAL_RANK_DENY_LOYALTY");
+			if (iLoss != 0) ChangeVassalLoyalty(eVassal, iLoss);
+			bOk = true;
+		}
+		break;
+	}
+	case 5: // rites ministry: request for a gift
+	{
+		if (bApprove)
+		{
+			int iGold = TiandaoDefineInt("TIANDAO_MEMORIAL_AID_GOLD");
+			int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+			if (iPay > 0)
+				TransferGoldTo(eVassal, iPay);
+
+			int iGain = TiandaoDefineInt("TIANDAO_MEMORIAL_AID_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			// A gift request is not a demand; refusing it costs no loyalty.
+			bOk = true;
+		}
+		break;
+	}
+	case 6: // justice ministry: plea for forgiveness
+	{
+		if (bApprove)
+		{
+			ClearVassalPunishRight(eVassal);
+			int iBreach = GetVassalBreachCount(eVassal);
+			if (iBreach > 0)
+			{
+				int iCut = (iBreach / 2 > 0) ? iBreach / 2 : 1;
+				ChangeVassalBreachCount(eVassal, -iCut);
+			}
+			int iGain = TiandaoDefineInt("TIANDAO_MEMORIAL_APOLOGY_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			int iLoss = TiandaoDefineInt("TIANDAO_MEMORIAL_APOLOGY_DENY_LOYALTY");
+			if (iLoss != 0) ChangeVassalLoyalty(eVassal, iLoss);
+			bOk = true;
+		}
+		break;
+	}
+	case 1: // material aid while losing a war
+	case 2: // request for a reward
+	case 3: // report of hardship
+	{
+		if (bApprove)
+		{
+			int iGold = (iType == 3)
+				? TiandaoDefineInt("TIANDAO_MEMORIAL_CRISIS_GOLD")
+				: TiandaoDefineInt("TIANDAO_MEMORIAL_AID_GOLD");
+			if (iGold > 0)
+			{
+				int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+				if (iPay > 0)
+				{
+					TransferGoldTo(eVassal, iPay);
+				}
+			}
+
+			int iGain = TiandaoDefineInt("TIANDAO_MEMORIAL_AID_LOYALTY");
+			if (iGain != 0)
+				ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			// A hardship report is not a demand; refusing it costs no loyalty.
+			if (iType != 3)
+			{
+				int iLoss = TiandaoDefineInt("TIANDAO_MEMORIAL_DENY_LOYALTY");
+				if (iLoss != 0)
+					ChangeVassalLoyalty(eVassal, iLoss);
+			}
+			bOk = true;
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	if (bApprove && bOk)
+		ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_MEMORIAL"));
+
+	m_aiVassalMemorials.setAt(iStateOffset, (bApprove && bOk) ? 1 : 2);
+	return bOk;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMemorialDefault(int iType) const
+{
+	if (iType < 0 || iType >= (int)m_aiMemorialDefault.size()) return 0;
+	return m_aiMemorialDefault[iType];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetMemorialDefault(int iType, int iValue)
+{
+	if (iType < 0 || iType >= 7) return;
+	if (m_aiMemorialDefault.size() != 7)
+		m_aiMemorialDefault.resize(7, 0);
+	m_aiMemorialDefault[iType] = (iValue != 0) ? 1 : 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasPendingMemorial(PlayerTypes eVassal, int iType) const
+{
+	int iCount = GetVassalMemorialCount();
+	for (int m = 0; m < iCount; m++)
+	{
+		if (GetVassalMemorialField(m, TIANDAO_MEMORIAL_TYPE) == iType
+			&& GetVassalMemorialField(m, TIANDAO_MEMORIAL_VASSAL) == (int)eVassal
+			&& GetVassalMemorialField(m, TIANDAO_MEMORIAL_STATE) == 0)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalMilitarilyOvermatched(PlayerTypes eVassal) const
+{
+	int iPercent = TiandaoDefineInt("TIANDAO_MEMORIAL_CRISIS_PERCENT");
+	if (iPercent <= 0) return false;
+
+	PlayerTypes eEnemy = GetVassalAggressor(eVassal);
+	if (eEnemy == NO_PLAYER) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	CvPlayer& kEnemy = GET_PLAYER(eEnemy);
+	if (!kEnemy.isAlive()) return false;
+
+	return kVassal.GetMilitaryMight() * 100 < kEnemy.GetMilitaryMight() * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalMemorialTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	int iDeadlineTurns = TiandaoDefineInt("TIANDAO_MEMORIAL_URGENT_TURNS");
+	if (iDeadlineTurns <= 0) return; // not configured = memorials off
+
+	// One urgent protect memorial per threatened vassal.
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if ((size_t)eVassal < m_aiVassalProtectHandled.size() && m_aiVassalProtectHandled[eVassal] != 0)
+			continue;
+
+		PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+		if (eAggressor == NO_PLAYER) continue;
+
+		bool bPending = false;
+		int iCount = GetVassalMemorialCount();
+		for (int m = 0; m < iCount; m++)
+		{
+			if (GetVassalMemorialField(m, TIANDAO_MEMORIAL_TYPE) == 0
+				&& GetVassalMemorialField(m, TIANDAO_MEMORIAL_VASSAL) == (int)eVassal
+				&& GetVassalMemorialField(m, TIANDAO_MEMORIAL_STATE) == 0)
+			{
+				bPending = true;
+				break;
+			}
+		}
+		if (bPending) continue;
+
+		AddVassalMemorial(0, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+	}
+
+	// One material-aid memorial while losing a war (urgent, military ministry).
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+		if (eAggressor == NO_PLAYER) continue;
+		if (HasPendingMemorial(eVassal, 0) || HasPendingMemorial(eVassal, 1)) continue;
+		if (!IsVassalMilitarilyOvermatched(eVassal)) continue;
+
+		AddVassalMemorial(1, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+	}
+
+	// Court turns only: reward requests (revenue ministry) and hardship reports.
+	if (IsVassalCourtTurn())
+	{
+		int iNormalTurns = TiandaoDefineInt("TIANDAO_MEMORIAL_NORMAL_TURNS");
+		if (iNormalTurns <= 0) iNormalTurns = 10;
+		int iGiftMinLoyalty = TiandaoDefineInt("TIANDAO_MEMORIAL_GIFT_MIN_LOYALTY");
+
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+			if (iGiftMinLoyalty > 0 && GetVassalLoyalty(eVassal) >= iGiftMinLoyalty
+				&& !HasPendingMemorial(eVassal, 2))
+			{
+				AddVassalMemorial(2, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			if (kVassal.GetTreasury()->GetGold() < 0 && !HasPendingMemorial(eVassal, 3))
+			{
+				AddVassalMemorial(3, 1, 5, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Personnel ministry: an unranked, content vassal asks for a title.
+			int iRankMin = TiandaoDefineInt("TIANDAO_MEMORIAL_RANK_MIN_LOYALTY");
+			if (iRankMin > 0 && GetVassalLoyalty(eVassal) >= iRankMin
+				&& GetVassalRank(eVassal) == 0 && !HasPendingMemorial(eVassal, 4))
+			{
+				AddVassalMemorial(4, 1, 0, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Rites ministry: a content vassal asks for a gift in return.
+			int iGiftMin = TiandaoDefineInt("TIANDAO_MEMORIAL_GIFT_REQUEST_MIN_LOYALTY");
+			if (iGiftMin > 0 && GetVassalLoyalty(eVassal) >= iGiftMin
+				&& !HasPendingMemorial(eVassal, 5))
+			{
+				AddVassalMemorial(5, 1, 2, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Justice ministry: a vassal under the punishment right pleads for mercy.
+			if (HasVassalPunishRight(eVassal) && GetVassalBreachCount(eVassal) > 0
+				&& !HasPendingMemorial(eVassal, 6))
+			{
+				AddVassalMemorial(6, 1, 4, eVassal, NO_PLAYER, iNormalTurns);
+			}
+		}
+	}
+
+	// Expire overdue memorials.
+	int iNeglect = TiandaoDefineInt("TIANDAO_LOYALTY_NEGLECT");
+	int iTurn = GC.getGame().getGameTurn();
+	int iCount = GetVassalMemorialCount();
+	bool bAnyExpired = false;
+	for (int m = 0; m < iCount; m++)
+	{
+		if (GetVassalMemorialField(m, TIANDAO_MEMORIAL_STATE) != 0) continue;
+
+		int iDeadline = GetVassalMemorialField(m, TIANDAO_MEMORIAL_DEADLINE);
+		if (iDeadline <= 0 || iTurn < iDeadline) continue;
+
+		bAnyExpired = true;
+
+		PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, TIANDAO_MEMORIAL_VASSAL);
+		int iType = GetVassalMemorialField(m, TIANDAO_MEMORIAL_TYPE);
+		int iDefault = GetMemorialDefault(iType);
+
+		// The minister settles the expired memorial with the pre-set verdict.
+		ResolveVassalMemorial(m, iDefault > 0);
+		if (iNeglect != 0)
+			ChangeVassalLoyalty(eVassal, iNeglect);
+		ChangeMandate(TiandaoDefineInt("TIANDAO_MINISTER_NEGLECT_MANDATE"));
+
+		m_aiVassalMemorials.setAt(m * TIANDAO_MEMORIAL_STRIDE + TIANDAO_MEMORIAL_STATE, 3);
+	}
+
+	// A court that cleared every memorial earns dao points.
+	if (!bAnyExpired && IsVassalCourtTurn())
+		ChangeDaoPoints(TiandaoDefineInt("TIANDAO_DAO_POINT_COURT_CLEAN"));
+
+	// AI overlords run their own court: settle every pending memorial now,
+	// judging each by the vassal's loyalty instead of the player's defaults.
+	if (!isHuman())
+	{
+		int iAiCount = GetVassalMemorialCount();
+		for (int m = 0; m < iAiCount; m++)
+		{
+			if (GetVassalMemorialField(m, TIANDAO_MEMORIAL_STATE) != 0) continue;
+			int iType = GetVassalMemorialField(m, TIANDAO_MEMORIAL_TYPE);
+			PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, TIANDAO_MEMORIAL_VASSAL);
+
+			bool bApprove = false;
+			switch (iType)
+			{
+			case 0: // call to arms
+			case 1: // material aid
+				bApprove = (GetVassalLoyalty(eVassal) >= 40);
+				break;
+			case 2: // reward
+				bApprove = (GetVassalLoyalty(eVassal) >= 60);
+				break;
+			case 3: // hardship
+				bApprove = true;
+				break;
+			case 4: // request for a title
+				bApprove = (GetVassalLoyalty(eVassal) >= 60) && CanRankUpVassal(eVassal);
+				break;
+			case 5: // request for a gift
+				bApprove = (GetVassalLoyalty(eVassal) >= 50);
+				break;
+			case 6: // plea for forgiveness
+				bApprove = (GetVassalLoyalty(eVassal) >= 50);
+				break;
+			default:
+				bApprove = (GetMemorialDefault(iType) > 0);
+				break;
+			}
+			ResolveVassalMemorial(m, bApprove);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalCourtInterval() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return TiandaoDefineInt("TIANDAO_COURT_INTERVAL");
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalCourtTurn() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	int iInterval = GetVassalCourtInterval();
+	if (iInterval <= 0) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	return iTurn > 0 && (iTurn % iInterval) == 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalLosingWar(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	if ((size_t)eVassal < m_aiVassalProtectHandled.size() && m_aiVassalProtectHandled[eVassal] != 0)
+		return false;
+
+	PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+	if (eAggressor == NO_PLAYER) return false;
+
+	return GET_PLAYER(eVassal).GetMilitaryMight() < GET_PLAYER(eAggressor).GetMilitaryMight();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalMismanaging(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return false;
+	return kVassal.calculateGoldRate() < 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalAid(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	int iAid = TiandaoDefineInt("TIANDAO_VASSAL_AID_GOLD");
+	if (iAid <= 0) return false;
+	if (GetTreasury()->GetGold() < iAid) return false;
+
+	GetTreasury()->ChangeGold(-iAid);
+	GET_PLAYER(eVassal).GetTreasury()->ChangeGold(iAid);
+	ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_LOYALTY_AID"));
+	ChangeMandate(TiandaoDefineInt("TIANDAO_MANDATE_AID"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalCourtPolicy() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iVassalCourtPolicy;
+}
+
+//--------------------------------------------------------------------------------
+// 1 military, 2 science, 3 culture, 4 economy. Loyal vassals follow and gain
+// loyalty; the same policy cannot be re-applied to farm the bonus.
+bool CvPlayer::SetVassalCourtPolicy(int iPolicy)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iPolicy < 1 || iPolicy > 4) return false;
+	if (m_vecVassals.empty()) return false;
+	if (iPolicy == m_iVassalCourtPolicy) return false;
+
+	m_iVassalCourtPolicy = iPolicy;
+
+	int iMinLoyalty = TiandaoDefineInt("TIANDAO_COURT_POLICY_MIN_LOYALTY");
+	int iGain = TiandaoDefineInt("TIANDAO_COURT_POLICY_LOYALTY");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GetVassalLoyalty(eVassal) >= iMinLoyalty)
+			ChangeVassalLoyalty(eVassal, iGain);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalBreachCount(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalBreachCount.size()) return 0;
+	return m_aiVassalBreachCount[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeVassalBreachCount(PlayerTypes eVassal, int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalBreachCount.size())
+		m_aiVassalBreachCount.resize(MAX_MAJOR_CIVS, 0);
+
+	int iValue = m_aiVassalBreachCount[eVassal] + iChange;
+	if (iValue < 0) iValue = 0;
+	m_aiVassalBreachCount.setAt((size_t)eVassal, iValue);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalIncompetent(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	int iThreshold = TiandaoDefineInt("TIANDAO_BREACH_THRESHOLD");
+	if (iThreshold <= 0) return false;
+	return GetVassalBreachCount(eVassal) >= iThreshold;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanPunishVassal(PlayerTypes eVassal) const
+{
+	return IsVassalIncompetent(eVassal);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalPunish(PlayerTypes eVassal)
+{
+	if (!CanPunishVassal(eVassal)) return false;
+
+	TeamTypes eOverlordTeam = getTeam();
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+
+	if (eVassalTeam != NO_TEAM && eVassalTeam != eOverlordTeam
+		&& !GET_TEAM(eOverlordTeam).isAtWar(eVassalTeam)
+		&& GET_TEAM(eOverlordTeam).canDeclareWar(eVassalTeam, GetID()))
+	{
+		GET_TEAM(eOverlordTeam).declareWar(eVassalTeam, false, GetID());
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMandate() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iMandate;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMandateMax() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return TiandaoDefineInt("TIANDAO_MANDATE_MAX");
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeMandate(int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iChange == 0) return;
+
+	int iMax = GetMandateMax();
+	if (iMax <= 0) return; // not configured = mandate off
+
+	int iValue = m_iMandate + iChange;
+	if (iValue < 0) iValue = 0;
+	if (iValue > iMax) iValue = iMax;
+	m_iMandate = iValue;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoPoints() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iDaoPoints;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeDaoPoints(int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iChange == 0) return;
+
+	int iMax = TiandaoDefineInt("TIANDAO_DAO_POINT_MAX");
+	if (iMax <= 0) iMax = 100;
+
+	int iValue = m_iDaoPoints + iChange;
+	if (iValue < 0) iValue = 0;
+	if (iValue > iMax) iValue = iMax;
+	m_iDaoPoints = iValue;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanSpendDaoPoints(int iCost) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	return iCost > 0 && m_iDaoPoints >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoCombatModifier() const
+{
+	if (!HasDaoPerk(4)) return 0;
+	return TiandaoDefineInt("TIANDAO_DAO_WAR_COMBAT");
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoSiegeNoHeal() const
+{
+	return HasDaoPerk(4);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoFaithGreatPeople() const
+{
+	// The teaching perk also opens faith purchase of every great person.
+	return HasDaoPerk(5);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoDenounceImmunity() const
+{
+	return HasDaoPerk(6);
+}
+
+//--------------------------------------------------------------------------------
+static const char* TiandaoDaoGraceCostKey(int iGrace)
+{
+	switch (iGrace)
+	{
+	case 0: return "TIANDAO_DAO_COST_BLESSING";
+	case 1: return "TIANDAO_DAO_COST_GROWTH";
+	case 2: return "TIANDAO_DAO_COST_WORKS";
+	case 3: return "TIANDAO_DAO_COST_RESEARCH";
+	case 4: return "TIANDAO_DAO_COST_WAR";
+	case 5: return "TIANDAO_DAO_COST_EDUCATION";
+	case 6: return "TIANDAO_DAO_COST_INSIGHT";
+	case 7: return "TIANDAO_DAO_COST_TALENT";
+	case 8: return "TIANDAO_DAO_COST_WONDER";
+	case 9: return "TIANDAO_DAO_COST_SPY";
+	case 10: return "TIANDAO_DAO_COST_UC";
+	default: return NULL;
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoGraceCost(int iGrace) const
+{
+	const char* szCostKey = TiandaoDaoGraceCostKey(iGrace);
+	if (szCostKey == NULL) return 0;
+	return TiandaoDefineInt(szCostKey);
+}
+
+//--------------------------------------------------------------------------------
+// 0 = abundant blessing, 1 = great person + rate boost, 2 = free policy + cost cut.
+// Dao graces are stronger than a vassal's prayer and never fail.
+bool CvPlayer::DoDaoGrace(int iGrace)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	// Capability graces (1-6 and wonder access at 8) are permanent and bought
+	// once. Abundance (0) stacks, and Talent (7) repeats for another free batch.
+	if (((iGrace >= 1 && iGrace <= 6) || iGrace == 8) && HasDaoPerk(iGrace)) return false;
+
+	const char* szCostKey = TiandaoDaoGraceCostKey(iGrace);
+	if (szCostKey == NULL) return false;
+
+	int iCost = TiandaoDefineInt(szCostKey);
+	if (!CanSpendDaoPoints(iCost)) return false;
+
+	int iTurns = TiandaoDefineInt("TIANDAO_DAO_GRACE_TURNS");
+	if (iTurns <= 0) iTurns = 30;
+	if (iGrace == 0)
+	{
+		// Abundance: permanent flat yields in every city.
+		int iAmount = TiandaoDefineInt("TIANDAO_DAO_BLESSING_AMOUNT");
+		if (iAmount <= 0) iAmount = 3;
+		int iLoop = 0;
+		for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+		{
+			for (int y = 0; y < NUM_YIELD_TYPES; y++)
+				pCity->ChangeBaseYieldRateFromMisc((YieldTypes)y, iAmount);
+		}
+	}
+	else if (iGrace == 1)
+	{
+		// Diligence: lower growth threshold; growth has no one-per-turn cap.
+		GrantDaoPerk(1);
+	}
+	else if (iGrace == 2)
+	{
+		// Industry: up to three production projects finish per city per turn.
+		GrantDaoPerk(2);
+	}
+	else if (iGrace == 3)
+	{
+		// Learning: cheaper research; science may finish several techs per turn.
+		GrantDaoPerk(3);
+	}
+	else if (iGrace == 4)
+	{
+		// War: siege ignores building defense; enemy bonuses are voided.
+		GrantDaoPerk(4);
+	}
+	else if (iGrace == 5)
+	{
+		// Teaching: stronger religious spread and permanent ideology pressure.
+		GrantDaoPerk(5);
+
+		int iPressure = TiandaoDefineInt("TIANDAO_DAO_IDEOLOGY_PRESSURE");
+		if (iPressure != 0)
+			ChangeIdeologyPressureModifier(iPressure);
+	}
+	else if (iGrace == 6)
+	{
+		// Insight: permanent denounce immunity.
+		GrantDaoPerk(6);
+	}
+	else if (iGrace == 7)
+	{
+		// Talent: a free tech, a free policy and a free great person. Repeatable.
+		TechTypes eTech = GetPlayerTechs()->GetCurrentResearch();
+		if (eTech != NO_TECH)
+			GET_TEAM(getTeam()).setHasTech(eTech, true, GetID(), false, true);
+		ChangeNumFreePolicies(1);
+
+		SpawnRandomGreatPersonAtCapital();
+	}
+	else if (iGrace == 8)
+	{
+		// Wonder access: faith may buy world wonders (see GetFaithPurchaseCost).
+		GrantDaoPerk(8);
+	}
+	else if (iGrace == 9)
+	{
+		// A master spy joins the realm. Repeatable.
+		if (GetEspionage() != NULL)
+			GetEspionage()->CreateSpyWithRank(SPY_RANK_MASTER_SPY);
+	}
+	else if (iGrace == 10)
+	{
+		// One more unique-content pick. Repeatable. Humans pick later; AI picks
+		// immediately at random.
+		if (isHuman())
+			m_iDaoUCPicks += 1;
+		else
+			AutoPickDaoUC();
+	}
+	else
+	{
+		return false;
+	}
+	ChangeDaoPoints(-iCost);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoDaoTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	// AI overlords spend their points at court, cheapest unreached grace first.
+	if (!isHuman() && IsVassalCourtTurn() && HasAnyVassal())
+	{
+		for (int iGrace = 0; iGrace < 11; iGrace++)
+		{
+			if (((iGrace >= 1 && iGrace <= 6) || iGrace == 8) && HasDaoPerk(iGrace)) continue;
+			int iCost = GetDaoGraceCost(iGrace);
+			if (iCost <= 0 || GetDaoPoints() < iCost) continue;
+			DoDaoGrace(iGrace);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsMandateFull() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iMax = GetMandateMax();
+	return iMax > 0 && m_iMandate >= iMax;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanFengshan() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	int iCost = TiandaoDefineInt("TIANDAO_MANDATE_FENGSHAN_COST");
+	if (iCost <= 0) return false;
+	if (m_iMandate < iCost) return false;
+	return m_iFengshanEra != (int)GetCurrentEra();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoFengshan()
+{
+	if (!CanFengshan()) return false;
+
+	ChangeMandate(-TiandaoDefineInt("TIANDAO_MANDATE_FENGSHAN_COST"));
+	ChangeNumFreeGreatPeople(1);
+
+	int iLoyalty = TiandaoDefineInt("TIANDAO_MANDATE_FENGSHAN_LOYALTY");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		ChangeVassalLoyalty(eVassal, iLoyalty);
+	}
+
+	m_iFengshanEra = (int)GetCurrentEra();
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanQifeng() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iCost = TiandaoDefineInt("TIANDAO_MANDATE_QIFENG_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoQifeng()
+{
+	if (!CanQifeng()) return false;
+
+	ChangeMandate(-TiandaoDefineInt("TIANDAO_MANDATE_QIFENG_COST"));
+	ApplyMandateBlessing(TiandaoDefineInt("TIANDAO_MANDATE_QIFENG_FOOD"), 0, 0,
+		TiandaoDefineInt("TIANDAO_MANDATE_QIFENG_TURNS"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanRangzai() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iCost = TiandaoDefineInt("TIANDAO_MANDATE_RANGZAI_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoRangzai()
+{
+	if (!CanRangzai()) return false;
+
+	ChangeMandate(-TiandaoDefineInt("TIANDAO_MANDATE_RANGZAI_COST"));
+	ApplyMandateBlessing(0,
+		TiandaoDefineInt("TIANDAO_MANDATE_RANGZAI_PRODUCTION"),
+		TiandaoDefineInt("TIANDAO_MANDATE_RANGZAI_CULTURE"),
+		TiandaoDefineInt("TIANDAO_MANDATE_RANGZAI_TURNS"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::RemoveMandateBlessing()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iBlessingEndTurn <= 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (m_iBlessingFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, -m_iBlessingFood);
+		if (m_iBlessingProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, -m_iBlessingProduction);
+		if (m_iBlessingCulture != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_CULTURE, -m_iBlessingCulture);
+	}
+
+	m_iBlessingFood = 0;
+	m_iBlessingProduction = 0;
+	m_iBlessingCulture = 0;
+	m_iBlessingEndTurn = 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyMandateBlessing(int iFood, int iProduction, int iCulture, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	RemoveMandateBlessing();
+	if (iTurns <= 0) return;
+	if (iFood == 0 && iProduction == 0 && iCulture == 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (iFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, iFood);
+		if (iProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, iProduction);
+		if (iCulture != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_CULTURE, iCulture);
+	}
+
+	m_iBlessingFood = iFood;
+	m_iBlessingProduction = iProduction;
+	m_iBlessingCulture = iCulture;
+	m_iBlessingEndTurn = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMandateBlessingTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iBlessingEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() >= m_iBlessingEndTurn)
+		RemoveMandateBlessing();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanTianfa(PlayerTypes eTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.IsUnderMandatePunishment()) return false;
+
+	int iCost = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoTianfa(PlayerTypes eTarget)
+{
+	if (!CanTianfa(eTarget)) return false;
+
+	ChangeMandate(-TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_COST"));
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	int iTurns = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_TURNS");
+
+	kTarget.m_iPunishEndTurn = GC.getGame().getGameTurn() + iTurns;
+	kTarget.m_iPunishBy = GetID();
+
+	int iUnhappinessPercent = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_UNHAPPINESS_PERCENT");
+	if (iUnhappinessPercent != 0)
+	{
+		kTarget.ChangeUnhappinessMod(iUnhappinessPercent);
+		kTarget.m_iPunishUnhappiness = iUnhappinessPercent;
+	}
+
+	int iFood = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_FOOD");
+	int iProduction = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_PRODUCTION");
+	kTarget.m_iPunishFood = iFood;
+	kTarget.m_iPunishProduction = iProduction;
+
+	int iLoop = 0;
+	for (CvCity* pCity = kTarget.firstCity(&iLoop); pCity != NULL; pCity = kTarget.nextCity(&iLoop))
+	{
+		if (iFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, -iFood);
+		if (iProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, -iProduction);
+	}
+
+	int iCSInfluence = TiandaoDefineInt("TIANDAO_MANDATE_TIANFA_CS_INFLUENCE");
+	if (iCSInfluence > 0)
+	{
+		for (int iMinor = 0; iMinor < MAX_CIV_PLAYERS; iMinor++)
+		{
+			CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iMinor);
+			if (!kMinor.isAlive() || !kMinor.isMinorCiv()) continue;
+			CvMinorCivAI* pMinorAI = kMinor.GetMinorCivAI();
+			if (pMinorAI != NULL)
+				pMinorAI->ChangeFriendshipWithMajor(eTarget, -iCSInfluence);
+		}
+	}
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsUnderMandatePunishment() const
+{
+	return MOD_GLOBAL_SUZERAIN && m_iPunishEndTurn > 0;
+}
+
+//--------------------------------------------------------------------------------
+PlayerTypes CvPlayer::GetPunishBy() const
+{
+	return (PlayerTypes)(int)m_iPunishBy;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsTradeBlockedWith(PlayerTypes eOther) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eOther == NO_PLAYER) return false;
+
+	int iPunishEndTurn = m_iPunishEndTurn;
+	int iPunishBy = m_iPunishBy;
+
+	if (iPunishEndTurn > 0 && iPunishBy != (int)NO_PLAYER)
+	{
+		if ((int)eOther == iPunishBy) return true;
+		if (GET_PLAYER(eOther).IsVassalOf((PlayerTypes)iPunishBy)) return true;
+	}
+
+	CvPlayer& kOther = GET_PLAYER(eOther);
+	if (kOther.IsUnderMandatePunishment())
+	{
+		PlayerTypes eBy = kOther.GetPunishBy();
+		if (eBy != NO_PLAYER)
+		{
+			if (GetID() == eBy) return true;
+			if (IsVassalOf(eBy)) return true;
+		}
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMandatePunishmentTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iPunishEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() < m_iPunishEndTurn) return;
+
+	if (m_iPunishUnhappiness != 0)
+		ChangeUnhappinessMod(-m_iPunishUnhappiness);
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (m_iPunishFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, m_iPunishFood);
+		if (m_iPunishProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, m_iPunishProduction);
+	}
+
+	m_iPunishEndTurn = 0;
+	m_iPunishBy = NO_PLAYER;
+	m_iPunishUnhappiness = 0;
+	m_iPunishFood = 0;
+	m_iPunishProduction = 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanMandateVictory() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsMandateFull()) return false;
+
+	// Early eras may spend a full mandate on rewards, but cannot end the game.
+	CvString sRequiredEra = GC.getDefineSTRING("TIANDAO_MANDATE_VICTORY_ERA", false);
+	if (sRequiredEra.empty()) return false;
+	EraTypes eRequiredEra = (EraTypes)GC.getInfoTypeForString(sRequiredEra.c_str(), true);
+	if (eRequiredEra == NO_ERA || GetCurrentEra() < eRequiredEra)
+		return false;
+
+	// The mandate must actually be backed by enough vassals.
+	int iPercent = TiandaoDefineInt("TIANDAO_MANDATE_VICTORY_VASSAL_PERCENT");
+	if (iPercent <= 0) return false;
+
+	int iAliveMajors = 0;
+	int iVassals = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		if (i == GetID()) continue;
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iAliveMajors++;
+		if (kOther.IsVassalOf(GetID())) iVassals++;
+	}
+	if (iAliveMajors <= 0) return false;
+	return iVassals * 100 >= iAliveMajors * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoMandateVictory()
+{
+	if (!CanMandateVictory()) return false;
+
+	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DIPLOMATIC", true);
+	if (eVictory == NO_VICTORY) return false;
+
+	ChangeMandate(-GetMandateMax());
+	GC.getGame().setWinner(getTeam(), eVictory);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalOverlordVictory() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+
+	int iAliveMajors = 0;
+	int iVassals = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		if (i == GetID()) continue;
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iAliveMajors++;
+		if (kOther.IsVassalOf(GetID())) iVassals++;
+	}
+	return iAliveMajors > 0 && iVassals == iAliveMajors;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalOverlordVictory()
+{
+	if (!CanVassalOverlordVictory()) return false;
+
+	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DOMINATION", true);
+	if (eVictory == NO_VICTORY) return false;
+
+	GC.getGame().setWinner(getTeam(), eVictory);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalOverlordVictoryCheck()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GC.getGame().getWinner() != NO_TEAM) return;
+	if (CanVassalOverlordVictory())
+		DoVassalOverlordVictory();
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalCourtGiftTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+	if (!IsVassalCourtTurn()) return;
+
+	int iGoldBase = TiandaoDefineInt("TIANDAO_COURT_GIFT_GOLD");
+	int iResource = TiandaoDefineInt("TIANDAO_COURT_GIFT_RESOURCE");
+	int iGiftLoyalty = TiandaoDefineInt("TIANDAO_COURT_GIFT_LOYALTY");
+	int iMinLoyalty = TiandaoDefineInt("TIANDAO_COURT_GIFT_MIN_LOYALTY");
+
+	m_aiCourtGiftLog.clear();
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		// Court gifts are voluntary: a content vassal comes to pay respects, a
+		// disaffected one simply stays home.
+		int iCurrentLoyalty = GetVassalLoyalty(eVassal);
+		if (iMinLoyalty > 0 && iCurrentLoyalty < iMinLoyalty) continue;
+
+		bool bGave = false;
+		int iPaidGold = 0;
+		int iFirstResource = NO_RESOURCE;
+		int iFirstAmount = 0;
+
+		// Gold gift scales with contentment.
+		int iGold = iGoldBase + iCurrentLoyalty / 10;
+		if (iGold > 0)
+		{
+			int iPay = std::min(iGold, (int)kVassal.GetTreasury()->GetGold());
+			if (iPay > 0)
+			{
+				kVassal.TransferGoldTo(GetID(), iPay);
+				iPaidGold = iPay;
+				bGave = true;
+			}
+		}
+
+		// Resource gifts go through a timed deal, so they return to the vassal
+		// instead of being transferred away permanently.
+		if (iResource > 0)
+		{
+			CvDeal kDeal(eVassal, GetID());
+			bool bHasResource = false;
+			for (int r = 0; r < GC.getNumResourceInfos(); r++)
+			{
+				ResourceTypes eResource = (ResourceTypes)r;
+				CvResourceInfo* pInfo = GC.getResourceInfo(eResource);
+				if (pInfo == NULL) continue;
+
+				ResourceUsageTypes eUsage = pInfo->getResourceUsage();
+				if (eUsage != RESOURCEUSAGE_STRATEGIC && eUsage != RESOURCEUSAGE_LUXURY) continue;
+
+				int iAvailable = kVassal.getNumResourceAvailable(eResource, false);
+				if (iAvailable <= 0) continue;
+
+				int iGift = std::min(iResource, iAvailable);
+				kDeal.AddResourceTrade(eVassal, eResource, iGift, GC.getGame().GetDealDuration());
+				if (iFirstResource == NO_RESOURCE)
+				{
+					iFirstResource = (int)eResource;
+					iFirstAmount = iGift;
+				}
+				bHasResource = true;
+			}
+			if (bHasResource)
+			{
+				GC.getGame().GetGameDeals()->AddProposedDeal(kDeal);
+				GC.getGame().GetGameDeals()->FinalizeDeal(eVassal, GetID(), true);
+				bGave = true;
+			}
+		}
+
+		if (bGave)
+		{
+			m_aiCourtGiftLog.push_back((int)eVassal);
+			m_aiCourtGiftLog.push_back(iPaidGold);
+			m_aiCourtGiftLog.push_back(iFirstResource);
+			m_aiCourtGiftLog.push_back(iFirstAmount);
+
+			CvNotifications* pNotifications = GetNotifications();
+			if (pNotifications != NULL)
+			{
+				Localization::String strText = Localization::Lookup("TXT_KEY_NOTIFICATION_TIANDAO_COURT_GIFT");
+				strText << kVassal.getCivilizationShortDescriptionKey() << iPaidGold;
+				Localization::String strSummary = Localization::Lookup("TXT_KEY_NOTIFICATION_TIANDAO_COURT_GIFT_SUMMARY");
+				pNotifications->Add(NOTIFICATION_GENERIC, strText.toUTF8(), strSummary.toUTF8(), -1, -1, -1);
+			}
+
+			if (iGiftLoyalty != 0)
+				ChangeVassalLoyalty(eVassal, iGiftLoyalty);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Court gift log accessors. Layout: vassal, gold, resource, amount per entry.
+int CvPlayer::GetCourtGiftCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiCourtGiftLog.size() / 4;
+}
+
+int CvPlayer::GetCourtGiftVassal(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return NO_PLAYER;
+	return m_aiCourtGiftLog[iIndex * 4];
+}
+
+int CvPlayer::GetCourtGiftGold(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return 0;
+	return m_aiCourtGiftLog[iIndex * 4 + 1];
+}
+
+int CvPlayer::GetCourtGiftResource(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return NO_RESOURCE;
+	return m_aiCourtGiftLog[iIndex * 4 + 2];
+}
+
+int CvPlayer::GetCourtGiftAmount(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return 0;
+	return m_aiCourtGiftLog[iIndex * 4 + 3];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolCapacity() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+
+	int iPerOverlord = TiandaoDefineInt("TIANDAO_WONDER_POOL_PER_OVERLORD");
+	int iPerVassal = TiandaoDefineInt("TIANDAO_WONDER_POOL_PER_VASSAL");
+	int iCapacity = iPerOverlord + (int)m_vecVassals.size() * iPerVassal;
+	return iCapacity > 0 ? iCapacity : 0;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiWonderPool.size();
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolEntry(int iIndex) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (iIndex < 0 || (size_t)iIndex >= m_aiWonderPool.size()) return -1;
+	return m_aiWonderPool[iIndex];
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanAddVassalWonderToPool(BuildingTypes eBuilding) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eBuilding == NO_BUILDING) return false;
+	if (GetVassalWonderPoolCount() >= GetVassalWonderPoolCapacity()) return false;
+
+	CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+	if (pBuilding == NULL) return false;
+
+	BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+	CvBuildingClassInfo* pClass = GC.getBuildingClassInfo(eClass);
+	if (pClass == NULL || !isWorldWonderClass(*pClass)) return false;
+	if (GC.getGame().isBuildingClassMaxedOut(eClass)) return false;
+
+	for (size_t i = 0; i < m_aiWonderPool.size(); i++)
+		if (m_aiWonderPool[i] == (int)eBuilding) return false;
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::AddVassalWonderToPool(BuildingTypes eBuilding)
+{
+	if (!CanAddVassalWonderToPool(eBuilding)) return false;
+	m_aiWonderPool.push_back((int)eBuilding);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::RemoveVassalWonderFromPool(BuildingTypes eBuilding)
+{
+	for (size_t i = 0; i < m_aiWonderPool.size(); i++)
+	{
+		if (m_aiWonderPool[i] == (int)eBuilding)
+		{
+			m_aiWonderPool.erase(i);
+			return true;
+		}
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::RequestVassalWonder(BuildingTypes eBuilding)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eBuilding == NO_BUILDING) return false;
+
+	PlayerTypes eOverlord = GetOverlord();
+	if (eOverlord == NO_PLAYER) return false;
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	bool bInPool = false;
+	for (int i = 0; i < kOverlord.GetVassalWonderPoolCount(); i++)
+	{
+		if (kOverlord.GetVassalWonderPoolEntry(i) == (int)eBuilding)
+		{
+			bInPool = true;
+			break;
+		}
+	}
+	if (!bInPool) return false;
+
+	CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+	if (pBuilding == NULL) return false;
+	BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+	if (GC.getGame().isBuildingClassMaxedOut(eClass)) return false;
+
+	m_iWonderRequest = (int)eBuilding;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetWonderRequest() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return NO_BUILDING;
+	return m_iWonderRequest;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ApproveVassalWonderRequest(PlayerTypes eVassal, bool bApprove)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	BuildingTypes eBuilding = (BuildingTypes)kVassal.GetWonderRequest();
+	if (eBuilding == NO_BUILDING) return false;
+
+	bool bApproved = false;
+
+	if (bApprove)
+	{
+		bool bInPool = false;
+		for (int i = 0; i < GetVassalWonderPoolCount(); i++)
+		{
+			if (GetVassalWonderPoolEntry(i) == (int)eBuilding)
+			{
+				bInPool = true;
+				break;
+			}
+		}
+
+		CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+		bool bAvailable = bInPool && pBuilding != NULL;
+		if (bAvailable)
+		{
+			BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+			bAvailable = !GC.getGame().isBuildingClassMaxedOut(eClass);
+		}
+
+		if (bAvailable)
+		{
+			if ((size_t)eVassal >= m_aiVassalWonderApproval.size())
+				m_aiVassalWonderApproval.resize(MAX_MAJOR_CIVS, NO_BUILDING);
+			m_aiVassalWonderApproval.setAt((size_t)eVassal, (int)eBuilding);
+			RemoveVassalWonderFromPool(eBuilding);
+			bApproved = true;
+		}
+	}
+
+	kVassal.m_iWonderRequest = NO_BUILDING;
+	return bApproved;
+}
+
+//--------------------------------------------------------------------------------
+// The overlord may refuse a wonder request and ask the vassal for something in
+// return. Meeting the condition within the deadline approves the request.
+void CvPlayer::SetWonderRequestCondition(PlayerTypes eVassal, int iType, int iValue, PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsOverlordOf(eVassal)) return;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (kVassal.GetWonderRequest() == NO_BUILDING) return;
+	if (iType < 0 || iType > 5) return;
+
+	int iTurns = TiandaoDefineInt("TIANDAO_WONDER_CONDITION_TURNS");
+	if (iTurns <= 0) iTurns = 10;
+
+	kVassal.m_iWonderConditionType = iType;
+	kVassal.m_iWonderConditionValue = (iValue > 0) ? iValue : 0;
+	kVassal.m_iWonderConditionTarget = (int)eTarget;
+	kVassal.m_iWonderConditionDeadline = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CheckWonderRequestCondition(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (kVassal.GetWonderRequest() == NO_BUILDING) return false;
+	if (kVassal.m_iWonderConditionType <= 0) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	if (kVassal.m_iWonderConditionDeadline > 0 && iTurn >= kVassal.m_iWonderConditionDeadline)
+	{
+		kVassal.m_iWonderRequest = NO_BUILDING;
+		kVassal.m_iWonderConditionType = 0;
+		kVassal.m_iWonderConditionDeadline = 0;
+		ChangeVassalLoyalty(eVassal, TiandaoDefineInt("TIANDAO_WONDER_CONDITION_DENY_LOYALTY"));
+		return false;
+	}
+
+	bool bMet = false;
+	switch (kVassal.m_iWonderConditionType)
+	{
+	case 1: // gold
+	case 2: // science
+	case 3: // culture
+	case 4: // faith
+	{
+		int iValue = kVassal.m_iWonderConditionValue;
+		if (iValue > 0)
+		{
+			int iSci = (kVassal.m_iWonderConditionType == 2) ? iValue : 0;
+			int iCul = (kVassal.m_iWonderConditionType == 3) ? iValue : 0;
+			int iFai = (kVassal.m_iWonderConditionType == 4) ? iValue : 0;
+			int iGold = (kVassal.m_iWonderConditionType == 1) ? iValue : 0;
+			if (TransferYieldToOverlord(eVassal, iSci, iCul, iFai, iGold))
+				bMet = true;
+		}
+		break;
+	}
+	case 5: // declare war
+	{
+		PlayerTypes eTarget = (PlayerTypes)kVassal.m_iWonderConditionTarget;
+		if (eTarget != NO_PLAYER && GET_PLAYER(eTarget).isAlive()
+			&& GET_TEAM(kVassal.getTeam()).isAtWar(GET_PLAYER(eTarget).getTeam()))
+			bMet = true;
+		break;
+	}
+	default:
+		break;
+	}
+
+	if (bMet && ApproveVassalWonderRequest(eVassal, true))
+	{
+		kVassal.m_iWonderConditionType = 0;
+		kVassal.m_iWonderConditionDeadline = 0;
+		int iGain = TiandaoDefineInt("TIANDAO_WONDER_CONDITION_APPROVE_LOYALTY");
+		if (iGain != 0)
+			ChangeVassalLoyalty(eVassal, iGain);
+		return true;
+	}
+
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetWonderConditionType() const
+{
+	return m_iWonderConditionType;
+}
+
+int CvPlayer::GetWonderConditionValue() const
+{
+	return m_iWonderConditionValue;
+}
+
+int CvPlayer::GetWonderConditionTarget() const
+{
+	return m_iWonderConditionTarget;
+}
+
+int CvPlayer::GetWonderConditionTurns() const
+{
+	if (m_iWonderConditionType <= 0) return 0;
+	if (m_iWonderConditionDeadline <= 0) return 0;
+	int iLeft = m_iWonderConditionDeadline - GC.getGame().getGameTurn();
+	return (iLeft > 0) ? iLeft : 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalBuildWonder(PlayerTypes eVassal, BuildingTypes eBuilding) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return true;
+	if (!IsOverlordOf(eVassal)) return false;
+	if ((size_t)eVassal >= m_aiVassalWonderApproval.size()) return false;
+	return m_aiVassalWonderApproval[eVassal] == (int)eBuilding;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalWonderPoolTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	// Drop entries that were built by anyone.
+	for (size_t i = m_aiWonderPool.size(); i > 0; i--)
+	{
+		BuildingTypes eBuilding = (BuildingTypes)m_aiWonderPool[i - 1];
+		CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+		if (pBuilding == NULL)
+		{
+			m_aiWonderPool.erase(i - 1);
+			continue;
+		}
+
+		BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+		if (GC.getGame().isBuildingClassMaxedOut(eClass))
+			m_aiWonderPool.erase(i - 1);
+	}
+
+	// A new era starts with an empty pool; the overlord picks again.
+	if (m_iWonderPoolEra != (int)GetCurrentEra())
+	{
+		m_iWonderPoolEra = (int)GetCurrentEra();
+		m_aiWonderPool.clear();
+	}
+
+	// Settle any pending wonder conditions.
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CheckWonderRequestCondition(eVassal);
+	}
+
+	// AI overlords answer unconditional wonder requests on their own; otherwise
+	// a request would sit in the queue forever.
+	if (!isHuman())
+	{
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			CvPlayer& kVassal = GET_PLAYER(eVassal);
+			if (kVassal.GetWonderRequest() == NO_BUILDING) continue;
+			if (kVassal.m_iWonderConditionType > 0) continue;
+			ApproveVassalWonderRequest(eVassal, GetVassalLoyalty(eVassal) >= 50);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanInviteVassal(PlayerTypes eTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.GetOverlord() != NO_PLAYER) return false;
+	if (GET_TEAM(getTeam()).isAtWar(kTarget.getTeam())) return false;
+
+	int iPercent = TiandaoDefineInt("TIANDAO_INVITE_MILITARY_PERCENT");
+	if (iPercent <= 0) return false;
+
+	long long iOurMight = GetMilitaryMight();
+	long long iTargetMight = kTarget.GetMilitaryMight();
+	return iOurMight * 100 >= iTargetMight * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoInviteVassal(PlayerTypes eTarget)
+{
+	if (!CanInviteVassal(eTarget)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	long long iOurMight = GetMilitaryMight();
+	long long iTargetMight = kTarget.GetMilitaryMight();
+
+	int iAcceptPercent = TiandaoDefineInt("TIANDAO_INVITE_ACCEPT_PERCENT");
+	int iThreatPercent = TiandaoDefineInt("TIANDAO_INVITE_THREAT_PERCENT");
+
+	bool bAccept = (iAcceptPercent > 0 && iOurMight * 100 >= iTargetMight * iAcceptPercent);
+
+	if (!bAccept && iThreatPercent > 0)
+	{
+		for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+		{
+			PlayerTypes eOther = (PlayerTypes)i;
+			if (eOther == GetID() || eOther == eTarget) continue;
+
+			CvPlayer& kOther = GET_PLAYER(eOther);
+			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			if (kOther.GetMilitaryMight() * 100 >= iTargetMight * iThreatPercent)
+			{
+				bAccept = true;
+				break;
+			}
+		}
+	}
+
+	if (!bAccept) return false;
+
+	kTarget.SetOverlord(GetID());
+	AddVassal(eTarget);
+	RefreshUCFromVassals();
+
+	int iStart = TiandaoDefineInt("TIANDAO_LOYALTY_INVITE_START");
+	if (iStart > 0)
+		ChangeVassalLoyalty(eTarget, iStart);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// An AI major civ that is losing a war looks for a stronger protector and
+// submits to it. Humans decide for themselves.
+void CvPlayer::DoSeekProtectionTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GetOverlord() != NO_PLAYER) return;
+	if (HasAnyVassal()) return;
+
+	int iThreatPercent = TiandaoDefineInt("TIANDAO_SEEK_THREAT_PERCENT");
+	int iProtectorPercent = TiandaoDefineInt("TIANDAO_SEEK_PROTECTOR_PERCENT");
+	if (iThreatPercent <= 0 || iProtectorPercent <= 0) return;
+
+	long long iOurMight = GetMilitaryMight();
+
+	PlayerTypes eThreat = NO_PLAYER;
+	long long iThreatMight = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID()) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (!GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+
+		if (kOther.GetMilitaryMight() > iThreatMight)
+		{
+			eThreat = eOther;
+			iThreatMight = kOther.GetMilitaryMight();
+		}
+	}
+	if (eThreat == NO_PLAYER) return;
+	if (iThreatMight * 100 < iOurMight * iThreatPercent) return;
+
+	PlayerTypes eProtector = NO_PLAYER;
+	long long iBestMight = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID() || eOther == eThreat) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+
+		long long iMight = kOther.GetMilitaryMight();
+		if (iMight * 100 < iThreatMight * iProtectorPercent) continue;
+
+		if (iMight > iBestMight)
+		{
+			iBestMight = iMight;
+			eProtector = eOther;
+		}
+	}
+	if (eProtector == NO_PLAYER) return;
+
+	SetOverlord(eProtector);
+	GET_PLAYER(eProtector).AddVassal(GetID());
+	GET_PLAYER(eProtector).RefreshUCFromVassals();
+
+	int iStart = TiandaoDefineInt("TIANDAO_LOYALTY_SEEK_START");
+	if (iStart > 0)
+		GET_PLAYER(eProtector).ChangeVassalLoyalty(GetID(), iStart);
+}
+
+//--------------------------------------------------------------------------------
+// A war that has dragged on long enough for us to hold the target's original
+// capital, with an overwhelming power gap, lets the loser submit as a vassal.
+// The capital stays in our hands; the overlord may later return it via
+// DoReturnCityToVassal for loyalty. Human targets are exempt.
+bool CvPlayer::CanSubjugate(PlayerTypes eTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.isHuman()) return false;
+	if (kTarget.GetOverlord() != NO_PLAYER) return false;
+	if (!GET_TEAM(getTeam()).isAtWar(kTarget.getTeam())) return false;
+	if (!GET_TEAM(getTeam()).canChangeWarPeace(kTarget.getTeam())) return false;
+
+	int iTurns = TiandaoDefineInt("TIANDAO_SUBJUGATE_TURNS");
+	int iMilPercent = TiandaoDefineInt("TIANDAO_SUBJUGATE_MILITARY_PERCENT");
+	if (iTurns <= 0 || iMilPercent <= 0) return false;
+
+	// We must be holding the target's original capital right now. The capital
+	// remains ours after submission, so the overlord can return it afterwards.
+	int iCapitalX = kTarget.GetOriginalCapitalX();
+	int iCapitalY = kTarget.GetOriginalCapitalY();
+	if (iCapitalX < 0 || iCapitalY < 0) return false;
+	CvPlot* pOriginalCapital = GC.getMap().plot(iCapitalX, iCapitalY);
+	if (pOriginalCapital == NULL || pOriginalCapital->getOwner() != GetID()) return false;
+
+	if (GetDiplomacyAI()->GetPlayerNumTurnsAtWar(eTarget) < iTurns) return false;
+	if (GetMilitaryMight() * 100 < kTarget.GetMilitaryMight() * iMilPercent) return false;
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoSubjugate(PlayerTypes eTarget)
+{
+	if (!CanSubjugate(eTarget)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+
+	GET_TEAM(getTeam()).makePeace(kTarget.getTeam(), true, false, GetID());
+
+	kTarget.SetOverlord(GetID());
+	AddVassal(eTarget);
+	RefreshUCFromVassals();
+
+	int iStart = TiandaoDefineInt("TIANDAO_LOYALTY_SUBJUGATE_START");
+	if (iStart > 0)
+		ChangeVassalLoyalty(eTarget, iStart);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// AI overlords take submission on their own. A human overlord decides in court
+// through DoSubjugate, so that finishing a civ off is never forced into vassalage.
+void CvPlayer::DoSubjugateTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (isHuman()) return;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (CanSubjugate(eTarget))
+			DoSubjugate(eTarget);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A weak AI civ may join an overlord on its own when the overlord has built up
+// enough standing (mandate, existing vassals, military weight).
+void CvPlayer::DoSeekAllegianceTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GetOverlord() != NO_PLAYER) return;
+	if (HasAnyVassal()) return;
+
+	int iMandateReq = TiandaoDefineInt("TIANDAO_MERIT_MANDATE");
+	int iVassalsReq = TiandaoDefineInt("TIANDAO_MERIT_VASSALS");
+	int iMilPercent = TiandaoDefineInt("TIANDAO_MERIT_MILITARY_PERCENT");
+	if (iMandateReq <= 0 || iVassalsReq <= 0 || iMilPercent <= 0) return;
+
+	long long iOurMight = GetMilitaryMight();
+
+	PlayerTypes eBest = NO_PLAYER;
+	int iBestScore = -1;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID()) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+		if (kOther.GetMandate() < iMandateReq) continue;
+		if ((int)kOther.GetVassals().size() < iVassalsReq) continue;
+		if (kOther.GetMilitaryMight() * 100 < iOurMight * iMilPercent) continue;
+
+		int iScore = kOther.GetMandate() + (int)kOther.GetVassals().size() * 10;
+		if (iScore > iBestScore)
+		{
+			iBestScore = iScore;
+			eBest = eOther;
+		}
+	}
+	if (eBest == NO_PLAYER) return;
+
+	SetOverlord(eBest);
+	GET_PLAYER(eBest).AddVassal(GetID());
+	GET_PLAYER(eBest).RefreshUCFromVassals();
+
+	int iStart = TiandaoDefineInt("TIANDAO_LOYALTY_MERIT_START");
+	if (iStart > 0)
+		GET_PLAYER(eBest).ChangeVassalLoyalty(GetID(), iStart);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyResourceCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiMonopolyResources.size();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasMonopolyResource(ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	for (size_t i = 0; i < m_aiMonopolyResources.size(); i++)
+	{
+		if (m_aiMonopolyResources[i] == (int)eResource)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyYieldBonus(YieldTypes eYield) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eYield < 0 || eYield >= NUM_YIELD_TYPES) return 0;
+	if ((size_t)eYield >= m_aiMonopolyYieldBonuses.size()) return 0;
+	return m_aiMonopolyYieldBonuses[eYield];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyHappiness() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iMonopolyHappiness;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMonopolyTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (!HasAnyVassal()) return;
+
+	m_aiMonopolyResources.clear();
+	m_aiMonopolyYieldBonuses.clear();
+	m_aiMonopolyYieldBonuses.resize(NUM_YIELD_TYPES, 0);
+	m_iMonopolyHappiness = 0;
+
+	int iThreshold = TiandaoDefineInt("TIANDAO_MONOPOLY_PERCENT");
+	if (iThreshold <= 0) return;
+
+	for (int r = 0; r < GC.getNumResourceInfos(); r++)
+	{
+		ResourceTypes eResource = (ResourceTypes)r;
+		CvResourceInfo* pInfo = GC.getResourceInfo(eResource);
+		if (pInfo == NULL) continue;
+
+		ResourceUsageTypes eUsage = pInfo->getResourceUsage();
+		if (eUsage != RESOURCEUSAGE_STRATEGIC && eUsage != RESOURCEUSAGE_LUXURY) continue;
+
+		int iGlobal = 0;
+		for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+		{
+			CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			iGlobal += kOther.getNumResourceTotal(eResource, false);
+		}
+		if (iGlobal <= 0) continue;
+
+		int iOurs = getNumResourceTotal(eResource, false);
+		for (size_t v = 0; v < m_vecVassals.size(); v++)
+		{
+			CvPlayer& kVassal = GET_PLAYER((PlayerTypes)m_vecVassals[v]);
+			if (kVassal.isAlive())
+				iOurs += kVassal.getNumResourceTotal(eResource, false);
+		}
+
+		if (iOurs * 100 < iGlobal * iThreshold) continue;
+
+		m_aiMonopolyResources.push_back((int)eResource);
+
+		// Read this resource's per-yield bonuses, e.g.
+		// TIANDAO_MONOPOLY_WINE_CULTURE or TIANDAO_MONOPOLY_SILK_GOLD.
+		CvString sResource = pInfo->GetType();
+		if (sResource.compare(0, 9, "RESOURCE_") == 0)
+			sResource = sResource.substr(9);
+
+		for (int y = 0; y < NUM_YIELD_TYPES; y++)
+		{
+			CvYieldInfo* pYieldInfo = GC.getYieldInfo((YieldTypes)y);
+			if (pYieldInfo == NULL) continue;
+
+			CvString sYield = pYieldInfo->GetType();
+			if (sYield.compare(0, 6, "YIELD_") == 0)
+				sYield = sYield.substr(6);
+
+			CvString sKey = "TIANDAO_MONOPOLY_";
+			sKey += sResource;
+			sKey += "_";
+			sKey += sYield;
+
+			int iBonus = GC.getDefineINT(sKey.c_str(), false);
+			if (iBonus != 0)
+				m_aiMonopolyYieldBonuses.setAt((size_t)y, m_aiMonopolyYieldBonuses[y] + iBonus);
+		}
+
+		CvString sHappyKey = "TIANDAO_MONOPOLY_";
+		sHappyKey += sResource;
+		sHappyKey += "_HAPPINESS";
+
+		int iHappy = GC.getDefineINT(sHappyKey.c_str(), false);
+		if (iHappy != 0)
+			m_iMonopolyHappiness += iHappy;
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+	if (eResource < 0 || eResource >= GC.getNumResourceInfos()) return false;
+	if (!HasMonopolyResource(eResource)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+
+	int iPercent = TiandaoDefineInt("TIANDAO_EMBARGO_PERCENT");
+	if (iPercent <= 0) return false;
+
+	int iGlobal = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iGlobal += kOther.getNumResourceTotal(eResource, false);
+	}
+	if (iGlobal <= 0) return false;
+
+	int iTargetAmount = kTarget.getNumResourceTotal(eResource, false);
+	return iTargetAmount * 100 <= iGlobal * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource)
+{
+	if (!CanEmbargoResource(eTarget, eResource)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	for (size_t i = 0; i < kTarget.m_aiEmbargoedResources.size(); i++)
+	{
+		if (kTarget.m_aiEmbargoedResources[i] == (int)eResource)
+			return false;
+	}
+
+	kTarget.m_aiEmbargoedResources.push_back((int)eResource);
+	kTarget.m_iEmbargoBy = GetID();
+	kTarget.m_iEmbargoEndTurn = GC.getGame().getGameTurn() + TiandaoDefineInt("TIANDAO_EMBARGO_TURNS");
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsResourceEmbargoed(ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	for (size_t i = 0; i < m_aiEmbargoedResources.size(); i++)
+	{
+		if (m_aiEmbargoedResources[i] == (int)eResource)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoEmbargoTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iEmbargoEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() < m_iEmbargoEndTurn) return;
+
+	m_aiEmbargoedResources.clear();
+	m_iEmbargoEndTurn = 0;
+	m_iEmbargoBy = NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalLoyaltyDecay()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	int iInterval = TiandaoDefineInt("TIANDAO_LOYALTY_DECAY_INTERVAL");
+	if (iInterval <= 0) return; // 0 or missing = decay disabled
+
+	int iAmount = TiandaoDefineInt("TIANDAO_LOYALTY_DECAY_AMOUNT");
+	if (iAmount <= 0) return; // 0 or missing = decay disabled
+
+	if ((GC.getGame().getGameTurn() % iInterval) != 0) return;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		ChangeVassalLoyalty(eVassal, -iAmount);
+	}
+}
 
 //--------------------------------------------------------------------------------
 PlayerTypes CvPlayer::GetOverlord() const
