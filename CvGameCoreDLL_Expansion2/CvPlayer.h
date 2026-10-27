@@ -2029,6 +2029,163 @@ public:
 	const std::vector<int>& GetVassals() const;
 	void AddVassal(PlayerTypes e);
 	void RemoveVassal(PlayerTypes e);
+	// Loyalty: willingness to stay, capped by rank
+	int GetVassalLoyalty(PlayerTypes eVassal) const;
+	void SetVassalLoyalty(PlayerTypes eVassal, int iValue);
+	void ChangeVassalLoyalty(PlayerTypes eVassal, int iDelta);
+	int GetVassalLoyaltyCap(PlayerTypes eVassal) const;
+	int GetVassalRank(PlayerTypes eVassal) const;
+	void SetVassalRank(PlayerTypes eVassal, int iRank);
+	bool CanRankUpVassal(PlayerTypes eVassal) const;
+	void DoVassalRankUp(PlayerTypes eVassal);
+	int GetVassalGiftLoyalty(PlayerTypes eVassal) const;
+	void DoVassalGift(PlayerTypes eVassal);
+	// Court gift log: who came to court this session and what they brought
+	int GetCourtGiftCount() const;
+	int GetCourtGiftVassal(int iIndex) const;
+	int GetCourtGiftGold(int iIndex) const;
+	int GetCourtGiftResource(int iIndex) const;
+	int GetCourtGiftAmount(int iIndex) const;
+	void ResetVassalGiftCounts();
+	PlayerTypes GetVassalAggressor(PlayerTypes eVassal) const;
+	bool DoVassalProtect(PlayerTypes eVassal, bool bProtect);
+	void ResetVassalProtectFlags();
+	bool CanMediateVassals(PlayerTypes eA, PlayerTypes eB) const;
+	bool DoVassalMediate(PlayerTypes eA, PlayerTypes eB);
+	bool CanReturnCityToVassal(CvCity* pCity) const;
+	bool DoReturnCityToVassal(CvCity* pCity);
+	bool DoReturnCityToVassalByID(int iCityID);
+	// Shared by prayer offerings and wonder-request conditions: with valid
+	// balances, move yields from a vassal to this (overlord) player.
+	bool TransferYieldToOverlord(PlayerTypes eVassal, int iScience, int iCulture, int iFaith, int iGold);
+	// Shared one-way gold transfer used by gifts, court gifts and memorial aid.
+	void TransferGoldTo(PlayerTypes eTo, int iGold);
+	void DoVassalCallToArms();
+	void DoVassalAIDiplomacyTurn();
+	// Breach detection and the overlord's right to punish
+	void DoVassalBreachTurn();
+	bool HasVassalPunishRight(PlayerTypes eVassal) const;
+	void GrantVassalPunishRight(PlayerTypes eVassal, int iTurns);
+	int GetVassalPunishRightTurns(PlayerTypes eVassal) const;
+	void ClearVassalPunishRight(PlayerTypes eVassal);
+	int GetVassalExecutionTier(PlayerTypes eVassal) const;
+	int GetVassalRevoltScore(PlayerTypes eVassal) const;
+	bool CanVassalRevolt(PlayerTypes eVassal) const;
+	bool DoVassalRevolt(PlayerTypes eVassal);
+	void DoVassalRevoltCheck();
+	int GetVassalMemorialCount() const;
+	int GetVassalMemorialField(int iIndex, int iField) const;
+	bool HasPendingMemorial(PlayerTypes eVassal, int iType) const;
+	bool IsVassalMilitarilyOvermatched(PlayerTypes eVassal) const;
+	int GetMemorialDefault(int iType) const;
+	void SetMemorialDefault(int iType, int iValue);
+	int AddVassalMemorial(int iType, int iLevel, int iMinistry, PlayerTypes eVassal, PlayerTypes eTarget, int iDeadlineTurns);
+	bool ResolveVassalMemorial(int iIndex, bool bApprove);
+	void DoVassalMemorialTurn();
+	int GetVassalCourtInterval() const;
+	bool IsVassalCourtTurn() const;
+	bool IsVassalLosingWar(PlayerTypes eVassal) const;
+	bool IsVassalMismanaging(PlayerTypes eVassal) const;
+	bool DoVassalAid(PlayerTypes eVassal);
+	int GetVassalCourtPolicy() const;
+	bool SetVassalCourtPolicy(int iPolicy);
+	int GetCourtPolicyType() const;
+	int GetCourtPolicyPercent() const;
+	void DoCourtPolicyTurn();
+	int GetVassalBreachCount(PlayerTypes eVassal) const;
+	void ChangeVassalBreachCount(PlayerTypes eVassal, int iChange);
+	bool IsVassalIncompetent(PlayerTypes eVassal) const;
+	bool CanPunishVassal(PlayerTypes eVassal) const;
+	bool DoVassalPunish(PlayerTypes eVassal);
+	int GetMandate() const;
+	int GetMandateMax() const;
+	void ChangeMandate(int iChange);
+	// Dao points: rewards for good governance, spent on strong graces
+	int GetDaoPoints() const;
+	void ChangeDaoPoints(int iChange);
+	bool CanSpendDaoPoints(int iCost) const;
+	int GetDaoGraceCost(int iGrace) const;
+	bool DoDaoGrace(int iGrace);
+	void DoDaoTurn();
+	// Permanent dao perks, bought once and kept for the rest of the game.
+	// 0 abundance, 1 diligence, 2 industry, 3 learning, 4 war, 5 teaching, 6 insight, 7 talent
+	bool HasDaoPerk(int iPerk) const { return (m_iDaoPerks & (1 << iPerk)) != 0; }
+	void GrantDaoPerk(int iPerk) { m_iDaoPerks |= (1 << iPerk); }
+	// Permanent unique content claimed by the dao insight grace. iType is
+	// 0 = unit, 1 = building, 2 = improvement; stored in the existing
+	// extra-UC sets, which are already serialized and usable.
+	int GetDaoUCPicks() const;
+	void AddDaoUC(int iType, int iIndex);
+	void AutoPickDaoUC();
+	// Faith purchase of beliefs (pantheon or a religion belief)
+	int GetDaoBeliefCost() const;
+	int GetDaoBeliefOptionCount() const;
+	int GetDaoBeliefOption(int iIndex) const;
+	bool PurchaseDaoBelief(BeliefTypes eBelief);
+	// Shared helper: spawn one random great person at this player's capital.
+	void SpawnRandomGreatPersonAtCapital();
+	// Active dao grace effects
+	int GetDaoCombatModifier() const;
+	bool HasDaoSiegeNoHeal() const;
+	bool HasDaoFaithGreatPeople() const;
+	bool HasDaoDenounceImmunity() const;
+	bool IsMandateFull() const;
+	bool CanFengshan() const;
+	bool DoFengshan();
+	bool CanQifeng() const;
+	bool DoQifeng();
+	bool CanRangzai() const;
+	bool DoRangzai();
+	void RemoveMandateBlessing();
+	void ApplyMandateBlessing(int iFood, int iProduction, int iCulture, int iTurns);
+	void DoMandateBlessingTurn();
+	bool CanTianfa(PlayerTypes eTarget) const;
+	bool DoTianfa(PlayerTypes eTarget);
+	bool IsUnderMandatePunishment() const;
+	PlayerTypes GetPunishBy() const;
+	bool IsTradeBlockedWith(PlayerTypes eOther) const;
+	void DoMandatePunishmentTurn();
+	bool CanMandateVictory() const;
+	bool DoMandateVictory();
+	bool CanVassalOverlordVictory() const;
+	bool DoVassalOverlordVictory();
+	void DoVassalOverlordVictoryCheck();
+	void DoVassalCourtGiftTurn();
+	int GetVassalWonderPoolCapacity() const;
+	int GetVassalWonderPoolCount() const;
+	int GetVassalWonderPoolEntry(int iIndex) const;
+	bool CanAddVassalWonderToPool(BuildingTypes eBuilding) const;
+	bool AddVassalWonderToPool(BuildingTypes eBuilding);
+	bool RemoveVassalWonderFromPool(BuildingTypes eBuilding);
+	bool RequestVassalWonder(BuildingTypes eBuilding);
+	int GetWonderRequest() const;
+	bool ApproveVassalWonderRequest(PlayerTypes eVassal, bool bApprove);
+	// Wonder request conditions: the overlord may refuse and ask for something
+	void SetWonderRequestCondition(PlayerTypes eVassal, int iType, int iValue, PlayerTypes eTarget);
+	bool CheckWonderRequestCondition(PlayerTypes eVassal);
+	int GetWonderConditionType() const;
+	int GetWonderConditionValue() const;
+	int GetWonderConditionTarget() const;
+	int GetWonderConditionTurns() const;
+	bool CanVassalBuildWonder(PlayerTypes eVassal, BuildingTypes eBuilding) const;
+	void DoVassalWonderPoolTurn();
+	bool CanInviteVassal(PlayerTypes eTarget) const;
+	bool DoInviteVassal(PlayerTypes eTarget);
+	void DoSeekProtectionTurn();
+	void DoSubjugateTurn();
+	bool CanSubjugate(PlayerTypes eTarget) const;
+	bool DoSubjugate(PlayerTypes eTarget);
+	void DoSeekAllegianceTurn();
+	int GetMonopolyResourceCount() const;
+	bool HasMonopolyResource(ResourceTypes eResource) const;
+	int GetMonopolyYieldBonus(YieldTypes eYield) const;
+	int GetMonopolyHappiness() const;
+	void DoMonopolyTurn();
+	bool CanEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource) const;
+	bool DoEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource);
+	bool IsResourceEmbargoed(ResourceTypes eResource) const;
+	void DoEmbargoTurn();
+	void DoVassalLoyaltyDecay();
 	void RefreshUCFromVassals();
 	void ClearUCFromVassals();
 	std::tr1::unordered_set<UnitTypes>& GetUUFromVassals();

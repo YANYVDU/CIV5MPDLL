@@ -5644,7 +5644,28 @@ void CvPlayer::doTurn()
 	// happiness update; refresh once per turn so the player's top panel cannot stay stale.
 	if (isHuman() && GD_INT_GET(CLASS_DIVIDE_UNREST_PERCENT_PER_ERA) > 0)
 	{
-		DoUpdateHappiness();
+		DoMandateBlessingTurn();
+		DoMandatePunishmentTurn();
+		DoVassalCallToArms();
+		DoVassalAIDiplomacyTurn();
+		DoVassalBreachTurn();
+		DoDaoTurn();
+		DoCourtPolicyTurn();
+		ResetVassalGiftCounts();
+		ResetVassalProtectFlags();
+		DoVassalMemorialTurn();
+		DoVassalCourtGiftTurn();
+		DoVassalWonderPoolTurn();
+		DoMonopolyTurn();
+		DoEmbargoTurn();
+		DoSeekProtectionTurn();
+		DoPrayerTurn();
+		DoPrayerOverlordTurn();
+		DoSubjugateTurn();
+		DoSeekAllegianceTurn();
+		DoVassalLoyaltyDecay();
+		DoVassalRevoltCheck();
+		DoVassalOverlordVictoryCheck();
 	}
 
 #if defined(MOD_VOTING_NEW_EFFECT_FOR_SP)
@@ -11760,6 +11781,74 @@ int CvPlayer::calculateResearchModifier(TechTypes eTech)
 		iModifier /= 100;
 	}
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// Guizong: technologies already discovered by our vassals cost us less research.
+	// iModifier is a speed multiplier (higher = cheaper research), so the discount is added.
+	// The per-vassal value comes from SQL, falling back to the suzerain resolution.
+	if (HasAnyVassal())
+	{
+		int iDiscountPerVassal = GC.getDefineINT("TIANDAO_VASSAL_TECH_DISCOUNT", false);
+		if (iDiscountPerVassal <= 0)
+			iDiscountPerVassal = GetVassalTechDiscount();
+		if (iDiscountPerVassal > 0)
+		{
+			int iVassalsKnowingTech = 0;
+			const std::vector<int>& vVassals = GetVassals();
+			for (size_t i = 0; i < vVassals.size(); ++i)
+			{
+				const PlayerTypes eVassal = (PlayerTypes)vVassals[i];
+				if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS)
+					continue;
+				const CvPlayer& kVassal = GET_PLAYER(eVassal);
+				if (kVassal.isAlive() && GET_TEAM(kVassal.getTeam()).GetTeamTechs()->HasTech(eTech))
+					++iVassalsKnowingTech;
+			}
+			if (iVassalsKnowingTech > 0)
+			{
+				// Convert the cost reduction into the speed multiplier: cost falls by
+				// iCostMod percent, so the multiplier is scaled by 100 / (100 - iCostMod).
+				int iCostMod = std::min(99, iVassalsKnowingTech * iDiscountPerVassal);
+				if (iCostMod > 0)
+					iModifier = iModifier * 100 / (100 - iCostMod);
+			}
+		}
+	}
+
+	// Teachings of the Son of Heaven: a vassal researches faster for technologies
+	// its overlord already knows. The discount is a Defines value so balance can be
+	// tuned without rebuilding.
+	if (GetOverlord() != NO_PLAYER)
+	{
+		CvPlayer& kOverlord = GET_PLAYER(GetOverlord());
+		if (kOverlord.isAlive()
+			&& GET_TEAM(kOverlord.getTeam()).GetTeamTechs()->HasTech(eTech))
+		{
+			int iTeachingDiscount = GC.getDefineINT("TIANDAO_TEACHING_DISCOUNT", false);
+			if (iTeachingDiscount > 0)
+			{
+				int iCostMod = std::min(99, iTeachingDiscount);
+				iModifier = iModifier * 100 / (100 - iCostMod);
+			}
+		}
+	}
+
+	// Dao learning: permanent research cost cut.
+	if (HasDaoPerk(3))
+	{
+		int iDaoMod = GC.getDefineINT("TIANDAO_DAO_RESEARCH_COST", false);
+		if (iDaoMod > 0)
+			iModifier = iModifier * 100 / (100 - std::min(99, iDaoMod));
+	}
+
+	// Court policy (science): cheaper research for the overlord and every vassal.
+	if (GetCourtPolicyType() == 2)
+	{
+		int iPolicyBonus = GetCourtPolicyPercent();
+		if (iPolicyBonus > 0)
+			iModifier = iModifier * 100 / (100 - std::min(99, iPolicyBonus));
+	}
+#endif
+
 	return iModifier;
 }
 
@@ -11782,6 +11871,14 @@ int CvPlayer::calculateGoldRateTimes100() const
 	int iRate = 0;
 
 	iRate = GetTreasury()->CalculateBaseNetGoldTimes100();
+
+	// Court policy (economy): more gold from the same income.
+	if (GetCourtPolicyType() == 4 && iRate > 0)
+	{
+		int iPolicyBonus = GetCourtPolicyPercent();
+		if (iPolicyBonus > 0)
+			iRate = iRate * (100 + iPolicyBonus) / 100;
+	}
 
 	return iRate;
 }
@@ -12342,6 +12439,13 @@ int CvPlayer::GetTotalJONSCulturePerTurn() const
 #if defined(MOD_GLOBAL_SUZERAIN)
 	iCulturePerTurn += GetCultureFromVassals();
 	iCulturePerTurn -= GetCultureToOverlord();
+
+	if (GetCourtPolicyType() == 3)
+	{
+		int iPolicyBonus = GetCourtPolicyPercent();
+		if (iPolicyBonus > 0)
+			iCulturePerTurn = iCulturePerTurn * (100 + iPolicyBonus) / 100;
+	}
 #endif
 	return iCulturePerTurn;
 }
@@ -36333,6 +36437,45 @@ int CvPlayer::GetVassalCourtPolicy() const
 }
 
 //--------------------------------------------------------------------------------
+// Court policy in force for this player: vassals follow their overlord's policy.
+int CvPlayer::GetCourtPolicyType() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (GetOverlord() != NO_PLAYER)
+		return GET_PLAYER(GetOverlord()).GetVassalCourtPolicy();
+	return GetVassalCourtPolicy();
+}
+
+//--------------------------------------------------------------------------------
+// Vassals get the configured bonus, the overlord gets double of it.
+int CvPlayer::GetCourtPolicyPercent() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (GetCourtPolicyType() <= 0) return 0;
+
+	int iBase = TiandaoDefineInt("TIANDAO_COURT_POLICY_PERCENT");
+	if (iBase <= 0) return 0;
+
+	if (GetOverlord() != NO_PLAYER) return iBase;
+	if (HasAnyVassal()) return iBase * 2;
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// Military policy pays back part of the unit maintenance as gold each turn.
+void CvPlayer::DoCourtPolicyTurn()
+{
+	if (GetCourtPolicyType() != 1) return;
+
+	int iBonus = GetCourtPolicyPercent();
+	if (iBonus <= 0) return;
+
+	int iMaintenance = GetTreasury()->GetExpensePerTurnUnitMaintenance();
+	if (iMaintenance > 0)
+		GetTreasury()->ChangeGold(iMaintenance * iBonus / 100);
+}
+
+//--------------------------------------------------------------------------------
 // 1 military, 2 science, 3 culture, 4 economy. Loyal vassals follow and gain
 // loyalty; the same policy cannot be re-applied to farm the bonus.
 bool CvPlayer::SetVassalCourtPolicy(int iPolicy)
@@ -37489,6 +37632,7 @@ bool CvPlayer::DoInviteVassal(PlayerTypes eTarget)
 	int iThreatPercent = TiandaoDefineInt("TIANDAO_INVITE_THREAT_PERCENT");
 
 	bool bAccept = (iAcceptPercent > 0 && iOurMight * 100 >= iTargetMight * iAcceptPercent);
+	bool bThreatAccept = false;
 
 	if (!bAccept && iThreatPercent > 0)
 	{
@@ -37499,15 +37643,29 @@ bool CvPlayer::DoInviteVassal(PlayerTypes eTarget)
 
 			CvPlayer& kOther = GET_PLAYER(eOther);
 			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			// Only a live war is a real threat. A strong third party that is
+			// merely standing around must not make every invitation succeed.
+			if (!GET_TEAM(kOther.getTeam()).isAtWar(kTarget.getTeam())) continue;
 			if (kOther.GetMilitaryMight() * 100 >= iTargetMight * iThreatPercent)
 			{
-				bAccept = true;
+				bThreatAccept = true;
 				break;
 			}
 		}
 	}
 
+	if (bThreatAccept) bAccept = true;
 	if (!bAccept) return false;
+
+	// A civ that wants to fight or deceive us only bends when it is actually
+	// under attack; overwhelming odds alone are not an invitation it accepts.
+	MajorCivApproachTypes eApproach = kTarget.GetDiplomacyAI()->GetMajorCivApproach(GetID(), false);
+	if (!bThreatAccept && (eApproach == MAJOR_CIV_APPROACH_WAR
+		|| eApproach == MAJOR_CIV_APPROACH_HOSTILE
+		|| eApproach == MAJOR_CIV_APPROACH_DECEPTIVE))
+	{
+		return false;
+	}
 
 	kTarget.SetOverlord(GetID());
 	AddVassal(eTarget);
@@ -38016,6 +38174,199 @@ void CvPlayer::RefreshUCFromVassals()
 		m_sUIFromVassals.insert(uiSet.begin(), uiSet.end());
 	}
 }
+
+//--------------------------------------------------------------------------------
+// The extra-UC sets already serialize and unlock use, so the dao claim only
+// has to insert into them.
+int CvPlayer::GetDaoUCPicks() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iDaoUCPicks;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::AddDaoUC(int iType, int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iDaoUCPicks <= 0) return;
+
+	// Picking the same content twice must not burn a second pick.
+	bool bUsed = false;
+	if (iType == 0)
+	{
+		UnitTypes eUnit = (UnitTypes)iIndex;
+		if (eUnit != NO_UNIT && m_sUUFromExtra.count(eUnit) == 0)
+		{
+			m_sUUFromExtra.insert(eUnit);
+			bUsed = true;
+		}
+	}
+	else if (iType == 1)
+	{
+		BuildingTypes eBuilding = (BuildingTypes)iIndex;
+		if (eBuilding != NO_BUILDING && m_sUBFromExtra.count(eBuilding) == 0)
+		{
+			m_sUBFromExtra.insert(eBuilding);
+			bUsed = true;
+		}
+	}
+	else if (iType == 2)
+	{
+		ImprovementTypes eImprovement = (ImprovementTypes)iIndex;
+		if (eImprovement != NO_IMPROVEMENT && m_sUIFromExtra.count(eImprovement) == 0)
+		{
+			m_sUIFromExtra.insert(eImprovement);
+			bUsed = true;
+		}
+	}
+
+	if (bUsed) m_iDaoUCPicks -= 1;
+}
+
+//--------------------------------------------------------------------------------
+// AI claims one random unique unit, building or improvement it does not have.
+void CvPlayer::AutoPickDaoUC()
+{
+	std::vector<int> vTypes;
+	std::vector<int> vIds;
+
+	for (int iCiv = 0; iCiv < MAX_MAJOR_CIVS; iCiv++)
+	{
+		PlayerTypes eCiv = (PlayerTypes)iCiv;
+		CvPlayer& kCiv = GET_PLAYER(eCiv);
+		if (!kCiv.isAlive() || !kCiv.isMajorCiv()) continue;
+
+		std::tr1::unordered_set<UnitTypes> uu;
+		std::tr1::unordered_set<BuildingTypes> ub;
+		std::tr1::unordered_set<ImprovementTypes> ui;
+		GetUCTypesFromPlayer(kCiv, &uu, &ub, &ui);
+
+		for (std::tr1::unordered_set<UnitTypes>::const_iterator it = uu.begin(); it != uu.end(); ++it)
+		{
+			if (m_sUUFromExtra.count(*it) > 0) continue;
+			vTypes.push_back(0);
+			vIds.push_back((int)*it);
+		}
+		for (std::tr1::unordered_set<BuildingTypes>::const_iterator it = ub.begin(); it != ub.end(); ++it)
+		{
+			if (m_sUBFromExtra.count(*it) > 0) continue;
+			vTypes.push_back(1);
+			vIds.push_back((int)*it);
+		}
+		for (std::tr1::unordered_set<ImprovementTypes>::const_iterator it = ui.begin(); it != ui.end(); ++it)
+		{
+			if (m_sUIFromExtra.count(*it) > 0) continue;
+			vTypes.push_back(2);
+			vIds.push_back((int)*it);
+		}
+	}
+
+	if (vTypes.empty()) return;
+
+	int iPick = GC.getGame().getJonRandNum((int)vTypes.size(), "Tiandao dao unique content");
+	if (vTypes[iPick] == 0)
+		m_sUUFromExtra.insert((UnitTypes)vIds[iPick]);
+	else if (vTypes[iPick] == 1)
+		m_sUBFromExtra.insert((BuildingTypes)vIds[iPick]);
+	else if (vTypes[iPick] == 2)
+		m_sUIFromExtra.insert((ImprovementTypes)vIds[iPick]);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoBeliefCost() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!HasDaoPerk(5)) return 0;
+	int iCost = TiandaoDefineInt("TIANDAO_DAO_BELIEF_FAITH_COST");
+	return (iCost > 0) ? iCost : 300;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoBeliefOptionCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!HasDaoPerk(5)) return 0;
+
+	CvGameReligions* pReligions = GC.getGame().GetGameReligions();
+	if (pReligions == NULL) return 0;
+
+	ReligionTypes eReligion = GetReligions()->GetReligionCreatedByPlayer(false);
+	if (eReligion == NO_RELIGION)
+	{
+		if (pReligions->HasCreatedPantheon(GetID())) return 0;
+		return (int)pReligions->GetAvailablePantheonBeliefs(GetID()).size();
+	}
+
+	return (int)pReligions->GetAvailableFollowerBeliefs(GetID(), eReligion).size();
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoBeliefOption(int iIndex) const
+{
+	if (iIndex < 0) return NO_BELIEF;
+	CvGameReligions* pReligions = GC.getGame().GetGameReligions();
+	if (pReligions == NULL) return NO_BELIEF;
+
+	ReligionTypes eReligion = GetReligions()->GetReligionCreatedByPlayer(false);
+	std::vector<BeliefTypes> v;
+	if (eReligion == NO_RELIGION)
+	{
+		if (pReligions->HasCreatedPantheon(GetID())) return NO_BELIEF;
+		v = pReligions->GetAvailablePantheonBeliefs(GetID());
+	}
+	else
+	{
+		v = pReligions->GetAvailableFollowerBeliefs(GetID(), eReligion);
+	}
+
+	if (iIndex >= (int)v.size()) return NO_BELIEF;
+	return v[iIndex];
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::PurchaseDaoBelief(BeliefTypes eBelief)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!HasDaoPerk(5)) return false;
+	if (eBelief == NO_BELIEF) return false;
+
+	int iCost = GetDaoBeliefCost();
+	if (iCost <= 0 || GetFaith() < iCost) return false;
+
+	CvGameReligions* pReligions = GC.getGame().GetGameReligions();
+	if (pReligions == NULL) return false;
+
+	ReligionTypes eReligion = GetReligions()->GetReligionCreatedByPlayer(false);
+	if (eReligion == NO_RELIGION)
+	{
+		if (pReligions->HasCreatedPantheon(GetID())) return false;
+
+		std::vector<BeliefTypes> v = pReligions->GetAvailablePantheonBeliefs(GetID());
+		bool bFound = false;
+		for (size_t i = 0; i < v.size(); i++)
+		{
+			if (v[i] == eBelief) { bFound = true; break; }
+		}
+		if (!bFound) return false;
+
+		ChangeFaith(-iCost);
+		pReligions->FoundPantheon(GetID(), eBelief);
+		return true;
+	}
+
+	std::vector<BeliefTypes> v = pReligions->GetAvailableFollowerBeliefs(GetID(), eReligion);
+	bool bFound = false;
+	for (size_t i = 0; i < v.size(); i++)
+	{
+		if (v[i] == eBelief) { bFound = true; break; }
+	}
+	if (!bFound) return false;
+
+	ChangeFaith(-iCost);
+	pReligions->AddBeliefToReligion(GetID(), eReligion, eBelief);
+	return true;
+}
+
 
 //--------------------------------------------------------------------------------
 void CvPlayer::ClearUCFromVassals()
