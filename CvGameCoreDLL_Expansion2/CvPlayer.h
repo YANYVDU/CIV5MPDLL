@@ -2053,6 +2053,7 @@ public:
 	bool CanMediateVassals(PlayerTypes eA, PlayerTypes eB) const;
 	bool DoVassalMediate(PlayerTypes eA, PlayerTypes eB);
 	int ProposeVassalPeace(PlayerTypes eA, PlayerTypes eB, PlayerTypes ePayer, int iGoldPercent, bool bReturnCities, int iTruceTurns, PlayerTypes eCensure);
+	bool IsVassalTruceActive(PlayerTypes eA, PlayerTypes eB) const;
 	bool CanReturnCityToVassal(CvCity* pCity) const;
 	bool DoReturnCityToVassal(CvCity* pCity);
 	bool DoReturnCityToVassalByID(int iCityID);
@@ -3234,6 +3235,24 @@ protected:
 	std::tr1::array<int, MAX_MAJOR_CIVS> m_aCultureFromVassals;
 	std::tr1::array<int, MAX_MAJOR_CIVS> m_aFaithFromVassals;
 	std::tr1::array<int, MAX_MAJOR_CIVS> m_aGoldFromVassals;
+
+	// Prayer state. The overlord keeps the queue; the vassal keeps its temporary grace.
+	std::vector<TiandaoPrayerRequest> m_vPrayerRequests;
+	std::vector<int> m_aiPrayerDenyStreak;
+	std::vector<int> m_aiTruceUntil;
+
+	// Court gift log (derived, rebuilt each court turn; not serialized)
+	std::vector<int> m_aiCourtGiftLog;
+	// Minister default verdict per memorial type: 0 = reject, 1 = approve
+	std::vector<int> m_aiMemorialDefault;
+	std::vector<int> m_aiPrayerBlessing;
+	int m_iPrayerBlessingEndTurn;
+	int m_iPrayerThresholdTurns;
+	int m_iPrayerResearchCostModifier;
+	int m_iPrayerPolicyCostModifier;
+	int m_iPrayerHappinessEndTurn;
+	int m_iPrayerCorruptionTurns;
+	int m_iPrayerFreeTechs;
 	// Per-turn tax paid to our overlord (vassal side)
 	unsigned long long m_iScienceTimes100ToOverlord;
 	int m_iCultureToOverlord;

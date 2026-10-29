@@ -1342,6 +1342,8 @@ void CvPlayer::uninit()
 	m_vPrayerRequests.clear();
 	m_aiPrayerDenyStreak.clear();
 	m_aiPrayerDenyStreak.resize(MAX_MAJOR_CIVS, 0);
+	m_aiTruceUntil.clear();
+	m_aiTruceUntil.assign(MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
 	m_aiCourtGiftLog.clear();
 	m_aiMemorialDefault.clear();
 	m_aiMemorialDefault.resize(7, 0);
@@ -31907,6 +31909,7 @@ void CvPlayer::Read(FDataStream& kStream)
 			}
 		}
 		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPrayerDenyStreak, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiTruceUntil, MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
 		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPrayerBlessing, NUM_YIELD_TYPES, 0);
 		MOD_SERIALIZE_READ(165, kStream, m_iPrayerBlessingEndTurn, 0);
 		MOD_SERIALIZE_READ(165, kStream, m_iPrayerThresholdTurns, 0);
@@ -32875,6 +32878,72 @@ void CvPlayer::Write(FDataStream& kStream) const
 
 #if defined(MOD_GLOBAL_SUZERAIN)
 	kStream << m_eOverlord;
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalLoyalty);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalRank);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalGiftCount);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalProtectHandled);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalMemorials);
+	MOD_SERIALIZE_WRITE(kStream, m_iVassalCourtPolicy);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalBreachCount);
+	MOD_SERIALIZE_WRITE(kStream, m_aiVassalPunishRight);
+	MOD_SERIALIZE_WRITE(kStream, m_aiMemorialDefault);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalBreachTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iMandate);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoPoints);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoPerks);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoUCPicks);
+	MOD_SERIALIZE_WRITE(kStream, m_iFengshanEra);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingFood);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingProduction);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingCulture);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingEndTurn);
+	{
+		int iPrayerCount = (int)m_vPrayerRequests.size();
+		MOD_SERIALIZE_WRITE(kStream, iPrayerCount);
+		for (int j = 0; j < iPrayerCount; j++)
+		{
+			const TiandaoPrayerRequest& req = m_vPrayerRequests[j];
+			int iVassal = (int)req.eVassal;
+			int iScience = req.iScience, iCulture = req.iCulture, iFaith = req.iFaith;
+			int iGold = req.iGold, iWish = req.iWish, iTurn = req.iTurn;
+			MOD_SERIALIZE_WRITE(kStream, iVassal);
+			MOD_SERIALIZE_WRITE(kStream, iScience);
+			MOD_SERIALIZE_WRITE(kStream, iCulture);
+			MOD_SERIALIZE_WRITE(kStream, iFaith);
+			MOD_SERIALIZE_WRITE(kStream, iGold);
+			MOD_SERIALIZE_WRITE(kStream, iWish);
+			MOD_SERIALIZE_WRITE(kStream, iTurn);
+		}
+	}
+	MOD_SERIALIZE_WRITE(kStream, m_aiPrayerDenyStreak);
+	MOD_SERIALIZE_WRITE(kStream, m_aiTruceUntil);
+	MOD_SERIALIZE_WRITE(kStream, m_aiPrayerBlessing);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerBlessingEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerThresholdTurns);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerResearchCostModifier);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerPolicyCostModifier);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerHappinessEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerCorruptionTurns);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerFreeTechs);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishBy);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishUnhappiness);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishFood);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishProduction);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiWonderPool);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderPoolEra);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderRequest);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionType);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionValue);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionTarget);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionDeadline);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalWonderApproval);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiMonopolyResources);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiMonopolyYieldBonuses);
+	MOD_SERIALIZE_WRITE(kStream, m_iMonopolyHappiness);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiEmbargoedResources);
+	MOD_SERIALIZE_WRITE(kStream, m_iEmbargoEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iEmbargoBy);
 	{
 		int iVassalCount = (int)m_vecVassals.size();
 		kStream << iVassalCount;
@@ -35762,6 +35831,33 @@ void CvPlayer::DoVassalAIDiplomacyTurn()
 		{
 			DoInviteVassal(eTarget);
 			break;
+		}
+	}
+
+	// AI overlord settles wars between its vassals: side with the more loyal
+	// one; if neither stands out, impose a white peace.
+	for (size_t a = 0; a < m_vecVassals.size(); a++)
+	{
+		PlayerTypes eA = (PlayerTypes)m_vecVassals[a];
+		if (!IsLiveVassal(eA)) continue;
+		for (size_t b = a + 1; b < m_vecVassals.size(); b++)
+		{
+			PlayerTypes eB = (PlayerTypes)m_vecVassals[b];
+			if (!IsLiveVassal(eB)) continue;
+			if (!GET_TEAM(GET_PLAYER(eA).getTeam()).isAtWar(GET_PLAYER(eB).getTeam())) continue;
+
+			int iLoyalA = GetVassalLoyalty(eA);
+			int iLoyalB = GetVassalLoyalty(eB);
+			int iResult = -1;
+			if (iLoyalA >= iLoyalB + 15)
+				iResult = ProposeVassalPeace(eA, eB, eB, 0, true, 10, eB);
+			else if (iLoyalB >= iLoyalA + 15)
+				iResult = ProposeVassalPeace(eA, eB, eA, 0, true, 10, eA);
+			else
+				iResult = ProposeVassalPeace(eA, eB, eA, 0, false, 10, NO_PLAYER);
+
+			if (iResult != 0)
+				ProposeVassalPeace(eA, eB, eA, 0, false, 10, NO_PLAYER); // white peace fallback
 		}
 	}
 
@@ -43054,6 +43150,24 @@ int CvPlayer::ProposeVassalPeace(PlayerTypes eA, PlayerTypes eB, PlayerTypes ePa
 	if (eCensure == eA || eCensure == eB)
 		ChangeVassalLoyalty(eCensure, -10);
 
-	(void)iTruceTurns;
+	// Record the court-ordered truce.
+	if (iTruceTurns > 0)
+	{
+		int iUntil = GC.getGame().getGameTurn() + iTruceTurns;
+		size_t iAB = (size_t)eA * MAX_MAJOR_CIVS + eB;
+		size_t iBA = (size_t)eB * MAX_MAJOR_CIVS + eA;
+		if (iAB < m_aiTruceUntil.size()) m_aiTruceUntil[iAB] = iUntil;
+		if (iBA < m_aiTruceUntil.size()) m_aiTruceUntil[iBA] = iUntil;
+	}
 	return 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalTruceActive(PlayerTypes eA, PlayerTypes eB) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eA < 0 || eB < 0 || eA >= MAX_MAJOR_CIVS || eB >= MAX_MAJOR_CIVS) return false;
+	size_t i = (size_t)eA * MAX_MAJOR_CIVS + eB;
+	if (i >= m_aiTruceUntil.size()) return false;
+	return m_aiTruceUntil[i] > GC.getGame().getGameTurn();
 }
