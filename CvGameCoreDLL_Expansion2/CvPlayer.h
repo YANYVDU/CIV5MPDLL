@@ -2020,6 +2020,17 @@ public:
 	void SetPermanentAlly(PlayerTypes eMinor, bool bValue);
 
 #if defined(MOD_GLOBAL_SUZERAIN)
+	enum TiandaoMemorialField {
+		SUZERAIN_MEMORIAL_TYPE = 0,
+		SUZERAIN_MEMORIAL_LEVEL,
+		SUZERAIN_MEMORIAL_MINISTRY,
+		SUZERAIN_MEMORIAL_VASSAL,
+		SUZERAIN_MEMORIAL_TARGET,
+		SUZERAIN_MEMORIAL_CREATED,
+		SUZERAIN_MEMORIAL_DEADLINE,
+		SUZERAIN_MEMORIAL_STATE,
+		SUZERAIN_MEMORIAL_STRIDE
+	};
 	// Vassal suzerain relationship
 	PlayerTypes GetOverlord() const;
 	void SetOverlord(PlayerTypes e);
@@ -3240,6 +3251,64 @@ protected:
 	// Vassal suzerain relationship
 	PlayerTypes m_eOverlord;
 	std::vector<int> m_vecVassals;
+	// Loyalty and rank per vassal, indexed by vassal player id
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalLoyalty;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalRank;
+	// Gifts given this turn, used for the diminishing return
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalGiftCount;
+	// 1 while the current war on a vassal has already been answered
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalProtectHandled;
+	// Vassal memorials, flat array of SUZERAIN_MEMORIAL_STRIDE ints per entry
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalMemorials;
+	// Court policy: 0 none, 1 military, 2 science, 3 culture, 4 economy
+	FAutoVariable<int, CvPlayer> m_iVassalCourtPolicy;
+	// Broken-obligation record: count and the turn of the last breach
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalBreachCount;
+	// Punish right expiry turn per vassal (serialized)
+	std::vector<int> m_aiVassalPunishRight;
+	// Wars already counted as breaches (derived, rebuilt each turn; not serialized)
+	std::vector<int> m_aiVassalWarSeen;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalBreachTurn;
+	// Mandate of Heaven, 0..TIANDAO_MANDATE_MAX
+	FAutoVariable<int, CvPlayer> m_iMandate;
+	// Dao points and their temporary grace state
+	int m_iDaoPoints;
+	int m_iDaoPerks;
+	int m_iDaoUCPicks;
+	// Era of the last Fengshan, -1 when never used
+	FAutoVariable<int, CvPlayer> m_iFengshanEra;
+	// Temporary mandate blessing: per-city yields and the turn it expires
+	FAutoVariable<int, CvPlayer> m_iBlessingFood;
+	FAutoVariable<int, CvPlayer> m_iBlessingProduction;
+	FAutoVariable<int, CvPlayer> m_iBlessingCulture;
+	FAutoVariable<int, CvPlayer> m_iBlessingEndTurn;
+	// Mandate punishment applied to this player
+	FAutoVariable<int, CvPlayer> m_iPunishEndTurn;
+	FAutoVariable<int, CvPlayer> m_iPunishBy;
+	FAutoVariable<int, CvPlayer> m_iPunishUnhappiness;
+	FAutoVariable<int, CvPlayer> m_iPunishFood;
+	FAutoVariable<int, CvPlayer> m_iPunishProduction;
+	// Era-scoped wonder reward pool and the era it was filled for
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiWonderPool;
+	FAutoVariable<int, CvPlayer> m_iWonderPoolEra;
+	// A vassal's pending wonder request, and the overlord's approvals per vassal
+	FAutoVariable<int, CvPlayer> m_iWonderRequest;
+	// Wonder request condition set by the overlord and stored on the vassal.
+	// 0 = none, 1 = gold, 2 = science, 3 = culture, 4 = faith, 5 = declare war.
+	int m_iWonderConditionType;
+	int m_iWonderConditionValue;
+	int m_iWonderConditionTarget;
+	int m_iWonderConditionDeadline;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalWonderApproval;
+	// Resources this overlord (with its vassals) monopolizes
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiMonopolyResources;
+	// Cached monopoly bonuses, recomputed each turn
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiMonopolyYieldBonuses;
+	FAutoVariable<int, CvPlayer> m_iMonopolyHappiness;
+	// Resources an overlord has embargoed against this player
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiEmbargoedResources;
+	FAutoVariable<int, CvPlayer> m_iEmbargoEndTurn;
+	FAutoVariable<int, CvPlayer> m_iEmbargoBy;
 	// UC caches from vassals
 	std::tr1::unordered_set<UnitTypes> m_sUUFromVassals;
 	std::tr1::unordered_set<BuildingTypes> m_sUBFromVassals;
