@@ -186,6 +186,85 @@ void CvLuaPlayer::RegistStaticFunctions() {
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lChangeUUFromExtra);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lChangeUBFromExtra);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lChangeUIFromExtra);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalRankUp);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetVassalRankUpGold);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalGift);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalProtect);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalMediate);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lProposeVassalPeace);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAcceptVassalPeaceCounter);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetPendingVassalInvite);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolveVassalInvite);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lCanRequestSubmission);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lRequestVassalSubmission);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lCanSurrenderTo);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSurrenderTo);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetPendingWarOrder);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolveWarOrder);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSubmitVassalMemorial);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lIsSuzerainCiv);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetPendingDecreeCount);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetPendingDecreeField);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolveDecree);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lIssueDecree);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lCanIssueDecree);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetVassalTitle);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineCount);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineField);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineRank);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetEmpress);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSetEmpress);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lFavorConcubine);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGiftConcubine);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineFavor);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lIsConcubineHostage);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDethroneEmpress);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineWish);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSatisfyConcubineWish);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lCanRestoreConcubineHomeland);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lRestoreConcubineHomeland);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGetConcubineTemplateField);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lTryReleaseVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lForceReleaseVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lKeepVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAcceptVassalPeaceCounterEx);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lGiftUnitToVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSpawnUnitForVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lOrderVassalJoinWar);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoEmbargoMonopoly);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDenounceTarget);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lOrderPermanentAllyCityStatesWar);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoTradeBlock);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lProposePeaceDemand);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAcceptPeaceCounter);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lPunishVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoReturnCityToVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoReturnCityToVassalByID);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolveVassalMemorial);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalAid);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSetVassalCourtPolicy);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoVassalPunish);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAddVassalWonderToPool);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lRemoveVassalWonderFromPool);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lRequestVassalWonder);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lApproveVassalWonderRequest);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSetWonderRequestCondition);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoInviteVassal);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoSubjugate);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lHasVassalPunishRight);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoDaoGrace);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAddDaoUC);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lHasDaoPerk);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lPurchaseDaoBelief);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSubmitPrayer);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolvePrayer);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lChoosePrayerTech);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoEmbargoResource);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoFengshan);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoQifeng);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoRangzai);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoTianfa);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoMandateVictory);
 
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lSetLostUC);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lChangeFreeBuildingCount);
@@ -1638,6 +1717,162 @@ void CvLuaPlayer::PushMethods(lua_State* L, int t)
 	Method(IsVassalOf);
 	Method(IsOverlordOf);
 	Method(HasAnyVassal);
+	Method(GetVassalLoyalty);
+	Method(GetVassalLoyaltyCap);
+	Method(GetVassalRank);
+	Method(CanRankUpVassal);
+	Method(DoVassalRankUp);
+	Method(GetVassalRankUpGold);
+	Method(GetVassalGiftLoyalty);
+	Method(DoVassalGift);
+	Method(GetCourtGiftCount);
+	Method(GetCourtGiftVassal);
+	Method(GetCourtGiftGold);
+	Method(GetCourtGiftResource);
+	Method(GetCourtGiftAmount);
+	Method(GetVassalAggressor);
+	Method(DoVassalProtect);
+	Method(CanMediateVassals);
+	Method(DoVassalMediate);
+	Method(ProposeVassalPeace);
+	Method(AcceptVassalPeaceCounter);
+	Method(GetPendingVassalInvite);
+	Method(ResolveVassalInvite);
+	Method(CanRequestSubmission);
+	Method(RequestVassalSubmission);
+	Method(CanSurrenderTo);
+	Method(SurrenderTo);
+	Method(GetPendingWarOrder);
+	Method(ResolveWarOrder);
+	Method(SubmitVassalMemorial);
+	Method(IsSuzerainCiv);
+	Method(GetPendingDecreeCount);
+	Method(GetPendingDecreeField);
+	Method(ResolveDecree);
+	Method(IssueDecree);
+	Method(CanIssueDecree);
+	Method(GetVassalTitle);
+	Method(GetConcubineCount);
+	Method(GetConcubineField);
+	Method(GetConcubineRank);
+	Method(GetEmpress);
+	Method(SetEmpress);
+	Method(FavorConcubine);
+	Method(GiftConcubine);
+	Method(GetConcubineFavor);
+	Method(IsConcubineHostage);
+	Method(DethroneEmpress);
+	Method(GetConcubineWish);
+	Method(SatisfyConcubineWish);
+	Method(CanRestoreConcubineHomeland);
+	Method(RestoreConcubineHomeland);
+	Method(GetConcubineTemplateField);
+	Method(TryReleaseVassal);
+	Method(ForceReleaseVassal);
+	Method(KeepVassal);
+	Method(GetVassalPeaceCounterField);
+	Method(AcceptVassalPeaceCounterEx);
+	Method(GetStrongestLandUnit);
+	Method(GetStrongestLandUnitCost);
+	Method(GiftUnitToVassal);
+	Method(SpawnUnitForVassal);
+	Method(OrderVassalJoinWar);
+	Method(DoEmbargoMonopoly);
+	Method(DenounceTarget);
+	Method(OrderPermanentAllyCityStatesWar);
+	Method(DoTradeBlock);
+	Method(ProposePeaceDemand);
+	Method(GetPeaceCounterField);
+	Method(AcceptPeaceCounter);
+	Method(PunishVassal);
+	Method(CanReturnCityToVassal);
+	Method(DoReturnCityToVassal);
+	Method(DoReturnCityToVassalByID);
+	Method(GetVassalExecutionTier);
+	Method(GetVassalRevoltScore);
+	Method(CanVassalRevolt);
+	Method(GetVassalMemorialCount);
+	Method(GetVassalMemorialField);
+	Method(GetMemorialDefault);
+	Method(SetMemorialDefault);
+	Method(ResolveVassalMemorial);
+	Method(GetVassalCourtInterval);
+	Method(IsVassalCourtTurn);
+	Method(IsVassalLosingWar);
+	Method(IsVassalMismanaging);
+	Method(DoVassalAid);
+	Method(GetVassalCourtPolicy);
+	Method(SetVassalCourtPolicy);
+	Method(GetVassalBreachCount);
+	Method(HasVassalPunishRight);
+	Method(GetVassalPunishRightTurns);
+	Method(IsVassalIncompetent);
+	Method(CanPunishVassal);
+	Method(DoVassalPunish);
+	Method(GetMandate);
+	Method(GetDaoPoints);
+	Method(GetDaoGraceCost);
+	Method(DoDaoGrace);
+	Method(HasDaoPerk);
+	Method(GetDaoUCPicks);
+	Method(AddDaoUC);
+	Method(GetDaoBeliefCost);
+	Method(GetDaoBeliefOptionCount);
+	Method(GetDaoBeliefOption);
+	Method(PurchaseDaoBelief);
+	Method(GetMandateMax);
+	Method(IsMandateFull);
+	Method(CanFengshan);
+	Method(DoFengshan);
+	Method(CanQifeng);
+	Method(DoQifeng);
+	Method(CanRangzai);
+	Method(DoRangzai);
+	Method(CanTianfa);
+	Method(DoTianfa);
+	Method(IsUnderMandatePunishment);
+	Method(GetPunishBy);
+	Method(GetVassalWonderPoolCapacity);
+	Method(GetVassalWonderPoolCount);
+	Method(GetVassalWonderPoolEntry);
+	Method(CanAddVassalWonderToPool);
+	Method(AddVassalWonderToPool);
+	Method(RemoveVassalWonderFromPool);
+	Method(RequestVassalWonder);
+	Method(GetWonderRequest);
+	Method(ApproveVassalWonderRequest);
+	Method(SetWonderRequestCondition);
+	Method(GetWonderConditionType);
+	Method(GetWonderConditionValue);
+	Method(GetWonderConditionTarget);
+	Method(GetWonderConditionTurns);
+	Method(CanVassalBuildWonder);
+	Method(CanInviteVassal);
+	Method(DoInviteVassal);
+	Method(CanSubjugate);
+	Method(DoSubjugate);
+	Method(CanSubmitPrayer);
+	Method(SubmitPrayer);
+	Method(GetPrayerCount);
+	Method(GetPrayerVassal);
+	Method(GetPrayerScience);
+	Method(GetPrayerCulture);
+	Method(GetPrayerFaith);
+	Method(GetPrayerGold);
+	Method(GetPrayerWish);
+	Method(GetPrayerChance);
+	Method(GetPrayerChanceForInvestment);
+	Method(GetPrayerFreeTechs);
+	Method(GetPrayerTechOptionCount);
+	Method(GetPrayerTechOption);
+	Method(ChoosePrayerTech);
+	Method(ResolvePrayer);
+	Method(GetPrayerDenyStreak);
+	Method(CanEmbargoResource);
+	Method(DoEmbargoResource);
+	Method(IsResourceEmbargoed);
+	Method(CanMandateVictory);
+	Method(DoMandateVictory);
 	Method(GetScienceTimes100FromVassals);
 	Method(GetCultureFromVassals);
 	Method(GetFaithFromVassals);
@@ -14824,10 +15059,365 @@ int CvLuaPlayer::lGetPromotionRankCounter(lua_State* L)
 //----------------------------------------------------------------------------
 int CvLuaPlayer::lSetPromotionRankCounter(lua_State* L)
 {
-	CvPlayerAI* pkPlayer = GetInstance(L);
-	const char* szCounter = luaL_checkstring(L, 2);
-	const int iValue = luaL_checkint(L, 3);
-	PromotionRank::SetCounter(*pkPlayer, szCounter, iValue);
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eA = (PlayerTypes)lua_tointeger(L, 2);
+	const PlayerTypes eB = (PlayerTypes)lua_tointeger(L, 3);
+	lua_pushboolean(L, pkPlayer->AcceptVassalPeaceCounter(eA, eB));
+	return 1;
+}
+//int GetPendingVassalInvite();
+int CvLuaPlayer::lGetPendingVassalInvite(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetPendingVassalInvite());
+	return 1;
+}
+//bool ResolveVassalInvite(bool bAccept);
+int CvLuaPlayer::lResolveVassalInvite(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const bool bAccept = lua_toboolean(L, 2);
+	lua_pushboolean(L, pkPlayer->ResolveVassalInvite(bAccept));
+	return 1;
+}
+//int CanRequestSubmission(PlayerTypes eProtector);
+int CvLuaPlayer::lCanRequestSubmission(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eProtector = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->CanRequestSubmission(eProtector));
+	return 1;
+}
+//int RequestVassalSubmission(PlayerTypes eProtector);
+int CvLuaPlayer::lRequestVassalSubmission(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eProtector = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->RequestVassalSubmission(eProtector));
+	return 1;
+}
+//int CanSurrenderTo(PlayerTypes eWinner);
+int CvLuaPlayer::lCanSurrenderTo(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eWinner = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->CanSurrenderTo(eWinner));
+	return 1;
+}
+//int SurrenderTo(PlayerTypes eWinner);
+int CvLuaPlayer::lSurrenderTo(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eWinner = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->SurrenderTo(eWinner));
+	return 1;
+}
+//int GetPendingWarOrder(int iField);
+int CvLuaPlayer::lGetPendingWarOrder(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iField = lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->GetPendingWarOrder(iField));
+	return 1;
+}
+//bool ResolveWarOrder(bool bObey);
+int CvLuaPlayer::lResolveWarOrder(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const bool bObey = lua_toboolean(L, 2);
+	lua_pushboolean(L, pkPlayer->ResolveWarOrder(bObey));
+	return 1;
+}
+//int SubmitVassalMemorial(int iType, int iTarget);
+int CvLuaPlayer::lSubmitVassalMemorial(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iType = lua_tointeger(L, 2);
+	const int iTarget = lua_tointeger(L, 3);
+	lua_pushinteger(L, pkPlayer->SubmitVassalMemorial(iType, iTarget));
+	return 1;
+}
+//bool IsSuzerainCiv();
+int CvLuaPlayer::lIsSuzerainCiv(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushboolean(L, pkPlayer->IsSuzerainCiv());
+	return 1;
+}
+//int GetPendingDecreeCount();
+int CvLuaPlayer::lGetPendingDecreeCount(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetPendingDecreeCount());
+	return 1;
+}
+//int GetPendingDecreeField(int iIndex, int iField);
+int CvLuaPlayer::lGetPendingDecreeField(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	const int iField = lua_tointeger(L, 3);
+	lua_pushinteger(L, pkPlayer->GetPendingDecreeField(iIndex, iField));
+	return 1;
+}
+//bool ResolveDecree(int iIndex, bool bAccept);
+int CvLuaPlayer::lResolveDecree(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	const bool bAccept = lua_toboolean(L, 3);
+	lua_pushboolean(L, pkPlayer->ResolveDecree(iIndex, bAccept));
+	return 1;
+}
+//bool IssueDecree(int iType, PlayerTypes eVassal, int iTarget);
+int CvLuaPlayer::lIssueDecree(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iType = lua_tointeger(L, 2);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 3);
+	const int iTarget = lua_tointeger(L, 4);
+	lua_pushboolean(L, pkPlayer->IssueDecree(iType, eVassal, iTarget));
+	return 1;
+}
+//bool CanIssueDecree(int iType, PlayerTypes eVassal, int iTarget);
+int CvLuaPlayer::lCanIssueDecree(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iType = lua_tointeger(L, 2);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 3);
+	const int iTarget = lua_tointeger(L, 4);
+	lua_pushboolean(L, pkPlayer->CanIssueDecree(iType, eVassal, iTarget));
+	return 1;
+}
+//int GetVassalTitle(PlayerTypes eVassal);
+int CvLuaPlayer::lGetVassalTitle(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->GetVassalTitle(eVassal));
+	return 1;
+}
+//int GetConcubineTemplateField(int iTemplate, int iField);
+int CvLuaPlayer::lGetConcubineTemplateField(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iTemplate = lua_tointeger(L, 2);
+	const int iField = lua_tointeger(L, 3);
+	CvString sVal = pkPlayer->GetConcubineTemplateField(iTemplate, iField);
+	lua_pushstring(L, sVal.c_str());
+	return 1;
+}
+//int GetConcubineCount();
+int CvLuaPlayer::lGetConcubineCount(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetConcubineCount());
+	return 1;
+}
+//int GetConcubineField(int iIndex, int iField);
+int CvLuaPlayer::lGetConcubineField(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	const int iField = lua_tointeger(L, 3);
+	lua_pushinteger(L, pkPlayer->GetConcubineField(iIndex, iField));
+	return 1;
+}
+//int GetConcubineRank(int iIndex);
+int CvLuaPlayer::lGetConcubineRank(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->GetConcubineRank(iIndex));
+	return 1;
+}
+//int GetEmpress();
+int CvLuaPlayer::lGetEmpress(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetEmpress());
+	return 1;
+}
+//bool SetEmpress(int iIndex);
+int CvLuaPlayer::lSetEmpress(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->SetEmpress(iIndex));
+	return 1;
+}
+//bool FavorConcubine(int iIndex);
+int CvLuaPlayer::lFavorConcubine(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->FavorConcubine(iIndex));
+	return 1;
+}
+//bool GiftConcubine(int iIndex);
+int CvLuaPlayer::lGiftConcubine(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->GiftConcubine(iIndex));
+	return 1;
+}
+//int GetConcubineFavor(int iIndex);
+int CvLuaPlayer::lGetConcubineFavor(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->GetConcubineFavor(iIndex));
+	return 1;
+}
+//bool IsConcubineHostage(int iIndex);
+int CvLuaPlayer::lIsConcubineHostage(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->IsConcubineHostage(iIndex));
+	return 1;
+}
+//bool DethroneEmpress();
+int CvLuaPlayer::lDethroneEmpress(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushboolean(L, pkPlayer->DethroneEmpress());
+	return 1;
+}
+//int GetConcubineWish(int iIndex);
+int CvLuaPlayer::lGetConcubineWish(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->GetConcubineWish(iIndex));
+	return 1;
+}
+//bool SatisfyConcubineWish(int iIndex);
+int CvLuaPlayer::lSatisfyConcubineWish(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->SatisfyConcubineWish(iIndex));
+	return 1;
+}
+//bool CanRestoreConcubineHomeland(int iIndex);
+int CvLuaPlayer::lCanRestoreConcubineHomeland(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->CanRestoreConcubineHomeland(iIndex));
+	return 1;
+}
+//bool RestoreConcubineHomeland(int iIndex);
+int CvLuaPlayer::lRestoreConcubineHomeland(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const int iIndex = lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->RestoreConcubineHomeland(iIndex));
+	return 1;
+}
+//int TryReleaseVassal(PlayerTypes eVassal);
+int CvLuaPlayer::lTryReleaseVassal(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushinteger(L, pkPlayer->TryReleaseVassal(eVassal));
+	return 1;
+}
+//bool ForceReleaseVassal(PlayerTypes eVassal);
+int CvLuaPlayer::lForceReleaseVassal(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->ForceReleaseVassal(eVassal));
+	return 1;
+}
+//bool KeepVassal(PlayerTypes eVassal);
+int CvLuaPlayer::lKeepVassal(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->KeepVassal(eVassal));
+	return 1;
+}
+//int GetVassalPeaceCounterField(PlayerTypes eA, PlayerTypes eB, int iField);
+int CvLuaPlayer::lGetVassalPeaceCounterField(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eA = (PlayerTypes)lua_tointeger(L, 2);
+	const PlayerTypes eB = (PlayerTypes)lua_tointeger(L, 3);
+	const int iField = lua_tointeger(L, 4);
+	lua_pushinteger(L, pkPlayer->GetVassalPeaceCounterField(eA, eB, iField));
+	return 1;
+}
+//bool AcceptVassalPeaceCounterEx(PlayerTypes eA, PlayerTypes eB, PlayerTypes ePayer, int iGoldPercent, bool bReturnCities, PlayerTypes eCensure);
+int CvLuaPlayer::lAcceptVassalPeaceCounterEx(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eA = (PlayerTypes)lua_tointeger(L, 2);
+	const PlayerTypes eB = (PlayerTypes)lua_tointeger(L, 3);
+	const PlayerTypes ePayer = (PlayerTypes)lua_tointeger(L, 4);
+	const int iGoldPercent = lua_tointeger(L, 5);
+	const bool bReturnCities = lua_toboolean(L, 6);
+	const PlayerTypes eCensure = (PlayerTypes)lua_tointeger(L, 7);
+	lua_pushboolean(L, pkPlayer->AcceptVassalPeaceCounterEx(eA, eB, ePayer, iGoldPercent, bReturnCities, eCensure));
+	return 1;
+}
+//int GetStrongestLandUnit();
+int CvLuaPlayer::lGetStrongestLandUnit(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetStrongestLandUnit());
+	return 1;
+}
+//int GetStrongestLandUnitCost();
+int CvLuaPlayer::lGetStrongestLandUnitCost(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetStrongestLandUnitCost());
+	return 1;
+}
+//bool GiftUnitToVassal(PlayerTypes eVassal, int iUnitID);
+int CvLuaPlayer::lGiftUnitToVassal(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	const int iUnitID = lua_tointeger(L, 3);
+	lua_pushboolean(L, pkPlayer->GiftUnitToVassal(eVassal, iUnitID));
+	return 1;
+}
+//bool SpawnUnitForVassal(PlayerTypes eVassal);
+int CvLuaPlayer::lSpawnUnitForVassal(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->SpawnUnitForVassal(eVassal));
+	return 1;
+}
+//bool OrderVassalJoinWar(PlayerTypes eVassal, PlayerTypes eTarget);
+int CvLuaPlayer::lOrderVassalJoinWar(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eVassal = (PlayerTypes)lua_tointeger(L, 2);
+	const PlayerTypes eTarget = (PlayerTypes)lua_tointeger(L, 3);
+	lua_pushboolean(L, pkPlayer->OrderVassalJoinWar(eVassal, eTarget));
+	return 1;
+}
+//bool DoEmbargoMonopoly(PlayerTypes eTarget);
+int CvLuaPlayer::lDoEmbargoMonopoly(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eTarget = (PlayerTypes)lua_tointeger(L, 2);
+	lua_pushboolean(L, pkPlayer->DoEmbargoMonopoly(eTarget));
+	return 1;
+}
+//void DenounceTarget(PlayerTypes eTarget);
+int CvLuaPlayer::lDenounceTarget(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const PlayerTypes eTarget = (PlayerTypes)lua_tointeger(L, 2);
+	pkPlayer->DenounceTarget(eTarget);
 	return 0;
 }
 //----------------------------------------------------------------------------
