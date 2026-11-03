@@ -34599,6 +34599,4637 @@ int CvPlayer::GetExtraUnitPlayerInstances() const
 #if defined(MOD_GLOBAL_SUZERAIN)
 
 //--------------------------------------------------------------------------------
+// Reads a Tiandao balance value from Defines. A missing row reads as 0, which means
+// "feature off" for the new data columns; there is no hardcoded balance fallback.
+static int SuzerainDefineInt(const char* szName)
+{
+	return GC.getDefineINT(szName, false);
+}
+
+//--------------------------------------------------------------------------------
+// Number of entries in a comma separated STRING define.
+static int SuzerainDefineListCount(const char* szName)
+{
+	CvString sValue = GC.getDefineSTRING(szName, false);
+	if (sValue.empty()) return 0;
+
+	int iCount = 1;
+	const char* p = sValue.c_str();
+	for (; *p != '\0'; p++)
+	{
+		if (*p == ',')
+			iCount++;
+	}
+	return iCount;
+}
+
+//--------------------------------------------------------------------------------
+// Read the iIndex-th comma separated integer from a STRING define, so rank
+// tables (caps, promotion costs) live entirely in SQL and never need a rebuild.
+static int SuzerainDefineListInt(const char* szName, int iIndex, int iDefault)
+{
+	if (iIndex < 0) return iDefault;
+
+	CvString sValue = GC.getDefineSTRING(szName, false);
+	if (sValue.empty()) return iDefault;
+
+	const char* p = sValue.c_str();
+	int iCurrent = 0;
+	bool bNegative = false;
+	bool bInNumber = false;
+	int iValue = 0;
+
+	for (;; p++)
+	{
+		char c = *p;
+
+		if (c == ' ' || c == '\t')
+			continue;
+
+		if (c == ',' || c == '\0')
+		{
+			if (iCurrent == iIndex)
+				return bInNumber ? (bNegative ? -iValue : iValue) : iDefault;
+			if (c == '\0') break;
+			iCurrent++;
+			iValue = 0;
+			bNegative = false;
+			bInNumber = false;
+			continue;
+		}
+
+		if (c == '-')
+		{
+			bNegative = true;
+			continue;
+		}
+
+		if (c >= '0' && c <= '9')
+		{
+			iValue = iValue * 10 + (c - '0');
+			bInNumber = true;
+		}
+	}
+
+	return iDefault;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalLoyalty(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalLoyalty.size()) return 0;
+	return m_aiVassalLoyalty[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+// Loyalty ceiling per rank. The table lives in SUZERAIN_LOYALTY_MAX_RANK as a
+// comma separated list (60,75,90,105,120,140); ranks past the list reuse the
+// last value so adding ranks only touches SQL.
+int CvPlayer::GetVassalLoyaltyCap(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+
+	int iCount = SuzerainDefineListCount("SUZERAIN_LOYALTY_MAX_RANK");
+	if (iCount <= 0) iCount = 6;
+
+	int iRank = GetVassalRank(eVassal);
+	if (iRank < 0) iRank = 0;
+	if (iRank > iCount - 1) iRank = iCount - 1;
+	return SuzerainDefineListInt("SUZERAIN_LOYALTY_MAX_RANK", iRank, 60);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalLoyalty(PlayerTypes eVassal, int iValue)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalLoyalty.size())
+		m_aiVassalLoyalty.resize(MAX_MAJOR_CIVS, 0);
+
+	int iCap = GetVassalLoyaltyCap(eVassal);
+	if (iValue < 0) iValue = 0;
+	if (iValue > iCap) iValue = iCap;
+	m_aiVassalLoyalty.setAt((size_t)eVassal, iValue);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeVassalLoyalty(PlayerTypes eVassal, int iDelta)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iDelta == 0) return;
+	SetVassalLoyalty(eVassal, GetVassalLoyalty(eVassal) + iDelta);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalRank(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalRank.size()) return 0;
+	return m_aiVassalRank[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalRank(PlayerTypes eVassal, int iRank)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalRank.size())
+		m_aiVassalRank.resize(MAX_MAJOR_CIVS, 0);
+
+	if (iRank < 0) iRank = 0;
+	m_aiVassalRank.setAt((size_t)eVassal, iRank);
+
+	// Promote/demote may change the cap; re-clamp the current loyalty.
+	SetVassalLoyalty(eVassal, GetVassalLoyalty(eVassal));
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalRankTurn(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalRankTurn.size()) return 0;
+	return m_aiVassalRankTurn[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalRankTurn(PlayerTypes eVassal, int iTurn)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalRankTurn.size())
+		m_aiVassalRankTurn.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalRankTurn.setAt((size_t)eVassal, iTurn);
+}
+
+//--------------------------------------------------------------------------------
+// Gold the overlord pays to promote a vassal one rank. The cost table lives in
+// SUZERAIN_RANK_UP_GOLD (200,300,400,500,600) keyed by the current rank.
+int CvPlayer::GetVassalRankUpGold(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+
+	int iCount = SuzerainDefineListCount("SUZERAIN_RANK_UP_GOLD");
+	if (iCount <= 0) return 0;
+
+	int iRank = GetVassalRank(eVassal);
+	if (iRank < 0) iRank = 0;
+	if (iRank >= iCount) return 0;
+	return SuzerainDefineListInt("SUZERAIN_RANK_UP_GOLD", iRank, 0);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanRankUpVassal(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	// The loyalty cap table also defines how many ranks exist.
+	int iCount = SuzerainDefineListCount("SUZERAIN_LOYALTY_MAX_RANK");
+	if (iCount <= 0) iCount = 6;
+	int iRank = GetVassalRank(eVassal);
+	if (iRank < 0) iRank = 0;
+	if (iRank >= iCount - 1) return false;
+
+	// Loyalty must be close to the current ceiling.
+	int iMargin = SuzerainDefineInt("SUZERAIN_RANK_UP_LOYALTY_MARGIN");
+	if (iMargin < 0) iMargin = 0;
+	if (GetVassalLoyalty(eVassal) < GetVassalLoyaltyCap(eVassal) - iMargin) return false;
+
+	// And the vassal must have served long enough since the last promotion.
+	int iTurns = SuzerainDefineInt("SUZERAIN_RANK_UP_TURNS");
+	if (iTurns > 0)
+	{
+		int iLast = GetVassalRankTurn(eVassal);
+		if (iLast > 0 && GC.getGame().getGameTurn() < iLast + iTurns) return false;
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalRankUp(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!CanRankUpVassal(eVassal)) return;
+
+	int iGold = GetVassalRankUpGold(eVassal);
+	if (iGold > 0)
+	{
+		if (GetTreasury()->GetGold() < iGold) return;
+		GetTreasury()->ChangeGold(-iGold);
+	}
+
+	int iOldRank = GetVassalRank(eVassal);
+	SetVassalRank(eVassal, iOldRank + 1);
+	SetVassalRankTurn(eVassal, GC.getGame().getGameTurn());
+	ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_LOYALTY_RANK"));
+
+	// The overlord's cut grows with the rank just granted. Both tables are keyed
+	// by the old rank (its index 0 is the promotion out of being untitled).
+	int iMandate = SuzerainDefineListInt("SUZERAIN_RANK_UP_MANDATE", iOldRank, 5);
+	if (iMandate != 0)
+		ChangeMandate(iMandate);
+
+	int iDao = SuzerainDefineListInt("SUZERAIN_RANK_UP_DAO", iOldRank, 1);
+	if (iDao != 0)
+		ChangeDaoPoints(iDao);
+}
+
+//--------------------------------------------------------------------------------
+// A titled vassal brings its overlord a trickle of mandate every turn.
+void CvPlayer::DoVassalRankMandateTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+	if (!isAlive() || !isMajorCiv()) return;
+
+	int iPer = SuzerainDefineInt("SUZERAIN_RANK_MANDATE_PER_TURN");
+	if (iPer <= 0) return;
+
+	// Ranked vassals pay mandate in proportion to their rank, so a duke is worth
+	// more than a baron every turn.
+	int iRanks = 0;
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		iRanks += GetVassalRank(eVassal);
+	}
+
+	if (iRanks > 0)
+		ChangeMandate(iRanks * iPer);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalGiftLoyalty(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+	if ((size_t)eVassal >= m_aiVassalGiftCount.size()) return 0;
+
+	int iGift = SuzerainDefineInt("SUZERAIN_LOYALTY_GIFT");
+	if (iGift <= 0) return 0;
+
+	int iStep = SuzerainDefineInt("SUZERAIN_LOYALTY_GIFT_DECAY");
+	int iLoyalty = iGift - iStep * m_aiVassalGiftCount[eVassal];
+	return iLoyalty > 0 ? iLoyalty : 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalGift(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsOverlordOf(eVassal)) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+
+	int iGold = SuzerainDefineInt("SUZERAIN_GIFT_GOLD");
+	if (iGold <= 0) return; // no configured cost = gift off
+	if (GetTreasury()->GetGold() < iGold) return;
+
+	int iLoyalty = GetVassalGiftLoyalty(eVassal);
+	if (iLoyalty <= 0) return; // nothing left to gain this turn
+
+	if ((size_t)eVassal >= m_aiVassalGiftCount.size())
+		m_aiVassalGiftCount.resize(MAX_MAJOR_CIVS, 0);
+
+	TransferGoldTo(eVassal, iGold);
+	ChangeVassalLoyalty(eVassal, iLoyalty);
+	m_aiVassalGiftCount.setAt((size_t)eVassal, m_aiVassalGiftCount[eVassal] + 1);
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_MANDATE_GIFT"));
+	ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_REWARD"));
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ResetVassalGiftCounts()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	for (size_t i = 0; i < m_aiVassalGiftCount.size(); i++)
+	{
+		if (m_aiVassalGiftCount[i] != 0)
+			m_aiVassalGiftCount.setAt(i, 0);
+	}
+}
+
+//--------------------------------------------------------------------------------
+PlayerTypes CvPlayer::GetVassalAggressor(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return NO_PLAYER;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return NO_PLAYER;
+	if (!IsOverlordOf(eVassal)) return NO_PLAYER;
+
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+	TeamTypes eOurTeam = getTeam();
+	if (eVassalTeam == NO_TEAM || eVassalTeam == eOurTeam) return NO_PLAYER;
+
+	for (int i = 0; i < MAX_CIV_TEAMS; i++)
+	{
+		TeamTypes eTeam = (TeamTypes)i;
+		if (eTeam == eVassalTeam || eTeam == eOurTeam) continue;
+		if (!GET_TEAM(eVassalTeam).isAtWar(eTeam)) continue;
+		PlayerTypes eLeader = GET_TEAM(eTeam).getLeaderID();
+		if (eLeader != NO_PLAYER)
+			return eLeader;
+	}
+	return NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalProtect(PlayerTypes eVassal, bool bProtect)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return false;
+	if ((size_t)eVassal >= m_aiVassalProtectHandled.size())
+		m_aiVassalProtectHandled.resize(MAX_MAJOR_CIVS, 0);
+	if (m_aiVassalProtectHandled[eVassal] != 0) return false;
+
+	PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+	if (eAggressor == NO_PLAYER) return false;
+
+	if (bProtect)
+	{
+		TeamTypes eAggressorTeam = GET_PLAYER(eAggressor).getTeam();
+		if (!GET_TEAM(getTeam()).isAtWar(eAggressorTeam))
+		{
+			if (!GET_TEAM(getTeam()).canDeclareWar(eAggressorTeam, GetID()))
+				return false;
+			GET_TEAM(getTeam()).declareWar(eAggressorTeam, false, GetID());
+		}
+		ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_LOYALTY_PROTECT"));
+		ChangeMandate(SuzerainDefineInt("SUZERAIN_MANDATE_PROTECT"));
+		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_PROTECT"));
+
+		// The daughter who begged for help is grateful.
+		int iFavorGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_PROTECT_FAVOR_GAIN");
+		if (iFavorGain != 0)
+		{
+			for (int c = 0; c < GetConcubineCount(); c++)
+			{
+				if (GetConcubineField(c, 1) != (int)eVassal) continue;
+				ChangeConcubineFavor(c, iFavorGain);
+				break;
+			}
+		}
+	}
+	else
+	{
+		ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_LOYALTY_FAIL_PROTECT"));
+
+		// Abandoning her homeland costs the concubine's affection.
+		int iFavorLoss = SuzerainDefineInt("SUZERAIN_CONCUBINE_PROTECT_DENY_FAVOR");
+		if (iFavorLoss != 0)
+		{
+			for (int c = 0; c < GetConcubineCount(); c++)
+			{
+				if (GetConcubineField(c, 1) != (int)eVassal) continue;
+				ChangeConcubineFavor(c, iFavorLoss);
+				break;
+			}
+		}
+	}
+
+	m_aiVassalProtectHandled.setAt((size_t)eVassal, 1);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ResetVassalProtectFlags()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	for (size_t i = 0; i < m_aiVassalProtectHandled.size(); i++)
+	{
+		if (m_aiVassalProtectHandled[i] == 0) continue;
+		PlayerTypes eVassal = (PlayerTypes)i;
+		if (GetVassalAggressor(eVassal) == NO_PLAYER)
+			m_aiVassalProtectHandled.setAt(i, 0);
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanMediateVassals(PlayerTypes eA, PlayerTypes eB) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eA == eB) return false;
+	if (eA < 0 || eA >= MAX_MAJOR_CIVS) return false;
+	if (eB < 0 || eB >= MAX_MAJOR_CIVS) return false;
+	if (!IsOverlordOf(eA) || !IsOverlordOf(eB)) return false;
+
+	TeamTypes eTeamA = GET_PLAYER(eA).getTeam();
+	TeamTypes eTeamB = GET_PLAYER(eB).getTeam();
+	if (eTeamA == NO_TEAM || eTeamB == NO_TEAM || eTeamA == eTeamB) return false;
+	if (!GET_TEAM(eTeamA).isAtWar(eTeamB)) return false;
+	return GET_TEAM(eTeamA).canChangeWarPeace(eTeamB);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalMediate(PlayerTypes eA, PlayerTypes eB)
+{
+	if (!CanMediateVassals(eA, eB)) return false;
+
+	TeamTypes eTeamA = GET_PLAYER(eA).getTeam();
+	TeamTypes eTeamB = GET_PLAYER(eB).getTeam();
+	GET_TEAM(eTeamA).makePeace(eTeamB, true, false, GetID());
+
+	ChangeVassalLoyalty(eA, SuzerainDefineInt("SUZERAIN_LOYALTY_MEDIATE"));
+	ChangeVassalLoyalty(eB, SuzerainDefineInt("SUZERAIN_LOYALTY_MEDIATE"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_MANDATE_MEDIATE"));
+	ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_MEDIATE"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanReturnCityToVassal(CvCity* pCity) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (pCity == NULL) return false;
+	if (pCity->getOwner() != GetID()) return false;
+
+	PlayerTypes eVassal = pCity->getPreviousOwner();
+	if (eVassal == NO_PLAYER) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoReturnCityToVassal(CvCity* pCity)
+{
+	if (!CanReturnCityToVassal(pCity)) return false;
+
+	PlayerTypes eVassal = pCity->getPreviousOwner();
+	GET_PLAYER(eVassal).acquireCity(pCity, false, true);
+	ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_LOYALTY_RETURN_CITY"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_MANDATE_RETURN_CITY"));
+	ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_RETURN"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// City-ID wrapper so multiplayer Lua can pass a serializable argument.
+bool CvPlayer::DoReturnCityToVassalByID(int iCityID)
+{
+	CvCity* pCity = getCity(iCityID);
+	if (pCity == NULL) return false;
+	return DoReturnCityToVassal(pCity);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::TransferGoldTo(PlayerTypes eTo, int iGold)
+{
+	if (iGold <= 0) return;
+	if (eTo == NO_PLAYER || !GET_PLAYER(eTo).isAlive()) return;
+	GetTreasury()->ChangeGold(-iGold);
+	GET_PLAYER(eTo).GetTreasury()->ChangeGold(iGold);
+}
+
+//--------------------------------------------------------------------------------
+// Move an offering from a vassal to this overlord. Returns false (and moves
+// nothing) when any part of the offering cannot be paid.
+bool CvPlayer::TransferYieldToOverlord(PlayerTypes eVassal, int iScience, int iCulture, int iFaith, int iGold)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eVassal == NO_PLAYER) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return false;
+
+	TechTypes eResearch = (iScience > 0) ? kVassal.GetPlayerTechs()->GetCurrentResearch() : NO_TECH;
+	if (iScience > 0)
+	{
+		if (eResearch == NO_TECH) return false;
+		if (kVassal.GetPlayerTechs()->GetResearchProgress(eResearch) < iScience) return false;
+	}
+	if (iGold > 0 && kVassal.GetTreasury()->GetGold() < iGold) return false;
+	if (iFaith > 0 && kVassal.GetFaith() < iFaith) return false;
+	if (iCulture > 0 && kVassal.getJONSCulture() < iCulture) return false;
+
+	if (iScience > 0)
+		GET_TEAM(kVassal.getTeam()).GetTeamTechs()->ChangeResearchProgress(eResearch, -iScience, eVassal);
+	if (iCulture > 0)
+		kVassal.changeJONSCulture(-iCulture);
+	if (iFaith > 0)
+		kVassal.ChangeFaith(-iFaith);
+	if (iGold > 0)
+		kVassal.GetTreasury()->ChangeGold(-iGold);
+
+	if (iScience > 0)
+	{
+		TechTypes eOurResearch = GetPlayerTechs()->GetCurrentResearch();
+		if (eOurResearch != NO_TECH)
+			GET_TEAM(getTeam()).GetTeamTechs()->ChangeResearchProgress(eOurResearch, iScience, GetID());
+	}
+	if (iCulture > 0)
+		changeJONSCulture(iCulture);
+	if (iFaith > 0)
+		ChangeFaith(iFaith);
+	if (iGold > 0)
+		GetTreasury()->ChangeGold(iGold);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Prayer: a vassal offers part of its science, culture, faith and gold to the
+// overlord and asks for a grace. The offering is collected immediately; the
+// request waits in the overlord's court queue until adjudicated.
+bool CvPlayer::CanSubmitPrayer() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+	return GetOverlord() != NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::SubmitPrayer(int iScience, int iCulture, int iFaith, int iGold, int iWish)
+{
+	if (!CanSubmitPrayer()) return false;
+	if (iWish < 0 || iWish >= PRAYER_WISH_COUNT) return false;
+	if (iScience < 0 || iCulture < 0 || iFaith < 0 || iGold < 0) return false;
+	if (iScience + iCulture + iFaith + iGold <= 0) return false;
+
+	PlayerTypes eOverlord = GetOverlord();
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	if (!kOverlord.isAlive()) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	int iMaxPerTurn = SuzerainDefineInt("SUZERAIN_PRAYER_REQUESTS_PER_TURN");
+	if (iMaxPerTurn > 0)
+	{
+		int iCount = 0;
+		for (size_t i = 0; i < kOverlord.m_vPrayerRequests.size(); i++)
+		{
+			if (kOverlord.m_vPrayerRequests[i].eVassal == GetID()
+				&& kOverlord.m_vPrayerRequests[i].iTurn == iTurn)
+				iCount++;
+		}
+		if (iCount >= iMaxPerTurn) return false;
+	}
+
+	// The offering reaches the overlord immediately.
+	if (!kOverlord.TransferYieldToOverlord(GetID(), iScience, iCulture, iFaith, iGold))
+		return false;
+
+	TiandaoPrayerRequest req;
+	req.eVassal = GetID();
+	req.iScience = iScience;
+	req.iCulture = iCulture;
+	req.iFaith = iFaith;
+	req.iGold = iGold;
+	req.iWish = iWish;
+	req.iTurn = iTurn;
+	kOverlord.m_vPrayerRequests.push_back(req);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerCount() const
+{
+	return (int)m_vPrayerRequests.size();
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerVassal(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return NO_PLAYER;
+	return m_vPrayerRequests[iIndex].eVassal;
+}
+
+int CvPlayer::GetPrayerScience(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iScience;
+}
+
+int CvPlayer::GetPrayerCulture(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iCulture;
+}
+
+int CvPlayer::GetPrayerFaith(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iFaith;
+}
+
+int CvPlayer::GetPrayerGold(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iGold;
+}
+
+int CvPlayer::GetPrayerWish(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	return m_vPrayerRequests[iIndex].iWish;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerChanceForInvestment(int iTotal) const
+{
+	int iBase = SuzerainDefineInt("SUZERAIN_PRAYER_CHANCE_BASE");
+	int iUnit = SuzerainDefineInt("SUZERAIN_PRAYER_INVEST_UNIT");
+	int iMax = SuzerainDefineInt("SUZERAIN_PRAYER_CHANCE_MAX");
+	if (iBase <= 0) iBase = 40;
+	if (iUnit <= 0) iUnit = 200;
+	if (iMax <= 0) iMax = 60;
+
+	int iChance = iBase + iTotal / iUnit;
+	if (iChance > iMax) iChance = iMax;
+	if (iChance < 0) iChance = 0;
+	return iChance;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerChance(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return 0;
+	const TiandaoPrayerRequest& req = m_vPrayerRequests[iIndex];
+	return GetPrayerChanceForInvestment(req.iScience + req.iCulture + req.iFaith + req.iGold);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerDenyStreak(PlayerTypes eVassal) const
+{
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiPrayerDenyStreak.size()) return 0;
+	return m_aiPrayerDenyStreak[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerTechOptionCount() const
+{
+	int iCount = 0;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		TechTypes eTech = (TechTypes)i;
+		if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) continue;
+		if (!GetPlayerTechs()->CanResearch(eTech, false)) continue;
+		iCount++;
+	}
+	return iCount;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPrayerTechOption(int iIndex) const
+{
+	if (iIndex < 0) return NO_TECH;
+	int iCount = 0;
+	for (int i = 0; i < GC.getNumTechInfos(); i++)
+	{
+		TechTypes eTech = (TechTypes)i;
+		if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) continue;
+		if (!GetPlayerTechs()->CanResearch(eTech, false)) continue;
+		if (iCount == iIndex) return eTech;
+		iCount++;
+	}
+	return NO_TECH;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ChoosePrayerTech(TechTypes eTech)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (m_iPrayerFreeTechs <= 0) return false;
+	if (eTech == NO_TECH) return false;
+	if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) return false;
+	if (!GetPlayerTechs()->CanResearch(eTech, false)) return false;
+
+	GET_TEAM(getTeam()).setHasTech(eTech, true, GetID(), false, true);
+	m_iPrayerFreeTechs -= 1;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ResolvePrayer(int iIndex, bool bGrant)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= (int)m_vPrayerRequests.size()) return false;
+
+	int iChance = GetPrayerChance(iIndex);
+	TiandaoPrayerRequest req = m_vPrayerRequests[iIndex];
+	m_vPrayerRequests.erase(m_vPrayerRequests.begin() + iIndex);
+
+	if (req.eVassal == NO_PLAYER || !IsOverlordOf(req.eVassal)) return false;
+	CvPlayer& kVassal = GET_PLAYER(req.eVassal);
+	if (!kVassal.isAlive()) return false;
+
+	bool bSuccess = false;
+	if (bGrant)
+		bSuccess = (GC.getGame().getJonRandNum(100, "Tiandao prayer") < iChance);
+
+	if (bSuccess)
+	{
+		ApplyPrayerGrace(req.eVassal, req.iWish);
+		int iGrant = SuzerainDefineInt("SUZERAIN_PRAYER_LOYALTY_GRANT");
+		if (iGrant != 0)
+			ChangeVassalLoyalty(req.eVassal, iGrant);
+		if ((size_t)req.eVassal < m_aiPrayerDenyStreak.size())
+			m_aiPrayerDenyStreak[req.eVassal] = 0;
+
+		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_PRAYER"));
+	}
+	else if (!bGrant)
+	{
+		// Keeping the offering is a betrayal; repeated betrayals end in revolt.
+		int iDeny = SuzerainDefineInt("SUZERAIN_PRAYER_LOYALTY_DENY");
+		if (iDeny != 0)
+			ChangeVassalLoyalty(req.eVassal, iDeny);
+		if ((size_t)req.eVassal < m_aiPrayerDenyStreak.size())
+		{
+			m_aiPrayerDenyStreak[req.eVassal] += 1;
+			int iRevolt = SuzerainDefineInt("SUZERAIN_PRAYER_DENY_REVOLT");
+			if (iRevolt > 0 && m_aiPrayerDenyStreak[req.eVassal] >= iRevolt)
+				DoVassalRevolt(req.eVassal);
+		}
+	}
+
+	return bSuccess;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyPrayerBlessing(int iYield, int iAmount, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	RemovePrayerBlessing();
+	if (iTurns <= 0 || iAmount <= 0) return;
+	if (m_aiPrayerBlessing.size() != NUM_YIELD_TYPES)
+		m_aiPrayerBlessing.resize(NUM_YIELD_TYPES, 0);
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		{
+			if (iYield >= 0 && i != iYield) continue;
+			pCity->ChangeBaseYieldRateFromMisc((YieldTypes)i, iAmount);
+		}
+	}
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		m_aiPrayerBlessing[i] = (iYield < 0 || i == iYield) ? iAmount : 0;
+	m_iPrayerBlessingEndTurn = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::RemovePrayerBlessing()
+{
+	if (m_iPrayerBlessingEndTurn <= 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		{
+			if (m_aiPrayerBlessing[i] != 0)
+				pCity->ChangeBaseYieldRateFromMisc((YieldTypes)i, -m_aiPrayerBlessing[i]);
+		}
+	}
+	for (int i = 0; i < NUM_YIELD_TYPES; i++)
+		m_aiPrayerBlessing[i] = 0;
+	m_iPrayerBlessingEndTurn = 0;
+}
+
+//--------------------------------------------------------------------------------
+// Shared by the prayer great-person grace and the dao talent grace.
+void CvPlayer::SpawnRandomGreatPersonAtCapital()
+{
+	CvCity* pCapital = getCapitalCity();
+	if (pCapital == NULL) return;
+
+	static const char* aGreatPeople[] = {
+		"UNIT_GREAT_SCIENTIST", "UNIT_GREAT_ENGINEER", "UNIT_GREAT_MERCHANT",
+		"UNIT_GREAT_ARTIST", "UNIT_GREAT_PROPHET", "UNIT_GREAT_WRITER",
+		"UNIT_GREAT_MUSICIAN", "UNIT_GREAT_GENERAL"
+	};
+	int iNum = (int)(sizeof(aGreatPeople) / sizeof(aGreatPeople[0]));
+	int iStart = GC.getGame().getJonRandNum(iNum, "Tiandao great person");
+	for (int i = 0; i < iNum; i++)
+	{
+		UnitTypes eUnit = (UnitTypes)GC.getInfoTypeForString(aGreatPeople[(iStart + i) % iNum], true);
+		if (eUnit != NO_UNIT)
+		{
+			initUnit(eUnit, pCapital->getX(), pCapital->getY(), NO_UNITAI);
+			break;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyPrayerGrace(PlayerTypes eVassal, int iWish)
+{
+	if (eVassal == NO_PLAYER) return;
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return;
+
+	int iTurns = SuzerainDefineInt("SUZERAIN_PRAYER_BLESSING_TURNS");
+	if (iTurns <= 0) iTurns = 15;
+
+	switch (iWish)
+	{
+	case PRAYER_WISH_BLESSING:
+	{
+		int iAmount = SuzerainDefineInt("SUZERAIN_PRAYER_BLESSING_AMOUNT");
+		if (iAmount <= 0) iAmount = 2;
+		kVassal.ApplyPrayerBlessing(-1, iAmount, iTurns);
+		break;
+	}
+	case PRAYER_WISH_THRESHOLD:
+	{
+		int iPercent = SuzerainDefineInt("SUZERAIN_PRAYER_THRESHOLD_PERCENT");
+		if (iPercent <= 0) iPercent = 10;
+		kVassal.m_iPrayerResearchCostModifier = -iPercent;
+		kVassal.m_iPrayerPolicyCostModifier = -iPercent;
+		kVassal.m_iPrayerThresholdTurns = GC.getGame().getGameTurn() + iTurns;
+		break;
+	}
+	case PRAYER_WISH_GREAT_PERSON:
+		kVassal.SpawnRandomGreatPersonAtCapital();
+		break;
+	case PRAYER_WISH_POLICY:
+		kVassal.ChangeNumFreePolicies(1);
+		break;
+	case PRAYER_WISH_TECH:
+	{
+		// Revealed Knowledge works like a free policy: the vassal picks the tech
+		// later from its own list.
+		kVassal.m_iPrayerFreeTechs += 1;
+		break;
+	}
+	case PRAYER_WISH_BELIEF:
+	{
+		CvGameReligions* pReligions = GC.getGame().GetGameReligions();
+		ReligionTypes eReligion = kVassal.GetReligions()->GetReligionCreatedByPlayer();
+		if (pReligions != NULL && eReligion != NO_RELIGION && eReligion != RELIGION_PANTHEON)
+		{
+			std::vector<BeliefTypes> vBeliefs = pReligions->GetAvailableFollowerBeliefs(eVassal, eReligion);
+			if (!vBeliefs.empty())
+			{
+				int iPick = GC.getGame().getJonRandNum((int)vBeliefs.size(), "Tiandao prayer belief");
+				pReligions->AddBeliefToReligion(eVassal, eReligion, vBeliefs[iPick]);
+			}
+		}
+		break;
+	}
+	case PRAYER_WISH_HAPPINESS:
+	{
+		int iHappiness = SuzerainDefineInt("SUZERAIN_PRAYER_HAPPINESS");
+		if (iHappiness <= 0) iHappiness = 1;
+		if (kVassal.m_iPrayerHappinessEndTurn > 0)
+			kVassal.ChangeExtraHappinessPerCity(-1);
+		kVassal.ChangeExtraHappinessPerCity(iHappiness);
+		kVassal.m_iPrayerHappinessEndTurn = GC.getGame().getGameTurn() + iTurns;
+		kVassal.ChangeGoldenAgeProgressMeter(100);
+		break;
+	}
+	case PRAYER_WISH_PURCHASE:
+	{
+		// Clean governance: the whole realm sits one corruption level lower.
+		int iCorruptionTurns = SuzerainDefineInt("SUZERAIN_PRAYER_CORRUPTION_TURNS");
+		if (iCorruptionTurns <= 0) iCorruptionTurns = 15;
+		if (kVassal.m_iPrayerCorruptionTurns <= 0)
+			kVassal.ChangeCorruptionLevelReduceByOneRC(1);
+		kVassal.m_iPrayerCorruptionTurns = GC.getGame().getGameTurn() + iCorruptionTurns;
+		break;
+	}
+	case PRAYER_WISH_WAR:
+	{
+		int iNegateTurn = GC.getGame().getElapsedGameTurns() + iTurns;
+		for (int i = 0; i < MAX_CIV_PLAYERS; i++)
+		{
+			if (i != eVassal)
+				kVassal.SetNegateWarmongerTurn(i, iNegateTurn);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoPrayerTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	if (m_iPrayerBlessingEndTurn > 0 && iTurn >= m_iPrayerBlessingEndTurn)
+		RemovePrayerBlessing();
+	if (m_iPrayerHappinessEndTurn > 0 && iTurn >= m_iPrayerHappinessEndTurn)
+	{
+		ChangeExtraHappinessPerCity(-1);
+		m_iPrayerHappinessEndTurn = 0;
+	}
+	if (m_iPrayerCorruptionTurns > 0 && iTurn >= m_iPrayerCorruptionTurns)
+	{
+		ChangeCorruptionLevelReduceByOneRC(-1);
+		m_iPrayerCorruptionTurns = 0;
+	}
+	if (m_iPrayerThresholdTurns > 0 && iTurn >= m_iPrayerThresholdTurns)
+	{
+		m_iPrayerResearchCostModifier = 0;
+		m_iPrayerPolicyCostModifier = 0;
+		m_iPrayerThresholdTurns = 0;
+	}
+
+	// A pending free tech: humans pick it in the prayer panel; AI picks now.
+	if (m_iPrayerFreeTechs > 0 && !isHuman())
+	{
+		TechTypes eChoice = NO_TECH;
+		TechTypes eCurrent = GetPlayerTechs()->GetCurrentResearch();
+		if (eCurrent != NO_TECH && !GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eCurrent)
+			&& GetPlayerTechs()->CanResearch(eCurrent, false))
+			eChoice = eCurrent;
+		else
+			eChoice = (TechTypes)GetPrayerTechOption(0);
+		if (eChoice != NO_TECH)
+			ChoosePrayerTech(eChoice);
+	}
+
+	// AI vassals offer a small share of their stock on a fixed rhythm.
+	if (isHuman() || GetOverlord() == NO_PLAYER) return;
+	int iInterval = SuzerainDefineInt("SUZERAIN_PRAYER_AI_INTERVAL");
+	if (iInterval <= 0) iInterval = 10;
+	if (iTurn % iInterval != 0) return;
+
+	int iPercent = SuzerainDefineInt("SUZERAIN_PRAYER_AI_PERCENT");
+	if (iPercent <= 0) iPercent = 5;
+
+	int iScience = 0;
+	TechTypes eTech = GetPlayerTechs()->GetCurrentResearch();
+	if (eTech != NO_TECH)
+		iScience = GetPlayerTechs()->GetResearchProgress(eTech) * iPercent / 100;
+	int iCulture = getJONSCulture() * iPercent / 100;
+	int iFaith = GetFaith() * iPercent / 100;
+	int iGold = GetTreasury()->GetGold() * iPercent / 100;
+	if (iScience + iCulture + iFaith + iGold <= 0) return;
+
+	// Prefer a grace that matches what the vassal lacks.
+	int iWish = GC.getGame().getJonRandNum(PRAYER_WISH_COUNT, "Tiandao prayer wish");
+	SubmitPrayer(iScience, iCulture, iFaith, iGold, iWish);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoPrayerOverlordTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (m_vPrayerRequests.empty()) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	int iInterval = SuzerainDefineInt("SUZERAIN_PRAYER_AI_INTERVAL");
+	if (iInterval <= 0) iInterval = 10;
+	if (iTurn % iInterval != 0) return;
+
+	// AI overlords grant most petitions, but not all, so loyalty still moves.
+	int iGrantPercent = SuzerainDefineInt("SUZERAIN_PRAYER_AI_GRANT_PERCENT");
+	if (iGrantPercent <= 0) iGrantPercent = 60;
+
+	while (!m_vPrayerRequests.empty())
+	{
+		bool bGrant = (GC.getGame().getJonRandNum(100, "Tiandao prayer ai") < iGrantPercent);
+		ResolvePrayer(0, bGrant);
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalCallToArms()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	TeamTypes eOurTeam = getTeam();
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		TeamTypes eVassalTeam = kVassal.getTeam();
+		if (eVassalTeam == NO_TEAM || eVassalTeam == eOurTeam) continue;
+
+		bool bHasUnansweredEnemy = false;
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+		{
+			TeamTypes eEnemy = (TeamTypes)j;
+			if (eEnemy == eOurTeam || eEnemy == eVassalTeam) continue;
+			if (!GET_TEAM(eOurTeam).isAtWar(eEnemy)) continue;
+			if (GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			bHasUnansweredEnemy = true;
+			break;
+		}
+		if (!bHasUnansweredEnemy) continue;
+
+		// The execution framework decides whether the vassal answers the call.
+		// When the framework is not configured, keep the old automatic behavior.
+		bool bObey = true;
+		if (SuzerainDefineInt("SUZERAIN_EXECUTION_WEIGHT_LOYALTY") > 0)
+			bObey = GetVassalExecutionTier(eVassal) >= 3;
+
+		if (!bObey)
+		{
+			int iInterval = SuzerainDefineInt("SUZERAIN_BREACH_INTERVAL");
+			if (iInterval > 0)
+			{
+				if ((size_t)eVassal >= m_aiVassalBreachTurn.size())
+					m_aiVassalBreachTurn.resize(MAX_MAJOR_CIVS, 0);
+				int iTurn = GC.getGame().getGameTurn();
+				int iLast = m_aiVassalBreachTurn[eVassal];
+				if (iLast == 0 || iTurn - iLast >= iInterval)
+				{
+					ChangeVassalBreachCount(eVassal, 1);
+					m_aiVassalBreachTurn.setAt((size_t)eVassal, iTurn);
+				}
+			}
+			continue;
+		}
+
+		for (int j = 0; j < MAX_CIV_TEAMS; j++)
+		{
+			TeamTypes eEnemy = (TeamTypes)j;
+			if (eEnemy == eOurTeam || eEnemy == eVassalTeam) continue;
+			if (!GET_TEAM(eOurTeam).isAtWar(eEnemy)) continue;
+			if (GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			if (!GET_TEAM(eVassalTeam).canDeclareWar(eEnemy, eVassal)) continue;
+			GET_TEAM(eVassalTeam).declareWar(eEnemy, false, eVassal);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// AI overlords keep their court in order: mediate disputes, shore up shaky
+// vassals, and recruit a new one when there is room.
+void CvPlayer::DoVassalAIDiplomacyTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman() || !isAlive() || !isMajorCiv()) return;
+	if (m_vecVassals.empty()) return;
+	if (!IsVassalCourtTurn()) return;
+
+	// Mediate one dispute per court session.
+	for (size_t a = 0; a < m_vecVassals.size(); a++)
+	{
+		PlayerTypes eA = (PlayerTypes)m_vecVassals[a];
+		if (!IsLiveVassal(eA)) continue;
+		for (size_t b = a + 1; b < m_vecVassals.size(); b++)
+		{
+			PlayerTypes eB = (PlayerTypes)m_vecVassals[b];
+			if (!IsLiveVassal(eB)) continue;
+			if (CanMediateVassals(eA, eB))
+			{
+				DoVassalMediate(eA, eB);
+				break;
+			}
+		}
+	}
+
+	// Shore up a shaky vassal: rank first, then a gift if affordable.
+	int iGiftGold = SuzerainDefineInt("SUZERAIN_GIFT_GOLD");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GetVassalLoyalty(eVassal) >= 40) continue;
+
+		if (CanRankUpVassal(eVassal)
+			&& GetTreasury()->GetGold() >= GetVassalRankUpGold(eVassal))
+		{
+			DoVassalRankUp(eVassal);
+			continue;
+		}
+		if (iGiftGold > 0 && GetVassalGiftLoyalty(eVassal) > 0
+			&& GetTreasury()->GetGold() >= iGiftGold)
+		{
+			DoVassalGift(eVassal);
+		}
+	}
+
+	// Recruit when under the cap.
+	int iMax = SuzerainDefineInt("SUZERAIN_AI_MAX_VASSALS");
+	if (iMax <= 0) iMax = 3;
+	if ((int)m_vecVassals.size() >= iMax) return;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (eTarget == GetID()) continue;
+		if (CanInviteVassal(eTarget))
+		{
+			// A human who is still deciding (or recently refused) must not stop
+			// the AI from recruiting someone else this turn.
+			if (DoInviteVassal(eTarget)) break;
+		}
+	}
+
+	// AI overlord settles wars between its vassals: side with the more loyal
+	// one; if neither stands out, impose a white peace.
+	for (size_t a = 0; a < m_vecVassals.size(); a++)
+	{
+		PlayerTypes eA = (PlayerTypes)m_vecVassals[a];
+		if (!IsLiveVassal(eA)) continue;
+		for (size_t b = a + 1; b < m_vecVassals.size(); b++)
+		{
+			PlayerTypes eB = (PlayerTypes)m_vecVassals[b];
+			if (!IsLiveVassal(eB)) continue;
+			if (!GET_TEAM(GET_PLAYER(eA).getTeam()).isAtWar(GET_PLAYER(eB).getTeam())) continue;
+
+			int iGap = SuzerainDefineInt("SUZERAIN_AI_PEACE_LOYALTY_GAP");
+			if (iGap <= 0) iGap = 20;
+			int iIndemnity = SuzerainDefineInt("SUZERAIN_AI_PEACE_INDEMNITY_PERCENT");
+			if (iIndemnity < 0) iIndemnity = 0;
+			if (iIndemnity > 30) iIndemnity = 30;
+
+			int iLoyalA = GetVassalLoyalty(eA);
+			int iLoyalB = GetVassalLoyalty(eB);
+			int iResult = -1;
+			if (iLoyalA >= iLoyalB + iGap)
+				iResult = ProposeVassalPeace(eA, eB, eB, iIndemnity, true, 10, eB);
+			else if (iLoyalB >= iLoyalA + iGap)
+				iResult = ProposeVassalPeace(eA, eB, eA, iIndemnity, true, 10, eA);
+			else
+				iResult = ProposeVassalPeace(eA, eB, eA, 0, false, 10, NO_PLAYER);
+
+			if (iResult != 0)
+			{
+				// Try the refusing side's counter terms, then fall back to white peace.
+				int iGold = 0;
+				PlayerTypes ePayerCounter = NO_PLAYER;
+				bool bReturn = false;
+				PlayerTypes eCensure = NO_PLAYER;
+				if (iResult == 3)
+				{
+					iGold = GetVassalPeaceCounterField(eA, eB, 0);
+					ePayerCounter = (PlayerTypes)GetVassalPeaceCounterField(eA, eB, 1);
+					bReturn = GetVassalPeaceCounterField(eA, eB, 2) == 1;
+					eCensure = (PlayerTypes)GetVassalPeaceCounterField(eA, eB, 3);
+				}
+				if (!AcceptVassalPeaceCounterEx(eA, eB, ePayerCounter, iGold, bReturn, eCensure))
+					ProposeVassalPeace(eA, eB, eA, 0, false, 10, NO_PLAYER);
+			}
+		}
+	}
+
+	// AI overlords set a court policy once they hold vassals: war calls for a
+	// military policy, otherwise spread the choice by player id.
+	if (GetVassalCourtPolicy() == 0)
+	{
+		int iPolicy = 1;
+		if (GET_TEAM(getTeam()).getAtWarCount(true) == 0)
+			iPolicy = 2 + (GetID() % 3);
+		SetVassalCourtPolicy(iPolicy);
+	}
+
+	// Spend mandate by need, not by tier: punish breaches, steady disloyal
+	// vassals, fund a war, and only at the cap fall back to the cheap boon.
+	int iMandate = GetMandate();
+	bool bPunished = false;
+	if (iMandate >= 40)
+	{
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			if (HasVassalPunishRight(eVassal) && GetVassalBreachCount(eVassal) > 0
+				&& CanTianfa(eVassal))
+			{
+				DoTianfa(eVassal);
+				bPunished = true;
+				iMandate = GetMandate();
+				break;
+			}
+		}
+	}
+
+	if (!bPunished)
+	{
+		bool bLowLoyalty = false;
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (IsLiveVassal(eVassal) && GetVassalLoyalty(eVassal) < 50)
+			{
+				bLowLoyalty = true;
+				break;
+			}
+		}
+		bool bAtWar = GET_TEAM(getTeam()).getAtWarCount(true) > 0;
+
+		if (bLowLoyalty && iMandate >= 50)
+			DoFengshan();
+		else if (bAtWar && iMandate >= 25)
+			DoRangzai();
+		else if (iMandate >= 90)
+		{
+			// About to overflow: spend on the best boon still affordable.
+			if (iMandate >= 25)
+				DoRangzai();
+			else if (iMandate >= 10)
+				DoQifeng();
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A vassal may not start wars on its own, nor attack fellow vassals. Once every
+// turn, scan its wars and count any that the overlord did not authorize. Repeated
+// breaches grant the overlord the right to punish the vassal.
+void CvPlayer::DoVassalBreachTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	int iUnauthorizedBreach = SuzerainDefineInt("SUZERAIN_BREACH_UNAUTHORIZED_WAR");
+	int iVassalAttackBreach = SuzerainDefineInt("SUZERAIN_BREACH_ATTACK_VASSAL");
+	int iLoyaltyPenalty = SuzerainDefineInt("SUZERAIN_BREACH_LOYALTY_PENALTY");
+	int iThreshold = SuzerainDefineInt("SUZERAIN_PUNISH_THRESHOLD");
+	int iRightTurns = SuzerainDefineInt("SUZERAIN_PUNISH_TURNS");
+
+	std::vector<int> vSeenNow;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		TeamTypes eVassalTeam = kVassal.getTeam();
+		if (eVassalTeam == NO_TEAM || eVassalTeam == getTeam()) continue;
+
+		for (int t = 0; t < MAX_CIV_TEAMS; t++)
+		{
+			TeamTypes eEnemy = (TeamTypes)t;
+			if (eEnemy == eVassalTeam || eEnemy == getTeam()) continue;
+			if (!GET_TEAM(eVassalTeam).isAtWar(eEnemy)) continue;
+			// A war we share is authorized; only private wars count.
+			if (GET_TEAM(getTeam()).isAtWar(eEnemy)) continue;
+
+			vSeenNow.push_back((int)eVassal);
+			vSeenNow.push_back((int)eEnemy);
+
+			bool bAlreadyCounted = false;
+			for (size_t k = 0; k + 1 < m_aiVassalWarSeen.size(); k += 2)
+			{
+				if (m_aiVassalWarSeen[k] == (int)eVassal && m_aiVassalWarSeen[k + 1] == (int)eEnemy)
+				{
+					bAlreadyCounted = true;
+					break;
+				}
+			}
+			if (bAlreadyCounted) continue;
+
+			bool bAgainstVassal = false;
+			for (size_t v = 0; v < m_vecVassals.size(); v++)
+			{
+				PlayerTypes eOther = (PlayerTypes)m_vecVassals[v];
+				if (eOther == eVassal) continue;
+				if (GET_PLAYER(eOther).getTeam() == eEnemy)
+				{
+					bAgainstVassal = true;
+					break;
+				}
+			}
+
+			ChangeVassalBreachCount(eVassal, bAgainstVassal ? iVassalAttackBreach : iUnauthorizedBreach);
+			if (iLoyaltyPenalty != 0)
+				ChangeVassalLoyalty(eVassal, iLoyaltyPenalty);
+
+			// A well-placed daughter learns of the private war and tells us whom
+			// her homeland is fighting, like a spy's report.
+			int iWarnFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_WARN_FAVOR");
+			for (int c = 0; c < GetConcubineCount(); c++)
+			{
+				if (GetConcubineField(c, 1) != (int)eVassal) continue;
+				if (GetConcubineFavor(c) < iWarnFavor) continue;
+
+				if (isHuman() && GetNotifications())
+				{
+					CvString szName = GetConcubineTemplateField(GetConcubineField(c, 0), 0);
+					Localization::String sMsg = Localization::Lookup(
+						bAgainstVassal ? "TXT_KEY_NOTIFICATION_CONCUBINE_WARN_FELLOW_VASSAL"
+						: "TXT_KEY_NOTIFICATION_CONCUBINE_WARN_PRIVATE_WAR");
+					sMsg << szName.c_str();
+					sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+					sMsg << GET_PLAYER(GET_TEAM(eEnemy).getLeaderID()).getCivilizationShortDescriptionKey();
+					Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_WARN_WAR");
+					GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+				}
+				break;
+			}
+		}
+
+		if (iThreshold > 0
+			&& GetVassalBreachCount(eVassal) >= iThreshold
+			&& !HasVassalPunishRight(eVassal))
+		{
+			GrantVassalPunishRight(eVassal, iRightTurns);
+		}
+	}
+
+	m_aiVassalWarSeen = vSeenNow;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasVassalPunishRight(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return false;
+	if ((size_t)eVassal >= m_aiVassalPunishRight.size()) return false;
+	int iUntil = m_aiVassalPunishRight[eVassal];
+	return iUntil > 0 && GC.getGame().getGameTurn() < iUntil;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::GrantVassalPunishRight(PlayerTypes eVassal, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if (m_aiVassalPunishRight.size() != MAX_MAJOR_CIVS)
+		m_aiVassalPunishRight.resize(MAX_MAJOR_CIVS, 0);
+
+	m_aiVassalPunishRight[eVassal] = GC.getGame().getGameTurn() + iTurns;
+
+	int iPenalty = SuzerainDefineInt("SUZERAIN_PUNISH_LOYALTY");
+
+	// A beloved concubine from this vassal pleads for it, and the court relents:
+	// part of the loyalty penalty is waived.
+	int iMercyReduce = SuzerainDefineInt("SUZERAIN_CONCUBINE_MERCY_REDUCE");
+	if (iPenalty < 0 && iMercyReduce > 0)
+	{
+		int iMercyFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_MERCY_FAVOR");
+		for (int i = 0; i < GetConcubineCount(); i++)
+		{
+			if (GetConcubineField(i, 1) != (int)eVassal) continue;
+			if (GetConcubineFavor(i) < iMercyFavor) continue;
+
+			int iCut = iMercyReduce;
+			if (iCut > -iPenalty) iCut = -iPenalty;
+			iPenalty += iCut;
+			ChangeConcubineFavor(i, SuzerainDefineInt("SUZERAIN_CONCUBINE_MERCY_GAIN"));
+
+			if (isHuman() && GetNotifications())
+			{
+				CvString szName = GetConcubineTemplateField(GetConcubineField(i, 0), 0);
+				Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_MERCY");
+				sMsg << szName.c_str();
+				sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+				Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_MERCY");
+				GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+			}
+			break;
+		}
+	}
+
+	if (iPenalty != 0)
+		ChangeVassalLoyalty(eVassal, iPenalty);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalPunishRightTurns(PlayerTypes eVassal) const
+{
+	if (!HasVassalPunishRight(eVassal)) return 0;
+	return m_aiVassalPunishRight[eVassal] - GC.getGame().getGameTurn();
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ClearVassalPunishRight(PlayerTypes eVassal)
+{
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalPunishRight.size()) return;
+	m_aiVassalPunishRight[eVassal] = 0;
+}
+
+//--------------------------------------------------------------------------------
+// Five execution tiers: 0 refuse, 1 evade, 2 delay, 3 normal, 4 eager.
+// The loyalty weight is the master switch; a missing row keeps the framework off.
+// Military, distance and interest are reserved slots with zero weight for now.
+int CvPlayer::GetVassalExecutionTier(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+
+	int iLoyaltyWeight = SuzerainDefineInt("SUZERAIN_EXECUTION_WEIGHT_LOYALTY");
+	if (iLoyaltyWeight <= 0) return 0;
+
+	int iScore = GetVassalLoyalty(eVassal) * iLoyaltyWeight / 100;
+
+	int iTierActive = SuzerainDefineInt("SUZERAIN_EXECUTION_TIER_ACTIVE");
+	int iTierNormal = SuzerainDefineInt("SUZERAIN_EXECUTION_TIER_NORMAL");
+	int iTierDelay = SuzerainDefineInt("SUZERAIN_EXECUTION_TIER_DELAY");
+	int iTierEvade = SuzerainDefineInt("SUZERAIN_EXECUTION_TIER_EVADE");
+
+	if (iTierActive <= 0) return 0;
+	if (iScore >= iTierActive) return 4;
+	if (iTierNormal > 0 && iScore >= iTierNormal) return 3;
+	if (iTierDelay > 0 && iScore >= iTierDelay) return 2;
+	if (iTierEvade > 0 && iScore >= iTierEvade) return 1;
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// Revolt pressure combines the will to leave (low loyalty) with the ability to
+// dare (military share). There is no third-party patron and no garrison mechanic.
+int CvPlayer::GetVassalRevoltScore(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (!IsOverlordOf(eVassal)) return 0;
+
+	int iLoyaltyWeight = SuzerainDefineInt("SUZERAIN_REVOLT_LOYALTY_WEIGHT");
+	int iMilitaryWeight = SuzerainDefineInt("SUZERAIN_REVOLT_MILITARY_WEIGHT");
+	if (iLoyaltyWeight <= 0 && iMilitaryWeight <= 0) return 0;
+
+	int iScore = (100 - GetVassalLoyalty(eVassal)) * iLoyaltyWeight;
+
+	if (iMilitaryWeight > 0)
+	{
+		int iOurMight = GetMilitaryMight();
+		int iVassalMight = GET_PLAYER(eVassal).GetMilitaryMight();
+		int iTotalMight = iOurMight + iVassalMight;
+		if (iTotalMight > 0)
+			iScore += (iVassalMight * 100 / iTotalMight) * iMilitaryWeight;
+	}
+
+	// A concubine who loves the palace is a hostage of affection: her homeland
+	// thinks twice before walking out on her.
+	int iHostageSuppress = SuzerainDefineInt("SUZERAIN_CONCUBINE_HOSTAGE_SUPPRESS");
+	if (iHostageSuppress > 0)
+	{
+		int iStayFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_HOSTAGE_STAY_FAVOR");
+		int iHostages = 0;
+		for (int i = 0; i < GetConcubineCount(); i++)
+		{
+			if (GetConcubineField(i, 1) != (int)eVassal) continue;
+			if (GetConcubineFavor(i) >= iStayFavor) iHostages++;
+		}
+		iScore -= iHostages * iHostageSuppress;
+		if (iScore < 0) iScore = 0;
+	}
+	return iScore;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalRevolt(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	// Repeatedly keeping a vassal's offering leaves it no choice but to rise.
+	int iDenyRevolt = SuzerainDefineInt("SUZERAIN_PRAYER_DENY_REVOLT");
+	if (iDenyRevolt > 0 && GetPrayerDenyStreak(eVassal) >= iDenyRevolt)
+		return true;
+
+	// High loyalty means the vassal stays even if the overlord has no army.
+	int iLoyaltyFloor = SuzerainDefineInt("SUZERAIN_REVOLT_LOYALTY_FLOOR");
+	if (iLoyaltyFloor > 0 && GetVassalLoyalty(eVassal) >= iLoyaltyFloor)
+		return false;
+
+	int iThreshold = SuzerainDefineInt("SUZERAIN_REVOLT_THRESHOLD");
+	if (iThreshold <= 0) return false;
+	return GetVassalRevoltScore(eVassal) >= iThreshold;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalRevolt(PlayerTypes eVassal)
+{
+	if (!CanVassalRevolt(eVassal)) return false;
+
+	TeamTypes eOverlordTeam = getTeam();
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+
+	// Her homeland has walked out. A concubine fond of the palace stays behind as
+	// a hostage and pleads for it; one with little fondness goes home with it.
+	// While at least one stays to plead, the court lets the vassal go in peace.
+	int iStayFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_HOSTAGE_STAY_FAVOR");
+
+	bool bPlea = false;
+	for (int i = GetConcubineCount() - 1; i >= 0; i--)
+	{
+		if (GetConcubineField(i, 1) != (int)eVassal) continue;
+
+		CvString szName = GetConcubineTemplateField(GetConcubineField(i, 0), 0);
+		if (GetConcubineFavor(i) >= iStayFavor)
+		{
+			// One notice is enough; the rest are mentioned only in the panel.
+			if (!bPlea && isHuman() && GetNotifications())
+			{
+				Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_HOSTAGE_STAY");
+				sMsg << szName.c_str();
+				sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+				Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_HOSTAGE_STAY");
+				sSum << szName.c_str();
+				GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+			}
+			bPlea = true;
+		}
+		else
+		{
+			if (isHuman() && GetNotifications())
+			{
+				Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_HOSTAGE_LEAVE");
+				sMsg << szName.c_str();
+				sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+				Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_HOSTAGE_LEAVE");
+				sSum << szName.c_str();
+				GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+			}
+			RemoveConcubine(i);
+		}
+	}
+
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+
+	if (!bPlea && eVassalTeam != NO_TEAM && eVassalTeam != eOverlordTeam
+		&& !GET_TEAM(eVassalTeam).isAtWar(eOverlordTeam)
+		&& GET_TEAM(eVassalTeam).canDeclareWar(eOverlordTeam, eVassal))
+	{
+		GET_TEAM(eVassalTeam).declareWar(eOverlordTeam, false, eVassal);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalRevoltCheck()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	int iThreshold = SuzerainDefineInt("SUZERAIN_REVOLT_THRESHOLD");
+	int iMargin = SuzerainDefineInt("SUZERAIN_REVOLT_WARN_MARGIN");
+
+	if (m_aiVassalRevoltPrep.size() != MAX_MAJOR_CIVS)
+		m_aiVassalRevoltPrep.resize(MAX_MAJOR_CIVS, 0);
+
+	for (size_t i = m_vecVassals.size(); i > 0; i--)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i - 1];
+
+		// A well-loved concubine hears of trouble at home long before the court
+		// does, and whispers it to her overlord.
+		int iConcubineWarnEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_WARN_INTERVAL");
+		if (iThreshold > 0 && iConcubineWarnEvery > 0 && (GC.getGame().getGameTurn() % iConcubineWarnEvery) == 0)
+		{
+			int iFavorMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_WARN_FAVOR");
+			int iConcubineMargin = SuzerainDefineInt("SUZERAIN_CONCUBINE_WARN_MARGIN");
+			int iScore = GetVassalRevoltScore(eVassal);
+			// The ordinary warning covers the last stretch; this one starts earlier.
+			if (iScore >= iThreshold - iConcubineMargin && iScore < iThreshold - iMargin)
+			{
+				int iBest = -1;
+				for (int c = 0; c < GetConcubineCount(); c++)
+				{
+					if (GetConcubineField(c, 1) != (int)eVassal) continue;
+					if (GetConcubineFavor(c) < iFavorMin) continue;
+					if (iBest < 0 || GetConcubineFavor(c) > GetConcubineFavor(iBest)) iBest = c;
+				}
+				if (iBest >= 0 && isHuman() && GetNotifications())
+				{
+					CvString szName = GetConcubineTemplateField(GetConcubineField(iBest, 0), 0);
+					Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_WARN");
+					sMsg << szName.c_str();
+					sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+					sMsg << GetVassalLoyalty(eVassal);
+					sMsg << iScore;
+					sMsg << (iThreshold - iScore);
+					Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_WARN");
+					GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+				}
+			}
+		}
+
+		// A bond that is about to snap should not do so without warning. Every
+		// few turns, tell a human vassal or overlord that revolt is close.
+		int iWarnEvery = SuzerainDefineInt("SUZERAIN_REVOLT_WARN_INTERVAL");
+		if (iThreshold > 0 && iWarnEvery > 0 && (GC.getGame().getGameTurn() % iWarnEvery) == 0)
+		{
+			int iScore = GetVassalRevoltScore(eVassal);
+			if (iScore >= iThreshold - iMargin && iScore < iThreshold)
+				WarnVassalRevolt(eVassal);
+		}
+
+		// A vassal that has decided to rise musters first: the court gets a few
+		// turns to mend the bond or prepare, and a fond concubine reports the
+		// muster in detail. If loyalty recovers, the preparation is abandoned.
+		if (!CanVassalRevolt(eVassal))
+		{
+			if ((size_t)eVassal < m_aiVassalRevoltPrep.size())
+				m_aiVassalRevoltPrep[eVassal] = 0;
+			continue;
+		}
+
+		int iTurn = GC.getGame().getGameTurn();
+		int iPrepEnd = ((size_t)eVassal < m_aiVassalRevoltPrep.size()) ? m_aiVassalRevoltPrep[eVassal] : 0;
+		if (iPrepEnd <= 0)
+		{
+			int iPrepTurns = SuzerainDefineInt("SUZERAIN_REVOLT_PREP_TURNS");
+			if (m_aiVassalRevoltPrep.size() != MAX_MAJOR_CIVS)
+				m_aiVassalRevoltPrep.resize(MAX_MAJOR_CIVS, 0);
+			m_aiVassalRevoltPrep[eVassal] = iTurn + iPrepTurns;
+			WarnConcubineRevoltPrep(eVassal, iPrepTurns);
+			continue;
+		}
+
+		if (iTurn < iPrepEnd) continue;
+
+		m_aiVassalRevoltPrep[eVassal] = 0;
+		DoVassalRevolt(eVassal);
+	}
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::WarnVassalRevolt(PlayerTypes eVassal)
+{
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+	if (kVassal.isHuman() && kVassal.GetNotifications())
+	{
+		Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_VASSAL_REVOLT_WARNING_TO_VASSAL");
+		sMsg << getCivilizationShortDescriptionKey();
+		Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_VASSAL_REVOLT_WARNING");
+		sSum << getCivilizationShortDescriptionKey();
+		kVassal.GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, GetID());
+	}
+
+	if (isHuman() && GetNotifications())
+	{
+		Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_VASSAL_REVOLT_WARNING_TO_OVERLORD");
+		sMsg << kVassal.getCivilizationShortDescriptionKey();
+		Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_VASSAL_REVOLT_WARNING");
+		sSum << kVassal.getCivilizationShortDescriptionKey();
+		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// The muster behind a coming revolt. A beloved concubine names the city the army
+// gathers in, its size and composition, the city it means to strike, and how
+// many turns the court has left to act.
+void CvPlayer::WarnConcubineRevoltPrep(PlayerTypes eVassal, int iPrepTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isHuman() || !GetNotifications()) return;
+
+	int iFavorMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_FAVOR");
+	int iBest = -1;
+	for (int c = 0; c < GetConcubineCount(); c++)
+	{
+		if (GetConcubineField(c, 1) != (int)eVassal) continue;
+		if (GetConcubineFavor(c) < iFavorMin) continue;
+		if (iBest < 0 || GetConcubineFavor(c) > GetConcubineFavor(iBest)) iBest = c;
+	}
+	if (iBest < 0) return;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	CvCity* pTheirCapital = kVassal.getCapitalCity();
+	if (pTheirCapital == NULL) return;
+
+	// Ask the vassal's own military AI which of our cities it would attack and
+	// where it would muster. This is the same routine that picks the real target
+	// once the revolt fires, so the report matches what the army will actually do.
+	CvMilitaryTarget kTarget;
+	if (kVassal.GetMilitaryAI() != NULL)
+		kTarget = kVassal.GetMilitaryAI()->FindBestAttackTarget(AI_OPERATION_BASIC_CITY_ATTACK, GetID());
+
+	CvCity* pTargetCity = kTarget.m_pTargetCity;
+	CvCity* pFromCity = kTarget.m_pMusterCity;
+
+	if (pTargetCity == NULL)
+	{
+		// No AI pick: fall back to our city nearest their capital.
+		int iBestDist = 0;
+		int iLoop = 0;
+		for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+		{
+			int iDist = plotDistance(pCity->getX(), pCity->getY(), pTheirCapital->getX(), pTheirCapital->getY());
+			if (pTargetCity == NULL || iDist < iBestDist)
+			{
+				pTargetCity = pCity;
+				iBestDist = iDist;
+			}
+		}
+	}
+	if (pTargetCity == NULL) return;
+
+	// The column is measured from the muster city the AI picked. Every combat
+	// unit is sorted by distance to it; by default the report covers all of them,
+	// and SUZERAIN_CONCUBINE_INTEL_UNITS can cap how many are counted.
+	CvCity* pMusterBase = (pFromCity != NULL) ? pFromCity : pTargetCity;
+	std::vector<CvUnit*> vUnits;
+	std::vector<int> vDists;
+	int iUnitLoop = 0;
+	for (CvUnit* pUnit = kVassal.firstUnit(&iUnitLoop); pUnit != NULL; pUnit = kVassal.nextUnit(&iUnitLoop))
+	{
+		if (!pUnit->IsCombatUnit()) continue;
+		vUnits.push_back(pUnit);
+		vDists.push_back(plotDistance(pUnit->getX(), pUnit->getY(), pMusterBase->getX(), pMusterBase->getY()));
+	}
+	if (vUnits.empty()) return;
+
+	// Nearest first.
+	for (size_t a = 0; a + 1 < vDists.size(); a++)
+	{
+		size_t iMin = a;
+		for (size_t b = a + 1; b < vDists.size(); b++)
+		{
+			if (vDists[b] < vDists[iMin]) iMin = b;
+		}
+		if (iMin != a)
+		{
+			CvUnit* pSwapUnit = vUnits[a]; vUnits[a] = vUnits[iMin]; vUnits[iMin] = pSwapUnit;
+			int iSwapDist = vDists[a]; vDists[a] = vDists[iMin]; vDists[iMin] = iSwapDist;
+		}
+	}
+
+	int iLeadCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_UNITS");
+	if (iLeadCount <= 0 || iLeadCount > (int)vUnits.size()) iLeadCount = (int)vUnits.size();
+
+	// The van's real distance to the target city.
+	int iLeadDist = plotDistance(vUnits[0]->getX(), vUnits[0]->getY(), pTargetCity->getX(), pTargetCity->getY());
+
+	// Composition of the leading group, with every kind represented.
+	std::vector<int> vTypes;
+	std::vector<int> vCounts;
+	for (int u = 0; u < iLeadCount; u++)
+	{
+		int iType = vUnits[u]->getUnitType();
+		bool bFound = false;
+		for (size_t t = 0; t < vTypes.size(); t++)
+		{
+			if (vTypes[t] != iType) continue;
+			vCounts[t]++;
+			bFound = true;
+			break;
+		}
+		if (!bFound)
+		{
+			vTypes.push_back(iType);
+			vCounts.push_back(1);
+		}
+	}
+
+	// If the AI did not name a muster city, use the vassal city nearest the van.
+	if (pFromCity == NULL)
+	{
+		int iBestFrom = 0;
+		int iFromLoop = 0;
+		for (CvCity* pCity = kVassal.firstCity(&iFromLoop); pCity != NULL; pCity = kVassal.nextCity(&iFromLoop))
+		{
+			int iDist = plotDistance(pCity->getX(), pCity->getY(), vUnits[0]->getX(), vUnits[0]->getY());
+			if (pFromCity == NULL || iDist < iBestFrom)
+			{
+				pFromCity = pCity;
+				iBestFrom = iDist;
+			}
+		}
+	}
+	if (pFromCity == NULL) pFromCity = pTheirCapital;
+	if (pFromCity == NULL) return;
+
+	// Most numerous kinds first.
+	for (size_t a = 0; a + 1 < vTypes.size(); a++)
+	{
+		size_t iMax = a;
+		for (size_t b = a + 1; b < vTypes.size(); b++)
+		{
+			if (vCounts[b] > vCounts[iMax]) iMax = b;
+		}
+		if (iMax != a)
+		{
+			int iSwap = vTypes[a]; vTypes[a] = vTypes[iMax]; vTypes[iMax] = iSwap;
+			iSwap = vCounts[a]; vCounts[a] = vCounts[iMax]; vCounts[iMax] = iSwap;
+		}
+	}
+
+	int iShow = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_TYPES");
+	if (iShow <= 0 || iShow > (int)vTypes.size()) iShow = (int)vTypes.size();
+	CvString sComp;
+	for (int t = 0; t < iShow && t < (int)vTypes.size(); t++)
+	{
+		CvUnitEntry* pEntry = GC.getUnitInfo((UnitTypes)vTypes[t]);
+		if (pEntry == NULL) continue;
+		if (t > 0) sComp += ", ";
+		sComp += Localization::Lookup(pEntry->GetDescription()).toUTF8();
+		sComp += " x";
+		sComp += CvString::format("%d", vCounts[t]);
+	}
+	if (sComp.empty()) return;
+
+	CvString szName = GetConcubineTemplateField(GetConcubineField(iBest, 0), 0);
+	Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_REVOLT_PREP");
+	sMsg << szName.c_str();
+	sMsg << kVassal.getCivilizationShortDescriptionKey();
+	sMsg << pFromCity->getNameKey();
+	sMsg << iLeadCount;
+	sMsg << sComp.c_str();
+	sMsg << pTargetCity->getNameKey();
+	sMsg << iLeadDist;
+	sMsg << iPrepTurns;
+	Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_REVOLT_PREP");
+	GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), pTargetCity->getX(), pTargetCity->getY(), eVassal);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalMemorialCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiVassalMemorials.size() / SUZERAIN_MEMORIAL_STRIDE;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalMemorialField(int iIndex, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (iIndex < 0 || iField < 0 || iField >= SUZERAIN_MEMORIAL_STRIDE) return 0;
+
+	int iOffset = iIndex * SUZERAIN_MEMORIAL_STRIDE + iField;
+	if ((size_t)iOffset >= m_aiVassalMemorials.size()) return 0;
+	return m_aiVassalMemorials[iOffset];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::AddVassalMemorial(int iType, int iLevel, int iMinistry, PlayerTypes eVassal, PlayerTypes eTarget, int iDeadlineTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (iDeadlineTurns <= 0) return -1;
+
+	int iIndex = GetVassalMemorialCount();
+	m_aiVassalMemorials.push_back(iType);
+	m_aiVassalMemorials.push_back(iLevel);
+	m_aiVassalMemorials.push_back(iMinistry);
+	m_aiVassalMemorials.push_back((int)eVassal);
+	m_aiVassalMemorials.push_back((int)eTarget);
+	m_aiVassalMemorials.push_back(GC.getGame().getGameTurn());
+	m_aiVassalMemorials.push_back(GC.getGame().getGameTurn() + iDeadlineTurns);
+	m_aiVassalMemorials.push_back(0);
+	return iIndex;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetVassalMemorialCount()) return false;
+
+	int iStateOffset = iIndex * SUZERAIN_MEMORIAL_STRIDE + SUZERAIN_MEMORIAL_STATE;
+	if (m_aiVassalMemorials[iStateOffset] != 0) return false;
+
+	int iType = GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TYPE);
+	PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_VASSAL);
+
+	bool bOk = false;
+	switch (iType)
+	{
+	case 0: // protect request
+		bOk = DoVassalProtect(eVassal, bApprove);
+		break;
+	case 4: // personnel ministry: request for a title
+	{
+		if (bApprove)
+		{
+			bOk = CanRankUpVassal(eVassal);
+			if (bOk) DoVassalRankUp(eVassal);
+		}
+		else
+		{
+			int iLoss = SuzerainDefineInt("SUZERAIN_MEMORIAL_RANK_DENY_LOYALTY");
+			if (iLoss != 0) ChangeVassalLoyalty(eVassal, iLoss);
+			bOk = true;
+		}
+		break;
+	}
+	case 5: // rites ministry: request for a gift
+	{
+		if (bApprove)
+		{
+			int iGold = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_GOLD");
+			int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+			if (iPay > 0)
+				TransferGoldTo(eVassal, iPay);
+
+			int iGain = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			// A gift request is not a demand; refusing it costs no loyalty.
+			bOk = true;
+		}
+		break;
+	}
+	case 6: // justice ministry: plea for forgiveness
+	{
+		if (bApprove)
+		{
+			ClearVassalPunishRight(eVassal);
+			int iBreach = GetVassalBreachCount(eVassal);
+			if (iBreach > 0)
+			{
+				int iCut = (iBreach / 2 > 0) ? iBreach / 2 : 1;
+				ChangeVassalBreachCount(eVassal, -iCut);
+			}
+			int iGain = SuzerainDefineInt("SUZERAIN_MEMORIAL_APOLOGY_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			int iLoss = SuzerainDefineInt("SUZERAIN_MEMORIAL_APOLOGY_DENY_LOYALTY");
+			if (iLoss != 0) ChangeVassalLoyalty(eVassal, iLoss);
+			bOk = true;
+		}
+		break;
+	}
+	case 14: // personnel ministry: request for a named title
+		if (bApprove)
+		{
+			int iTitle = PickFreeTitle();
+			if (iTitle > 0)
+			{
+				SetVassalTitle(eVassal, iTitle);
+				ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_TITLE_LOYALTY"));
+				bOk = true;
+			}
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_TITLE_DENY"));
+			bOk = true;
+		}
+		break;
+	case 15: // personnel ministry: request for an appraisal
+		ChangeVassalLoyalty(eVassal, bApprove
+			? SuzerainDefineInt("SUZERAIN_MEMORIAL_APPRAISAL_LOYALTY")
+			: SuzerainDefineInt("SUZERAIN_MEMORIAL_APPRAISAL_DENY"));
+		bOk = true;
+		break;
+	case 16: // personnel ministry: offering a great person
+		if (bApprove)
+		{
+			CvUnit* pGreat = NULL;
+			int iLoop = 0;
+			CvPlayer& kV = GET_PLAYER(eVassal);
+			for (CvUnit* pUnit = kV.firstUnit(&iLoop); pUnit != NULL; pUnit = kV.nextUnit(&iLoop))
+			{
+				if (!pUnit->IsGreatPerson()) continue;
+				pGreat = pUnit;
+				break;
+			}
+			if (pGreat != NULL)
+			{
+				pGreat->kill(false);
+				ChangeMandate(SuzerainDefineInt("SUZERAIN_MEMORIAL_RECOMMEND_MANDATE"));
+			}
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_RECOMMEND_LOYALTY"));
+			bOk = true;
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_RECOMMEND_DENY"));
+			bOk = true;
+		}
+		break;
+	case 17: // personnel ministry: asking for an old city back
+		if (bApprove)
+		{
+			int iCity = GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TARGET);
+			if (iCity >= 0)
+			{
+				DoReturnCityToVassalByID(iCity);
+				ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_FIEF_LOYALTY"));
+				bOk = true;
+			}
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_FIEF_DENY"));
+			bOk = true;
+		}
+		break;
+	case 18: // revenue ministry: relief from tribute
+		if (bApprove)
+		{
+			int iTurns = SuzerainDefineInt("SUZERAIN_TRIBUTE_RELIEF_TURNS");
+			SetTributeRelief(eVassal, iTurns);
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_RELIEF_LOYALTY"));
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_RELIEF_DENY"));
+		}
+		bOk = true;
+		break;
+	case 19: // revenue ministry: a loan
+		if (bApprove)
+		{
+			int iLoan = SuzerainDefineInt("SUZERAIN_LOAN_GOLD");
+			int iRepay = SuzerainDefineInt("SUZERAIN_LOAN_REPAY");
+			int iTurns = SuzerainDefineInt("SUZERAIN_LOAN_TURNS");
+			if (iLoan > 0 && GetTreasury()->GetGold() >= iLoan)
+			{
+				TransferGoldTo(eVassal, iLoan);
+				SetLoan(eVassal, GC.getGame().getGameTurn() + iTurns, iRepay);
+				ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_LOAN_LOYALTY"));
+				bOk = true;
+			}
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_LOAN_DENY"));
+			bOk = true;
+		}
+		break;
+	case 20: // revenue ministry: open trade
+		if (bApprove)
+		{
+			// A trade route when the vassal has a trade unit; otherwise fund one.
+			if (!DoVassalTradeRoute(eVassal))
+			{
+				int iGold = SuzerainDefineInt("SUZERAIN_TRADE_GOLD");
+				int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+				if (iPay > 0) TransferGoldTo(eVassal, iPay);
+			}
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_TRADE_LOYALTY"));
+			bOk = true;
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_TRADE_DENY"));
+			bOk = true;
+		}
+		break;
+	case 21: // revenue ministry: a rich vassal offers gold
+		if (bApprove)
+		{
+			int iGold = SuzerainDefineInt("SUZERAIN_TRIBUTE_GIFT_GOLD");
+			CvPlayer& kV = GET_PLAYER(eVassal);
+			int iPay = std::min(iGold, (int)kV.GetTreasury()->GetGold());
+			if (iPay > 0)
+			{
+				kV.GetTreasury()->ChangeGold(-iPay);
+				GetTreasury()->ChangeGold(iPay);
+			}
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_OFFER_LOYALTY"));
+			bOk = true;
+		}
+		else
+		{
+			// Declining a gift is gracious, not insulting.
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_OFFER_DECLINE"));
+			bOk = true;
+		}
+		break;
+	case 22: // revenue ministry: famine relief
+		if (bApprove)
+		{
+			int iGold = SuzerainDefineInt("SUZERAIN_DISASTER_AID_GOLD");
+			int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+			if (iPay > 0) TransferGoldTo(eVassal, iPay);
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_FAMINE_LOYALTY"));
+			bOk = true;
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_FAMINE_DENY"));
+			bOk = true;
+		}
+		break;
+	case 23: // rites ministry: a vassal offers a woman to the palace
+		if (bApprove)
+		{
+			int iTemplate = GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TARGET);
+			if (iTemplate > 0 && ReceiveConcubine(eVassal, iTemplate))
+			{
+				ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_CONCUBINE_LOYALTY"));
+				bOk = true;
+			}
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_CONCUBINE_DENY"));
+			bOk = true;
+		}
+		break;
+	case 1: // material aid while losing a war
+	case 2: // request for a reward
+	case 3: // report of hardship
+	{
+		if (bApprove)
+		{
+			int iGold = (iType == 3)
+				? SuzerainDefineInt("SUZERAIN_MEMORIAL_CRISIS_GOLD")
+				: SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_GOLD");
+			if (iGold > 0)
+			{
+				int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+				if (iPay > 0)
+				{
+					TransferGoldTo(eVassal, iPay);
+				}
+			}
+
+			int iGain = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_LOYALTY");
+			if (iGain != 0)
+				ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
+		}
+		else
+		{
+			// A hardship report is not a demand; refusing it costs no loyalty.
+			if (iType != 3)
+			{
+				int iLoss = SuzerainDefineInt("SUZERAIN_MEMORIAL_DENY_LOYALTY");
+				if (iLoss != 0)
+					ChangeVassalLoyalty(eVassal, iLoss);
+			}
+			bOk = true;
+		}
+		break;
+	}
+	case 7: // justice ministry: dispute; the treaty itself is handled by ProposeVassalPeace
+		bOk = true;
+		break;
+	case 8: // military ministry: unit aid; the unit is handed over from the UI
+		bOk = true;
+		break;
+	case 13: // rites ministry: a proud vassal asks to leave
+		if (bApprove)
+		{
+			RemoveVassal(eVassal);
+			GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, -30);
+		}
+		bOk = true;
+		break;
+	case 11: // revenue ministry: the court UI picks the blockade measures
+		bOk = true;
+		break;
+	case 9: // military ministry: the court UI picks which vassals to call
+		bOk = true;
+		break;
+	case 10: // works ministry: grant a technology
+	{
+		PlayerTypes eTargetPlayer = (PlayerTypes)GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TARGET);
+		TechTypes eTech = (TechTypes)(int)eTargetPlayer;
+		if (bApprove && eTech != NO_TECH
+			&& GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech))
+		{
+			GET_TEAM(GET_PLAYER(eVassal).getTeam()).GetTeamTechs()->SetHasTech(eTech, true);
+			int iGain = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+		}
+		bOk = true;
+		break;
+	}
+	default:
+		break;
+	}
+
+	if (bApprove && bOk)
+		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_MEMORIAL"));
+
+	// A favoured concubine from this vassal quietly pleads its case.
+	if (bApprove && bOk)
+	{
+		int iDoorFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOOR_FAVOR");
+		int iDoorLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOOR_LOYALTY");
+		if (iDoorFavor > 0 && iDoorLoyalty > 0)
+		{
+			for (int i = 0; i < GetConcubineCount(); i++)
+			{
+				if (GetConcubineField(i, 1) != (int)eVassal) continue;
+				if (GetConcubineFavor(i) < iDoorFavor) continue;
+				ChangeVassalLoyalty(eVassal, iDoorLoyalty);
+				break;
+			}
+		}
+	}
+
+	m_aiVassalMemorials.setAt(iStateOffset, (bApprove && bOk) ? 1 : 2);
+	return bOk;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMemorialDefault(int iType) const
+{
+	if (iType < 0 || iType >= (int)m_aiMemorialDefault.size()) return 0;
+	return m_aiMemorialDefault[iType];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetMemorialDefault(int iType, int iValue)
+{
+	if (iType < 0 || iType >= 7) return;
+	if (m_aiMemorialDefault.size() != 7)
+		m_aiMemorialDefault.resize(7, 0);
+	m_aiMemorialDefault[iType] = (iValue != 0) ? 1 : 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasPendingMemorial(PlayerTypes eVassal, int iType) const
+{
+	int iCount = GetVassalMemorialCount();
+	for (int m = 0; m < iCount; m++)
+	{
+		if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE) == iType
+			&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL) == (int)eVassal
+			&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) == 0)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalMilitarilyOvermatched(PlayerTypes eVassal) const
+{
+	int iPercent = SuzerainDefineInt("SUZERAIN_MEMORIAL_CRISIS_PERCENT");
+	if (iPercent <= 0) return false;
+
+	PlayerTypes eEnemy = GetVassalAggressor(eVassal);
+	if (eEnemy == NO_PLAYER) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	CvPlayer& kEnemy = GET_PLAYER(eEnemy);
+	if (!kEnemy.isAlive()) return false;
+
+	return kVassal.GetMilitaryMight() * 100 < kEnemy.GetMilitaryMight() * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalMemorialTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	int iDeadlineTurns = SuzerainDefineInt("SUZERAIN_MEMORIAL_URGENT_TURNS");
+	if (iDeadlineTurns <= 0) return; // not configured = memorials off
+
+	// One urgent protect memorial per threatened vassal.
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if ((size_t)eVassal < m_aiVassalProtectHandled.size() && m_aiVassalProtectHandled[eVassal] != 0)
+			continue;
+
+		PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+		if (eAggressor == NO_PLAYER) continue;
+
+		bool bPending = false;
+		int iCount = GetVassalMemorialCount();
+		for (int m = 0; m < iCount; m++)
+		{
+			if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE) == 0
+				&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL) == (int)eVassal
+				&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) == 0)
+			{
+				bPending = true;
+				break;
+			}
+		}
+		if (bPending) continue;
+
+		AddVassalMemorial(0, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+	}
+
+	// One material-aid memorial while losing a war (urgent, military ministry).
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+		if (eAggressor == NO_PLAYER) continue;
+		if (HasPendingMemorial(eVassal, 0) || HasPendingMemorial(eVassal, 1)) continue;
+		if (!IsVassalMilitarilyOvermatched(eVassal)) continue;
+
+		AddVassalMemorial(1, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+
+		// Military ministry: ask the overlord for a unit when badly outmatched.
+		if (!HasPendingMemorial(eVassal, 8))
+			AddVassalMemorial(8, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+
+		// Military ministry: ask the overlord to call the other vassals to war.
+		if (HasAnyVassal() && !HasPendingMemorial(eVassal, 9))
+			AddVassalMemorial(9, 0, 3, eVassal, eAggressor, iDeadlineTurns);
+
+		// Revenue ministry: ask the overlord to blockade the aggressor.
+		if (!HasPendingMemorial(eVassal, 11))
+			AddVassalMemorial(11, 0, 1, eVassal, eAggressor, iDeadlineTurns);
+	}
+
+	// Justice ministry: two vassals at war — one complaint per pair.
+	if (IsVassalCourtTurn())
+	{
+		int iWarDeadline = SuzerainDefineInt("SUZERAIN_MEMORIAL_NORMAL_TURNS");
+		for (size_t a = 0; a < m_vecVassals.size(); a++)
+		{
+			PlayerTypes eA = (PlayerTypes)m_vecVassals[a];
+			if (!IsLiveVassal(eA)) continue;
+			for (size_t b = a + 1; b < m_vecVassals.size(); b++)
+			{
+				PlayerTypes eB = (PlayerTypes)m_vecVassals[b];
+				if (!IsLiveVassal(eB)) continue;
+				if (!GET_TEAM(GET_PLAYER(eA).getTeam()).isAtWar(GET_PLAYER(eB).getTeam())) continue;
+
+				bool bPending = false;
+				int iCount = GetVassalMemorialCount();
+				for (int m = 0; m < iCount; m++)
+				{
+					if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE) != 7) continue;
+					if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
+					int iV = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+					int iT = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
+					if ((iV == eA && iT == eB) || (iV == eB && iT == eA)) { bPending = true; break; }
+				}
+				if (bPending) continue;
+				AddVassalMemorial(7, 0, 4, eA, eB, iWarDeadline);
+			}
+		}
+	}
+
+	// Court turns only: reward requests (revenue ministry) and hardship reports.
+	if (IsVassalCourtTurn())
+	{
+		int iNormalTurns = SuzerainDefineInt("SUZERAIN_MEMORIAL_NORMAL_TURNS");
+		int iGiftMinLoyalty = SuzerainDefineInt("SUZERAIN_MEMORIAL_GIFT_MIN_LOYALTY");
+
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+			if (iGiftMinLoyalty > 0 && GetVassalLoyalty(eVassal) >= iGiftMinLoyalty
+				&& !HasPendingMemorial(eVassal, 2))
+			{
+				AddVassalMemorial(2, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			if (kVassal.GetTreasury()->GetGold() < 0 && !HasPendingMemorial(eVassal, 3))
+			{
+				AddVassalMemorial(3, 1, 5, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Personnel ministry: an unranked, content vassal asks for a title.
+			int iRankMin = SuzerainDefineInt("SUZERAIN_MEMORIAL_RANK_MIN_LOYALTY");
+			if (iRankMin > 0 && GetVassalLoyalty(eVassal) >= iRankMin
+				&& CanRankUpVassal(eVassal) && !HasPendingMemorial(eVassal, 4))
+			{
+				AddVassalMemorial(4, 1, 0, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Personnel ministry: a loyal vassal asks for a named title.
+			if (GetVassalTitle(eVassal) == 0 && GetVassalLoyalty(eVassal) >= 50
+				&& PickFreeTitle() > 0 && !HasPendingMemorial(eVassal, 14))
+			{
+				AddVassalMemorial(14, 1, 0, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Personnel ministry: a wavering vassal asks for an appraisal.
+			{
+				int iAppraise = GetVassalLoyalty(eVassal);
+				int iAppraiseCap = GetVassalLoyaltyCap(eVassal);
+				if (iAppraise >= 40 && iAppraise * 100 <= iAppraiseCap * 70
+					&& !HasPendingMemorial(eVassal, 15))
+				{
+					AddVassalMemorial(15, 1, 0, eVassal, NO_PLAYER, iNormalTurns);
+				}
+			}
+
+			// Personnel ministry: a vassal offers a great person to the court.
+			{
+				bool bHasGreat = false;
+				int iGreatLoop = 0;
+				for (CvUnit* pUnit = kVassal.firstUnit(&iGreatLoop); pUnit != NULL; pUnit = kVassal.nextUnit(&iGreatLoop))
+				{
+					if (pUnit->IsGreatPerson()) { bHasGreat = true; break; }
+				}
+				if (bHasGreat && !HasPendingMemorial(eVassal, 16))
+					AddVassalMemorial(16, 1, 0, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Personnel ministry: a vassal asks for an old city back.
+			{
+				int iOldCity = -1;
+				int iCityLoop = 0;
+				for (CvCity* pCity = firstCity(&iCityLoop); pCity != NULL; pCity = nextCity(&iCityLoop))
+				{
+					if (pCity->getOriginalOwner() == eVassal)
+					{
+						iOldCity = pCity->GetID();
+						break;
+					}
+				}
+				if (iOldCity >= 0 && !HasPendingMemorial(eVassal, 17))
+					AddVassalMemorial(17, 1, 0, eVassal, (PlayerTypes)iOldCity, iNormalTurns);
+			}
+
+			// Revenue ministry: relief from tribute.
+			if (kVassal.calculateGoldRate() < 0 && GetTributeRelief(eVassal) <= 0
+				&& !HasPendingMemorial(eVassal, 18))
+			{
+				AddVassalMemorial(18, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Revenue ministry: a loan.
+			if (kVassal.GetTreasury()->GetGold() < 0 && GetLoanAmount(eVassal) <= 0
+				&& !HasPendingMemorial(eVassal, 19))
+			{
+				AddVassalMemorial(19, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Revenue ministry: opening trade.
+			if (!GET_TEAM(getTeam()).isAtWar(kVassal.getTeam())
+				&& !HasPendingMemorial(eVassal, 20))
+			{
+				AddVassalMemorial(20, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Revenue ministry: a rich vassal offers gold.
+			{
+				int iOfferGold = SuzerainDefineInt("SUZERAIN_TRIBUTE_GIFT_GOLD");
+				if (iOfferGold > 0 && kVassal.GetTreasury()->GetGold() >= iOfferGold
+					&& !HasPendingMemorial(eVassal, 21))
+				{
+					AddVassalMemorial(21, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+				}
+			}
+
+			// Revenue ministry: famine relief.
+			{
+				bool bFamine = false;
+				int iFoodLoop = 0;
+				for (CvCity* pFoodCity = kVassal.firstCity(&iFoodLoop); pFoodCity != NULL; pFoodCity = kVassal.nextCity(&iFoodLoop))
+				{
+					if (pFoodCity->getFood() <= 0) { bFamine = true; break; }
+				}
+				if (bFamine && !HasPendingMemorial(eVassal, 22))
+					AddVassalMemorial(22, 1, 1, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Rites ministry: a vassal offers a woman to the palace.
+			{
+				int iPool = SuzerainDefineInt("SUZERAIN_CONCUBINE_COUNT");
+				int iFree = 0;
+				for (int t = 1; t <= iPool; t++)
+				{
+					CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+					if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+					bool bHeld = false;
+					for (int i = 0; i < GetConcubineCount(); i++)
+					{
+						if (GetConcubineField(i, 0) == t) { bHeld = true; break; }
+					}
+					if (!bHeld) iFree++;
+				}
+				if (iFree > 0 && !HasPendingMemorial(eVassal, 23))
+				{
+					int iWant = GC.getGame().getJonRandNum(iFree, "Concubine offer memorial") + 1;
+					int iTemplate = 0;
+					for (int t = 1; t <= iPool && iTemplate == 0; t++)
+					{
+						CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+						if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+						bool bHeld = false;
+						for (int i = 0; i < GetConcubineCount(); i++)
+						{
+							if (GetConcubineField(i, 0) == t) { bHeld = true; break; }
+						}
+						if (bHeld) continue;
+						iWant--;
+						if (iWant <= 0) iTemplate = t;
+					}
+					if (iTemplate > 0)
+						AddVassalMemorial(23, 1, 2, eVassal, (PlayerTypes)iTemplate, iNormalTurns);
+				}
+			}
+
+			// Rites ministry: a content vassal asks for a gift in return.
+			int iGiftMin = SuzerainDefineInt("SUZERAIN_MEMORIAL_GIFT_REQUEST_MIN_LOYALTY");
+			if (iGiftMin > 0 && GetVassalLoyalty(eVassal) >= iGiftMin
+				&& !HasPendingMemorial(eVassal, 5))
+			{
+				AddVassalMemorial(5, 1, 2, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Justice ministry: a vassal under the punishment right pleads for mercy.
+			if (HasVassalPunishRight(eVassal) && GetVassalBreachCount(eVassal) > 0
+				&& !HasPendingMemorial(eVassal, 6))
+			{
+				AddVassalMemorial(6, 1, 4, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// A proud but not yet mutinous vassal asks to leave when the overlord
+			// looks weaker than itself. Loyal vassals (at or above the upper bound)
+			// stay even if they could win.
+			int iIndepMin = SuzerainDefineInt("SUZERAIN_INDEPENDENCE_MIN_LOYALTY");
+			int iIndepMax = SuzerainDefineInt("SUZERAIN_INDEPENDENCE_MAX_LOYALTY");
+			int iLoyalty = GetVassalLoyalty(eVassal);
+			if (iLoyalty >= iIndepMin && iLoyalty < iIndepMax
+				&& GetMilitaryMight() * 100 < kVassal.GetMilitaryMight() * 150
+				&& !HasPendingMemorial(eVassal, 13))
+			{
+				AddVassalMemorial(13, 0, 2, eVassal, NO_PLAYER, iNormalTurns);
+			}
+
+			// Works ministry: ask for a technology the overlord already knows.
+			if (!HasPendingMemorial(eVassal, 10))
+			{
+				TechTypes ePick = NO_TECH;
+				for (int iT = 0; iT < GC.getNumTechInfos(); iT++)
+				{
+					TechTypes e = (TechTypes)iT;
+					if (!GET_TEAM(getTeam()).GetTeamTechs()->HasTech(e)) continue;
+					if (GET_TEAM(GET_PLAYER(eVassal).getTeam()).GetTeamTechs()->HasTech(e)) continue;
+					ePick = e;
+					break;
+				}
+				if (ePick != NO_TECH)
+					AddVassalMemorial(10, 0, 5, eVassal, (PlayerTypes)ePick, iNormalTurns);
+			}
+		}
+	}
+
+	// Diplomacy: an independent civ ground down by blockade may be ready to talk.
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (!CanDemandPeaceFrom(eTarget)) continue;
+		bool bPending = false;
+		int iCount = GetVassalMemorialCount();
+		for (int m = 0; m < iCount; m++)
+		{
+			if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE) == 12
+				&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) == 0
+				&& GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL) == eTarget)
+			{
+				bPending = true;
+				break;
+			}
+		}
+		if (bPending) continue;
+		int iDays = SuzerainDefineInt("SUZERAIN_MEMORIAL_NORMAL_TURNS");
+		AddVassalMemorial(12, 0, 1, eTarget, NO_PLAYER, iDays);
+	}
+
+	// Expire overdue memorials.
+	int iNeglect = SuzerainDefineInt("SUZERAIN_LOYALTY_NEGLECT");
+	int iTurn = GC.getGame().getGameTurn();
+	int iCount = GetVassalMemorialCount();
+	bool bAnyExpired = false;
+	for (int m = 0; m < iCount; m++)
+	{
+		if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
+
+		int iDeadline = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_DEADLINE);
+		if (iDeadline <= 0 || iTurn < iDeadline) continue;
+
+		bAnyExpired = true;
+
+		PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+		int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
+		int iDefault = GetMemorialDefault(iType);
+
+		// The minister settles the expired memorial with the pre-set verdict.
+		ResolveVassalMemorial(m, iDefault > 0);
+		if (iNeglect != 0)
+			ChangeVassalLoyalty(eVassal, iNeglect);
+		ChangeMandate(SuzerainDefineInt("SUZERAIN_MINISTER_NEGLECT_MANDATE"));
+
+		m_aiVassalMemorials.setAt(m * SUZERAIN_MEMORIAL_STRIDE + SUZERAIN_MEMORIAL_STATE, 3);
+	}
+
+	// A court that cleared every memorial earns dao points.
+	if (!bAnyExpired && IsVassalCourtTurn())
+		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_COURT_CLEAN"));
+
+	// AI overlords run their own court: settle every pending memorial now,
+	// judging each by the vassal's loyalty instead of the player's defaults.
+	if (!isHuman())
+	{
+		int iAiCount = GetVassalMemorialCount();
+		for (int m = 0; m < iAiCount; m++)
+		{
+			if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
+			int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
+			PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+
+			bool bApprove = false;
+			switch (iType)
+			{
+			case 0: // call to arms
+			case 1: // material aid
+				bApprove = (GetVassalLoyalty(eVassal) >= 40);
+				break;
+			case 2: // reward
+				bApprove = (GetVassalLoyalty(eVassal) >= 60);
+				break;
+			case 3: // hardship
+				bApprove = true;
+				break;
+			case 4: // request for a title
+				bApprove = CanRankUpVassal(eVassal)
+					&& GetTreasury()->GetGold() >= GetVassalRankUpGold(eVassal);
+				break;
+			case 5: // request for a gift
+				bApprove = (GetVassalLoyalty(eVassal) >= 50);
+				break;
+			case 6: // plea for forgiveness
+				bApprove = (GetVassalLoyalty(eVassal) >= 50);
+				break;
+			default:
+				bApprove = (GetMemorialDefault(iType) > 0);
+				break;
+			}
+			ResolveVassalMemorial(m, bApprove);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalCourtInterval() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return SuzerainDefineInt("SUZERAIN_COURT_INTERVAL");
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalCourtTurn() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	int iInterval = GetVassalCourtInterval();
+	if (iInterval <= 0) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	return iTurn > 0 && (iTurn % iInterval) == 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalLosingWar(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+	if ((size_t)eVassal < m_aiVassalProtectHandled.size() && m_aiVassalProtectHandled[eVassal] != 0)
+		return false;
+
+	PlayerTypes eAggressor = GetVassalAggressor(eVassal);
+	if (eAggressor == NO_PLAYER) return false;
+
+	return GET_PLAYER(eVassal).GetMilitaryMight() < GET_PLAYER(eAggressor).GetMilitaryMight();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalMismanaging(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (!kVassal.isAlive()) return false;
+	return kVassal.calculateGoldRate() < 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalAid(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	int iAid = SuzerainDefineInt("SUZERAIN_AID_GOLD");
+	if (iAid <= 0) return false;
+	if (GetTreasury()->GetGold() < iAid) return false;
+
+	GetTreasury()->ChangeGold(-iAid);
+	GET_PLAYER(eVassal).GetTreasury()->ChangeGold(iAid);
+	ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_LOYALTY_AID"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_MANDATE_AID"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalCourtPolicy() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iVassalCourtPolicy;
+}
+
+//--------------------------------------------------------------------------------
+// Civilizations listed in SUZERAIN_CIVILIZATIONS (comma separated, or ALL) may
+// act as overlords: hold vassals, run courts, collect mandate and dao points.
+bool CvPlayer::IsSuzerainCiv() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	CvString sCivs = GC.getDefineSTRING("SUZERAIN_CIVILIZATIONS", false);
+	if (sCivs.empty()) return false;
+
+	// "ALL" lets every major civilization act as an overlord.
+	if (sCivs == "ALL") return isAlive() && isMajorCiv();
+
+	const char* p = sCivs.c_str();
+	while (p != NULL && *p != '\0')
+	{
+		const char* pEnd = strchr(p, ',');
+		std::string sOne(p, pEnd != NULL ? (size_t)(pEnd - p) : strlen(p));
+
+		size_t iStart = sOne.find_first_not_of(" 	");
+		size_t iStop = sOne.find_last_not_of(" 	");
+		if (iStart != std::string::npos)
+		{
+			sOne = sOne.substr(iStart, iStop - iStart + 1);
+			CivilizationTypes eCiv = (CivilizationTypes)GC.getInfoTypeForString(sOne.c_str(), true);
+			if (eCiv != NO_CIVILIZATION && getCivilizationType() == eCiv)
+				return true;
+		}
+
+		if (pEnd == NULL) break;
+		p = pEnd + 1;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+// Court policy in force for this player: vassals follow their overlord's policy.
+int CvPlayer::GetCourtPolicyType() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (GetOverlord() != NO_PLAYER)
+		return GET_PLAYER(GetOverlord()).GetVassalCourtPolicy();
+	return GetVassalCourtPolicy();
+}
+
+//--------------------------------------------------------------------------------
+// Vassals get the configured bonus, the overlord gets double of it.
+int CvPlayer::GetCourtPolicyPercent() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (GetCourtPolicyType() <= 0) return 0;
+
+	int iBase = SuzerainDefineInt("SUZERAIN_COURT_POLICY_PERCENT");
+	if (iBase <= 0) return 0;
+
+	int iOverlordMult = SuzerainDefineInt("SUZERAIN_COURT_POLICY_OVERLORD_MULTIPLIER");
+
+	int iPercent = 0;
+	if (GetOverlord() != NO_PLAYER) iPercent = iBase;
+	else if (HasAnyVassal()) iPercent = iBase * iOverlordMult;
+	else return 0;
+
+	// The empress and the senior consorts attend court in person, so the policy
+	// it produces carries further.
+	int iEmpress = GetEmpress();
+	if (iEmpress >= 0)
+		iPercent += SuzerainDefineInt("SUZERAIN_CONCUBINE_COURT_EMPRESS");
+	int iCourtRank = SuzerainDefineInt("SUZERAIN_CONCUBINE_COURT_RANK");
+	for (int i = 0; i < GetConcubineCount(); i++)
+	{
+		if (i == iEmpress) continue;
+		if (GetConcubineRank(i) < iCourtRank) continue;
+		iPercent += SuzerainDefineInt("SUZERAIN_CONCUBINE_COURT_TOP");
+	}
+	return iPercent;
+}
+
+//--------------------------------------------------------------------------------
+// Military policy pays back part of the unit maintenance as gold each turn.
+void CvPlayer::DoCourtPolicyTurn()
+{
+	if (GetCourtPolicyType() != 1) return;
+
+	int iBonus = GetCourtPolicyPercent();
+	if (iBonus <= 0) return;
+
+	int iMaintenance = GetTreasury()->GetExpensePerTurnUnitMaintenance();
+	if (iMaintenance > 0)
+		GetTreasury()->ChangeGold(iMaintenance * iBonus / 100);
+}
+
+//--------------------------------------------------------------------------------
+// 1 military, 2 science, 3 culture, 4 economy. Loyal vassals follow and gain
+// loyalty; the same policy cannot be re-applied to farm the bonus.
+bool CvPlayer::SetVassalCourtPolicy(int iPolicy)
+{
+	if (!IsSuzerainCiv()) return false;
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iPolicy < 1 || iPolicy > 4) return false;
+	if (m_vecVassals.empty()) return false;
+	if (iPolicy == m_iVassalCourtPolicy) return false;
+
+	m_iVassalCourtPolicy = iPolicy;
+
+	int iMinLoyalty = SuzerainDefineInt("SUZERAIN_COURT_POLICY_MIN_LOYALTY");
+	int iGain = SuzerainDefineInt("SUZERAIN_COURT_POLICY_LOYALTY");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GetVassalLoyalty(eVassal) >= iMinLoyalty)
+			ChangeVassalLoyalty(eVassal, iGain);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalBreachCount(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalBreachCount.size()) return 0;
+	return m_aiVassalBreachCount[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeVassalBreachCount(PlayerTypes eVassal, int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalBreachCount.size())
+		m_aiVassalBreachCount.resize(MAX_MAJOR_CIVS, 0);
+
+	int iValue = m_aiVassalBreachCount[eVassal] + iChange;
+	if (iValue < 0) iValue = 0;
+	m_aiVassalBreachCount.setAt((size_t)eVassal, iValue);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalIncompetent(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	int iThreshold = SuzerainDefineInt("SUZERAIN_BREACH_THRESHOLD");
+	if (iThreshold <= 0) return false;
+	return GetVassalBreachCount(eVassal) >= iThreshold;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanPunishVassal(PlayerTypes eVassal) const
+{
+	return IsVassalIncompetent(eVassal);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalPunish(PlayerTypes eVassal)
+{
+	if (!CanPunishVassal(eVassal)) return false;
+
+	TeamTypes eOverlordTeam = getTeam();
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+
+	if (eVassalTeam != NO_TEAM && eVassalTeam != eOverlordTeam
+		&& !GET_TEAM(eOverlordTeam).isAtWar(eVassalTeam)
+		&& GET_TEAM(eOverlordTeam).canDeclareWar(eVassalTeam, GetID()))
+	{
+		GET_TEAM(eOverlordTeam).declareWar(eVassalTeam, false, GetID());
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMandate() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iMandate;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMandateMax() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return SuzerainDefineInt("SUZERAIN_MANDATE_MAX");
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeMandate(int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iChange == 0) return;
+
+	int iMax = GetMandateMax();
+	if (iMax <= 0) return; // not configured = mandate off
+
+	int iValue = m_iMandate + iChange;
+	if (iValue < 0) iValue = 0;
+	if (iValue > iMax) iValue = iMax;
+	m_iMandate = iValue;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoPoints() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iDaoPoints;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeDaoPoints(int iChange)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iChange == 0) return;
+
+	int iMax = SuzerainDefineInt("SUZERAIN_DAO_POINT_MAX");
+
+	int iValue = m_iDaoPoints + iChange;
+	if (iValue < 0) iValue = 0;
+	if (iValue > iMax) iValue = iMax;
+	m_iDaoPoints = iValue;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanSpendDaoPoints(int iCost) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	return iCost > 0 && m_iDaoPoints >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoCombatModifier() const
+{
+	if (!HasDaoPerk(4)) return 0;
+	return SuzerainDefineInt("SUZERAIN_DAO_WAR_COMBAT");
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoSiegeNoHeal() const
+{
+	return HasDaoPerk(4);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoFaithGreatPeople() const
+{
+	// The teaching perk also opens faith purchase of every great person.
+	return HasDaoPerk(5);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasDaoDenounceImmunity() const
+{
+	return HasDaoPerk(6);
+}
+
+//--------------------------------------------------------------------------------
+static const char* TiandaoDaoGraceCostKey(int iGrace)
+{
+	switch (iGrace)
+	{
+	case 0: return "SUZERAIN_DAO_COST_BLESSING";
+	case 1: return "SUZERAIN_DAO_COST_GROWTH";
+	case 2: return "SUZERAIN_DAO_COST_WORKS";
+	case 3: return "SUZERAIN_DAO_COST_RESEARCH";
+	case 4: return "SUZERAIN_DAO_COST_WAR";
+	case 5: return "SUZERAIN_DAO_COST_EDUCATION";
+	case 6: return "SUZERAIN_DAO_COST_INSIGHT";
+	case 7: return "SUZERAIN_DAO_COST_TALENT";
+	case 8: return "SUZERAIN_DAO_COST_WONDER";
+	case 9: return "SUZERAIN_DAO_COST_SPY";
+	case 10: return "SUZERAIN_DAO_COST_UC";
+	default: return NULL;
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetDaoGraceCost(int iGrace) const
+{
+	const char* szCostKey = TiandaoDaoGraceCostKey(iGrace);
+	if (szCostKey == NULL) return 0;
+	return SuzerainDefineInt(szCostKey);
+}
+
+//--------------------------------------------------------------------------------
+// 0 = abundant blessing, 1 = great person + rate boost, 2 = free policy + cost cut.
+// Dao graces are stronger than a vassal's prayer and never fail.
+bool CvPlayer::DoDaoGrace(int iGrace)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	// Capability graces (1-6 and wonder access at 8) are permanent and bought
+	// once. Abundance (0) stacks, and Talent (7) repeats for another free batch.
+	if (((iGrace >= 1 && iGrace <= 6) || iGrace == 8) && HasDaoPerk(iGrace)) return false;
+
+	const char* szCostKey = TiandaoDaoGraceCostKey(iGrace);
+	if (szCostKey == NULL) return false;
+
+	int iCost = SuzerainDefineInt(szCostKey);
+	if (!CanSpendDaoPoints(iCost)) return false;
+
+	int iTurns = SuzerainDefineInt("SUZERAIN_DAO_GRACE_TURNS");
+	if (iGrace == 0)
+	{
+		// Abundance: permanent flat yields in every city.
+		int iAmount = SuzerainDefineInt("SUZERAIN_DAO_BLESSING_AMOUNT");
+		int iLoop = 0;
+		for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+		{
+			for (int y = 0; y < NUM_YIELD_TYPES; y++)
+				pCity->ChangeBaseYieldRateFromMisc((YieldTypes)y, iAmount);
+		}
+	}
+	else if (iGrace == 1)
+	{
+		// Diligence: lower growth threshold; growth has no one-per-turn cap.
+		GrantDaoPerk(1);
+	}
+	else if (iGrace == 2)
+	{
+		// Industry: up to three production projects finish per city per turn.
+		GrantDaoPerk(2);
+	}
+	else if (iGrace == 3)
+	{
+		// Learning: cheaper research; science may finish several techs per turn.
+		GrantDaoPerk(3);
+	}
+	else if (iGrace == 4)
+	{
+		// War: siege ignores building defense; enemy bonuses are voided.
+		GrantDaoPerk(4);
+	}
+	else if (iGrace == 5)
+	{
+		// Teaching: stronger religious spread and permanent ideology pressure.
+		GrantDaoPerk(5);
+
+		int iPressure = SuzerainDefineInt("SUZERAIN_DAO_IDEOLOGY_PRESSURE");
+		if (iPressure != 0)
+			ChangeIdeologyPressureModifier(iPressure);
+	}
+	else if (iGrace == 6)
+	{
+		// Insight: permanent denounce immunity.
+		GrantDaoPerk(6);
+	}
+	else if (iGrace == 7)
+	{
+		// Talent: a free tech, a free policy and a free great person. Repeatable.
+		TechTypes eTech = GetPlayerTechs()->GetCurrentResearch();
+		if (eTech != NO_TECH)
+			GET_TEAM(getTeam()).setHasTech(eTech, true, GetID(), false, true);
+		ChangeNumFreePolicies(1);
+
+		SpawnRandomGreatPersonAtCapital();
+	}
+	else if (iGrace == 8)
+	{
+		// Wonder access: faith may buy world wonders (see GetFaithPurchaseCost).
+		GrantDaoPerk(8);
+	}
+	else if (iGrace == 9)
+	{
+		// A master spy joins the realm. Repeatable.
+		if (GetEspionage() != NULL)
+			GetEspionage()->CreateSpyWithRank(SPY_RANK_MASTER_SPY);
+	}
+	else if (iGrace == 10)
+	{
+		// One more unique-content pick. Repeatable. Humans pick later; AI picks
+		// immediately at random.
+		if (isHuman())
+			m_iDaoUCPicks += 1;
+		else
+			AutoPickDaoUC();
+	}
+	else
+	{
+		return false;
+	}
+	ChangeDaoPoints(-iCost);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoDaoTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	// Observatory: +1 dao point each court session while a city has one.
+	if (IsVassalCourtTurn() && HasAnyVassal())
+	{
+		BuildingTypes eObs = (BuildingTypes)GC.getInfoTypeForString("BUILDING_TIANDAO_OBSERVATORY", true);
+		if (eObs != NO_BUILDING)
+		{
+			int iLoop = 0;
+			for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+			{
+				if (pCity->GetCityBuildings()->GetNumBuilding(eObs) > 0)
+				{
+					ChangeDaoPoints(1);
+					break;
+				}
+			}
+		}
+	}
+
+	// AI overlords spend their points at court, cheapest unreached grace first.
+	if (!isHuman() && IsVassalCourtTurn() && HasAnyVassal())
+	{
+		for (int iGrace = 0; iGrace < 11; iGrace++)
+		{
+			if (((iGrace >= 1 && iGrace <= 6) || iGrace == 8) && HasDaoPerk(iGrace)) continue;
+			int iCost = GetDaoGraceCost(iGrace);
+			if (iCost <= 0 || GetDaoPoints() < iCost) continue;
+			DoDaoGrace(iGrace);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsMandateFull() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iMax = GetMandateMax();
+	return iMax > 0 && m_iMandate >= iMax;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanFengshan() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	int iCost = SuzerainDefineInt("SUZERAIN_MANDATE_FENGSHAN_COST");
+	if (iCost <= 0) return false;
+	if (m_iMandate < iCost) return false;
+	return m_iFengshanEra != (int)GetCurrentEra();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoFengshan()
+{
+	if (!CanFengshan()) return false;
+
+	ChangeMandate(-SuzerainDefineInt("SUZERAIN_MANDATE_FENGSHAN_COST"));
+	ChangeNumFreeGreatPeople(1);
+
+	int iLoyalty = SuzerainDefineInt("SUZERAIN_MANDATE_FENGSHAN_LOYALTY");
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		ChangeVassalLoyalty(eVassal, iLoyalty);
+	}
+
+	m_iFengshanEra = (int)GetCurrentEra();
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanQifeng() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iCost = SuzerainDefineInt("SUZERAIN_MANDATE_QIFENG_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoQifeng()
+{
+	if (!CanQifeng()) return false;
+
+	ChangeMandate(-SuzerainDefineInt("SUZERAIN_MANDATE_QIFENG_COST"));
+	ApplyMandateBlessing(SuzerainDefineInt("SUZERAIN_MANDATE_QIFENG_FOOD"), 0, 0,
+		SuzerainDefineInt("SUZERAIN_MANDATE_QIFENG_TURNS"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanRangzai() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iCost = SuzerainDefineInt("SUZERAIN_MANDATE_RANGZAI_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoRangzai()
+{
+	if (!CanRangzai()) return false;
+
+	ChangeMandate(-SuzerainDefineInt("SUZERAIN_MANDATE_RANGZAI_COST"));
+	ApplyMandateBlessing(0,
+		SuzerainDefineInt("SUZERAIN_MANDATE_RANGZAI_PRODUCTION"),
+		SuzerainDefineInt("SUZERAIN_MANDATE_RANGZAI_CULTURE"),
+		SuzerainDefineInt("SUZERAIN_MANDATE_RANGZAI_TURNS"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::RemoveMandateBlessing()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iBlessingEndTurn <= 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (m_iBlessingFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, -m_iBlessingFood);
+		if (m_iBlessingProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, -m_iBlessingProduction);
+		if (m_iBlessingCulture != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_CULTURE, -m_iBlessingCulture);
+	}
+
+	m_iBlessingFood = 0;
+	m_iBlessingProduction = 0;
+	m_iBlessingCulture = 0;
+	m_iBlessingEndTurn = 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ApplyMandateBlessing(int iFood, int iProduction, int iCulture, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	RemoveMandateBlessing();
+	if (iTurns <= 0) return;
+	if (iFood == 0 && iProduction == 0 && iCulture == 0) return;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (iFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, iFood);
+		if (iProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, iProduction);
+		if (iCulture != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_CULTURE, iCulture);
+	}
+
+	m_iBlessingFood = iFood;
+	m_iBlessingProduction = iProduction;
+	m_iBlessingCulture = iCulture;
+	m_iBlessingEndTurn = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMandateBlessingTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iBlessingEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() >= m_iBlessingEndTurn)
+		RemoveMandateBlessing();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanTianfa(PlayerTypes eTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.IsUnderMandatePunishment()) return false;
+
+	int iCost = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_COST");
+	return iCost > 0 && m_iMandate >= iCost;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoTianfa(PlayerTypes eTarget)
+{
+	if (!CanTianfa(eTarget)) return false;
+
+	ChangeMandate(-SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_COST"));
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	int iTurns = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_TURNS");
+
+	kTarget.m_iPunishEndTurn = GC.getGame().getGameTurn() + iTurns;
+	kTarget.m_iPunishBy = GetID();
+
+	int iUnhappinessPercent = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_UNHAPPINESS_PERCENT");
+	if (iUnhappinessPercent != 0)
+	{
+		kTarget.ChangeUnhappinessMod(iUnhappinessPercent);
+		kTarget.m_iPunishUnhappiness = iUnhappinessPercent;
+	}
+
+	int iFood = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_FOOD");
+	int iProduction = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_PRODUCTION");
+	kTarget.m_iPunishFood = iFood;
+	kTarget.m_iPunishProduction = iProduction;
+
+	int iLoop = 0;
+	for (CvCity* pCity = kTarget.firstCity(&iLoop); pCity != NULL; pCity = kTarget.nextCity(&iLoop))
+	{
+		if (iFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, -iFood);
+		if (iProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, -iProduction);
+	}
+
+	int iCSInfluence = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_CS_INFLUENCE");
+	if (iCSInfluence > 0)
+	{
+		for (int iMinor = 0; iMinor < MAX_CIV_PLAYERS; iMinor++)
+		{
+			CvPlayer& kMinor = GET_PLAYER((PlayerTypes)iMinor);
+			if (!kMinor.isAlive() || !kMinor.isMinorCiv()) continue;
+			CvMinorCivAI* pMinorAI = kMinor.GetMinorCivAI();
+			if (pMinorAI != NULL)
+				pMinorAI->ChangeFriendshipWithMajor(eTarget, -iCSInfluence);
+		}
+	}
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsUnderMandatePunishment() const
+{
+	return MOD_GLOBAL_SUZERAIN && m_iPunishEndTurn > 0;
+}
+
+//--------------------------------------------------------------------------------
+PlayerTypes CvPlayer::GetPunishBy() const
+{
+	return (PlayerTypes)(int)m_iPunishBy;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsTradeBlockedWith(PlayerTypes eOther) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eOther == NO_PLAYER) return false;
+
+	int iPunishEndTurn = m_iPunishEndTurn;
+	int iPunishBy = m_iPunishBy;
+
+	if (iPunishEndTurn > 0 && iPunishBy != (int)NO_PLAYER)
+	{
+		if ((int)eOther == iPunishBy) return true;
+		if (GET_PLAYER(eOther).IsVassalOf((PlayerTypes)iPunishBy)) return true;
+	}
+
+	CvPlayer& kOther = GET_PLAYER(eOther);
+	if (kOther.IsUnderMandatePunishment())
+	{
+		PlayerTypes eBy = kOther.GetPunishBy();
+		if (eBy != NO_PLAYER)
+		{
+			if (GetID() == eBy) return true;
+			if (IsVassalOf(eBy)) return true;
+		}
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMandatePunishmentTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iPunishEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() < m_iPunishEndTurn) return;
+
+	if (m_iPunishUnhappiness != 0)
+		ChangeUnhappinessMod(-m_iPunishUnhappiness);
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (m_iPunishFood != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, m_iPunishFood);
+		if (m_iPunishProduction != 0)
+			pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, m_iPunishProduction);
+	}
+
+	m_iPunishEndTurn = 0;
+	m_iPunishBy = NO_PLAYER;
+	m_iPunishUnhappiness = 0;
+	m_iPunishFood = 0;
+	m_iPunishProduction = 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanMandateVictory() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsMandateFull()) return false;
+
+	// Early eras may spend a full mandate on rewards, but cannot end the game.
+	CvString sRequiredEra = GC.getDefineSTRING("SUZERAIN_MANDATE_VICTORY_ERA", false);
+	if (sRequiredEra.empty()) return false;
+	EraTypes eRequiredEra = (EraTypes)GC.getInfoTypeForString(sRequiredEra.c_str(), true);
+	if (eRequiredEra == NO_ERA || GetCurrentEra() < eRequiredEra)
+		return false;
+
+	// The mandate must actually be backed by enough vassals.
+	int iPercent = SuzerainDefineInt("SUZERAIN_MANDATE_VICTORY_VASSAL_PERCENT");
+	if (iPercent <= 0) return false;
+
+	int iAliveMajors = 0;
+	int iVassals = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		if (i == GetID()) continue;
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iAliveMajors++;
+		if (kOther.IsVassalOf(GetID())) iVassals++;
+	}
+	if (iAliveMajors <= 0) return false;
+	return iVassals * 100 >= iAliveMajors * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoMandateVictory()
+{
+	if (!CanMandateVictory()) return false;
+
+	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DIPLOMATIC", true);
+	if (eVictory == NO_VICTORY) return false;
+
+	ChangeMandate(-GetMandateMax());
+	GC.getGame().setWinner(getTeam(), eVictory);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalOverlordVictory() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+
+	int iAliveMajors = 0;
+	int iVassals = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		if (i == GetID()) continue;
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iAliveMajors++;
+		if (kOther.IsVassalOf(GetID())) iVassals++;
+	}
+	return iAliveMajors > 0 && iVassals == iAliveMajors;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalOverlordVictory()
+{
+	if (!CanVassalOverlordVictory()) return false;
+
+	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DOMINATION", true);
+	if (eVictory == NO_VICTORY) return false;
+
+	GC.getGame().setWinner(getTeam(), eVictory);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalOverlordVictoryCheck()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GC.getGame().getWinner() != NO_TEAM) return;
+	if (CanVassalOverlordVictory())
+		DoVassalOverlordVictory();
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalCourtGiftTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+	if (!IsVassalCourtTurn()) return;
+
+	int iGoldBase = SuzerainDefineInt("SUZERAIN_COURT_GIFT_GOLD");
+	int iResource = SuzerainDefineInt("SUZERAIN_COURT_GIFT_RESOURCE");
+	int iGiftLoyalty = SuzerainDefineInt("SUZERAIN_COURT_GIFT_LOYALTY");
+	int iMinLoyalty = SuzerainDefineInt("SUZERAIN_COURT_GIFT_MIN_LOYALTY");
+
+	m_aiCourtGiftLog.clear();
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+
+		// Court gifts are voluntary: a content vassal comes to pay respects, a
+		// disaffected one simply stays home.
+		int iCurrentLoyalty = GetVassalLoyalty(eVassal);
+		if (iMinLoyalty > 0 && iCurrentLoyalty < iMinLoyalty) continue;
+
+		bool bGave = false;
+		int iPaidGold = 0;
+		int iFirstResource = NO_RESOURCE;
+		int iFirstAmount = 0;
+
+		// Gold gift scales with contentment.
+		int iGold = iGoldBase + iCurrentLoyalty / 10;
+		if (iGold > 0)
+		{
+			int iPay = std::min(iGold, (int)kVassal.GetTreasury()->GetGold());
+			if (iPay > 0)
+			{
+				kVassal.TransferGoldTo(GetID(), iPay);
+				iPaidGold = iPay;
+				bGave = true;
+			}
+		}
+
+		// Resource gifts go through a timed deal, so they return to the vassal
+		// instead of being transferred away permanently.
+		if (iResource > 0)
+		{
+			CvDeal kDeal(eVassal, GetID());
+			bool bHasResource = false;
+			for (int r = 0; r < GC.getNumResourceInfos(); r++)
+			{
+				ResourceTypes eResource = (ResourceTypes)r;
+				CvResourceInfo* pInfo = GC.getResourceInfo(eResource);
+				if (pInfo == NULL) continue;
+
+				ResourceUsageTypes eUsage = pInfo->getResourceUsage();
+				if (eUsage != RESOURCEUSAGE_STRATEGIC && eUsage != RESOURCEUSAGE_LUXURY) continue;
+
+				int iAvailable = kVassal.getNumResourceAvailable(eResource, false);
+				if (iAvailable <= 0) continue;
+
+				int iGift = std::min(iResource, iAvailable);
+				kDeal.AddResourceTrade(eVassal, eResource, iGift, GC.getGame().GetDealDuration());
+				if (iFirstResource == NO_RESOURCE)
+				{
+					iFirstResource = (int)eResource;
+					iFirstAmount = iGift;
+				}
+				bHasResource = true;
+			}
+			if (bHasResource)
+			{
+				GC.getGame().GetGameDeals()->AddProposedDeal(kDeal);
+				GC.getGame().GetGameDeals()->FinalizeDeal(eVassal, GetID(), true);
+				bGave = true;
+			}
+		}
+
+		if (bGave)
+		{
+			m_aiCourtGiftLog.push_back((int)eVassal);
+			m_aiCourtGiftLog.push_back(iPaidGold);
+			m_aiCourtGiftLog.push_back(iFirstResource);
+			m_aiCourtGiftLog.push_back(iFirstAmount);
+
+			CvNotifications* pNotifications = GetNotifications();
+			if (pNotifications != NULL)
+			{
+				Localization::String strText = Localization::Lookup("TXT_KEY_NOTIFICATION_TIANDAO_COURT_GIFT");
+				strText << kVassal.getCivilizationShortDescriptionKey() << iPaidGold;
+				Localization::String strSummary = Localization::Lookup("TXT_KEY_NOTIFICATION_TIANDAO_COURT_GIFT_SUMMARY");
+				pNotifications->Add(NOTIFICATION_GENERIC, strText.toUTF8(), strSummary.toUTF8(), -1, -1, -1);
+			}
+
+			if (iGiftLoyalty != 0)
+				ChangeVassalLoyalty(eVassal, iGiftLoyalty);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Court gift log accessors. Layout: vassal, gold, resource, amount per entry.
+int CvPlayer::GetCourtGiftCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiCourtGiftLog.size() / 4;
+}
+
+int CvPlayer::GetCourtGiftVassal(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return NO_PLAYER;
+	return m_aiCourtGiftLog[iIndex * 4];
+}
+
+int CvPlayer::GetCourtGiftGold(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return 0;
+	return m_aiCourtGiftLog[iIndex * 4 + 1];
+}
+
+int CvPlayer::GetCourtGiftResource(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return NO_RESOURCE;
+	return m_aiCourtGiftLog[iIndex * 4 + 2];
+}
+
+int CvPlayer::GetCourtGiftAmount(int iIndex) const
+{
+	if (iIndex < 0 || iIndex >= GetCourtGiftCount()) return 0;
+	return m_aiCourtGiftLog[iIndex * 4 + 3];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolCapacity() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+
+	int iPerOverlord = SuzerainDefineInt("SUZERAIN_WONDER_POOL_PER_OVERLORD");
+	int iPerVassal = SuzerainDefineInt("SUZERAIN_WONDER_POOL_PER_VASSAL");
+	int iCapacity = iPerOverlord + (int)m_vecVassals.size() * iPerVassal;
+
+	// Each rank a vassal holds widens the shared pool a little.
+	int iPerRank = SuzerainDefineInt("SUZERAIN_RANK_WONDER_POOL");
+	if (iPerRank > 0)
+	{
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+			iCapacity += GetVassalRank((PlayerTypes)m_vecVassals[i]) * iPerRank;
+	}
+
+	return iCapacity > 0 ? iCapacity : 0;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiWonderPool.size();
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalWonderPoolEntry(int iIndex) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (iIndex < 0 || (size_t)iIndex >= m_aiWonderPool.size()) return -1;
+	return m_aiWonderPool[iIndex];
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanAddVassalWonderToPool(BuildingTypes eBuilding) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eBuilding == NO_BUILDING) return false;
+	if (GetVassalWonderPoolCount() >= GetVassalWonderPoolCapacity()) return false;
+
+	CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+	if (pBuilding == NULL) return false;
+
+	BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+	CvBuildingClassInfo* pClass = GC.getBuildingClassInfo(eClass);
+	if (pClass == NULL || !isWorldWonderClass(*pClass)) return false;
+	if (GC.getGame().isBuildingClassMaxedOut(eClass)) return false;
+
+	// Only wonders of the current era or earlier may enter the pool; future
+	// era wonders stay hidden until their era begins.
+	TechTypes ePrereqTech = (TechTypes)pBuilding->GetPrereqAndTech();
+	if (ePrereqTech != NO_TECH)
+	{
+		CvTechEntry* pTech = GC.getTechInfo(ePrereqTech);
+		if (pTech != NULL && (int)pTech->GetEra() > (int)GetCurrentEra())
+			return false;
+	}
+
+	for (size_t i = 0; i < m_aiWonderPool.size(); i++)
+		if (m_aiWonderPool[i] == (int)eBuilding) return false;
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::AddVassalWonderToPool(BuildingTypes eBuilding)
+{
+	if (!CanAddVassalWonderToPool(eBuilding)) return false;
+	m_aiWonderPool.push_back((int)eBuilding);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::RemoveVassalWonderFromPool(BuildingTypes eBuilding)
+{
+	for (size_t i = 0; i < m_aiWonderPool.size(); i++)
+	{
+		if (m_aiWonderPool[i] == (int)eBuilding)
+		{
+			m_aiWonderPool.erase(i);
+			return true;
+		}
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::RequestVassalWonder(BuildingTypes eBuilding)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eBuilding == NO_BUILDING) return false;
+
+	PlayerTypes eOverlord = GetOverlord();
+	if (eOverlord == NO_PLAYER) return false;
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	bool bInPool = false;
+	for (int i = 0; i < kOverlord.GetVassalWonderPoolCount(); i++)
+	{
+		if (kOverlord.GetVassalWonderPoolEntry(i) == (int)eBuilding)
+		{
+			bInPool = true;
+			break;
+		}
+	}
+	if (!bInPool) return false;
+
+	CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+	if (pBuilding == NULL) return false;
+	BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+	if (GC.getGame().isBuildingClassMaxedOut(eClass)) return false;
+
+	m_iWonderRequest = (int)eBuilding;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetWonderRequest() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return NO_BUILDING;
+	return m_iWonderRequest;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ApproveVassalWonderRequest(PlayerTypes eVassal, bool bApprove)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	BuildingTypes eBuilding = (BuildingTypes)kVassal.GetWonderRequest();
+	if (eBuilding == NO_BUILDING) return false;
+
+	bool bApproved = false;
+
+	if (bApprove)
+	{
+		bool bInPool = false;
+		for (int i = 0; i < GetVassalWonderPoolCount(); i++)
+		{
+			if (GetVassalWonderPoolEntry(i) == (int)eBuilding)
+			{
+				bInPool = true;
+				break;
+			}
+		}
+
+		CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+		bool bAvailable = bInPool && pBuilding != NULL;
+		if (bAvailable)
+		{
+			BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+			bAvailable = !GC.getGame().isBuildingClassMaxedOut(eClass);
+		}
+
+		if (bAvailable)
+		{
+			if ((size_t)eVassal >= m_aiVassalWonderApproval.size())
+				m_aiVassalWonderApproval.resize(MAX_MAJOR_CIVS, NO_BUILDING);
+			m_aiVassalWonderApproval.setAt((size_t)eVassal, (int)eBuilding);
+			RemoveVassalWonderFromPool(eBuilding);
+			bApproved = true;
+		}
+	}
+
+	kVassal.m_iWonderRequest = NO_BUILDING;
+	return bApproved;
+}
+
+//--------------------------------------------------------------------------------
+// The overlord may refuse a wonder request and ask the vassal for something in
+// return. Meeting the condition within the deadline approves the request.
+void CvPlayer::SetWonderRequestCondition(PlayerTypes eVassal, int iType, int iValue, PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsOverlordOf(eVassal)) return;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (kVassal.GetWonderRequest() == NO_BUILDING) return;
+	if (iType < 0 || iType > 5) return;
+
+	int iTurns = SuzerainDefineInt("SUZERAIN_WONDER_CONDITION_TURNS");
+
+	kVassal.m_iWonderConditionType = iType;
+	kVassal.m_iWonderConditionValue = (iValue > 0) ? iValue : 0;
+	kVassal.m_iWonderConditionTarget = (int)eTarget;
+	kVassal.m_iWonderConditionDeadline = GC.getGame().getGameTurn() + iTurns;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CheckWonderRequestCondition(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (kVassal.GetWonderRequest() == NO_BUILDING) return false;
+	if (kVassal.m_iWonderConditionType <= 0) return false;
+
+	int iTurn = GC.getGame().getGameTurn();
+	if (kVassal.m_iWonderConditionDeadline > 0 && iTurn >= kVassal.m_iWonderConditionDeadline)
+	{
+		kVassal.m_iWonderRequest = NO_BUILDING;
+		kVassal.m_iWonderConditionType = 0;
+		kVassal.m_iWonderConditionDeadline = 0;
+		ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_WONDER_CONDITION_DENY_LOYALTY"));
+		return false;
+	}
+
+	bool bMet = false;
+	switch (kVassal.m_iWonderConditionType)
+	{
+	case 1: // gold
+	case 2: // science
+	case 3: // culture
+	case 4: // faith
+	{
+		int iValue = kVassal.m_iWonderConditionValue;
+		if (iValue > 0)
+		{
+			int iSci = (kVassal.m_iWonderConditionType == 2) ? iValue : 0;
+			int iCul = (kVassal.m_iWonderConditionType == 3) ? iValue : 0;
+			int iFai = (kVassal.m_iWonderConditionType == 4) ? iValue : 0;
+			int iGold = (kVassal.m_iWonderConditionType == 1) ? iValue : 0;
+			if (TransferYieldToOverlord(eVassal, iSci, iCul, iFai, iGold))
+				bMet = true;
+		}
+		break;
+	}
+	case 5: // declare war
+	{
+		PlayerTypes eTarget = (PlayerTypes)kVassal.m_iWonderConditionTarget;
+		if (eTarget != NO_PLAYER && GET_PLAYER(eTarget).isAlive()
+			&& GET_TEAM(kVassal.getTeam()).isAtWar(GET_PLAYER(eTarget).getTeam()))
+			bMet = true;
+		break;
+	}
+	default:
+		break;
+	}
+
+	if (bMet && ApproveVassalWonderRequest(eVassal, true))
+	{
+		kVassal.m_iWonderConditionType = 0;
+		kVassal.m_iWonderConditionDeadline = 0;
+		int iGain = SuzerainDefineInt("SUZERAIN_WONDER_CONDITION_APPROVE_LOYALTY");
+		if (iGain != 0)
+			ChangeVassalLoyalty(eVassal, iGain);
+		return true;
+	}
+
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetWonderConditionType() const
+{
+	return m_iWonderConditionType;
+}
+
+int CvPlayer::GetWonderConditionValue() const
+{
+	return m_iWonderConditionValue;
+}
+
+int CvPlayer::GetWonderConditionTarget() const
+{
+	return m_iWonderConditionTarget;
+}
+
+int CvPlayer::GetWonderConditionTurns() const
+{
+	if (m_iWonderConditionType <= 0) return 0;
+	if (m_iWonderConditionDeadline <= 0) return 0;
+	int iLeft = m_iWonderConditionDeadline - GC.getGame().getGameTurn();
+	return (iLeft > 0) ? iLeft : 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanVassalBuildWonder(PlayerTypes eVassal, BuildingTypes eBuilding) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return true;
+	if (!IsOverlordOf(eVassal)) return false;
+	if ((size_t)eVassal >= m_aiVassalWonderApproval.size()) return false;
+	return m_aiVassalWonderApproval[eVassal] == (int)eBuilding;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalWonderPoolTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+
+	// Drop entries that were built by anyone.
+	for (size_t i = m_aiWonderPool.size(); i > 0; i--)
+	{
+		BuildingTypes eBuilding = (BuildingTypes)m_aiWonderPool[i - 1];
+		CvBuildingEntry* pBuilding = GC.getBuildingInfo(eBuilding);
+		if (pBuilding == NULL)
+		{
+			m_aiWonderPool.erase(i - 1);
+			continue;
+		}
+
+		BuildingClassTypes eClass = (BuildingClassTypes)pBuilding->GetBuildingClassType();
+		if (GC.getGame().isBuildingClassMaxedOut(eClass))
+			m_aiWonderPool.erase(i - 1);
+	}
+
+	// A new era starts with an empty pool; the overlord picks again.
+	if (m_iWonderPoolEra != (int)GetCurrentEra())
+	{
+		m_iWonderPoolEra = (int)GetCurrentEra();
+		m_aiWonderPool.clear();
+	}
+
+	// Settle any pending wonder conditions.
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		CheckWonderRequestCondition(eVassal);
+	}
+
+	// AI overlords answer unconditional wonder requests on their own; otherwise
+	// a request would sit in the queue forever.
+	if (!isHuman())
+	{
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			CvPlayer& kVassal = GET_PLAYER(eVassal);
+			if (kVassal.GetWonderRequest() == NO_BUILDING) continue;
+			if (kVassal.m_iWonderConditionType > 0) continue;
+			ApproveVassalWonderRequest(eVassal, GetVassalLoyalty(eVassal) >= 50);
+		}
+
+		// Keep the pool stocked so vassals have something to request.
+		int iCapacity = GetVassalWonderPoolCapacity();
+		while ((int)m_aiWonderPool.size() < iCapacity)
+		{
+			BuildingTypes ePick = NO_BUILDING;
+			for (int iI = 0; iI < GC.getNumBuildingInfos(); iI++)
+			{
+				BuildingTypes e = (BuildingTypes)iI;
+				CvBuildingEntry* p = GC.getBuildingInfo(e);
+				if (p == NULL) continue;
+				BuildingClassTypes eClass = (BuildingClassTypes)p->GetBuildingClassType();
+				CvBuildingClassInfo* pClass = GC.getBuildingClassInfo(eClass);
+				if (pClass == NULL || pClass->getMaxGlobalInstances() != 1) continue;
+				if (CanAddVassalWonderToPool(e))
+				{
+					ePick = e;
+					break;
+				}
+			}
+			if (ePick == NO_BUILDING) break;
+			AddVassalWonderToPool(ePick);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanInviteVassal(PlayerTypes eTarget) const
+{
+	if (!IsSuzerainCiv()) return false;
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.GetOverlord() != NO_PLAYER) return false;
+	// A civ that already rules vassals of its own cannot also be one.
+	if (kTarget.HasAnyVassal()) return false;
+	if (GET_TEAM(getTeam()).isAtWar(kTarget.getTeam())) return false;
+
+	int iPercent = SuzerainDefineInt("SUZERAIN_JOIN_SUZERAIN_INVITE_MILITARY_PERCENT");
+	if (iPercent <= 0) return false;
+
+	long long iOurMight = GetMilitaryMight();
+	long long iTargetMight = kTarget.GetMilitaryMight();
+	return iOurMight * 100 >= iTargetMight * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoInviteVassal(PlayerTypes eTarget)
+{
+	if (!CanInviteVassal(eTarget)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+
+	// A human target decides for itself: leave a pending invitation. A still-live
+	// invitation (or a refusal cooldown, which stores NO_PLAYER as the sender)
+	// suppresses a fresh one so the AI does not re-ask every turn.
+	if (kTarget.isHuman())
+	{
+		if (kTarget.m_iPendingInviteTurn >= GC.getGame().getGameTurn()) return false;
+
+		kTarget.m_iPendingInviteFrom = GetID();
+		kTarget.m_iPendingInviteTurn = GC.getGame().getGameTurn() + 5;
+		return false;
+	}
+
+	long long iOurMight = GetMilitaryMight();
+	long long iTargetMight = kTarget.GetMilitaryMight();
+
+	int iAcceptPercent = SuzerainDefineInt("SUZERAIN_JOIN_SUZERAIN_INVITE_ACCEPT_PERCENT");
+	int iThreatPercent = SuzerainDefineInt("SUZERAIN_JOIN_SUZERAIN_INVITE_THREAT_PERCENT");
+
+	bool bAccept = (iAcceptPercent > 0 && iOurMight * 100 >= iTargetMight * iAcceptPercent);
+	bool bThreatAccept = false;
+
+	if (!bAccept && iThreatPercent > 0)
+	{
+		for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+		{
+			PlayerTypes eOther = (PlayerTypes)i;
+			if (eOther == GetID() || eOther == eTarget) continue;
+
+			CvPlayer& kOther = GET_PLAYER(eOther);
+			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			// Only a live war is a real threat. A strong third party that is
+			// merely standing around must not make every invitation succeed.
+			if (!GET_TEAM(kOther.getTeam()).isAtWar(kTarget.getTeam())) continue;
+			if (kOther.GetMilitaryMight() * 100 >= iTargetMight * iThreatPercent)
+			{
+				bThreatAccept = true;
+				break;
+			}
+		}
+	}
+
+	if (bThreatAccept) bAccept = true;
+	if (!bAccept) return false;
+
+	// A civ that wants to fight or deceive us only bends when it is actually
+	// under attack; overwhelming odds alone are not an invitation it accepts.
+	MajorCivApproachTypes eApproach = kTarget.GetDiplomacyAI()->GetMajorCivApproach(GetID(), false);
+	if (!bThreatAccept && (eApproach == MAJOR_CIV_APPROACH_WAR
+		|| eApproach == MAJOR_CIV_APPROACH_HOSTILE
+		|| eApproach == MAJOR_CIV_APPROACH_DECEPTIVE))
+	{
+		return false;
+	}
+
+	kTarget.SetOverlord(GetID());
+	AddVassal(eTarget);
+	RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_INVITE_START");
+	if (iStart > 0)
+		ChangeVassalLoyalty(eTarget, iStart);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// May this player ask eProtector to take it in as a vassal?
+// 0 = the request may be made; otherwise the reason it cannot:
+// 1 already sworn or holding vassals, 2 not a suzerain, 3 at war,
+// 4 protector is at its vassal cap, 5 not applicable.
+int CvPlayer::CanRequestSubmission(PlayerTypes eProtector) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 5;
+	if (!isAlive() || !isMajorCiv()) return 5;
+	if (eProtector == NO_PLAYER || eProtector == GetID()) return 5;
+	if (GetOverlord() != NO_PLAYER) return 1;
+	if (HasAnyVassal()) return 1;
+
+	CvPlayer& kProtector = GET_PLAYER(eProtector);
+	if (!kProtector.isAlive() || !kProtector.isMajorCiv()) return 5;
+	if (!kProtector.IsSuzerainCiv()) return 2;
+	// Another human decides for itself through its own client; not supported yet.
+	if (kProtector.isHuman()) return 5;
+	if (GET_TEAM(getTeam()).isAtWar(kProtector.getTeam())) return 3;
+
+	int iMax = SuzerainDefineInt("SUZERAIN_AI_MAX_VASSALS");
+	if (iMax > 0 && (int)kProtector.GetVassals().size() >= iMax) return 4;
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// A civ offers itself to a suzerain. Unlike DoInviteVassal, the petitioner is
+// the weak side: the protector only accepts if it is not weaker and does not
+// hold the petitioner in contempt.
+// Returns 0 on acceptance, 2 when the protector declines.
+int CvPlayer::RequestVassalSubmission(PlayerTypes eProtector)
+{
+	if (CanRequestSubmission(eProtector) != 0) return 1;
+
+	CvPlayer& kProtector = GET_PLAYER(eProtector);
+
+	long long iOurMight = GetMilitaryMight();
+	long long iTheirMight = kProtector.GetMilitaryMight();
+	int iAcceptPercent = SuzerainDefineInt("SUZERAIN_SEEK_ACCEPT_PERCENT");
+	if (iTheirMight * 100 < iOurMight * iAcceptPercent) return 2;
+
+	MajorCivApproachTypes eApproach = kProtector.GetDiplomacyAI()->GetMajorCivApproach(GetID(), false);
+	if (eApproach == MAJOR_CIV_APPROACH_WAR || eApproach == MAJOR_CIV_APPROACH_HOSTILE
+		|| eApproach == MAJOR_CIV_APPROACH_DECEPTIVE)
+	{
+		return 2;
+	}
+
+	SetOverlord(eProtector);
+	kProtector.AddVassal(GetID());
+	kProtector.RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_SEEK_START");
+	if (iStart > 0)
+		kProtector.ChangeVassalLoyalty(GetID(), iStart);
+
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// A civ that is losing a war to a suzerain may offer to submit. It must be at
+// war, losing badly enough, and have already lost its original capital, which
+// mirrors CanSubjugate from the loser's side.
+// 0 = the offer may be made; otherwise the reason it cannot.
+int CvPlayer::CanSurrenderTo(PlayerTypes eWinner) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 5;
+	if (!isAlive() || !isMajorCiv()) return 5;
+	if (eWinner == NO_PLAYER || eWinner == GetID()) return 5;
+	if (GetOverlord() != NO_PLAYER) return 1;
+
+	CvPlayer& kWinner = GET_PLAYER(eWinner);
+	if (!kWinner.isAlive() || !kWinner.isMajorCiv()) return 5;
+	if (!kWinner.IsSuzerainCiv()) return 2;
+	if (!GET_TEAM(getTeam()).isAtWar(kWinner.getTeam())) return 3;
+	if (!GET_TEAM(kWinner.getTeam()).canChangeWarPeace(getTeam())) return 4;
+	// Another human decides for itself; not supported yet.
+	if (kWinner.isHuman()) return 5;
+
+	int iTurns = SuzerainDefineInt("SUZERAIN_SUBJUGATE_TURNS");
+	int iMilPercent = SuzerainDefineInt("SUZERAIN_SUBJUGATE_MILITARY_PERCENT");
+	if (iTurns <= 0 || iMilPercent <= 0) return 5;
+
+	// The winner must be holding our original capital right now.
+	int iCapitalX = GetOriginalCapitalX();
+	int iCapitalY = GetOriginalCapitalY();
+	if (iCapitalX < 0 || iCapitalY < 0) return 6;
+	CvPlot* pOriginalCapital = GC.getMap().plot(iCapitalX, iCapitalY);
+	if (pOriginalCapital == NULL || pOriginalCapital->getOwner() != eWinner) return 6;
+
+	if (kWinner.GetDiplomacyAI()->GetPlayerNumTurnsAtWar(GetID()) < iTurns) return 6;
+	if (kWinner.GetMilitaryMight() * 100 < GetMilitaryMight() * iMilPercent) return 6;
+
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// Peace on the winner's terms: the loser swears fealty and stops fighting. Its
+// original capital stays with the winner, who may return it later for loyalty.
+int CvPlayer::SurrenderTo(PlayerTypes eWinner)
+{
+	if (CanSurrenderTo(eWinner) != 0) return 1;
+
+	CvPlayer& kWinner = GET_PLAYER(eWinner);
+
+	GET_TEAM(getTeam()).makePeace(kWinner.getTeam(), true, false, GetID());
+
+	SetOverlord(eWinner);
+	kWinner.AddVassal(GetID());
+	kWinner.RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_SUBJUGATE_START");
+	if (iStart > 0)
+		kWinner.ChangeVassalLoyalty(GetID(), iStart);
+
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// An AI major civ that is losing a war looks for a stronger protector and
+// submits to it. Humans decide for themselves.
+void CvPlayer::DoSeekProtectionTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GetOverlord() != NO_PLAYER) return;
+	if (HasAnyVassal()) return;
+
+	int iThreatPercent = SuzerainDefineInt("SUZERAIN_SEEK_THREAT_PERCENT");
+	int iProtectorPercent = SuzerainDefineInt("SUZERAIN_SEEK_PROTECTOR_PERCENT");
+	if (iThreatPercent <= 0 || iProtectorPercent <= 0) return;
+
+	long long iOurMight = GetMilitaryMight();
+
+	PlayerTypes eThreat = NO_PLAYER;
+	long long iThreatMight = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID()) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (!GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+
+		if (kOther.GetMilitaryMight() > iThreatMight)
+		{
+			eThreat = eOther;
+			iThreatMight = kOther.GetMilitaryMight();
+		}
+	}
+	if (eThreat == NO_PLAYER) return;
+	if (iThreatMight * 100 < iOurMight * iThreatPercent) return;
+
+	PlayerTypes eProtector = NO_PLAYER;
+	long long iBestMight = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID() || eOther == eThreat) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (!kOther.IsSuzerainCiv()) continue;
+		if (GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+
+		long long iMight = kOther.GetMilitaryMight();
+		if (iMight * 100 < iThreatMight * iProtectorPercent) continue;
+
+		if (iMight > iBestMight)
+		{
+			iBestMight = iMight;
+			eProtector = eOther;
+		}
+	}
+	if (eProtector == NO_PLAYER) return;
+
+	SetOverlord(eProtector);
+	GET_PLAYER(eProtector).AddVassal(GetID());
+	GET_PLAYER(eProtector).RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_SEEK_START");
+	if (iStart > 0)
+		GET_PLAYER(eProtector).ChangeVassalLoyalty(GetID(), iStart);
+}
+
+//--------------------------------------------------------------------------------
+// A war that has dragged on long enough for us to hold the target's original
+// capital, with an overwhelming power gap, lets the loser submit as a vassal.
+// The capital stays in our hands; the overlord may later return it via
+// DoReturnCityToVassal for loyalty. Human targets are exempt.
+bool CvPlayer::CanSubjugate(PlayerTypes eTarget) const
+{
+	if (!IsSuzerainCiv()) return false;
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (!isAlive() || !isMajorCiv()) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.isHuman()) return false;
+	if (kTarget.GetOverlord() != NO_PLAYER) return false;
+	// A civ that already rules vassals of its own cannot also be one.
+	if (kTarget.HasAnyVassal()) return false;
+	if (!GET_TEAM(getTeam()).isAtWar(kTarget.getTeam())) return false;
+	if (!GET_TEAM(getTeam()).canChangeWarPeace(kTarget.getTeam())) return false;
+
+	int iTurns = SuzerainDefineInt("SUZERAIN_SUBJUGATE_TURNS");
+	int iMilPercent = SuzerainDefineInt("SUZERAIN_SUBJUGATE_MILITARY_PERCENT");
+	if (iTurns <= 0 || iMilPercent <= 0) return false;
+
+	// We must be holding the target's original capital right now. The capital
+	// remains ours after submission, so the overlord can return it afterwards.
+	int iCapitalX = kTarget.GetOriginalCapitalX();
+	int iCapitalY = kTarget.GetOriginalCapitalY();
+	if (iCapitalX < 0 || iCapitalY < 0) return false;
+	CvPlot* pOriginalCapital = GC.getMap().plot(iCapitalX, iCapitalY);
+	if (pOriginalCapital == NULL || pOriginalCapital->getOwner() != GetID()) return false;
+
+	if (GetDiplomacyAI()->GetPlayerNumTurnsAtWar(eTarget) < iTurns) return false;
+	if (GetMilitaryMight() * 100 < kTarget.GetMilitaryMight() * iMilPercent) return false;
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoSubjugate(PlayerTypes eTarget)
+{
+	if (!CanSubjugate(eTarget)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+
+	GET_TEAM(getTeam()).makePeace(kTarget.getTeam(), true, false, GetID());
+
+	kTarget.SetOverlord(GetID());
+	AddVassal(eTarget);
+	RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_SUBJUGATE_START");
+	if (iStart > 0)
+		ChangeVassalLoyalty(eTarget, iStart);
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// AI overlords take submission on their own. A human overlord decides in court
+// through DoSubjugate, so that finishing a civ off is never forced into vassalage.
+void CvPlayer::DoSubjugateTurn()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (isHuman()) return;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (CanSubjugate(eTarget))
+			DoSubjugate(eTarget);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A weak AI civ may join an overlord on its own when the overlord has built up
+// enough standing (mandate, existing vassals, military weight).
+void CvPlayer::DoSeekAllegianceTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (GetOverlord() != NO_PLAYER) return;
+	if (HasAnyVassal()) return;
+
+	int iMandateReq = SuzerainDefineInt("SUZERAIN_MERIT_MANDATE");
+	int iVassalsReq = SuzerainDefineInt("SUZERAIN_MERIT_VASSALS");
+	int iMilPercent = SuzerainDefineInt("SUZERAIN_MERIT_MILITARY_PERCENT");
+	if (iMandateReq <= 0 || iVassalsReq <= 0 || iMilPercent <= 0) return;
+
+	long long iOurMight = GetMilitaryMight();
+
+	PlayerTypes eBest = NO_PLAYER;
+	int iBestScore = -1;
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eOther = (PlayerTypes)i;
+		if (eOther == GetID()) continue;
+
+		CvPlayer& kOther = GET_PLAYER(eOther);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		if (!kOther.IsSuzerainCiv()) continue;
+		if (GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+		if (kOther.GetMandate() < iMandateReq) continue;
+		if ((int)kOther.GetVassals().size() < iVassalsReq) continue;
+		if (kOther.GetMilitaryMight() * 100 < iOurMight * iMilPercent) continue;
+
+		int iScore = kOther.GetMandate() + (int)kOther.GetVassals().size() * 10;
+		if (iScore > iBestScore)
+		{
+			iBestScore = iScore;
+			eBest = eOther;
+		}
+	}
+	if (eBest == NO_PLAYER) return;
+
+	SetOverlord(eBest);
+	GET_PLAYER(eBest).AddVassal(GetID());
+	GET_PLAYER(eBest).RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_MERIT_START");
+	if (iStart > 0)
+		GET_PLAYER(eBest).ChangeVassalLoyalty(GetID(), iStart);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyResourceCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiMonopolyResources.size();
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::HasMonopolyResource(ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	for (size_t i = 0; i < m_aiMonopolyResources.size(); i++)
+	{
+		if (m_aiMonopolyResources[i] == (int)eResource)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyYieldBonus(YieldTypes eYield) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eYield < 0 || eYield >= NUM_YIELD_TYPES) return 0;
+	if ((size_t)eYield >= m_aiMonopolyYieldBonuses.size()) return 0;
+	return m_aiMonopolyYieldBonuses[eYield];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetMonopolyHappiness() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return m_iMonopolyHappiness;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoMonopolyTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!isAlive() || !isMajorCiv()) return;
+	if (!HasAnyVassal()) return;
+
+	m_aiMonopolyResources.clear();
+	m_aiMonopolyYieldBonuses.clear();
+	m_aiMonopolyYieldBonuses.resize(NUM_YIELD_TYPES, 0);
+	m_iMonopolyHappiness = 0;
+
+	int iThreshold = SuzerainDefineInt("SUZERAIN_MONOPOLY_PERCENT");
+	if (iThreshold <= 0) return;
+
+	for (int r = 0; r < GC.getNumResourceInfos(); r++)
+	{
+		ResourceTypes eResource = (ResourceTypes)r;
+		CvResourceInfo* pInfo = GC.getResourceInfo(eResource);
+		if (pInfo == NULL) continue;
+
+		ResourceUsageTypes eUsage = pInfo->getResourceUsage();
+		if (eUsage != RESOURCEUSAGE_STRATEGIC && eUsage != RESOURCEUSAGE_LUXURY) continue;
+
+		int iGlobal = 0;
+		for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+		{
+			CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			iGlobal += kOther.getNumResourceTotal(eResource, false);
+		}
+		if (iGlobal <= 0) continue;
+
+		int iOurs = getNumResourceTotal(eResource, false);
+		for (size_t v = 0; v < m_vecVassals.size(); v++)
+		{
+			CvPlayer& kVassal = GET_PLAYER((PlayerTypes)m_vecVassals[v]);
+			if (kVassal.isAlive())
+				iOurs += kVassal.getNumResourceTotal(eResource, false);
+		}
+
+		if (iOurs * 100 < iGlobal * iThreshold) continue;
+
+		m_aiMonopolyResources.push_back((int)eResource);
+
+		// Read this resource's per-yield bonuses, e.g.
+		// SUZERAIN_MONOPOLY_WINE_CULTURE or SUZERAIN_MONOPOLY_SILK_GOLD.
+		CvString sResource = pInfo->GetType();
+		if (sResource.compare(0, 9, "RESOURCE_") == 0)
+			sResource = sResource.substr(9);
+
+		for (int y = 0; y < NUM_YIELD_TYPES; y++)
+		{
+			CvYieldInfo* pYieldInfo = GC.getYieldInfo((YieldTypes)y);
+			if (pYieldInfo == NULL) continue;
+
+			CvString sYield = pYieldInfo->GetType();
+			if (sYield.compare(0, 6, "YIELD_") == 0)
+				sYield = sYield.substr(6);
+
+			CvString sKey = "SUZERAIN_MONOPOLY_";
+			sKey += sResource;
+			sKey += "_";
+			sKey += sYield;
+
+			int iBonus = GC.getDefineINT(sKey.c_str(), false);
+			if (iBonus != 0)
+				m_aiMonopolyYieldBonuses.setAt((size_t)y, m_aiMonopolyYieldBonuses[y] + iBonus);
+		}
+
+		CvString sHappyKey = "TIANDAO_MONOPOLY_";
+		sHappyKey += sResource;
+		sHappyKey += "_HAPPINESS";
+
+		int iHappy = GC.getDefineINT(sHappyKey.c_str(), false);
+		if (iHappy != 0)
+			m_iMonopolyHappiness += iHappy;
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return false;
+	if (eResource < 0 || eResource >= GC.getNumResourceInfos()) return false;
+	if (!HasMonopolyResource(eResource)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+
+	int iPercent = SuzerainDefineInt("SUZERAIN_TRADE_EMBARGO_PERCENT");
+	if (iPercent <= 0) return false;
+
+	int iGlobal = 0;
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		CvPlayer& kOther = GET_PLAYER((PlayerTypes)i);
+		if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+		iGlobal += kOther.getNumResourceTotal(eResource, false);
+	}
+	if (iGlobal <= 0) return false;
+
+	int iTargetAmount = kTarget.getNumResourceTotal(eResource, false);
+	return iTargetAmount * 100 <= iGlobal * iPercent;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoEmbargoResource(PlayerTypes eTarget, ResourceTypes eResource)
+{
+	if (!CanEmbargoResource(eTarget, eResource)) return false;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	for (size_t i = 0; i < kTarget.m_aiEmbargoedResources.size(); i++)
+	{
+		if (kTarget.m_aiEmbargoedResources[i] == (int)eResource)
+			return false;
+	}
+
+	kTarget.m_aiEmbargoedResources.push_back((int)eResource);
+	kTarget.m_iEmbargoBy = GetID();
+	kTarget.m_iEmbargoEndTurn = GC.getGame().getGameTurn() + SuzerainDefineInt("SUZERAIN_TRADE_EMBARGO_TURNS");
+
+	// Same as the World Congress trade embargo: drop existing routes immediately.
+	GC.getGame().GetGameTrade()->ClearAllCivTradeRoutes(eTarget);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsResourceEmbargoed(ResourceTypes eResource) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	for (size_t i = 0; i < m_aiEmbargoedResources.size(); i++)
+	{
+		if (m_aiEmbargoedResources[i] == (int)eResource)
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoEmbargoTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iEmbargoEndTurn <= 0) return;
+	if (GC.getGame().getGameTurn() < m_iEmbargoEndTurn)
+	{
+		// Economic blockade: the embargoed side bleeds gold each turn.
+		int iPenalty = SuzerainDefineInt("SUZERAIN_TRADE_EMBARGO_GOLD");
+		if (iPenalty > 0) GetTreasury()->ChangeGold(-iPenalty);
+		return;
+	}
+
+	m_aiEmbargoedResources.clear();
+	m_iEmbargoEndTurn = 0;
+	m_iEmbargoBy = NO_PLAYER;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoVassalLoyaltyDecay()
+{
+	if (!IsSuzerainCiv()) return;
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_vecVassals.empty()) return;
+
+	int iInterval = SuzerainDefineInt("SUZERAIN_LOYALTY_DECAY_INTERVAL");
+	if (iInterval <= 0) return; // 0 or missing = decay disabled
+
+	int iAmount = SuzerainDefineInt("SUZERAIN_LOYALTY_DECAY_AMOUNT");
+	if (iAmount <= 0) return; // 0 or missing = decay disabled
+
+	if ((GC.getGame().getGameTurn() % iInterval) != 0) return;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		ChangeVassalLoyalty(eVassal, -iAmount);
+	}
+}
+
+//--------------------------------------------------------------------------------
 PlayerTypes CvPlayer::GetOverlord() const
 {
 	return m_eOverlord;
@@ -34810,6 +39441,66 @@ void CvPlayer::UpdateVassalTaxation()
 				m_aGoldFromVassals[e] = 0;
 				v.m_iGoldToOverlord = 0;
 			}
+		}
+		else
+		{
+			m_aGoldFromVassals[e] = 0;
+			v.m_iGoldToOverlord = 0;
+		}
+	}
+
+	// Vassals that joined outside the World Congress have no resolution of their own.
+	// They still pay the baseline tithe, so every path into vassalage yields revenue.
+	int iBaseline = SuzerainDefineInt("SUZERAIN_TRIBUTE_BASELINE");
+	for (size_t iV = 0; iV < m_vecVassals.size(); iV++)
+	{
+		PlayerTypes e = (PlayerTypes)m_vecVassals[iV];
+		bool bHasResolution = false;
+		for (uint iRes = 0; iRes < vActiveResolutions.size(); iRes++)
+		{
+			CvActiveResolution* pRes = &vActiveResolutions[iRes];
+			if (!pRes->GetEffects()->bSubmitSuzerain) continue;
+			if (pRes->GetProposerDecision()->GetProposer() != GetID()) continue;
+			if ((PlayerTypes)pRes->GetProposerDecision()->GetDecision() != e) continue;
+			bHasResolution = true;
+			break;
+		}
+		if (bHasResolution) continue;
+
+		CvPlayer& v = GET_PLAYER(e);
+		if (!v.isAlive()) continue;
+
+		// Tribute rate per rank comes from SQL; the baseline is the fallback.
+		int iRate = iBaseline;
+		int iListed = SuzerainDefineListInt("SUZERAIN_TRIBUTE_RATE_BY_RANK", GetVassalRank(e), -1);
+		if (iListed >= 0) iRate = iListed;
+
+		// A granted tribute relief waives the whole tithe for its duration.
+		if (GetTributeRelief(e) > 0) iRate = 0;
+
+		unsigned long long iScienceGross = v.GetScienceTimes100(true) + v.GetScienceTimes100ToOverlord();
+		unsigned long long iScienceTax = iScienceGross * iRate / 100;
+		m_aScienceTimes100FromVassals[e] = iScienceTax;
+		v.m_iScienceTimes100ToOverlord = iScienceTax;
+
+		int iCultureGross = v.GetTotalJONSCulturePerTurn() + v.GetCultureToOverlord();
+		int iCultureTax = iCultureGross * iBaseline / 100;
+		m_aCultureFromVassals[e] = iCultureTax;
+		v.m_iCultureToOverlord = iCultureTax;
+
+		int iFaithGross = v.GetTotalFaithPerTurn() + v.GetFaithToOverlord();
+		int iFaithTax = iFaithGross * iBaseline / 100;
+		m_aFaithFromVassals[e] = iFaithTax;
+		v.m_iFaithToOverlord = iFaithTax;
+
+		int iGoldBase = v.calculateGoldRate() + v.GetGoldFromVassals() + v.GetGoldFromVassalDeals();
+		int iGoldTax = iGoldBase * iBaseline / 100;
+		if (iGoldTax > 0)
+		{
+			v.GetTreasury()->ChangeGold(-iGoldTax);
+			GetTreasury()->ChangeGold(iGoldTax);
+			m_aGoldFromVassals[e] = iGoldTax;
+			v.m_iGoldToOverlord = iGoldTax;
 		}
 		else
 		{
@@ -39080,4 +43771,2834 @@ UnitTypes CvPlayer::GetCivUnitWithDefault(UnitClassTypes eUnitClass) const
 		if(pUnitClassInfo) eUnitType = (UnitTypes)pUnitClassInfo->getDefaultUnitIndex();
 	}
 	return eUnitType;
+}
+
+//--------------------------------------------------------------------------------
+// Overlord-drafted peace treaty between two warring vassals.
+// Returns 0 = both accepted (peace made), 1 = first side refused, 2 = second side refused.
+int CvPlayer::ProposeVassalPeace(PlayerTypes eA, PlayerTypes eB, PlayerTypes ePayer,
+	int iGoldPercent, bool bReturnCities, int iTruceTurns, PlayerTypes eCensure)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (!IsSuzerainCiv()) return -1;
+	if (eA == eB || !IsOverlordOf(eA) || !IsOverlordOf(eB)) return -1;
+
+	CvPlayer& kA = GET_PLAYER(eA);
+	CvPlayer& kB = GET_PLAYER(eB);
+	if (!GET_TEAM(kA.getTeam()).isAtWar(kB.getTeam())) return -1;
+
+	if (iGoldPercent < 0) iGoldPercent = 0;
+	if (iGoldPercent > 30) iGoldPercent = 30;
+	if (ePayer != eA && ePayer != eB) iGoldPercent = 0;
+
+	// Cities each side holds from the other.
+	int iHeldByA = 0, iHeldByB = 0;
+	int iLoop = 0;
+	for (CvCity* pCity = kA.firstCity(&iLoop); pCity != NULL; pCity = kA.nextCity(&iLoop))
+		if (pCity->getOriginalOwner() == eB) iHeldByA++;
+	iLoop = 0;
+	for (CvCity* pCity = kB.firstCity(&iLoop); pCity != NULL; pCity = kB.nextCity(&iLoop))
+		if (pCity->getOriginalOwner() == eA) iHeldByB++;
+
+	int iAcceptA = 50, iAcceptB = 50;
+
+	// The stronger side resists any peace that costs it.
+	long long iMightA = kA.GetMilitaryMight();
+	long long iMightB = kB.GetMilitaryMight();
+	if (iMightA > 0 && iMightB > 0)
+	{
+		if (iMightA * 100 >= iMightB * 120) { iAcceptA -= 20; iAcceptB += 20; }
+		else if (iMightB * 100 >= iMightA * 120) { iAcceptB -= 20; iAcceptA += 20; }
+	}
+
+	// Loyal vassals obey the overlord; disloyal ones resist.
+	if (GetVassalLoyalty(eA) >= 60) iAcceptA += 10;
+	else if (GetVassalLoyalty(eA) < 40) iAcceptA -= 10;
+	if (GetVassalLoyalty(eB) >= 60) iAcceptB += 10;
+	else if (GetVassalLoyalty(eB) < 40) iAcceptB -= 10;
+
+	// Bias: whoever has to give something resists it.
+	int iGoldBias = iGoldPercent >= 30 ? 2 : (iGoldPercent >= 20 ? 1.5 : (iGoldPercent > 0 ? 1 : 0));
+	if (iGoldPercent > 0)
+	{
+		if (ePayer == eA) iAcceptA -= (int)(iGoldBias * 15); else iAcceptB -= (int)(iGoldBias * 15);
+		if (ePayer == eA) iAcceptB += (int)(iGoldBias * 5); else iAcceptA += (int)(iGoldBias * 5);
+	}
+	if (bReturnCities)
+	{
+		if (iHeldByA == 0 && iHeldByB == 0) bReturnCities = false;
+		if (iHeldByA > 0) iAcceptA -= 30;
+		if (iHeldByB > 0) iAcceptB -= 30;
+		// Mutual occupation: only the net difference is punished.
+		if (iHeldByA > iHeldByB) iAcceptA -= 10 * (iHeldByA - iHeldByB);
+		else if (iHeldByB > iHeldByA) iAcceptB -= 10 * (iHeldByB - iHeldByA);
+	}
+	if (eCensure == eA) iAcceptA -= 15;
+	else if (eCensure == eB) iAcceptB -= 15;
+
+	// Fault: only the net occupation counts, so mutual captures cancel out.
+	int iNetA = iHeldByA - iHeldByB;
+	if (iNetA > 0) { iAcceptA -= 10 * iNetA; iAcceptB += 10; }
+	else if (iNetA < 0) { iAcceptB -= 10 * (-iNetA); iAcceptA += 10; }
+	if (GetVassalBreachCount(eA) > 0) iAcceptA -= 10;
+	if (GetVassalBreachCount(eB) > 0) iAcceptB -= 10;
+
+	// Track refusals per pair; the third refusal produces a counter-proposal.
+	PlayerTypes eLow = (eA < eB) ? eA : eB;
+	PlayerTypes eHigh = (eA < eB) ? eB : eA;
+	size_t iPair = (size_t)eLow * MAX_MAJOR_CIVS + eHigh;
+
+	if (iAcceptA < 50 || iAcceptB < 50)
+	{
+		if (iPair < m_aiPeaceRejects.size())
+		{
+			m_aiPeaceRejects[iPair]++;
+			if (m_aiPeaceRejects[iPair] >= 3) return 3;
+		}
+		return (iAcceptA < 50) ? 1 : 2;
+	}
+	if (iPair < m_aiPeaceRejects.size()) m_aiPeaceRejects[iPair] = 0;
+
+	// Both accept: enforce the treaty.
+	GET_TEAM(kA.getTeam()).makePeace(kB.getTeam(), true, false, GetID());
+
+	if (iGoldPercent > 0)
+	{
+		CvPlayer& kPayer = GET_PLAYER(ePayer);
+		CvPlayer& kReceiver = GET_PLAYER(ePayer == eA ? eB : eA);
+		int iGold = (int)(kPayer.GetTreasury()->GetGold() * iGoldPercent / 100);
+		if (iGold > 0) kPayer.TransferGoldTo(kReceiver.GetID(), iGold);
+	}
+
+	if (bReturnCities)
+	{
+		iLoop = 0;
+		std::vector<int> vReturn;
+		for (CvCity* pCity = kA.firstCity(&iLoop); pCity != NULL; pCity = kA.nextCity(&iLoop))
+			if (pCity->getOriginalOwner() == eB) vReturn.push_back(pCity->GetID());
+		iLoop = 0;
+		for (CvCity* pCity = kB.firstCity(&iLoop); pCity != NULL; pCity = kB.nextCity(&iLoop))
+			if (pCity->getOriginalOwner() == eA) vReturn.push_back(pCity->GetID());
+		for (size_t i = 0; i < vReturn.size(); i++)
+		{
+			CvCity* pCity = kA.getCity(vReturn[i]);
+			if (pCity == NULL) pCity = kB.getCity(vReturn[i]);
+			if (pCity == NULL) continue;
+			GET_PLAYER((PlayerTypes)pCity->getOriginalOwner()).acquireCity(pCity, false, true);
+		}
+	}
+
+	if (eCensure == eA || eCensure == eB)
+		ChangeVassalLoyalty(eCensure, -10);
+
+	// Record the court-ordered truce.
+	if (iTruceTurns > 0)
+	{
+		int iUntil = GC.getGame().getGameTurn() + iTruceTurns;
+		size_t iAB = (size_t)eA * MAX_MAJOR_CIVS + eB;
+		size_t iBA = (size_t)eB * MAX_MAJOR_CIVS + eA;
+		if (iAB < m_aiTruceUntil.size()) m_aiTruceUntil[iAB] = iUntil;
+		if (iBA < m_aiTruceUntil.size()) m_aiTruceUntil[iBA] = iUntil;
+	}
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IsVassalTruceActive(PlayerTypes eA, PlayerTypes eB) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (eA < 0 || eB < 0 || eA >= MAX_MAJOR_CIVS || eB >= MAX_MAJOR_CIVS) return false;
+	size_t i = (size_t)eA * MAX_MAJOR_CIVS + eB;
+	if (i >= m_aiTruceUntil.size()) return false;
+	return m_aiTruceUntil[i] > GC.getGame().getGameTurn();
+}
+
+//--------------------------------------------------------------------------------
+// Accept the counter-proposal after three refusals: white peace plus one city
+// returned by whichever side holds enemy cities.
+bool CvPlayer::AcceptVassalPeaceCounter(PlayerTypes eA, PlayerTypes eB)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eA == eB || !IsOverlordOf(eA) || !IsOverlordOf(eB)) return false;
+
+	CvPlayer& kA = GET_PLAYER(eA);
+	CvPlayer& kB = GET_PLAYER(eB);
+	if (!GET_TEAM(kA.getTeam()).isAtWar(kB.getTeam())) return false;
+
+	GET_TEAM(kA.getTeam()).makePeace(kB.getTeam(), true, false, GetID());
+
+	int iLoop = 0;
+	bool bReturned = false;
+	for (CvCity* pCity = kA.firstCity(&iLoop); pCity != NULL; pCity = kA.nextCity(&iLoop))
+	{
+		if (pCity->getOriginalOwner() == eB)
+		{
+			GET_PLAYER(eB).acquireCity(pCity, false, true);
+			bReturned = true;
+			break;
+		}
+	}
+	if (!bReturned)
+	{
+		iLoop = 0;
+		for (CvCity* pCity = kB.firstCity(&iLoop); pCity != NULL; pCity = kB.nextCity(&iLoop))
+		{
+			if (pCity->getOriginalOwner() == eA)
+			{
+				GET_PLAYER(eA).acquireCity(pCity, false, true);
+				break;
+			}
+		}
+	}
+
+	PlayerTypes eLow = (eA < eB) ? eA : eB;
+	PlayerTypes eHigh = (eA < eB) ? eB : eA;
+	size_t iPair = (size_t)eLow * MAX_MAJOR_CIVS + eHigh;
+	if (iPair < m_aiPeaceRejects.size()) m_aiPeaceRejects[iPair] = 0;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Counter-proposal the refusing side would accept: weaker side wants cities
+// back, stronger side settles for a white peace; loyal vassals are softer.
+int CvPlayer::GetVassalPeaceCounterField(PlayerTypes eA, PlayerTypes eB, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (eA == eB || !IsOverlordOf(eA) || !IsOverlordOf(eB)) return -1;
+
+	long long iMightA = GET_PLAYER(eA).GetMilitaryMight();
+	long long iMightB = GET_PLAYER(eB).GetMilitaryMight();
+	bool bAWeaker = (iMightA < iMightB);
+	PlayerTypes eProposer = bAWeaker ? eA : eB;
+
+	int iGold = 0;
+	PlayerTypes ePayer = NO_PLAYER;
+	bool bReturn = bAWeaker;
+	PlayerTypes eCensure = NO_PLAYER;
+
+	if (GetVassalLoyalty(eProposer) >= 60 && !bAWeaker)
+		bReturn = true; // loyal stronger side is willing to return cities
+
+	if (iField == 0) return iGold;
+	if (iField == 1) return (int)ePayer;
+	if (iField == 2) return bReturn ? 1 : 0;
+	if (iField == 3) return (int)eCensure;
+	return -1;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::AcceptVassalPeaceCounterEx(PlayerTypes eA, PlayerTypes eB, PlayerTypes ePayer,
+	int iGoldPercent, bool bReturnCities, PlayerTypes eCensure)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eA == eB || !IsOverlordOf(eA) || !IsOverlordOf(eB)) return false;
+
+	CvPlayer& kA = GET_PLAYER(eA);
+	CvPlayer& kB = GET_PLAYER(eB);
+	if (!GET_TEAM(kA.getTeam()).isAtWar(kB.getTeam())) return false;
+
+	GET_TEAM(kA.getTeam()).makePeace(kB.getTeam(), true, false, GetID());
+
+	if (iGoldPercent > 0 && (ePayer == eA || ePayer == eB))
+	{
+		CvPlayer& kPayer = GET_PLAYER(ePayer);
+		CvPlayer& kReceiver = GET_PLAYER(ePayer == eA ? eB : eA);
+		int iGold = (int)(kPayer.GetTreasury()->GetGold() * iGoldPercent / 100);
+		if (iGold > 0) kPayer.TransferGoldTo(kReceiver.GetID(), iGold);
+	}
+
+	if (bReturnCities)
+	{
+		int iLoop = 0;
+		std::vector<int> vReturn;
+		for (CvCity* pCity = kA.firstCity(&iLoop); pCity != NULL; pCity = kA.nextCity(&iLoop))
+			if (pCity->getOriginalOwner() == eB) vReturn.push_back(pCity->GetID());
+		iLoop = 0;
+		for (CvCity* pCity = kB.firstCity(&iLoop); pCity != NULL; pCity = kB.nextCity(&iLoop))
+			if (pCity->getOriginalOwner() == eA) vReturn.push_back(pCity->GetID());
+		for (size_t i = 0; i < vReturn.size(); i++)
+		{
+			CvCity* pCity = kA.getCity(vReturn[i]);
+			if (pCity == NULL) pCity = kB.getCity(vReturn[i]);
+			if (pCity == NULL) continue;
+			GET_PLAYER((PlayerTypes)pCity->getOriginalOwner()).acquireCity(pCity, false, true);
+		}
+	}
+
+	if (eCensure == eA || eCensure == eB)
+		ChangeVassalLoyalty(eCensure, -10);
+
+	PlayerTypes eLow = (eA < eB) ? eA : eB;
+	PlayerTypes eHigh = (eA < eB) ? eB : eA;
+	size_t iPair = (size_t)eLow * MAX_MAJOR_CIVS + eHigh;
+	if (iPair < m_aiPeaceRejects.size()) m_aiPeaceRejects[iPair] = 0;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Best land combat unit this player could build right now.
+UnitTypes CvPlayer::GetStrongestLandUnit() const
+{
+	UnitTypes eBest = NO_UNIT;
+	int iBest = -1;
+	for (int i = 0; i < GC.getNumUnitInfos(); i++)
+	{
+		UnitTypes e = (UnitTypes)i;
+		CvUnitEntry* pInfo = GC.getUnitInfo(e);
+		if (pInfo == NULL) continue;
+		if (pInfo->GetDomainType() != DOMAIN_LAND) continue;
+		if (pInfo->GetCombat() <= 0) continue;
+		if (!canTrain(e, false, false, true)) continue;
+		if (pInfo->GetCombat() > iBest)
+		{
+			iBest = pInfo->GetCombat();
+			eBest = e;
+		}
+	}
+	return eBest;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetStrongestLandUnitCost() const
+{
+	UnitTypes e = GetStrongestLandUnit();
+	if (e == NO_UNIT) return 0;
+	CvUnitEntry* pInfo = GC.getUnitInfo(e);
+	if (pInfo == NULL) return 0;
+	return pInfo->GetProductionCost() * 2;
+}
+
+//--------------------------------------------------------------------------------
+// Hand one of our own units over to a vassal (re-spawned at its capital).
+bool CvPlayer::GiftUnitToVassal(PlayerTypes eVassal, int iUnitID)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvUnit* pUnit = getUnit(iUnitID);
+	if (pUnit == NULL || !pUnit->IsCombatUnit()) return false;
+
+	CvCity* pCapital = GET_PLAYER(eVassal).getCapitalCity();
+	if (pCapital == NULL) return false;
+
+	UnitTypes eType = pUnit->getUnitType();
+#if defined(MOD_UNITS_XP_TIMES_100)
+	int iXP100 = pUnit->getExperienceTimes100();
+#else
+	int iXP = pUnit->getExperience();
+#endif
+
+	CvUnit* pNew = GET_PLAYER(eVassal).initUnit(eType, pCapital->getX(), pCapital->getY());
+	if (pNew == NULL) return false;
+#if defined(MOD_UNITS_XP_TIMES_100)
+	pNew->setExperienceTimes100(iXP100);
+#else
+	pNew->setExperience(iXP);
+#endif
+	pUnit->kill(false);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// No unit to spare: recruit the strongest land unit for the vassal, paid in gold.
+bool CvPlayer::SpawnUnitForVassal(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	UnitTypes eBest = GetStrongestLandUnit();
+	if (eBest == NO_UNIT) return false;
+
+	int iCost = GetStrongestLandUnitCost();
+	if (iCost <= 0 || GetTreasury()->GetGold() < iCost) return false;
+
+	CvCity* pCapital = GET_PLAYER(eVassal).getCapitalCity();
+	if (pCapital == NULL) return false;
+
+	GetTreasury()->ChangeGold(-iCost);
+	CvUnit* pNew = GET_PLAYER(eVassal).initUnit(eBest, pCapital->getX(), pCapital->getY());
+	return pNew != NULL;
+}
+
+//--------------------------------------------------------------------------------
+// AI overlord closes the memorials its own turn logic has already resolved, so
+// new memorial types never pile up until they expire.
+void CvPlayer::DoVassalAIMemorialTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+	if (isHuman() || !isAlive() || !isMajorCiv()) return;
+	if (!IsVassalCourtTurn()) return;
+
+	int iCount = GetVassalMemorialCount();
+	for (int m = 0; m < iCount; m++)
+	{
+		if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
+
+		int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
+		PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+		if (!IsLiveVassal(eVassal)) continue;
+
+		if (iType == 7)
+		{
+			// The war itself is settled by DoVassalAIDiplomacyTurn.
+			ResolveVassalMemorial(m, true);
+		}
+		else if (iType == 8)
+		{
+			int iCost = GetStrongestLandUnitCost();
+			bool bGive = (iCost > 0 && GetTreasury()->GetGold() >= iCost
+				&& GetVassalLoyalty(eVassal) >= 40);
+			if (bGive)
+				SpawnUnitForVassal(eVassal);
+			ResolveVassalMemorial(m, bGive);
+		}
+		else if (iType == 9)
+		{
+			// Only call vassals loyal enough to obey; skip the rest instead of
+			// forcing a refusal that would cost loyalty.
+			PlayerTypes eWarTarget = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
+			if (eWarTarget != NO_PLAYER)
+			{
+				for (size_t i = 0; i < m_vecVassals.size(); i++)
+				{
+					PlayerTypes eCall = (PlayerTypes)m_vecVassals[i];
+					if (!IsLiveVassal(eCall)) continue;
+					if (GetVassalLoyalty(eCall) < 50) continue;
+					OrderVassalJoinWar(eCall, eWarTarget);
+				}
+			}
+			ResolveVassalMemorial(m, true);
+		}
+		else if (iType == 10)
+		{
+			// Grant the technology only to a reasonably loyal vassal.
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= 40);
+		}
+		else if (iType == 11)
+		{
+			PlayerTypes eBlockTarget = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
+			if (eBlockTarget != NO_PLAYER)
+			{
+				DoTradeBlock(eBlockTarget);
+				DoEmbargoMonopoly(eBlockTarget);
+				DenounceTarget(eBlockTarget);
+				OrderPermanentAllyCityStatesWar(eBlockTarget);
+			}
+			ResolveVassalMemorial(m, true);
+		}
+		else if (iType == 13)
+		{
+			// Yield only if the vassal is clearly stronger; otherwise refuse.
+			bool bYield = (GET_PLAYER(eVassal).GetMilitaryMight() * 100 >= GetMilitaryMight() * 150);
+			ResolveVassalMemorial(m, bYield);
+		}
+		else if (iType == 14)
+		{
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= 60 && PickFreeTitle() > 0);
+		}
+		else if (iType == 15)
+		{
+			int iAppraiseCap = GetVassalLoyaltyCap(eVassal);
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) * 100 >= iAppraiseCap * 60);
+		}
+		else if (iType == 16 || iType == 17)
+		{
+			// A gifted great person or an old city back is always worth taking.
+			ResolveVassalMemorial(m, true);
+		}
+		else if (iType == 18 || iType == 22)
+		{
+			// Relief only for a reasonably loyal vassal.
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= 40);
+		}
+		else if (iType == 19)
+		{
+			int iLoan = SuzerainDefineInt("SUZERAIN_LOAN_GOLD");
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= 40
+				&& GetTreasury()->GetGold() >= iLoan);
+		}
+		else if (iType == 20 || iType == 21)
+		{
+			// Trade and offered gold are always welcome.
+			ResolveVassalMemorial(m, true);
+		}
+		else if (iType == 23)
+		{
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= 40);
+		}
+		else if (iType == 12)
+		{
+			// Diplomacy: demand moderate terms, then take the counter if refused.
+			PlayerTypes eTargetCiv = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+			if (eTargetCiv != NO_PLAYER && CanDemandPeaceFrom(eTargetCiv))
+			{
+				if (ProposePeaceDemand(eTargetCiv, GetID(), 10, true, false, true) != 0)
+					AcceptPeaceCounter(eTargetCiv, GetID());
+			}
+			ResolveVassalMemorial(m, true);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Call every vassal to war against a common enemy; loyal vassals obey.
+void CvPlayer::OrderVassalsJoinWar(PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+	if (eTarget == NO_PLAYER || !GET_PLAYER(eTarget).isAlive()) return;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+
+		TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+		TeamTypes eTargetTeam = GET_PLAYER(eTarget).getTeam();
+		if (eVassalTeam == eTargetTeam) continue;
+		if (GET_TEAM(eVassalTeam).isAtWar(eTargetTeam)) continue;
+
+		if (GetVassalLoyalty(eVassal) >= 40
+			&& GET_TEAM(eVassalTeam).canDeclareWar(eTargetTeam, eVassal))
+		{
+			GET_TEAM(eVassalTeam).declareWar(eTargetTeam, false, eVassal);
+			ChangeVassalLoyalty(eVassal, 2);
+		}
+		else
+		{
+			ChangeVassalLoyalty(eVassal, -5);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoTradeBlock(PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return false;
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive()) return false;
+
+	kTarget.m_iEmbargoBy = GetID();
+	kTarget.m_iEmbargoEndTurn = GC.getGame().getGameTurn() + SuzerainDefineInt("SUZERAIN_TRADE_EMBARGO_TURNS");
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Blockade option 1: embargo every resource we monopolize from the target.
+bool CvPlayer::DoEmbargoMonopoly(PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eTarget == NO_PLAYER) return false;
+
+	bool bAny = false;
+	for (int i = 0; i < GC.getNumResourceInfos(); i++)
+	{
+		ResourceTypes eRes = (ResourceTypes)i;
+		if (!HasMonopolyResource(eRes)) continue;
+		if (DoEmbargoResource(eTarget, eRes)) bAny = true;
+	}
+	return bAny;
+}
+
+//--------------------------------------------------------------------------------
+// Blockade option 2: the overlord and every vassal denounce the target.
+void CvPlayer::DenounceTarget(PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+	if (eTarget == NO_PLAYER || eTarget == GetID()) return;
+
+	// Denouncing a friend would break the declaration of friendship; skip it.
+	if (GetDiplomacyAI()->IsDoFAccepted(eTarget)) return;
+
+	GetDiplomacyAI()->DoDenouncePlayer(eTarget);
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GET_PLAYER(eVassal).GetDiplomacyAI()->IsDoFAccepted(eTarget)) continue;
+		GET_PLAYER(eVassal).GetDiplomacyAI()->DoDenouncePlayer(eTarget);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Blockade option 3: permanent-ally city-states declare war on the target.
+void CvPlayer::OrderPermanentAllyCityStatesWar(PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+	if (eTarget == NO_PLAYER) return;
+
+	TeamTypes eTargetTeam = GET_PLAYER(eTarget).getTeam();
+	for (int i = MAX_MAJOR_CIVS; i < MAX_CIV_PLAYERS; i++)
+	{
+		PlayerTypes eMinor = (PlayerTypes)i;
+		CvPlayer& kMinor = GET_PLAYER(eMinor);
+		if (!kMinor.isAlive() || !kMinor.isMinorCiv()) continue;
+		if (!IsPermanentAlly(eMinor)) continue;
+
+		TeamTypes eMinorTeam = kMinor.getTeam();
+		if (eMinorTeam == eTargetTeam) continue;
+		if (GET_TEAM(eMinorTeam).isAtWar(eTargetTeam)) continue;
+		if (GET_TEAM(eMinorTeam).canDeclareWar(eTargetTeam, eMinor))
+			GET_TEAM(eMinorTeam).declareWar(eTargetTeam, false, eMinor);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Call a single vassal to war.
+bool CvPlayer::OrderVassalJoinWar(PlayerTypes eVassal, PlayerTypes eTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eTarget == NO_PLAYER || !GET_PLAYER(eTarget).isAlive()) return false;
+	if (!IsOverlordOf(eVassal) || !IsLiveVassal(eVassal)) return false;
+
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+	TeamTypes eTargetTeam = GET_PLAYER(eTarget).getTeam();
+	if (eVassalTeam == eTargetTeam) return false;
+	if (GET_TEAM(eVassalTeam).isAtWar(eTargetTeam)) return true;
+
+	// A human vassal answers for itself: leave the order pending instead of
+	// declaring war behind its back.
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	if (kVassal.isHuman())
+	{
+		kVassal.m_iPendingWarOrderFrom = GetID();
+		kVassal.m_iPendingWarOrderTarget = eTarget;
+		kVassal.m_iPendingWarOrderTurn = GC.getGame().getGameTurn() + 5;
+		return false;
+	}
+
+	if (GetVassalLoyalty(eVassal) >= 40
+		&& GET_TEAM(eVassalTeam).canDeclareWar(eTargetTeam, eVassal))
+	{
+		GET_TEAM(eVassalTeam).declareWar(eTargetTeam, false, eVassal);
+		ChangeVassalLoyalty(eVassal, 2);
+		return true;
+	}
+	ChangeVassalLoyalty(eVassal, -5);
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+// A human vassal raises a petition itself instead of waiting for the automatic
+// one. Only the types a vassal can sensibly ask for are allowed.
+int CvPlayer::SubmitVassalMemorial(int iType, int iTarget)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 1;
+
+	PlayerTypes eOverlord = GetOverlord();
+	if (eOverlord == NO_PLAYER) return 1;
+
+	int iMinistry = -1;
+	int iDeadline = SuzerainDefineInt("SUZERAIN_MEMORIAL_NORMAL_TURNS");
+
+	int iUrgent = SuzerainDefineInt("SUZERAIN_MEMORIAL_URGENT_TURNS");
+
+	switch (iType)
+	{
+	case 8: // military ministry: ask for a unit
+		iMinistry = 3;
+		iDeadline = iUrgent;
+		break;
+	case 9: // military ministry: ask for a call to arms
+		iMinistry = 3;
+		iDeadline = iUrgent;
+		break;
+	case 10: // works ministry: ask for a technology
+		iMinistry = 5;
+		break;
+	case 11: // revenue ministry: ask for a blockade
+		iMinistry = 1;
+		iDeadline = iUrgent;
+		break;
+	case 13: // rites ministry: ask to be released from vassalage
+		iMinistry = 2;
+		break;
+	case 23: // rites ministry: offer a woman to the palace
+		iMinistry = 2;
+		break;
+	case 18: // revenue ministry: relief, loan, trade, offering, famine
+	case 19:
+	case 20:
+	case 21:
+	case 22:
+		iMinistry = 1;
+		break;
+	default:
+		return 2;
+	}
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	if (!kOverlord.isAlive() || !kOverlord.IsOverlordOf(GetID())) return 1;
+	if (kOverlord.HasPendingMemorial(GetID(), iType)) return 3;
+
+	if (iType == 10)
+	{
+		TechTypes eTech = (TechTypes)iTarget;
+		if (eTech < 0 || eTech >= GC.getNumTechInfos()) return 4;
+		if (!GET_TEAM(kOverlord.getTeam()).GetTeamTechs()->HasTech(eTech)) return 4;
+		if (GET_TEAM(getTeam()).GetTeamTechs()->HasTech(eTech)) return 4;
+	}
+	else if (iType == 9 || iType == 11)
+	{
+		if (iTarget < 0 || iTarget >= MAX_MAJOR_CIVS) return 4;
+		if (iTarget == GetID() || iTarget == eOverlord) return 4;
+		if (!GET_PLAYER((PlayerTypes)iTarget).isAlive()) return 4;
+	}
+
+	kOverlord.AddVassalMemorial(iType, 0, iMinistry, GetID(), (PlayerTypes)iTarget, iDeadline);
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// A call to arms waiting for the human vassal's answer. iField:
+// 0 = overlord, 1 = target, 2 = turns left. NO_PLAYER / 0 when there is none.
+int CvPlayer::GetPendingWarOrder(int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return (iField == 2) ? 0 : NO_PLAYER;
+	if (m_iPendingWarOrderTurn <= 0) return (iField == 2) ? 0 : NO_PLAYER;
+	if (GC.getGame().getGameTurn() > m_iPendingWarOrderTurn) return (iField == 2) ? 0 : NO_PLAYER;
+
+	int iFrom = m_iPendingWarOrderFrom;
+	int iTarget = m_iPendingWarOrderTarget;
+
+	if (iField == 2)
+		return m_iPendingWarOrderTurn - GC.getGame().getGameTurn();
+
+	int iValue = (iField == 1) ? iTarget : iFrom;
+	if (iValue < 0 || iValue >= MAX_MAJOR_CIVS) return NO_PLAYER;
+
+	// The order dies if the overlord no longer rules us or the target is gone.
+	if (iFrom < 0 || iFrom >= MAX_MAJOR_CIVS) return NO_PLAYER;
+	CvPlayer& kOverlord = GET_PLAYER((PlayerTypes)iFrom);
+	if (!kOverlord.isAlive() || !kOverlord.IsOverlordOf(GetID())) return NO_PLAYER;
+	if (iTarget < 0 || iTarget >= MAX_MAJOR_CIVS) return NO_PLAYER;
+	if (!GET_PLAYER((PlayerTypes)iTarget).isAlive()) return NO_PLAYER;
+
+	return iValue;
+}
+
+//--------------------------------------------------------------------------------
+// Obey or defy a call to arms. Obeying declares war and earns a little
+// loyalty; defying leaves the war alone and costs loyalty.
+bool CvPlayer::ResolveWarOrder(bool bObey)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (GetPendingWarOrder(0) == NO_PLAYER) return false;
+
+	int iFrom = m_iPendingWarOrderFrom;
+	int iTarget = m_iPendingWarOrderTarget;
+
+	m_iPendingWarOrderFrom = NO_PLAYER;
+	m_iPendingWarOrderTarget = NO_PLAYER;
+	m_iPendingWarOrderTurn = 0;
+
+	CvPlayer& kOverlord = GET_PLAYER((PlayerTypes)iFrom);
+
+	if (!bObey)
+	{
+		int iPenalty = SuzerainDefineInt("SUZERAIN_LOYALTY_DEFY_PENALTY");
+		if (iPenalty == 0) iPenalty = -5;
+		kOverlord.ChangeVassalLoyalty(GetID(), iPenalty);
+		return true;
+	}
+
+	TeamTypes eTargetTeam = GET_PLAYER((PlayerTypes)iTarget).getTeam();
+	if (getTeam() != eTargetTeam)
+	{
+		if (!GET_TEAM(getTeam()).isAtWar(eTargetTeam))
+		{
+			if (!GET_TEAM(getTeam()).canDeclareWar(eTargetTeam, GetID())) return false;
+			GET_TEAM(getTeam()).declareWar(eTargetTeam, false, GetID());
+		}
+		kOverlord.ChangeVassalLoyalty(GetID(), 2);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// An unanswered call to arms simply lapses; it is not counted as defiance.
+void CvPlayer::DoPendingWarOrderTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (m_iPendingWarOrderTurn <= 0) return;
+	if (GC.getGame().getGameTurn() <= m_iPendingWarOrderTurn) return;
+
+	m_iPendingWarOrderFrom = NO_PLAYER;
+	m_iPendingWarOrderTarget = NO_PLAYER;
+	m_iPendingWarOrderTurn = 0;
+}
+
+//--------------------------------------------------------------------------------
+// Several decrees may wait for this vassal at once. Stored flat, stride 4:
+// type, target, deadline turn, sender.
+int CvPlayer::GetPendingDecreeCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiPendingDecrees.size() / 4;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPendingDecreeField(int iIndex, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (iIndex < 0 || iIndex >= GetPendingDecreeCount()) return 0;
+
+	int iBase = iIndex * 4;
+	if (iField == 0) return m_aiPendingDecrees[iBase];
+	if (iField == 1) return m_aiPendingDecrees[iBase + 1];
+	if (iField == 2) return m_aiPendingDecrees[iBase + 2] - GC.getGame().getGameTurn();
+	if (iField == 3) return m_aiPendingDecrees[iBase + 3];
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::CleanExpiredDecrees()
+{
+	int iCount = GetPendingDecreeCount();
+	if (iCount <= 0) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	std::vector<int> vKeep;
+	for (int i = 0; i < iCount; i++)
+	{
+		int iBase = i * 4;
+		if (m_aiPendingDecrees[iBase + 2] < iTurn) continue;
+		vKeep.push_back(m_aiPendingDecrees[iBase]);
+		vKeep.push_back(m_aiPendingDecrees[iBase + 1]);
+		vKeep.push_back(m_aiPendingDecrees[iBase + 2]);
+		vKeep.push_back(m_aiPendingDecrees[iBase + 3]);
+	}
+	m_aiPendingDecrees = vKeep;
+}
+
+//--------------------------------------------------------------------------------
+// Answer one pending decree. bAccept means comply: receive the title,
+// cooperate, answer the summons, confess, or accept the fief.
+bool CvPlayer::ResolveDecree(int iIndex, bool bAccept)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	CleanExpiredDecrees();
+
+	int iCount = GetPendingDecreeCount();
+	if (iIndex < 0 || iIndex >= iCount) return false;
+
+	int iBase = iIndex * 4;
+	int iType = m_aiPendingDecrees[iBase];
+	int iTarget = m_aiPendingDecrees[iBase + 1];
+	int iFrom = m_aiPendingDecrees[iBase + 3];
+
+	// Drop the decree first so an effect cannot re-enter it.
+	std::vector<int> vKeep;
+	for (int i = 0; i < iCount; i++)
+	{
+		if (i == iIndex) continue;
+		int iB = i * 4;
+		vKeep.push_back(m_aiPendingDecrees[iB]);
+		vKeep.push_back(m_aiPendingDecrees[iB + 1]);
+		vKeep.push_back(m_aiPendingDecrees[iB + 2]);
+		vKeep.push_back(m_aiPendingDecrees[iB + 3]);
+	}
+	m_aiPendingDecrees = vKeep;
+
+	if (iFrom < 0 || iFrom >= MAX_MAJOR_CIVS) return false;
+	CvPlayer& kOverlord = GET_PLAYER((PlayerTypes)iFrom);
+	if (!kOverlord.isAlive() || !kOverlord.IsOverlordOf(GetID())) return false;
+
+	switch (iType)
+	{
+	case 1: // title: receive the named title, or decline out of modesty
+		if (bAccept)
+		{
+			int iTitle = iTarget;
+			if (iTitle <= 0) iTitle = kOverlord.PickFreeTitle();
+			kOverlord.SetVassalTitle(GetID(), iTitle);
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_TITLE_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeMandate(SuzerainDefineInt("SUZERAIN_DECREE_TITLE_DECLINE_MANDATE"));
+		}
+		break;
+
+	case 2: // inspection: cooperate, or stonewall
+		if (bAccept)
+		{
+			int iCap = kOverlord.GetVassalLoyaltyCap(GetID());
+			int iGoodPct = SuzerainDefineInt("SUZERAIN_DECREE_INSPECT_GOOD_PERCENT");
+			int iGood = iCap * iGoodPct / 100;
+			int iGoodGain = SuzerainDefineInt("SUZERAIN_DECREE_INSPECT_GOOD");
+			int iBadGain = SuzerainDefineInt("SUZERAIN_DECREE_INSPECT_BAD");
+			kOverlord.ChangeVassalLoyalty(GetID(), kOverlord.GetVassalLoyalty(GetID()) >= iGood ? iGoodGain : iBadGain);
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_INSPECT_STONE"));
+		}
+		break;
+
+	case 3: // summon: a great person is sent to court (consumed), or refused
+		if (bAccept)
+		{
+			CvUnit* pGreat = NULL;
+			int iLoop = 0;
+			for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
+			{
+				if (!pUnit->IsGreatPerson()) continue;
+				pGreat = pUnit;
+				break;
+			}
+			if (pGreat != NULL)
+			{
+				pGreat->kill(false);
+				kOverlord.ChangeMandate(SuzerainDefineInt("SUZERAIN_DECREE_SUMMON_MANDATE"));
+			}
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_SUMMON_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_SUMMON_REFUSE"));
+		}
+		break;
+
+	case 4: // questioning: confess or argue
+		if (bAccept)
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_QUESTION_CONFESS"));
+			kOverlord.ClearVassalPunishRight(GetID());
+		}
+		else
+		{
+			int iCap = kOverlord.GetVassalLoyaltyCap(GetID());
+			int iArguePct = SuzerainDefineInt("SUZERAIN_DECREE_QUESTION_ARGUE_PERCENT");
+			if (kOverlord.GetVassalLoyalty(GetID()) < iCap * iArguePct / 100)
+				kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_QUESTION_ARGUE_FAIL"));
+		}
+		break;
+
+	case 5: // fief: accept the returned city, or defy
+		if (bAccept)
+		{
+			if (iTarget >= 0) kOverlord.DoReturnCityToVassalByID(iTarget);
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_FIEF_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_FIEF_DEFY"));
+		}
+		break;
+
+	case 6: // levy: pay the extra demand, or refuse
+		if (bAccept)
+		{
+			int iGold = SuzerainDefineInt("SUZERAIN_LEVY_GOLD");
+			int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+			if (iPay > 0)
+			{
+				GetTreasury()->ChangeGold(-iPay);
+				kOverlord.GetTreasury()->ChangeGold(iPay);
+			}
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_LEVY_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_LEVY_DEFY"));
+		}
+		break;
+
+	case 7: // remission: accept the waived tithe, or decline out of modesty
+		if (bAccept)
+		{
+			int iTurns = SuzerainDefineInt("SUZERAIN_TRIBUTE_RELIEF_TURNS");
+			kOverlord.SetTributeRelief(GetID(), iTurns);
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_REMISSION_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeMandate(SuzerainDefineInt("SUZERAIN_DECREE_REMISSION_DECLINE_MANDATE"));
+		}
+		break;
+
+	case 8: // offering: hand over a token tribute, or refuse
+		if (bAccept)
+		{
+			int iGold = SuzerainDefineInt("SUZERAIN_TRIBUTE_OFFERING_GOLD");
+			int iPay = std::min(iGold, (int)GetTreasury()->GetGold());
+			if (iPay > 0)
+			{
+				GetTreasury()->ChangeGold(-iPay);
+				kOverlord.GetTreasury()->ChangeGold(iPay);
+			}
+			kOverlord.ChangeMandate(SuzerainDefineInt("SUZERAIN_DECREE_OFFERING_MANDATE"));
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_OFFERING_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_OFFERING_DEFY"));
+		}
+		break;
+
+	case 9: // open market: the overlord opens trade
+		if (bAccept)
+		{
+			if (!kOverlord.DoVassalTradeRoute(GetID()))
+			{
+				int iGold = SuzerainDefineInt("SUZERAIN_TRADE_GOLD");
+				int iPay = std::min(iGold, (int)kOverlord.GetTreasury()->GetGold());
+				if (iPay > 0) kOverlord.TransferGoldTo(GetID(), iPay);
+			}
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_MARKET_LOYALTY"));
+		}
+		else
+		{
+			kOverlord.ChangeVassalLoyalty(GetID(), SuzerainDefineInt("SUZERAIN_DECREE_MARKET_DEFY"));
+		}
+		break;
+
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Can the overlord issue this decree to eVassal? One decree of each type per
+// vassal at a time; different types may coexist.
+bool CvPlayer::CanIssueDecree(int iType, PlayerTypes eVassal, int iTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	for (int i = 0; i < kVassal.GetPendingDecreeCount(); i++)
+	{
+		if (kVassal.GetPendingDecreeField(i, 0) == iType
+			&& kVassal.GetPendingDecreeField(i, 2) > 0)
+			return false;
+	}
+
+	switch (iType)
+	{
+	case 1:
+		// A vassal may be re-titled; the old title returns to the pool.
+	{
+		int iTitleMin = SuzerainDefineInt("SUZERAIN_DECREE_TITLE_MIN_LOYALTY");
+		return GetVassalLoyalty(eVassal) >= iTitleMin && PickFreeTitle() > 0;
+	}
+	case 2:
+		return true;
+	case 3:
+	{
+		CvPlayer& kV = GET_PLAYER(eVassal);
+		int iLoop = 0;
+		for (CvUnit* pUnit = kV.firstUnit(&iLoop); pUnit != NULL; pUnit = kV.nextUnit(&iLoop))
+		{
+			if (pUnit->IsGreatPerson()) return true;
+		}
+		return false;
+	}
+	case 4:
+		return HasVassalPunishRight(eVassal) || GetVassalBreachCount(eVassal) > 0;
+	case 5:
+		// The fief is a city the overlord holds; DoReturnCityToVassalByID
+		// validates ownership and origin when it runs.
+		return iTarget >= 0;
+	case 6: // levy
+	case 7: // remission
+	case 8: // offering
+	case 9: // open market
+		return true;
+	default:
+		return false;
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::IssueDecree(int iType, PlayerTypes eVassal, int iTarget)
+{
+	if (!CanIssueDecree(iType, eVassal, iTarget)) return false;
+
+	int iTargetValue = iTarget;
+	if (iType == 1)
+	{
+		// A title decree always names a specific free title.
+		if (iTargetValue <= 0) iTargetValue = PickFreeTitle();
+		if (iTargetValue <= 0) return false;
+	}
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	std::vector<int> v = kVassal.m_aiPendingDecrees;
+	v.push_back(iType);
+	v.push_back(iTargetValue);
+	int iDecreeTurns = SuzerainDefineInt("SUZERAIN_DECREE_TURNS");
+	v.push_back(GC.getGame().getGameTurn() + iDecreeTurns);
+	v.push_back(GetID());
+	kVassal.m_aiPendingDecrees = v;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// An AI vassal answers its overlord's decrees on its own: loyal vassals comply,
+// drifting ones may refuse.
+void CvPlayer::DoVassalDecreeTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	CleanExpiredDecrees();
+	if (isHuman()) return;
+
+	while (GetPendingDecreeCount() > 0)
+	{
+		int iFrom = GetPendingDecreeField(0, 3);
+		bool bAccept = true;
+		if (iFrom >= 0 && iFrom < MAX_MAJOR_CIVS)
+		{
+			CvPlayer& kOverlord = GET_PLAYER((PlayerTypes)iFrom);
+			int iCap = kOverlord.GetVassalLoyaltyCap(GetID());
+			bAccept = (kOverlord.GetVassalLoyalty(GetID()) * 100 >= iCap * 50);
+		}
+		ResolveDecree(0, bAccept);
+	}
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetVassalTitle(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiVassalTitle.size()) return 0;
+	return m_aiVassalTitle[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetVassalTitle(PlayerTypes eVassal, int iTitle)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiVassalTitle.size())
+		m_aiVassalTitle.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalTitle.setAt((size_t)eVassal, iTitle < 0 ? 0 : iTitle);
+}
+
+//--------------------------------------------------------------------------------
+// First named title no vassal holds yet, or 0 when every title is taken.
+int CvPlayer::PickFreeTitle() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+
+	int iMax = SuzerainDefineInt("SUZERAIN_VASSAL_TITLE_COUNT");
+
+	for (int iTitle = 1; iTitle <= iMax; iTitle++)
+	{
+		bool bUsed = false;
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			if (GetVassalTitle((PlayerTypes)m_vecVassals[i]) == iTitle)
+			{
+				bUsed = true;
+				break;
+			}
+		}
+		if (!bUsed) return iTitle;
+	}
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetTributeRelief(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiTributeRelief.size()) return 0;
+	return m_aiTributeRelief[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetTributeRelief(PlayerTypes eVassal, int iTurns)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiTributeRelief.size())
+		m_aiTributeRelief.resize(MAX_MAJOR_CIVS, 0);
+	m_aiTributeRelief.setAt((size_t)eVassal, iTurns < 0 ? 0 : iTurns);
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetLoanDueTurn(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiLoanDueTurn.size()) return 0;
+	return m_aiLoanDueTurn[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetLoanAmount(PlayerTypes eVassal) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eVassal >= m_aiLoanAmount.size()) return 0;
+	return m_aiLoanAmount[eVassal];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetLoan(PlayerTypes eVassal, int iDueTurn, int iAmount)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eVassal >= m_aiLoanDueTurn.size())
+		m_aiLoanDueTurn.resize(MAX_MAJOR_CIVS, 0);
+	if ((size_t)eVassal >= m_aiLoanAmount.size())
+		m_aiLoanAmount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiLoanDueTurn.setAt((size_t)eVassal, iDueTurn);
+	m_aiLoanAmount.setAt((size_t)eVassal, iAmount);
+}
+
+//--------------------------------------------------------------------------------
+// Finance tick: tribute relief winds down; loans are collected, and a vassal
+// that cannot pay is marked as a defaulter (punish right plus growing debt).
+void CvPlayer::DoVassalFinanceTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+	int iLateFee = SuzerainDefineInt("SUZERAIN_LOAN_LATE_FEE");
+	int iLateEvery = SuzerainDefineInt("SUZERAIN_LOAN_LATE_TURNS");
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+
+		if (GetTributeRelief(eVassal) > 0)
+			SetTributeRelief(eVassal, GetTributeRelief(eVassal) - 1);
+
+		int iDue = GetLoanDueTurn(eVassal);
+		if (iDue <= 0 || iTurn < iDue) continue;
+
+		int iOwed = GetLoanAmount(eVassal);
+		if (iOwed <= 0)
+		{
+			SetLoan(eVassal, 0, 0);
+			continue;
+		}
+
+		CvPlayer& kVassal = GET_PLAYER(eVassal);
+		int iHave = (int)kVassal.GetTreasury()->GetGold();
+		int iPay = std::min(iHave, iOwed);
+		if (iPay > 0)
+		{
+			kVassal.GetTreasury()->ChangeGold(-iPay);
+			GetTreasury()->ChangeGold(iPay);
+			iOwed -= iPay;
+		}
+
+		if (iOwed <= 0)
+		{
+			SetLoan(eVassal, 0, 0);
+		}
+		else
+		{
+			// Default: the debt keeps growing and the overlord gains the right
+			// to punish. Loyalty is untouched: low loyalty would only help the
+			// debtor walk away.
+			if (iLateFee > 0 && iLateEvery > 0 && (iTurn % iLateEvery) == 0)
+				iOwed += iLateFee;
+			SetLoan(eVassal, iTurn + 1, iOwed);
+
+			if (!HasVassalPunishRight(eVassal))
+				GrantVassalPunishRight(eVassal, SuzerainDefineInt("SUZERAIN_PUNISH_TURNS"));
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DoVassalTradeRoute(PlayerTypes eVassal)
+{
+	// Connect to our largest city.
+	CvCity* pTarget = NULL;
+	int iCityLoop = 0;
+	for (CvCity* pCity = firstCity(&iCityLoop); pCity != NULL; pCity = nextCity(&iCityLoop))
+	{
+		if (pTarget == NULL || pCity->getPopulation() > pTarget->getPopulation())
+			pTarget = pCity;
+	}
+	if (pTarget == NULL) return false;
+
+	CvPlayer& kVassal = GET_PLAYER(eVassal);
+	int iLoop = 0;
+	for (CvUnit* pUnit = kVassal.firstUnit(&iLoop); pUnit != NULL; pUnit = kVassal.nextUnit(&iLoop))
+	{
+		if (pUnit->getUnitInfo().GetDefaultUnitAIType() != UNITAI_TRADE_UNIT) continue;
+		if (pUnit->makeTradeRoute(pTarget->getX(), pTarget->getY(), TRADE_CONNECTION_INTERNATIONAL))
+			return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetConcubineCount() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	return (int)m_aiConcubines.size() / 5;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetConcubineField(int iIndex, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return 0;
+	if (iField < 0 || iField > 4) return 0;
+	return m_aiConcubines[iIndex * 5 + iField];
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iTemplate <= 0 || eVassal == NO_PLAYER) return false;
+
+	int iCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_COUNT");
+	if (iTemplate > iCount) return false;
+
+	CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", iTemplate);
+	CvString sVal = GC.getDefineSTRING(szName.c_str(), false);
+	if (sVal.empty()) return false;
+
+	// One copy of each template only.
+	for (int i = 0; i < GetConcubineCount(); i++)
+	{
+		if (GetConcubineField(i, 0) == iTemplate) return false;
+	}
+
+	std::vector<int> v = m_aiConcubines;
+	v.push_back(iTemplate);
+	v.push_back(eVassal);
+	v.push_back(0);
+	v.push_back(GC.getGame().getGameTurn());
+	v.push_back(0);
+	m_aiConcubines = v;
+
+	int iStartFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_START");
+	std::vector<int> vf = m_aiConcubineFavor;
+	vf.push_back(iStartFavor);
+	m_aiConcubineFavor = vf;
+
+	if (bDowry)
+	{
+		int iOrigin = atoi(GetConcubineTemplateField(iTemplate, 1).c_str());
+		int iDowry = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOWRY_GOLD");
+		if (iOrigin == 4)
+			iDowry = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOWRY_MERCHANT");
+		if (iDowry > 0) GetTreasury()->ChangeGold(iDowry);
+	}
+
+	if (isHuman() && GetNotifications())
+	{
+		Localization::String sMsg = Localization::Lookup(bDowry
+			? "TXT_KEY_NOTIFICATION_CONCUBINE_RECEIVED"
+			: "TXT_KEY_NOTIFICATION_CONCUBINE_CAPTURED");
+		sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+		Localization::String sSum = Localization::Lookup(bDowry
+			? "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_RECEIVED"
+			: "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CAPTURED");
+		sSum << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::PickFreeConcubineTemplate()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+
+	int iCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_COUNT");
+
+	int iFree = 0;
+	for (int t = 1; t <= iCount; t++)
+	{
+		CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+		if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+		bool bHeld = false;
+		for (int i = 0; i < GetConcubineCount(); i++)
+		{
+			if (GetConcubineField(i, 0) == t) { bHeld = true; break; }
+		}
+		if (!bHeld) iFree++;
+	}
+	if (iFree <= 0) return 0;
+
+	int iPick = GC.getGame().getJonRandNum(iFree, "Concubine capture") + 1;
+	for (int t = 1; t <= iCount; t++)
+	{
+		CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+		if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+		bool bHeld = false;
+		for (int i = 0; i < GetConcubineCount(); i++)
+		{
+			if (GetConcubineField(i, 0) == t) { bHeld = true; break; }
+		}
+		if (bHeld) continue;
+		iPick--;
+		if (iPick <= 0) return t;
+	}
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::FavorConcubine(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return false;
+
+	int iOldRank = GetConcubineRank(iIndex);
+	int iTurn = GC.getGame().getGameTurn();
+
+	int iBase = iIndex * 5;
+	m_aiConcubines.setAt((size_t)(iBase + 2), m_aiConcubines[iBase + 2] + 1);
+	m_aiConcubines.setAt((size_t)(iBase + 3), iTurn);
+	ChangeConcubineFavor(iIndex, SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_FAVOUR"));
+
+	// Reaching the top rank earns a title, granted once at the crossing.
+	int iTitleRank = SuzerainDefineInt("SUZERAIN_CONCUBINE_TITLE_RANK");
+	if (iOldRank < iTitleRank && GetConcubineRank(iIndex) >= iTitleRank)
+	{
+		ChangeMandate(SuzerainDefineInt("SUZERAIN_CONCUBINE_TITLE_MANDATE"));
+		if (isHuman() && GetNotifications())
+		{
+			int iTitleCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_TITLE_COUNT");
+			if (iTitleCount > 0)
+			{
+				int iTitle = ((GetConcubineField(iIndex, 0) - 1) % iTitleCount) + 1;
+				CvString szTitleKey = CvString::format("TXT_KEY_TIANDAO_CONCUBINE_TITLE_%d", iTitle);
+				CvString szName = GetConcubineTemplateField(GetConcubineField(iIndex, 0), 0);
+				Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_TITLE");
+				sMsg << szName.c_str();
+				sMsg << szTitleKey.c_str();
+				Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_TITLE");
+				GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, -1);
+			}
+		}
+	}
+
+	// Only the first favour of a turn earns loyalty for the source vassal.
+	if (m_iFavourBonusTurn != iTurn)
+	{
+		PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iIndex, 1);
+		if (eVassal != NO_PLAYER && IsLiveVassal(eVassal))
+		{
+			int iGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOUR_LOYALTY");
+			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+		}
+		m_iFavourBonusTurn = iTurn;
+	}
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetConcubineRank(int iIndex) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	int iFavours = GetConcubineField(iIndex, 2);
+
+	if (iFavours >= SuzerainDefineInt("SUZERAIN_CONCUBINE_RANK4")) return 4;
+	if (iFavours >= SuzerainDefineInt("SUZERAIN_CONCUBINE_RANK3")) return 3;
+	if (iFavours >= SuzerainDefineInt("SUZERAIN_CONCUBINE_RANK2")) return 2;
+	if (iFavours >= SuzerainDefineInt("SUZERAIN_CONCUBINE_RANK1")) return 1;
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetEmpress() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (m_iEmpress < -1 || m_iEmpress >= GetConcubineCount()) return -1;
+	return m_iEmpress;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::SetEmpress(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < -1 || iIndex >= GetConcubineCount()) return false;
+	ChangeConcubineFavor(iIndex, SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_EMPRESS"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_CONCUBINE_CORONATION_MANDATE"));
+	int iCorFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_CORONATION_FAVOR");
+	if (iCorFavor > 0)
+	{
+		for (int i = 0; i < GetConcubineCount(); i++)
+			ChangeConcubineFavor(i, iCorFavor);
+	}
+	m_iEmpress = iIndex;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// Palace upkeep: mandate from every concubine, and neglected concubines sour
+// their home vassal. Neglect is checked periodically, not every turn.
+void CvPlayer::DoConcubineTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iTurn = GC.getGame().getGameTurn();
+
+	int iPer = SuzerainDefineInt("SUZERAIN_CONCUBINE_MANDATE");
+	if (iPer > 0)
+	{
+		int iEmpress = GetEmpress();
+		int iEmpMult = SuzerainDefineInt("SUZERAIN_CONCUBINE_EMPRESS_MULTIPLIER");
+		int iTitlePer = SuzerainDefineInt("SUZERAIN_CONCUBINE_TITLE_MANDATE_TURN");
+		int iTitleRank = SuzerainDefineInt("SUZERAIN_CONCUBINE_TITLE_RANK");
+		int iTotal = 0;
+		for (int i = 0; i < iCount; i++)
+		{
+			iTotal += (i == iEmpress) ? iPer * iEmpMult : iPer;
+			if (GetConcubineRank(i) >= iTitleRank) iTotal += iTitlePer;
+		}
+		if (iTotal > 0) ChangeMandate(iTotal);
+	}
+
+	// Patronage: each concubine quietly funds her home vassal.
+	int iPatronage = SuzerainDefineInt("SUZERAIN_CONCUBINE_PATRONAGE_GOLD");
+	if (iPatronage > 0)
+	{
+		for (int i = 0; i < iCount; i++)
+		{
+			PlayerTypes eV = (PlayerTypes)GetConcubineField(i, 1);
+			if (eV == NO_PLAYER || !IsLiveVassal(eV)) continue;
+			int iGold = iPatronage * (GetConcubineRank(i) + 1);
+			if (GetTreasury()->GetGold() < iGold) break;
+			GetTreasury()->ChangeGold(-iGold);
+			GET_PLAYER(eV).GetTreasury()->ChangeGold(iGold);
+		}
+	}
+
+	int iBlessEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_BLESS_INTERVAL");
+	if (iBlessEvery > 0 && (iTurn % iBlessEvery) == 0)
+	{
+		int iBlessRank = SuzerainDefineInt("SUZERAIN_CONCUBINE_BLESS_RANK");
+		int iBless = 0;
+		for (int i = 0; i < iCount; i++)
+		{
+			if (GetConcubineRank(i) >= iBlessRank) iBless++;
+		}
+		if (iBless > 0)
+			ChangeMandate(iBless * SuzerainDefineInt("SUZERAIN_CONCUBINE_BLESS_MANDATE"));
+	}
+
+	int iFeastEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_FEAST_INTERVAL");
+	if (iFeastEvery > 0 && (iTurn % iFeastEvery) == 0)
+	{
+		int iFeastFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_FEAST_FAVOR");
+		int iFeastLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_FEAST_LOYALTY");
+		for (int i = 0; i < iCount; i++)
+		{
+			ChangeConcubineFavor(i, iFeastFavor);
+			PlayerTypes eV = (PlayerTypes)GetConcubineField(i, 1);
+			if (eV != NO_PLAYER && IsLiveVassal(eV))
+				ChangeVassalLoyalty(eV, iFeastLoyalty);
+		}
+	}
+	// A hostage whose homeland has renounced us or fallen has no patron left.
+	// She pines away, and when her fondness is gone she leaves the palace.
+	int iHostageDecay = SuzerainDefineInt("SUZERAIN_CONCUBINE_HOSTAGE_DECAY");
+	if (iHostageDecay != 0)
+	{
+		for (int i = iCount - 1; i >= 0; i--)
+		{
+			PlayerTypes eV = (PlayerTypes)GetConcubineField(i, 1);
+			if (eV != NO_PLAYER && IsLiveVassal(eV)) continue;
+			ChangeConcubineFavor(i, iHostageDecay);
+			if (GetConcubineFavor(i) <= 0)
+			{
+				if (isHuman() && GetNotifications())
+				{
+					CvString szName = GetConcubineTemplateField(GetConcubineField(i, 0), 0);
+					bool bWasEmpress = (GetEmpress() == i);
+					Localization::String sMsg = Localization::Lookup(bWasEmpress
+						? "TXT_KEY_NOTIFICATION_CONCUBINE_GONE_EMPRESS"
+						: "TXT_KEY_NOTIFICATION_CONCUBINE_GONE");
+					sMsg << szName.c_str();
+					Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_GONE");
+					GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, -1);
+				}
+				RemoveConcubine(i);
+			}
+		}
+		iCount = GetConcubineCount();
+		if (iCount <= 0) return;
+	}
+
+	// An AI overlord tends the palace like any other asset: favour the least
+	// contented consort on a cycle, pay for a gift when the treasury is rich,
+	// and crown a devoted one when the seat is empty.
+	if (!isHuman())
+	{
+		int iAiEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_AI_FAVOR_INTERVAL");
+		if (iAiEvery > 0 && (iTurn % iAiEvery) == 0 && iCount > 0)
+		{
+			int iLow = -1;
+			for (int i = 0; i < iCount; i++)
+			{
+				if (iLow < 0 || GetConcubineFavor(i) < GetConcubineFavor(iLow)) iLow = i;
+			}
+			if (iLow >= 0)
+			{
+				FavorConcubine(iLow);
+
+				int iGiftMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_AI_GIFT_MIN_GOLD");
+				int iGiftGold = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GOLD");
+				if (GetTreasury()->GetGold() >= iGiftMin && GetTreasury()->GetGold() >= iGiftGold)
+					GiftConcubine(iLow);
+			}
+		}
+
+		int iEmpressMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_EMPRESS_MIN_FAVOR");
+		if (GetEmpress() < 0 && iCount > 0)
+		{
+			int iBest = -1;
+			for (int i = 0; i < iCount; i++)
+			{
+				if (GetConcubineFavor(i) < iEmpressMin) continue;
+				if (iBest < 0 || GetConcubineFavor(i) > GetConcubineFavor(iBest)) iBest = i;
+			}
+			if (iBest >= 0) SetEmpress(iBest);
+		}
+
+		// A fond daughter whose homeland is gone is worth a restoration, and an
+		// AI can afford the mandate better than it can afford the resentment.
+		int iRestoreEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_AI_RESTORE_INTERVAL");
+		if (iRestoreEvery > 0 && (iTurn % iRestoreEvery) == 0)
+		{
+			int iRestoreFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_RESTORE_FAVOR");
+			for (int i = 0; i < iCount; i++)
+			{
+				PlayerTypes eHome = (PlayerTypes)GetConcubineField(i, 1);
+				if (eHome == NO_PLAYER || GET_PLAYER(eHome).isAlive()) continue;
+				if (GetConcubineFavor(i) < iRestoreFavor) continue;
+				if (!CanRestoreConcubineHomeland(i)) continue;
+				RestoreConcubineHomeland(i);
+				break;
+			}
+		}
+	}
+
+	int iNeglectTurns = SuzerainDefineInt("SUZERAIN_CONCUBINE_NEGLECT_TURNS");
+	int iNeglectEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_NEGLECT_CHECK");
+	if (iNeglectEvery <= 0 || (iTurn % iNeglectEvery) != 0) return;
+
+	int iLoss = SuzerainDefineInt("SUZERAIN_CONCUBINE_NEGLECT_LOYALTY");
+	if (iLoss == 0) iLoss = -5;
+
+	for (int i = 0; i < iCount; i++)
+	{
+		int iLast = GetConcubineField(i, 3);
+		if (iTurn - iLast <= iNeglectTurns) continue;
+		PlayerTypes eVassal = (PlayerTypes)GetConcubineField(i, 1);
+		if (eVassal == NO_PLAYER || !IsLiveVassal(eVassal)) continue;
+		ChangeVassalLoyalty(eVassal, iLoss);
+		ChangeConcubineFavor(i, SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_NEGLECT"));
+	}
+}
+
+//--------------------------------------------------------------------------------
+CvString CvPlayer::GetConcubineTemplateField(int iTemplate, int iField) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return "";
+	if (iTemplate <= 0 || iField < 0) return "";
+
+	CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", iTemplate);
+	CvString sVal = GC.getDefineSTRING(szName.c_str(), false);
+	if (sVal.empty()) return "";
+
+	const char* p = sVal.c_str();
+	const char* pStart = p;
+	int iCur = 0;
+	while (true)
+	{
+		if (*p == '|' || *p == '\0')
+		{
+			if (iCur == iField)
+			{
+				std::string sPart(pStart, (size_t)(p - pStart));
+				return CvString(sPart.c_str());
+			}
+			if (*p == '\0') break;
+			iCur++;
+			pStart = p + 1;
+		}
+		p++;
+	}
+	return "";
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoOfferConcubineTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman()) return;
+
+	PlayerTypes eOverlord = GetOverlord();
+	if (eOverlord == NO_PLAYER) return;
+	int iOfferEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_OFFER_INTERVAL");
+	if (iOfferEvery <= 0 || (GC.getGame().getGameTurn() % iOfferEvery) != 0) return;
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	if (!kOverlord.isAlive()) return;
+	int iOfferMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_OFFER_MIN_LOYALTY");
+	if (kOverlord.GetVassalLoyalty(GetID()) < iOfferMin) return;
+
+	int iCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_COUNT");
+
+	int iFree = 0;
+	for (int t = 1; t <= iCount; t++)
+	{
+		CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+		if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+		bool bHeld = false;
+		for (int i = 0; i < kOverlord.GetConcubineCount(); i++)
+		{
+			if (kOverlord.GetConcubineField(i, 0) == t) { bHeld = true; break; }
+		}
+		if (!bHeld) iFree++;
+	}
+	if (iFree <= 0) return;
+
+	int iPick = GC.getGame().getJonRandNum(iFree, "Concubine offer") + 1;
+	for (int t = 1; t <= iCount; t++)
+	{
+		CvString szName = CvString::format("SUZERAIN_CONCUBINE_%d", t);
+		if (GC.getDefineSTRING(szName.c_str(), false).empty()) continue;
+		bool bHeld = false;
+		for (int i = 0; i < kOverlord.GetConcubineCount(); i++)
+		{
+			if (kOverlord.GetConcubineField(i, 0) == t) { bHeld = true; break; }
+		}
+		if (bHeld) continue;
+
+		iPick--;
+		if (iPick <= 0)
+		{
+			if (kOverlord.ReceiveConcubine(GetID(), t))
+			{
+				int iOfferGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_OFFER_LOYALTY");
+				if (iOfferGain == 0) iOfferGain = 8;
+				kOverlord.ChangeVassalLoyalty(GetID(), iOfferGain);
+			}
+			return;
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::GiftConcubine(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return false;
+
+	// The gift grows with her affection: gold first, then jewels, then a garden
+	// once she is truly devoted. If the treasury cannot cover the higher tier,
+	// the gift falls back to the best one it can pay for.
+	int iFavor = GetConcubineFavor(iIndex);
+	int iJewelMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_JEWEL_MIN_FAVOR");
+	int iGardenMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GARDEN_MIN_FAVOR");
+
+	int iPlainGold = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GOLD");
+	int iJewelGold = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_JEWEL_GOLD");
+	int iGardenGold = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GARDEN_GOLD");
+
+	int iKind = 0;
+	if (iFavor >= iGardenMin && GetTreasury()->GetGold() >= iGardenGold) iKind = 2;
+	else if (iFavor >= iJewelMin && GetTreasury()->GetGold() >= iJewelGold) iKind = 1;
+
+	int iGold = 0;
+	int iFavorGain = 0;
+	int iLoyalty = 0;
+	int iCulture = 0;
+	if (iKind == 2)
+	{
+		iGold = iGardenGold;
+		iFavorGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GARDEN_FAVOR");
+		iCulture = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_GARDEN_CULTURE");
+	}
+	else if (iKind == 1)
+	{
+		iGold = iJewelGold;
+		iFavorGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_JEWEL_FAVOR");
+		iLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_JEWEL_LOYALTY");
+	}
+	else
+	{
+		iGold = iPlainGold;
+		iFavorGain = SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_GIFT");
+		iLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_GIFT_LOYALTY");
+	}
+
+	if (iGold > 0)
+	{
+		if (GetTreasury()->GetGold() < iGold) return false;
+		GetTreasury()->ChangeGold(-iGold);
+	}
+
+	if (iCulture > 0)
+	{
+		CvCity* pCapital = getCapitalCity();
+		if (pCapital != NULL) pCapital->ChangeJONSCultureStored(iCulture);
+	}
+
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iIndex, 1);
+	if (eVassal != NO_PLAYER && IsLiveVassal(eVassal))
+		ChangeVassalLoyalty(eVassal, iLoyalty);
+	ChangeConcubineFavor(iIndex, iFavorGain);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoConcubineAdviceTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_ADVICE_INTERVAL");
+	if (iEvery <= 0 || (GC.getGame().getGameTurn() % iEvery) != 0) return;
+
+	int iPick = GC.getGame().getJonRandNum(iCount, "Concubine advice");
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iPick, 1);
+	if (eVassal != NO_PLAYER && IsLiveVassal(eVassal))
+		ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_CONCUBINE_ADVICE_LOYALTY"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_CONCUBINE_ADVICE_MANDATE"));
+
+	if (isHuman() && GetNotifications())
+	{
+		Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_ADVICE");
+		Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_ADVICE");
+		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
+	}
+}
+
+int CvPlayer::GetConcubineFavor(int iIndex) const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return 0;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return 0;
+	if ((size_t)iIndex >= m_aiConcubineFavor.size()) return 0;
+	return m_aiConcubineFavor[iIndex];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangeConcubineFavor(int iIndex, int iDelta)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return;
+	if ((size_t)iIndex >= m_aiConcubineFavor.size())
+		m_aiConcubineFavor.resize((size_t)GetConcubineCount(), 0);
+	int iVal = m_aiConcubineFavor[iIndex] + iDelta;
+	if (iVal < 0) iVal = 0;
+	if (iVal > 100) iVal = 100;
+	m_aiConcubineFavor.setAt((size_t)iIndex, iVal);
+}
+
+//--------------------------------------------------------------------------------
+// A concubine leaves the palace when her homeland renounces us or falls. Erasing
+// her also keeps the empress index pointing at the same woman.
+bool CvPlayer::RemoveConcubine(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return false;
+
+	std::vector<int> v = m_aiConcubines;
+	v.erase(v.begin() + (size_t)(iIndex * 5), v.begin() + (size_t)(iIndex * 5) + 5);
+	m_aiConcubines = v;
+
+	if ((size_t)iIndex < m_aiConcubineFavor.size())
+	{
+		std::vector<int> vf = m_aiConcubineFavor;
+		vf.erase(vf.begin() + (size_t)iIndex);
+		m_aiConcubineFavor = vf;
+	}
+
+	if (m_iEmpress == iIndex) m_iEmpress = -1;
+	else if (m_iEmpress > iIndex) m_iEmpress = m_iEmpress - 1;
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// A concubine whose homeland is dead may beg the overlord to raise it again in a
+// city he holds that was once hers. This follows the base-game liberation rule,
+// so a people we conquered or killed ourselves cannot come back this way.
+bool CvPlayer::CanRestoreConcubineHomeland(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return false;
+
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iIndex, 1);
+	if (eVassal == NO_PLAYER || eVassal == GetID()) return false;
+	if (GET_PLAYER(eVassal).isAlive()) return false;
+
+	int iFavorMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_RESTORE_FAVOR");
+	if (GetConcubineFavor(iIndex) < iFavorMin) return false;
+
+	if (!CanLiberatePlayer(eVassal)) return false;
+
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (pCity->getOriginalOwner() == eVassal) return true;
+	}
+	return false;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::RestoreConcubineHomeland(int iIndex)
+{
+	if (!CanRestoreConcubineHomeland(iIndex)) return false;
+
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iIndex, 1);
+
+	int iCityID = -1;
+	int iLoop = 0;
+	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (pCity->getOriginalOwner() == eVassal)
+		{
+			iCityID = pCity->GetID();
+			break;
+		}
+	}
+	if (iCityID < 0) return false;
+
+	int iMandate = SuzerainDefineInt("SUZERAIN_CONCUBINE_RESTORE_MANDATE");
+	if (iMandate > 0)
+	{
+		if (GetMandate() < iMandate) return false;
+		ChangeMandate(-iMandate);
+	}
+
+	DoLiberatePlayer(eVassal, iCityID);
+	if (!GET_PLAYER(eVassal).isAlive()) return false;
+
+	AddVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(GetID());
+	ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_CONCUBINE_RESTORE_LOYALTY"));
+	ChangeConcubineFavor(iIndex, SuzerainDefineInt("SUZERAIN_CONCUBINE_RESTORE_FAVOR_GAIN"));
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::DethroneEmpress()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iEmp = GetEmpress();
+	if (iEmp < 0) return false;
+
+	ChangeConcubineFavor(iEmp, SuzerainDefineInt("SUZERAIN_CONCUBINE_FAVOR_DETHRONE"));
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iEmp, 1);
+	if (eVassal != NO_PLAYER && IsLiveVassal(eVassal))
+		ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_CONCUBINE_DETHRONE_LOYALTY"));
+	ChangeMandate(SuzerainDefineInt("SUZERAIN_CONCUBINE_DETHRONE_MANDATE"));
+	m_iEmpress = -1;
+	return true;
+}
+
+int CvPlayer::GetConcubineWish(int iIndex) const
+{
+	return GetConcubineField(iIndex, 4);
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::SetConcubineWish(int iIndex, int iWish)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (iIndex < 0 || iIndex >= GetConcubineCount()) return;
+	int iBase = iIndex * 5 + 4;
+	if ((size_t)iBase >= m_aiConcubines.size()) return;
+	m_aiConcubines.setAt((size_t)iBase, iWish < 0 ? 0 : iWish);
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::SatisfyConcubineWish(int iIndex)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	int iWish = GetConcubineWish(iIndex);
+	if (iWish <= 0) return false;
+
+	int iFree = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_FAVOR");
+	int iLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_LOYALTY");
+	int iCost = 0;
+	if (iWish == 1) iCost = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_GOLD");
+	else if (iWish == 3) iCost = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_GARDEN_GOLD");
+	else if (iWish == 10) { iFree = SuzerainDefineInt("SUZERAIN_CONCUBINE_LETTER_FAVOR"); iLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_LETTER_LOYALTY"); }
+
+	if (iCost > 0)
+	{
+		if (GetTreasury()->GetGold() < iCost) return false;
+		GetTreasury()->ChangeGold(-iCost);
+	}
+
+	ChangeConcubineFavor(iIndex, iFree);
+	PlayerTypes eVassal = (PlayerTypes)GetConcubineField(iIndex, 1);
+	if (eVassal != NO_PLAYER && IsLiveVassal(eVassal))
+		ChangeVassalLoyalty(eVassal, iLoyalty);
+	SetConcubineWish(iIndex, 0);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::DoConcubineWishTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_INTERVAL");
+	if (iEvery <= 0 || (GC.getGame().getGameTurn() % iEvery) != 0) return;
+
+	int iDenyFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_DENY_FAVOR");
+	for (int i = 0; i < iCount; i++)
+	{
+		if (GetConcubineWish(i) > 0)
+		{
+			ChangeConcubineFavor(i, iDenyFavor);
+			SetConcubineWish(i, 0);
+			continue;
+		}
+		int iRoll = GC.getGame().getJonRandNum(100, "Concubine wish");
+		int iWish = 0;
+		int iGoldPct = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_GOLD_PERCENT");
+		int iLetterPct = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_LETTER_PERCENT");
+		int iWishTypes = SuzerainDefineInt("SUZERAIN_CONCUBINE_WISH_TYPE_COUNT");
+		if (iWishTypes > 0 && iRoll < iGoldPct) iWish = GC.getGame().getJonRandNum(iWishTypes, "Concubine wish type") + 1;
+		else if (iRoll < iGoldPct + iLetterPct) iWish = 10;
+		if (iWish > 0) SetConcubineWish(i, iWish);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A palace performance: the consorts put on a show and the capital's culture
+// grows. Senior consorts contribute more, and the show recurs on a fixed cycle.
+void CvPlayer::DoConcubinePerformTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_PERFORM_INTERVAL");
+	if (iEvery <= 0 || (GC.getGame().getGameTurn() % iEvery) != 0) return;
+
+	int iPer = SuzerainDefineInt("SUZERAIN_CONCUBINE_PERFORM_CULTURE");
+	if (iPer <= 0) return;
+
+	int iTotal = 0;
+	for (int i = 0; i < iCount; i++)
+		iTotal += iPer * (GetConcubineRank(i) + 1);
+	if (iTotal <= 0) return;
+
+	CvCity* pCapital = getCapitalCity();
+	if (pCapital == NULL) return;
+	pCapital->ChangeJONSCultureStored(iTotal);
+
+	if (isHuman() && GetNotifications())
+	{
+		Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_PERFORM");
+		sMsg << pCapital->getNameKey();
+		sMsg << iTotal;
+		Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_PERFORM");
+		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), pCapital->getX(), pCapital->getY(), -1);
+	}
+}
+
+//--------------------------------------------------------------------------------
+// A keepsake from the palace. What the concubine can make depends on where she
+// came from: merchant and commoner origins turn into gold, noble and artistic
+// ones into culture, and the rest into mandate. Rank multiplies the value.
+void CvPlayer::DoConcubineCraftTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_CRAFT_INTERVAL");
+	if (iEvery <= 0 || (GC.getGame().getGameTurn() % iEvery) != 0) return;
+
+	int iPick = GC.getGame().getJonRandNum(iCount, "Concubine craft");
+	int iOrigin = atoi(GetConcubineTemplateField(GetConcubineField(iPick, 0), 1).c_str());
+	int iMult = GetConcubineRank(iPick) + 1;
+	CvString szName = GetConcubineTemplateField(GetConcubineField(iPick, 0), 0);
+
+	// Which origins turn their keepsake into gold, culture or mandate is a pair
+	// of comma separated lists in SQL; anything not listed yields mandate.
+	int iKind = 3;
+	int iGoldOrigins = SuzerainDefineListCount("SUZERAIN_CONCUBINE_CRAFT_GOLD_ORIGINS");
+	for (int t = 0; t < iGoldOrigins; t++)
+	{
+		if (SuzerainDefineListInt("SUZERAIN_CONCUBINE_CRAFT_GOLD_ORIGINS", t, -1) == iOrigin)
+		{
+			iKind = 1;
+			break;
+		}
+	}
+	if (iKind != 1)
+	{
+		int iCultureOrigins = SuzerainDefineListCount("SUZERAIN_CONCUBINE_CRAFT_CULTURE_ORIGINS");
+		for (int t = 0; t < iCultureOrigins; t++)
+		{
+			if (SuzerainDefineListInt("SUZERAIN_CONCUBINE_CRAFT_CULTURE_ORIGINS", t, -1) == iOrigin)
+			{
+				iKind = 2;
+				break;
+			}
+		}
+	}
+
+	if (iKind == 1)
+	{
+		int iGold = SuzerainDefineInt("SUZERAIN_CONCUBINE_CRAFT_GOLD") * iMult;
+		GetTreasury()->ChangeGold(iGold);
+		if (isHuman() && GetNotifications())
+		{
+			Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_CRAFT_GOLD");
+			sMsg << szName.c_str();
+			sMsg << iGold;
+			Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CRAFT");
+			GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, -1);
+		}
+	}
+	else if (iKind == 2)
+	{
+		CvCity* pCapital = getCapitalCity();
+		if (pCapital == NULL) return;
+		int iCulture = SuzerainDefineInt("SUZERAIN_CONCUBINE_CRAFT_CULTURE") * iMult;
+		pCapital->ChangeJONSCultureStored(iCulture);
+		if (isHuman() && GetNotifications())
+		{
+			Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_CRAFT_CULTURE");
+			sMsg << szName.c_str();
+			sMsg << pCapital->getNameKey();
+			sMsg << iCulture;
+			Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CRAFT");
+			GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), pCapital->getX(), pCapital->getY(), -1);
+		}
+	}
+	else
+	{
+		int iMandate = SuzerainDefineInt("SUZERAIN_CONCUBINE_CRAFT_MANDATE") * iMult;
+		ChangeMandate(iMandate);
+		if (isHuman() && GetNotifications())
+		{
+			Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_CRAFT_MANDATE");
+			sMsg << szName.c_str();
+			sMsg << iMandate;
+			Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CRAFT");
+			GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, -1);
+		}
+	}
+
+	ChangeConcubineFavor(iPick, SuzerainDefineInt("SUZERAIN_CONCUBINE_CRAFT_FAVOR"));
+}
+
+//--------------------------------------------------------------------------------
+// Consorts from the same background keep company. Every few turns the most
+// favoured woman of each origin draws the others up a little, up to her own
+// level. This makes a wide palace easier to keep content, but only once one of
+// each background is already well treated.
+void CvPlayer::DoConcubineBondTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 1) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_BOND_INTERVAL");
+	if (iEvery <= 0 || (GC.getGame().getGameTurn() % iEvery) != 0) return;
+
+	int iPull = SuzerainDefineInt("SUZERAIN_CONCUBINE_BOND_PULL");
+	int iMinFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_BOND_MIN_FAVOR");
+	if (iPull <= 0) return;
+
+	std::vector<int> vOrigin;
+	for (int i = 0; i < iCount; i++)
+		vOrigin.push_back(atoi(GetConcubineTemplateField(GetConcubineField(i, 0), 1).c_str()));
+
+	int iOriginCount = SuzerainDefineInt("SUZERAIN_CONCUBINE_ORIGIN_COUNT");
+	for (int origin = 1; origin <= iOriginCount; origin++)
+	{
+		int iBest = -1;
+		for (int i = 0; i < iCount; i++)
+		{
+			if (vOrigin[i] != origin) continue;
+			if (iBest < 0 || GetConcubineFavor(i) > GetConcubineFavor(iBest)) iBest = i;
+		}
+		if (iBest < 0) continue;
+
+		int iTop = GetConcubineFavor(iBest);
+		if (iTop < iMinFavor) continue;
+
+		for (int i = 0; i < iCount; i++)
+		{
+			if (i == iBest || vOrigin[i] != origin) continue;
+			int iGain = iTop - GetConcubineFavor(i);
+			if (iGain <= 0) continue;
+			ChangeConcubineFavor(i, iGain < iPull ? iGain : iPull);
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Military intelligence from the palace. A fond concubine reports an army her
+// homeland is actually marching: the city it left, how many soldiers and of what
+// kinds, and the city it is heading for. Only AI vassals have operations to read.
+void CvPlayer::DoConcubineIntelTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!IsSuzerainCiv()) return;
+	if (!isHuman() || !GetNotifications()) return;
+
+	int iCount = GetConcubineCount();
+	if (iCount <= 0) return;
+
+	int iEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_INTERVAL");
+	int iWarEvery = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_WAR_INTERVAL");
+
+	int iTurn = GC.getGame().getGameTurn();
+	bool bWarTurn = (iWarEvery > 0 && (iTurn % iWarEvery) == 0);
+	if (!bWarTurn && (iEvery <= 0 || (iTurn % iEvery) != 0)) return;
+
+	// A hostage whose homeland has broken away and is at war with us still
+	// talks. Report the operation the AI has actually committed: its size, its
+	// kinds, where it set out, and how far it has got.
+	if (bWarTurn)
+	{
+		for (int c = 0; c < iCount; c++)
+		{
+			PlayerTypes eHome = (PlayerTypes)GetConcubineField(c, 1);
+			if (eHome == NO_PLAYER || eHome == GetID()) continue;
+			if (!GET_PLAYER(eHome).isAlive() || GET_PLAYER(eHome).isHuman()) continue;
+			if (IsLiveVassal(eHome)) continue;
+			if (!GET_TEAM(GET_PLAYER(eHome).getTeam()).isAtWar(getTeam())) continue;
+
+			CvMilitaryAI* pWarAI = GET_PLAYER(eHome).GetMilitaryAI();
+			if (pWarAI == NULL) continue;
+			CvAIOperation* pWarOp = pWarAI->GetBasicAttackOperation(GetID());
+			if (pWarOp == NULL) pWarOp = pWarAI->GetSneakAttackOperation(GetID());
+			if (pWarOp == NULL) continue;
+
+			CvPlot* pWarTargetPlot = pWarOp->GetTargetPlot();
+			CvCity* pWarTargetCity = (pWarTargetPlot != NULL) ? pWarTargetPlot->getPlotCity() : NULL;
+			if (pWarTargetCity == NULL) continue;
+
+			CvCity* pWarFromCity = pWarOp->GetOperationStartCity();
+			if (pWarFromCity == NULL) continue;
+
+			CvArmyAI* pWarArmy = GET_PLAYER(eHome).getArmyAI(pWarOp->GetFirstArmyID());
+			if (pWarArmy == NULL) continue;
+
+			std::vector<int> vWarTypes;
+			std::vector<int> vWarCounts;
+			int iWarSize = 0;
+			for (UnitHandle pUnit = pWarArmy->GetFirstUnit(); pUnit; pUnit = pWarArmy->GetNextUnit())
+			{
+				iWarSize++;
+				int iType = pUnit->getUnitType();
+				bool bFound = false;
+				for (size_t t = 0; t < vWarTypes.size(); t++)
+				{
+					if (vWarTypes[t] != iType) continue;
+					vWarCounts[t]++;
+					bFound = true;
+					break;
+				}
+				if (!bFound)
+				{
+					vWarTypes.push_back(iType);
+					vWarCounts.push_back(1);
+				}
+			}
+			if (iWarSize <= 0) continue;
+
+			// Most numerous kinds first.
+			for (size_t a = 0; a + 1 < vWarTypes.size(); a++)
+			{
+				size_t iMax = a;
+				for (size_t b = a + 1; b < vWarTypes.size(); b++)
+				{
+					if (vWarCounts[b] > vWarCounts[iMax]) iMax = b;
+				}
+				if (iMax != a)
+				{
+					int iSwap = vWarTypes[a]; vWarTypes[a] = vWarTypes[iMax]; vWarTypes[iMax] = iSwap;
+					iSwap = vWarCounts[a]; vWarCounts[a] = vWarCounts[iMax]; vWarCounts[iMax] = iSwap;
+				}
+			}
+
+			int iWarShow = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_TYPES");
+			if (iWarShow <= 0 || iWarShow > (int)vWarTypes.size()) iWarShow = (int)vWarTypes.size();
+			CvString sWarComp;
+			for (int t = 0; t < iWarShow; t++)
+			{
+				CvUnitEntry* pEntry = GC.getUnitInfo((UnitTypes)vWarTypes[t]);
+				if (pEntry == NULL) continue;
+				if (!sWarComp.empty()) sWarComp += ", ";
+				sWarComp += Localization::Lookup(pEntry->GetDescription()).toUTF8();
+				sWarComp += " x";
+				sWarComp += CvString::format("%d", vWarCounts[t]);
+			}
+			if (sWarComp.empty()) continue;
+
+			CvPlot* pWarPos = pWarArmy->GetCenterOfMass(DOMAIN_LAND);
+			if (pWarPos == NULL) continue;
+			int iWarRemaining = plotDistance(pWarPos->getX(), pWarPos->getY(), pWarTargetCity->getX(), pWarTargetCity->getY());
+
+			CvString szName = GetConcubineTemplateField(GetConcubineField(c, 0), 0);
+			Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_INTEL_WAR");
+			sMsg << szName.c_str();
+			sMsg << GET_PLAYER(eHome).getCivilizationShortDescriptionKey();
+			sMsg << iWarSize;
+			sMsg << sWarComp.c_str();
+			sMsg << pWarFromCity->getNameKey();
+			sMsg << pWarTargetCity->getNameKey();
+			sMsg << iWarRemaining;
+			Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_INTEL_WAR");
+			GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), pWarTargetCity->getX(), pWarTargetCity->getY(), eHome);
+			return;
+		}
+	}
+
+	if (iEvery <= 0 || (iTurn % iEvery) != 0) return;
+
+	int iFavorMin = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_FAVOR");
+
+	for (int c = 0; c < iCount; c++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)GetConcubineField(c, 1);
+		if (eVassal == NO_PLAYER || !IsLiveVassal(eVassal)) continue;
+		if (GetConcubineFavor(c) < iFavorMin) continue;
+		if (GET_PLAYER(eVassal).isHuman()) continue;
+
+		CvMilitaryAI* pAI = GET_PLAYER(eVassal).GetMilitaryAI();
+		if (pAI == NULL) continue;
+
+		// Find an attack in progress against someone other than us.
+		CvAIOperation* pOp = NULL;
+		for (int e = 0; e < MAX_MAJOR_CIVS; e++)
+		{
+			PlayerTypes eEnemy = (PlayerTypes)e;
+			if (eEnemy == eVassal || eEnemy == GetID()) continue;
+			if (!GET_PLAYER(eEnemy).isAlive() || !GET_PLAYER(eEnemy).isMajorCiv()) continue;
+
+			pOp = pAI->GetBasicAttackOperation(eEnemy);
+			if (pOp == NULL) pOp = pAI->GetSneakAttackOperation(eEnemy);
+			if (pOp != NULL) break;
+		}
+		if (pOp == NULL) continue;
+
+		CvPlot* pTargetPlot = pOp->GetTargetPlot();
+		CvCity* pTargetCity = (pTargetPlot != NULL) ? pTargetPlot->getPlotCity() : NULL;
+		if (pTargetCity == NULL) continue;
+
+		CvCity* pFromCity = pOp->GetOperationStartCity();
+		if (pFromCity == NULL) pFromCity = GET_PLAYER(eVassal).getCapitalCity();
+		if (pFromCity == NULL) continue;
+
+		CvArmyAI* pArmy = GET_PLAYER(eVassal).getArmyAI(pOp->GetFirstArmyID());
+		if (pArmy == NULL) continue;
+
+		std::vector<int> vTypes;
+		std::vector<int> vCounts;
+		int iSize = 0;
+		UnitHandle pUnit = pArmy->GetFirstUnit();
+		while (pUnit)
+		{
+			iSize++;
+			int iType = pUnit->getUnitType();
+			bool bFound = false;
+			for (size_t t = 0; t < vTypes.size(); t++)
+			{
+				if (vTypes[t] != iType) continue;
+				vCounts[t]++;
+				bFound = true;
+				break;
+			}
+			if (!bFound)
+			{
+				vTypes.push_back(iType);
+				vCounts.push_back(1);
+			}
+			pUnit = pArmy->GetNextUnit();
+		}
+		if (iSize <= 0) continue;
+
+		// Most numerous kinds first; only the top few fit in one line.
+		for (size_t a = 0; a + 1 < vTypes.size(); a++)
+		{
+			size_t iMax = a;
+			for (size_t b = a + 1; b < vTypes.size(); b++)
+			{
+				if (vCounts[b] > vCounts[iMax]) iMax = b;
+			}
+			if (iMax != a)
+			{
+				int iSwap = vTypes[a]; vTypes[a] = vTypes[iMax]; vTypes[iMax] = iSwap;
+				iSwap = vCounts[a]; vCounts[a] = vCounts[iMax]; vCounts[iMax] = iSwap;
+			}
+		}
+
+		int iShow = SuzerainDefineInt("SUZERAIN_CONCUBINE_INTEL_TYPES");
+		if (iShow <= 0 || iShow > (int)vTypes.size()) iShow = (int)vTypes.size();
+
+		CvString sComp;
+		for (int t = 0; t < iShow && t < (int)vTypes.size(); t++)
+		{
+			CvUnitEntry* pEntry = GC.getUnitInfo((UnitTypes)vTypes[t]);
+			if (pEntry == NULL) continue;
+			if (t > 0) sComp += ", ";
+			sComp += Localization::Lookup(pEntry->GetDescription()).toUTF8();
+			sComp += " x";
+			sComp += CvString::format("%d", vCounts[t]);
+		}
+		if (sComp.empty()) continue;
+
+		CvString szName = GetConcubineTemplateField(GetConcubineField(c, 0), 0);
+		Localization::String sMsg = Localization::Lookup("TXT_KEY_NOTIFICATION_CONCUBINE_INTEL_ARMY");
+		sMsg << szName.c_str();
+		sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
+		sMsg << pFromCity->getNameKey();
+		sMsg << iSize;
+		sMsg << sComp.c_str();
+		sMsg << pTargetCity->getNameKey();
+		Localization::String sSum = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_INTEL_ARMY");
+		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), pTargetCity->getX(), pTargetCity->getY(), eVassal);
+		return;
+	}
+}
+
+//--------------------------------------------------------------------------------
+// Releasing a vassal: a loyal one (loyalty at or above
+// SUZERAIN_RELEASE_PLEA_LOYALTY) begs to stay, and the overlord decides whether
+// to insist. 0 = released quietly, 1 = waiting for the overlord's decision.
+int CvPlayer::TryReleaseVassal(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return -1;
+	if (!IsOverlordOf(eVassal)) return -1;
+
+	int iPlea = SuzerainDefineInt("SUZERAIN_RELEASE_PLEA_LOYALTY");
+	if (iPlea <= 0) iPlea = 60;
+	if (GetVassalLoyalty(eVassal) >= iPlea) return 1;
+
+	ForceReleaseVassal(eVassal);
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::ForceReleaseVassal(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// A vassal that asked to stay and was kept gains standing with its overlord.
+bool CvPlayer::KeepVassal(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+	if (!IsOverlordOf(eVassal)) return false;
+
+	int iBonus = SuzerainDefineInt("SUZERAIN_RELEASE_KEEP_LOYALTY");
+	if (iBonus == 0) iBonus = 10;
+	ChangeVassalLoyalty(eVassal, iBonus);
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+int CvPlayer::GetPressureOnCiv(PlayerTypes eTarget) const
+{
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return 0;
+	if ((size_t)eTarget >= m_aiPressureOnCiv.size()) return 0;
+	return m_aiPressureOnCiv[eTarget];
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ChangePressureOnCiv(PlayerTypes eTarget, int iChange)
+{
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return;
+	if ((size_t)eTarget >= m_aiPressureOnCiv.size()) return;
+	int iValue = m_aiPressureOnCiv[eTarget] + iChange;
+	if (iValue < 0) iValue = 0;
+	int iMax = SuzerainDefineInt("SUZERAIN_PRESSURE_MAX");
+	if (iMax <= 0) iMax = 100;
+	if (iValue > iMax) iValue = iMax;
+	m_aiPressureOnCiv[eTarget] = iValue;
+}
+
+//--------------------------------------------------------------------------------
+// Each turn the overlord's coercion adds pressure on independent civs.
+void CvPlayer::DoPressureTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+
+	int iTradeBlock = SuzerainDefineInt("SUZERAIN_PRESSURE_TRADE_BLOCK");
+	int iEmbargo = SuzerainDefineInt("SUZERAIN_PRESSURE_EMBARGO");
+	int iCityStateWar = SuzerainDefineInt("SUZERAIN_PRESSURE_CS_WAR");
+	int iMight = SuzerainDefineInt("SUZERAIN_PRESSURE_MIGHT");
+	int iDecay = SuzerainDefineInt("SUZERAIN_PRESSURE_DECAY");
+
+	for (int i = 0; i < MAX_MAJOR_CIVS; i++)
+	{
+		PlayerTypes eTarget = (PlayerTypes)i;
+		if (eTarget == GetID()) continue;
+		CvPlayer& kTarget = GET_PLAYER(eTarget);
+		if (!kTarget.isAlive() || !kTarget.isMajorCiv()) continue;
+		if (kTarget.GetOverlord() != NO_PLAYER) continue; // vassals are handled by loyalty
+
+		int iDelta = -iDecay;
+
+		if (kTarget.m_iEmbargoEndTurn > GC.getGame().getGameTurn()
+			&& kTarget.m_iEmbargoBy == GetID())
+			iDelta += iTradeBlock;
+
+		for (size_t r = 0; r < kTarget.m_aiEmbargoedResources.size(); r++)
+		{
+			if (kTarget.m_iEmbargoBy == GetID())
+			{
+				iDelta += iEmbargo;
+				break;
+			}
+		}
+
+		// Our permanent-ally city-states at war with it add pressure.
+		for (int m = MAX_MAJOR_CIVS; m < MAX_CIV_PLAYERS; m++)
+		{
+			PlayerTypes eMinor = (PlayerTypes)m;
+			CvPlayer& kMinor = GET_PLAYER(eMinor);
+			if (!kMinor.isAlive() || !kMinor.isMinorCiv()) continue;
+			if (!IsPermanentAlly(eMinor)) continue;
+			if (GET_TEAM(kMinor.getTeam()).isAtWar(kTarget.getTeam()))
+			{
+				iDelta += iCityStateWar;
+				break;
+			}
+		}
+
+		// Military weight.
+		long long iOurs = GetMilitaryMight();
+		long long iTheirs = kTarget.GetMilitaryMight();
+		if (iTheirs > 0 && iOurs * 100 >= iTheirs * 150)
+			iDelta += iMight;
+
+		if (iDelta != 0)
+			ChangePressureOnCiv(eTarget, iDelta);
+	}
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::CanDemandPeaceFrom(PlayerTypes eTarget) const
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS || eTarget == GetID()) return false;
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return false;
+	if (kTarget.GetOverlord() != NO_PLAYER) return false;
+
+	int iMax = SuzerainDefineInt("SUZERAIN_PRESSURE_MAX");
+	if (iMax <= 0) iMax = 100;
+	return GetPressureOnCiv(eTarget) >= iMax;
+}
+
+//--------------------------------------------------------------------------------
+// Demand peace terms from an independent civ under pressure.
+// Returns 0 = accepted, 1 = refused.
+int CvPlayer::ProposePeaceDemand(PlayerTypes eTarget, PlayerTypes eBeneficiary,
+	int iGoldPercent, bool bReturnCities, bool bCedeCity, bool bCeaseFire, bool bForce)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return -1;
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS || eTarget == GetID()) return -1;
+
+	CvPlayer& kTarget = GET_PLAYER(eTarget);
+	if (!kTarget.isAlive() || !kTarget.isMajorCiv()) return -1;
+	if (kTarget.GetOverlord() != NO_PLAYER) return -1;
+
+	if (eBeneficiary != GetID() && !IsOverlordOf(eBeneficiary)) eBeneficiary = GetID();
+	if (iGoldPercent < 0) iGoldPercent = 0;
+	if (iGoldPercent > 30) iGoldPercent = 30;
+
+	int iPressure = GetPressureOnCiv(eTarget);
+	int iMax = SuzerainDefineInt("SUZERAIN_PRESSURE_MAX");
+	if (iMax <= 0) iMax = 100;
+
+	bool bDesperate = (iPressure * 100 >= iMax * 90);
+	long long iOurs = GetMilitaryMight();
+	long long iTheirs = kTarget.GetMilitaryMight();
+
+	// A cession only works on a civ at the end of its rope.
+	if (bCedeCity && !(bDesperate && iTheirs > 0 && iOurs >= iTheirs * 2))
+		bCedeCity = false;
+
+	int iAccept = 50 + iPressure * 50 / iMax;
+
+	if (iTheirs > 0 && iOurs * 100 >= iTheirs * 150) iAccept += 15;
+	if (iTheirs * 100 >= iOurs * 150) iAccept -= 20;
+
+	int iBias = 0;
+	if (iGoldPercent > 0) iBias += (iGoldPercent >= 30 ? 2 : (iGoldPercent >= 20 ? 1 : 1));
+	if (bReturnCities) iBias += 1;
+	if (bCedeCity) iBias += 3;
+	iAccept -= iBias * 15;
+
+	if (!bForce && iAccept < 50) return 1;
+
+	// Execute.
+	if (bCeaseFire)
+	{
+		TeamTypes eOurTeam = getTeam();
+		TeamTypes eTheirTeam = kTarget.getTeam();
+		if (GET_TEAM(eOurTeam).isAtWar(eTheirTeam))
+			GET_TEAM(eOurTeam).makePeace(eTheirTeam, true, false, GetID());
+		for (size_t i = 0; i < m_vecVassals.size(); i++)
+		{
+			PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+			if (!IsLiveVassal(eVassal)) continue;
+			if (GET_TEAM(GET_PLAYER(eVassal).getTeam()).isAtWar(eTheirTeam))
+				GET_TEAM(GET_PLAYER(eVassal).getTeam()).makePeace(eTheirTeam, true, false, eVassal);
+		}
+	}
+
+	if (iGoldPercent > 0)
+	{
+		int iGold = (int)(kTarget.GetTreasury()->GetGold() * iGoldPercent / 100);
+		if (iGold > 0) kTarget.TransferGoldTo(eBeneficiary, iGold);
+	}
+
+	if (bReturnCities)
+	{
+		int iLoop = 0;
+		std::vector<int> vReturn;
+		for (CvCity* pCity = kTarget.firstCity(&iLoop); pCity != NULL; pCity = kTarget.nextCity(&iLoop))
+		{
+			PlayerTypes eOriginal = pCity->getOriginalOwner();
+			if (eOriginal == GetID() || IsOverlordOf(eOriginal))
+				vReturn.push_back(pCity->GetID());
+		}
+		for (size_t i = 0; i < vReturn.size(); i++)
+		{
+			CvCity* pCity = kTarget.getCity(vReturn[i]);
+			if (pCity == NULL) continue;
+			GET_PLAYER((PlayerTypes)pCity->getOriginalOwner()).acquireCity(pCity, false, true);
+		}
+	}
+
+	if (bCedeCity)
+	{
+		// Hand over the least valuable non-capital city.
+		CvCity* pWorst = NULL;
+		int iLoop = 0;
+		for (CvCity* pCity = kTarget.firstCity(&iLoop); pCity != NULL; pCity = kTarget.nextCity(&iLoop))
+		{
+			if (pCity->isCapital()) continue;
+			if (pCity->getOriginalOwner() != eTarget) continue;
+			if (pWorst == NULL || pCity->getPopulation() < pWorst->getPopulation())
+				pWorst = pCity;
+		}
+		if (pWorst != NULL)
+			GET_PLAYER(eBeneficiary).acquireCity(pWorst, false, true);
+	}
+
+	ChangePressureOnCiv(eTarget, -iMax / 2);
+	return 0;
+}
+
+//--------------------------------------------------------------------------------
+// The terms the target is willing to accept after refusing the first demand.
+int CvPlayer::GetPeaceCounterField(PlayerTypes eTarget, int iField) const
+{
+	if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS) return -1;
+
+	int iPressure = GetPressureOnCiv(eTarget);
+	int iMax = SuzerainDefineInt("SUZERAIN_PRESSURE_MAX");
+	if (iMax <= 0) iMax = 100;
+
+	bool bHigh = iPressure * 100 >= iMax * 70;
+	bool bDesperate = iPressure * 100 >= iMax * 95;
+
+	if (iField == 0) return bHigh ? 10 : 0;
+	if (iField == 1) return bHigh ? 1 : 0;
+	if (iField == 2) return bDesperate ? 1 : 0;
+	if (iField == 3) return 1;
+	return -1;
+}
+
+//--------------------------------------------------------------------------------
+bool CvPlayer::AcceptPeaceCounter(PlayerTypes eTarget, PlayerTypes eBeneficiary)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	return ProposePeaceDemand(eTarget, eBeneficiary,
+		GetPeaceCounterField(eTarget, 0),
+		GetPeaceCounterField(eTarget, 1) == 1,
+		GetPeaceCounterField(eTarget, 2) == 1,
+		GetPeaceCounterField(eTarget, 3) == 1,
+		true) == 0;
+}
+
+//--------------------------------------------------------------------------------
+// AI vassal asks its overlord for a wonder from the reward pool.
+void CvPlayer::DoVassalWonderRequestTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (isHuman() || !isAlive() || !isMajorCiv()) return;
+
+	PlayerTypes eOverlord = GetOverlord();
+	if (eOverlord == NO_PLAYER) return;
+	if (GC.getGame().getGameTurn() % 10 != 0) return;
+	if (GetWonderRequest() != NO_BUILDING) return;
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+	int iCount = kOverlord.GetVassalWonderPoolCount();
+	if (iCount <= 0) return;
+
+	int iPick = GC.getGame().getGameTurn() % iCount;
+	BuildingTypes eBuilding = (BuildingTypes)kOverlord.GetVassalWonderPoolEntry(iPick);
+	if (eBuilding != NO_BUILDING)
+		RequestVassalWonder(eBuilding);
+}
+
+//--------------------------------------------------------------------------------
+// Punish a breaching vassal: break the bond and declare war (no warmonger hit
+// while the punish right is held).
+bool CvPlayer::PunishVassal(PlayerTypes eVassal)
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return false;
+	if (!IsOverlordOf(eVassal) || !IsLiveVassal(eVassal)) return false;
+	if (!HasVassalPunishRight(eVassal)) return false;
+
+	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+	RemoveVassal(eVassal);
+	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
+	ClearVassalPunishRight(eVassal);
+
+	if (GET_TEAM(getTeam()).canDeclareWar(eVassalTeam, GetID()))
+		GET_TEAM(getTeam()).declareWar(eVassalTeam, false, GetID());
+	return true;
+}
+
+//--------------------------------------------------------------------------------
+// AI overlord answers a call to arms: joins wars against its vassals' aggressors.
+void CvPlayer::DoVassalAutoJoinWarTurn()
+{
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
+	if (isHuman() || !isAlive() || !isMajorCiv()) return;
+
+	for (size_t i = 0; i < m_vecVassals.size(); i++)
+	{
+		PlayerTypes eVassal = (PlayerTypes)m_vecVassals[i];
+		if (!IsLiveVassal(eVassal)) continue;
+		if (GetVassalLoyalty(eVassal) < 50) continue;
+
+		TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
+		for (int j = 0; j < MAX_MAJOR_CIVS; j++)
+		{
+			PlayerTypes eOther = (PlayerTypes)j;
+			if (eOther == GetID() || eOther == eVassal) continue;
+			CvPlayer& kOther = GET_PLAYER(eOther);
+			if (!kOther.isAlive() || !kOther.isMajorCiv()) continue;
+			if (!GET_TEAM(eVassalTeam).isAtWar(kOther.getTeam())) continue;
+			if (GET_TEAM(getTeam()).isAtWar(kOther.getTeam())) continue;
+
+			long long iOurs = GetMilitaryMight();
+			long long iTheirs = kOther.GetMilitaryMight();
+			// Titled vassals are defended more readily: each rank lowers the bar.
+			int iRequire = SuzerainDefineInt("SUZERAIN_AUTOJOIN_MILITARY_PERCENT");
+			if (iRequire <= 0) iRequire = 120;
+			int iRelief = SuzerainDefineInt("SUZERAIN_RANK_AUTOJOIN_RELIEF");
+			if (iRelief > 0)
+			{
+				iRequire -= GetVassalRank(eVassal) * iRelief;
+				if (iRequire < 100) iRequire = 100;
+			}
+			if (iTheirs > 0 && iOurs * 100 < iTheirs * iRequire) continue;
+
+			if (GET_TEAM(getTeam()).canDeclareWar(kOther.getTeam(), GetID()))
+				GET_TEAM(getTeam()).declareWar(kOther.getTeam(), false, GetID());
+		}
+	}
+}
+
+//--------------------------------------------------------------------------------
+// The overlord that offered this player vassalage and is still waiting for an
+// answer. NO_PLAYER when there is nothing to answer (expired, refused, or the
+// offer no longer makes sense).
+int CvPlayer::GetPendingVassalInvite() const
+{
+	if (!MOD_GLOBAL_SUZERAIN) return NO_PLAYER;
+	if (m_iPendingInviteTurn <= 0) return NO_PLAYER;
+	if (GC.getGame().getGameTurn() > m_iPendingInviteTurn) return NO_PLAYER;
+
+	// VC9 cannot cast a const FAutoVariable straight to an enum, so read it out.
+	int iFrom = m_iPendingInviteFrom;
+	if (iFrom < 0 || iFrom >= MAX_MAJOR_CIVS) return NO_PLAYER;
+
+	// The offer dies if the player already has an overlord or the offerer can no
+	// longer take vassals (dead, dethroned, or now at war with us).
+	if (GetOverlord() != NO_PLAYER) return NO_PLAYER;
+	CvPlayer& kOverlord = GET_PLAYER((PlayerTypes)iFrom);
+	if (!kOverlord.isAlive() || !kOverlord.isMajorCiv() || !kOverlord.IsSuzerainCiv()) return NO_PLAYER;
+	if (GET_TEAM(getTeam()).isAtWar(kOverlord.getTeam())) return NO_PLAYER;
+
+	return (PlayerTypes)iFrom;
+}
+
+//--------------------------------------------------------------------------------
+// Answer a pending invitation. Accepting swears the player in as a vassal;
+// refusing starts a cooldown and sours the offerer's attitude.
+bool CvPlayer::ResolveVassalInvite(bool bAccept)
+{
+	if (!MOD_GLOBAL_SUZERAIN) return false;
+
+	PlayerTypes eOverlord = (PlayerTypes)GetPendingVassalInvite();
+	if (eOverlord == NO_PLAYER) return false;
+
+	m_iPendingInviteFrom = NO_PLAYER;
+	m_iPendingInviteTurn = 0;
+
+	CvPlayer& kOverlord = GET_PLAYER(eOverlord);
+
+	if (!bAccept)
+	{
+		int iCooldown = SuzerainDefineInt("SUZERAIN_LOYALTY_INVITE_REFUSE_COOLDOWN");
+		if (iCooldown > 0)
+			m_iPendingInviteTurn = GC.getGame().getGameTurn() + iCooldown;
+
+		// Turning down protection angers a ruler who thought it was welcome.
+		CvDiplomacyAI* pOverlordAI = kOverlord.GetDiplomacyAI();
+		if (pOverlordAI != NULL)
+		{
+			MajorCivApproachTypes eApproach = pOverlordAI->GetMajorCivApproach(GetID(), false);
+			if (eApproach == MAJOR_CIV_APPROACH_FRIENDLY || eApproach == MAJOR_CIV_APPROACH_NEUTRAL)
+				pOverlordAI->SetMajorCivApproach(GetID(), MAJOR_CIV_APPROACH_HOSTILE);
+		}
+		return true;
+	}
+
+	SetOverlord(eOverlord);
+	kOverlord.AddVassal(GetID());
+	kOverlord.RefreshUCFromVassals();
+
+	int iStart = SuzerainDefineInt("SUZERAIN_LOYALTY_INVITE_START");
+	if (iStart > 0)
+		kOverlord.ChangeVassalLoyalty(GetID(), iStart);
+	return true;
 }
