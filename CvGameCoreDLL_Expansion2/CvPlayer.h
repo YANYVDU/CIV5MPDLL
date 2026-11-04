@@ -2250,8 +2250,8 @@ public:
 	int GetConcubineCount() const;
 	// iField: 0 template ID, 1 source vassal, 2 favour count, 3 last favour turn
 	int GetConcubineField(int iIndex, int iField) const;
-	// bDowry false means she was taken (a captive), so no dowry is paid.
-	bool ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry = true);
+	// bDowry false means no dowry is paid. iKind: 0 offered, 1 taken, 2 tribute.
+	bool ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry = true, int iKind = 0);
 	// Pick a template not yet in the palace; 0 when every one is held.
 	int PickFreeConcubineTemplate();
 	bool FavorConcubine(int iIndex);
@@ -3358,6 +3358,98 @@ protected:
 	// Vassal suzerain relationship
 	PlayerTypes m_eOverlord;
 	std::vector<int> m_vecVassals;
+	// Loyalty and rank per vassal, indexed by vassal player id
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalLoyalty;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalRank;
+	// Turn of the last promotion per vassal (0 = never promoted)
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalRankTurn;
+	// Gifts given this turn, used for the diminishing return
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalGiftCount;
+	// 1 while the current war on a vassal has already been answered
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalProtectHandled;
+	// Vassal memorials, flat array of SUZERAIN_MEMORIAL_STRIDE ints per entry
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalMemorials;
+	// Court policy: 0 none, 1 military, 2 science, 3 culture, 4 economy
+	FAutoVariable<int, CvPlayer> m_iVassalCourtPolicy;
+	FAutoVariable<int, CvPlayer> m_iPendingInviteFrom;
+	FAutoVariable<int, CvPlayer> m_iPendingInviteTurn;
+	// Call to arms from the overlord: who ordered it, whom to attack, deadline
+	FAutoVariable<int, CvPlayer> m_iPendingWarOrderFrom;
+	FAutoVariable<int, CvPlayer> m_iPendingWarOrderTarget;
+	FAutoVariable<int, CvPlayer> m_iPendingWarOrderTurn;
+	// Decrees waiting for this vassal's answer. Stride 4 per decree:
+	// type (1 title, 2 inspection, 3 summon, 4 questioning, 5 fief),
+	// target (city ID for fief, title index for a title), deadline turn,
+	// and sender. Several decrees may be pending at once.
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiPendingDecrees;
+	// Title index granted to each vassal (0 = none, 1..N = named title)
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalTitle;
+	// Turns of full tribute relief remaining per vassal (0 = none)
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiTributeRelief;
+	// Concubines in the overlord's palace. Stride 4: template ID, source
+	// vassal, favour count, turn of the last favour.
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiConcubines;
+	// Index of the empress in m_aiConcubines (-1 = none)
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiConcubineFavor;
+	FAutoVariable<int, CvPlayer> m_iEmpress;
+	// How each concubine entered the palace, same order as favour:
+	// 0 = offered by a vassal (she has a patron), 1 = taken, 2 = peace tribute.
+	// Only kind 0 has a homeland that can patronise her.
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiConcubineKind;
+	// Turn on which the once-per-turn loyalty bonus was last granted
+	FAutoVariable<int, CvPlayer> m_iFavourBonusTurn;
+	// Loan due turn and amount owed per vassal
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiLoanDueTurn;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiLoanAmount;
+	// Broken-obligation record: count and the turn of the last breach
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalBreachCount;
+	// Punish right expiry turn per vassal (serialized)
+	std::vector<int> m_aiVassalPunishRight;
+	// Revolt preparation: the turn an already-rebellious vassal actually rises
+	std::vector<int> m_aiVassalRevoltPrep;
+	// Wars already counted as breaches (derived, rebuilt each turn; not serialized)
+	std::vector<int> m_aiVassalWarSeen;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalBreachTurn;
+	// Mandate of Heaven, 0..TIANDAO_MANDATE_MAX
+	FAutoVariable<int, CvPlayer> m_iMandate;
+	// Dao points and their temporary grace state
+	int m_iDaoPoints;
+	int m_iDaoPerks;
+	int m_iDaoUCPicks;
+	// Era of the last Fengshan, -1 when never used
+	FAutoVariable<int, CvPlayer> m_iFengshanEra;
+	// Temporary mandate blessing: per-city yields and the turn it expires
+	FAutoVariable<int, CvPlayer> m_iBlessingFood;
+	FAutoVariable<int, CvPlayer> m_iBlessingProduction;
+	FAutoVariable<int, CvPlayer> m_iBlessingCulture;
+	FAutoVariable<int, CvPlayer> m_iBlessingEndTurn;
+	// Mandate punishment applied to this player
+	FAutoVariable<int, CvPlayer> m_iPunishEndTurn;
+	FAutoVariable<int, CvPlayer> m_iPunishBy;
+	FAutoVariable<int, CvPlayer> m_iPunishUnhappiness;
+	FAutoVariable<int, CvPlayer> m_iPunishFood;
+	FAutoVariable<int, CvPlayer> m_iPunishProduction;
+	// Era-scoped wonder reward pool and the era it was filled for
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiWonderPool;
+	FAutoVariable<int, CvPlayer> m_iWonderPoolEra;
+	// A vassal's pending wonder request, and the overlord's approvals per vassal
+	FAutoVariable<int, CvPlayer> m_iWonderRequest;
+	// Wonder request condition set by the overlord and stored on the vassal.
+	// 0 = none, 1 = gold, 2 = science, 3 = culture, 4 = faith, 5 = declare war.
+	int m_iWonderConditionType;
+	int m_iWonderConditionValue;
+	int m_iWonderConditionTarget;
+	int m_iWonderConditionDeadline;
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiVassalWonderApproval;
+	// Resources this overlord (with its vassals) monopolizes
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiMonopolyResources;
+	// Cached monopoly bonuses, recomputed each turn
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiMonopolyYieldBonuses;
+	FAutoVariable<int, CvPlayer> m_iMonopolyHappiness;
+	// Resources an overlord has embargoed against this player
+	FAutoVariable<std::vector<int>, CvPlayer> m_aiEmbargoedResources;
+	FAutoVariable<int, CvPlayer> m_iEmbargoEndTurn;
+	FAutoVariable<int, CvPlayer> m_iEmbargoBy;
 	// UC caches from vassals
 	std::tr1::unordered_set<UnitTypes> m_sUUFromVassals;
 	std::tr1::unordered_set<BuildingTypes> m_sUBFromVassals;

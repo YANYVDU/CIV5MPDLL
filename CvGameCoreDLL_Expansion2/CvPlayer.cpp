@@ -434,6 +434,65 @@ CvPlayer::CvPlayer() :
 #endif
 #if defined(MOD_GLOBAL_SUZERAIN)
 	, m_eOverlord(NO_PLAYER)
+	, m_aiVassalLoyalty("CvPlayer::m_aiVassalLoyalty", m_syncArchive)
+	, m_aiVassalRank("CvPlayer::m_aiVassalRank", m_syncArchive)
+	, m_aiVassalRankTurn("CvPlayer::m_aiVassalRankTurn", m_syncArchive)
+	, m_aiVassalGiftCount("CvPlayer::m_aiVassalGiftCount", m_syncArchive)
+	, m_aiVassalProtectHandled("CvPlayer::m_aiVassalProtectHandled", m_syncArchive)
+	, m_aiVassalMemorials("CvPlayer::m_aiVassalMemorials", m_syncArchive)
+	, m_iVassalCourtPolicy("CvPlayer::m_iVassalCourtPolicy", m_syncArchive)
+	, m_iPendingInviteFrom("CvPlayer::m_iPendingInviteFrom", m_syncArchive)
+	, m_iPendingInviteTurn("CvPlayer::m_iPendingInviteTurn", m_syncArchive)
+	, m_iPendingWarOrderFrom("CvPlayer::m_iPendingWarOrderFrom", m_syncArchive)
+	, m_iPendingWarOrderTarget("CvPlayer::m_iPendingWarOrderTarget", m_syncArchive)
+	, m_iPendingWarOrderTurn("CvPlayer::m_iPendingWarOrderTurn", m_syncArchive)
+	, m_aiPendingDecrees("CvPlayer::m_aiPendingDecrees", m_syncArchive)
+	, m_aiVassalTitle("CvPlayer::m_aiVassalTitle", m_syncArchive)
+	, m_aiTributeRelief("CvPlayer::m_aiTributeRelief", m_syncArchive)
+	, m_aiLoanDueTurn("CvPlayer::m_aiLoanDueTurn", m_syncArchive)
+	, m_aiLoanAmount("CvPlayer::m_aiLoanAmount", m_syncArchive)
+	, m_aiConcubines("CvPlayer::m_aiConcubines", m_syncArchive)
+	, m_aiConcubineFavor("CvPlayer::m_aiConcubineFavor", m_syncArchive)
+	, m_iEmpress("CvPlayer::m_iEmpress", m_syncArchive)
+	, m_aiConcubineKind("CvPlayer::m_aiConcubineKind", m_syncArchive)
+	, m_iFavourBonusTurn("CvPlayer::m_iFavourBonusTurn", m_syncArchive)
+	, m_aiVassalBreachCount("CvPlayer::m_aiVassalBreachCount", m_syncArchive)
+	, m_aiVassalBreachTurn("CvPlayer::m_aiVassalBreachTurn", m_syncArchive)
+	, m_iMandate("CvPlayer::m_iMandate", m_syncArchive)
+	, m_iDaoPoints(0)
+	, m_iDaoPerks(0)
+	, m_iDaoUCPicks(0)
+	, m_iFengshanEra("CvPlayer::m_iFengshanEra", m_syncArchive)
+	, m_iBlessingFood("CvPlayer::m_iBlessingFood", m_syncArchive)
+	, m_iBlessingProduction("CvPlayer::m_iBlessingProduction", m_syncArchive)
+	, m_iBlessingCulture("CvPlayer::m_iBlessingCulture", m_syncArchive)
+	, m_iBlessingEndTurn("CvPlayer::m_iBlessingEndTurn", m_syncArchive)
+	, m_iPrayerBlessingEndTurn(0)
+	, m_iPrayerThresholdTurns(0)
+	, m_iPrayerResearchCostModifier(0)
+	, m_iPrayerPolicyCostModifier(0)
+	, m_iPrayerHappinessEndTurn(0)
+	, m_iPrayerCorruptionTurns(0)
+	, m_iPrayerFreeTechs(0)
+	, m_iPunishEndTurn("CvPlayer::m_iPunishEndTurn", m_syncArchive)
+	, m_iPunishBy("CvPlayer::m_iPunishBy", m_syncArchive)
+	, m_iPunishUnhappiness("CvPlayer::m_iPunishUnhappiness", m_syncArchive)
+	, m_iPunishFood("CvPlayer::m_iPunishFood", m_syncArchive)
+	, m_iPunishProduction("CvPlayer::m_iPunishProduction", m_syncArchive)
+	, m_aiWonderPool("CvPlayer::m_aiWonderPool", m_syncArchive)
+	, m_iWonderPoolEra("CvPlayer::m_iWonderPoolEra", m_syncArchive)
+	, m_iWonderRequest("CvPlayer::m_iWonderRequest", m_syncArchive)
+	, m_iWonderConditionType(0)
+	, m_iWonderConditionValue(0)
+	, m_iWonderConditionTarget(NO_PLAYER)
+	, m_iWonderConditionDeadline(0)
+	, m_aiVassalWonderApproval("CvPlayer::m_aiVassalWonderApproval", m_syncArchive)
+	, m_aiMonopolyResources("CvPlayer::m_aiMonopolyResources", m_syncArchive)
+	, m_aiMonopolyYieldBonuses("CvPlayer::m_aiMonopolyYieldBonuses", m_syncArchive)
+	, m_iMonopolyHappiness("CvPlayer::m_iMonopolyHappiness", m_syncArchive)
+	, m_aiEmbargoedResources("CvPlayer::m_aiEmbargoedResources", m_syncArchive)
+	, m_iEmbargoEndTurn("CvPlayer::m_iEmbargoEndTurn", m_syncArchive)
+	, m_iEmbargoBy("CvPlayer::m_iEmbargoBy", m_syncArchive)
 	, m_aScienceTimes100FromVassals()
 	, m_aCultureFromVassals()
 	, m_aFaithFromVassals()
@@ -1321,6 +1380,89 @@ void CvPlayer::uninit()
 #endif
 	m_iPrestigeExemptAllyCount = 0;
 	m_vecPermanentAllies.clear();
+#if defined(MOD_GLOBAL_SUZERAIN)
+	m_aiVassalLoyalty.clear();
+	m_aiVassalLoyalty.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalRank.clear();
+	m_aiVassalRank.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalRankTurn.clear();
+	m_aiVassalRankTurn.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalTitle.clear();
+	m_aiVassalTitle.resize(MAX_MAJOR_CIVS, 0);
+	m_aiTributeRelief.clear();
+	m_aiTributeRelief.resize(MAX_MAJOR_CIVS, 0);
+	m_aiLoanDueTurn.clear();
+	m_aiLoanDueTurn.resize(MAX_MAJOR_CIVS, 0);
+	m_aiLoanAmount.clear();
+	m_aiLoanAmount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiConcubines.clear();
+	m_aiConcubineFavor.clear();
+	m_aiConcubineKind.clear();
+	m_iEmpress = -1;
+	m_iFavourBonusTurn = 0;
+	m_aiVassalGiftCount.clear();
+	m_aiVassalGiftCount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalProtectHandled.clear();
+	m_aiVassalProtectHandled.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalMemorials.clear();
+	m_aiVassalBreachCount.clear();
+	m_aiVassalBreachCount.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalPunishRight.clear();
+	m_aiVassalPunishRight.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalRevoltPrep.clear();
+	m_aiVassalRevoltPrep.resize(MAX_MAJOR_CIVS, 0);
+	m_aiVassalWarSeen.clear();
+	m_aiVassalBreachTurn.clear();
+	m_aiVassalBreachTurn.resize(MAX_MAJOR_CIVS, 0);
+	m_iFengshanEra = -1;
+	m_vPrayerRequests.clear();
+	m_aiPrayerDenyStreak.clear();
+	m_aiPrayerDenyStreak.resize(MAX_MAJOR_CIVS, 0);
+	m_aiTruceUntil.clear();
+	m_aiTruceUntil.assign(MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
+	m_aiPeaceRejects.assign(MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
+	m_aiPressureOnCiv.assign(MAX_MAJOR_CIVS, 0);
+	m_aiCourtGiftLog.clear();
+	m_aiMemorialDefault.clear();
+	m_aiMemorialDefault.resize(7, 0);
+	m_aiPrayerBlessing.clear();
+	m_aiPrayerBlessing.resize(NUM_YIELD_TYPES, 0);
+	m_iPrayerBlessingEndTurn = 0;
+	m_iPrayerThresholdTurns = 0;
+	m_iPrayerResearchCostModifier = 0;
+	m_iPrayerPolicyCostModifier = 0;
+	m_iPrayerHappinessEndTurn = 0;
+	m_iPrayerCorruptionTurns = 0;
+	m_iPrayerFreeTechs = 0;
+	m_iDaoPoints = 0;
+	m_iDaoPerks = 0;
+	m_iDaoUCPicks = 0;
+	m_iBlessingFood = 0;
+	m_iBlessingProduction = 0;
+	m_iBlessingCulture = 0;
+	m_iBlessingEndTurn = 0;
+	m_iPunishEndTurn = 0;
+	m_iPunishBy = NO_PLAYER;
+	m_iPunishUnhappiness = 0;
+	m_iPunishFood = 0;
+	m_iPunishProduction = 0;
+	m_aiWonderPool.clear();
+	m_iWonderPoolEra = -1;
+	m_iWonderRequest = NO_BUILDING;
+	m_iWonderConditionType = 0;
+	m_iWonderConditionValue = 0;
+	m_iWonderConditionTarget = NO_PLAYER;
+	m_iWonderConditionDeadline = 0;
+	m_aiVassalWonderApproval.clear();
+	m_aiVassalWonderApproval.resize(MAX_MAJOR_CIVS, NO_BUILDING);
+	m_aiMonopolyResources.clear();
+	m_aiMonopolyYieldBonuses.clear();
+	m_aiMonopolyYieldBonuses.resize(NUM_YIELD_TYPES, 0);
+	m_iMonopolyHappiness = 0;
+	m_aiEmbargoedResources.clear();
+	m_iEmbargoEndTurn = 0;
+	m_iEmbargoBy = NO_PLAYER;
+#endif
 	m_iExtraUnitPlayerInstances = 0;
 	m_iConquestCasualtiesModifier = 0;
 	m_iWaterTileDamageGlobal = 0;
@@ -3942,7 +4084,12 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	// City-states are intentionally included.
 	if (bConquest && eOldOwner != NO_PLAYER && eOriginalOwner != GetID() && !GET_PLAYER(eOldOwner).isBarbarian())
 	{
-		ChangeNumCitiesCaptured(1);
+		int iPct = SuzerainDefineInt("SUZERAIN_CONCUBINE_CAPTURE_PERCENT");
+		if (iPct > 0 && GC.getGame().getJonRandNum(100, "Concubine capture chance") < iPct)
+		{
+			int iTpl = PickFreeConcubineTemplate();
+			if (iTpl > 0) ReceiveConcubine(eOldOwner, iTpl, false, 1);
+		}
 	}
 
 #if defined(MOD_API_EXTENSIONS)
@@ -31695,6 +31842,99 @@ void CvPlayer::Read(FDataStream& kStream)
 		}
 #if defined(MOD_GLOBAL_SUZERAIN)
 		MOD_SERIALIZE_READ(163, kStream, m_eOverlord, NO_PLAYER);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalLoyalty, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalRank, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalRankTurn, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalGiftCount, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalProtectHandled, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalMemorials, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iVassalCourtPolicy, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPendingInviteFrom, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iPendingInviteTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPendingWarOrderFrom, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iPendingWarOrderTarget, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iPendingWarOrderTurn, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPendingDecrees, 0, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalTitle, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiTributeRelief, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiLoanDueTurn, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiLoanAmount, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiConcubines, 0, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiConcubineFavor, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iEmpress, -1);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiConcubineKind, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iFavourBonusTurn, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalBreachCount, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalPunishRight, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalRevoltPrep, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMemorialDefault, 7, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalBreachTurn, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iMandate, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoPoints, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoPerks, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iDaoUCPicks, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iFengshanEra, -1);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingFood, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingProduction, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingCulture, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iBlessingEndTurn, 0);
+		{
+			int iPrayerCount = 0;
+			MOD_SERIALIZE_READ(165, kStream, iPrayerCount, 0);
+			m_vPrayerRequests.clear();
+			for (int j = 0; j < iPrayerCount; j++)
+			{
+				TiandaoPrayerRequest req;
+				int iVassal = NO_PLAYER;
+				int iScience = 0, iCulture = 0, iFaith = 0, iGold = 0, iWish = 0, iTurn = 0;
+				MOD_SERIALIZE_READ(165, kStream, iVassal, NO_PLAYER);
+				MOD_SERIALIZE_READ(165, kStream, iScience, 0);
+				MOD_SERIALIZE_READ(165, kStream, iCulture, 0);
+				MOD_SERIALIZE_READ(165, kStream, iFaith, 0);
+				MOD_SERIALIZE_READ(165, kStream, iGold, 0);
+				MOD_SERIALIZE_READ(165, kStream, iWish, 0);
+				MOD_SERIALIZE_READ(165, kStream, iTurn, 0);
+				req.eVassal = (PlayerTypes)iVassal;
+				req.iScience = iScience;
+				req.iCulture = iCulture;
+				req.iFaith = iFaith;
+				req.iGold = iGold;
+				req.iWish = iWish;
+				req.iTurn = iTurn;
+				m_vPrayerRequests.push_back(req);
+			}
+		}
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPrayerDenyStreak, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiTruceUntil, MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPeaceRejects, MAX_MAJOR_CIVS * MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPressureOnCiv, MAX_MAJOR_CIVS, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiPrayerBlessing, NUM_YIELD_TYPES, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerBlessingEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerThresholdTurns, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerResearchCostModifier, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerPolicyCostModifier, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerHappinessEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerCorruptionTurns, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPrayerFreeTechs, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishBy, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishUnhappiness, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishFood, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iPunishProduction, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiWonderPool, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderPoolEra, -1);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderRequest, NO_BUILDING);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionType, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionValue, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionTarget, NO_PLAYER);
+		MOD_SERIALIZE_READ(165, kStream, m_iWonderConditionDeadline, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiVassalWonderApproval, MAX_MAJOR_CIVS, NO_BUILDING);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMonopolyResources, 0, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiMonopolyYieldBonuses, NUM_YIELD_TYPES, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iMonopolyHappiness, 0);
+		MOD_SERIALIZE_READ_VECTOR(165, kStream, m_aiEmbargoedResources, 0, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iEmbargoEndTurn, 0);
+		MOD_SERIALIZE_READ(165, kStream, m_iEmbargoBy, NO_PLAYER);
 		{
 			int iVassalCount = 0;
 			MOD_SERIALIZE_READ(163, kStream, iVassalCount, 0);
@@ -32636,6 +32876,91 @@ void CvPlayer::Write(FDataStream& kStream) const
 
 #if defined(MOD_GLOBAL_SUZERAIN)
 	kStream << m_eOverlord;
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalLoyalty);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalRank);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalRankTurn);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalGiftCount);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalProtectHandled);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalMemorials);
+	MOD_SERIALIZE_WRITE(kStream, m_iVassalCourtPolicy);
+	MOD_SERIALIZE_WRITE(kStream, m_iPendingInviteFrom);
+	MOD_SERIALIZE_WRITE(kStream, m_iPendingInviteTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPendingWarOrderFrom);
+	MOD_SERIALIZE_WRITE(kStream, m_iPendingWarOrderTarget);
+	MOD_SERIALIZE_WRITE(kStream, m_iPendingWarOrderTurn);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiPendingDecrees);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalTitle);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiTributeRelief);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiLoanDueTurn);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiLoanAmount);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiConcubines);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiConcubineFavor);
+	MOD_SERIALIZE_WRITE(kStream, m_iEmpress);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiConcubineKind);
+	MOD_SERIALIZE_WRITE(kStream, m_iFavourBonusTurn);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalBreachCount);
+	MOD_SERIALIZE_WRITE(kStream, m_aiVassalPunishRight);
+	MOD_SERIALIZE_WRITE(kStream, m_aiVassalRevoltPrep);
+	MOD_SERIALIZE_WRITE(kStream, m_aiMemorialDefault);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalBreachTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iMandate);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoPoints);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoPerks);
+	MOD_SERIALIZE_WRITE(kStream, m_iDaoUCPicks);
+	MOD_SERIALIZE_WRITE(kStream, m_iFengshanEra);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingFood);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingProduction);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingCulture);
+	MOD_SERIALIZE_WRITE(kStream, m_iBlessingEndTurn);
+	{
+		int iPrayerCount = (int)m_vPrayerRequests.size();
+		MOD_SERIALIZE_WRITE(kStream, iPrayerCount);
+		for (int j = 0; j < iPrayerCount; j++)
+		{
+			const TiandaoPrayerRequest& req = m_vPrayerRequests[j];
+			int iVassal = (int)req.eVassal;
+			int iScience = req.iScience, iCulture = req.iCulture, iFaith = req.iFaith;
+			int iGold = req.iGold, iWish = req.iWish, iTurn = req.iTurn;
+			MOD_SERIALIZE_WRITE(kStream, iVassal);
+			MOD_SERIALIZE_WRITE(kStream, iScience);
+			MOD_SERIALIZE_WRITE(kStream, iCulture);
+			MOD_SERIALIZE_WRITE(kStream, iFaith);
+			MOD_SERIALIZE_WRITE(kStream, iGold);
+			MOD_SERIALIZE_WRITE(kStream, iWish);
+			MOD_SERIALIZE_WRITE(kStream, iTurn);
+		}
+	}
+	MOD_SERIALIZE_WRITE(kStream, m_aiPrayerDenyStreak);
+	MOD_SERIALIZE_WRITE(kStream, m_aiTruceUntil);
+	MOD_SERIALIZE_WRITE(kStream, m_aiPeaceRejects);
+	MOD_SERIALIZE_WRITE(kStream, m_aiPressureOnCiv);
+	MOD_SERIALIZE_WRITE(kStream, m_aiPrayerBlessing);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerBlessingEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerThresholdTurns);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerResearchCostModifier);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerPolicyCostModifier);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerHappinessEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerCorruptionTurns);
+	MOD_SERIALIZE_WRITE(kStream, m_iPrayerFreeTechs);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishBy);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishUnhappiness);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishFood);
+	MOD_SERIALIZE_WRITE(kStream, m_iPunishProduction);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiWonderPool);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderPoolEra);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderRequest);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionType);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionValue);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionTarget);
+	MOD_SERIALIZE_WRITE(kStream, m_iWonderConditionDeadline);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiVassalWonderApproval);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiMonopolyResources);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiMonopolyYieldBonuses);
+	MOD_SERIALIZE_WRITE(kStream, m_iMonopolyHappiness);
+	MOD_SERIALIZE_WRITE_VECTOR(kStream, m_aiEmbargoedResources);
+	MOD_SERIALIZE_WRITE(kStream, m_iEmbargoEndTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iEmbargoBy);
 	{
 		int iVassalCount = (int)m_vecVassals.size();
 		kStream << iVassalCount;
@@ -45053,7 +45378,7 @@ int CvPlayer::GetConcubineField(int iIndex, int iField) const
 }
 
 //--------------------------------------------------------------------------------
-bool CvPlayer::ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry)
+bool CvPlayer::ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry, int iKind)
 {
 	if (!MOD_GLOBAL_SUZERAIN) return false;
 	if (iTemplate <= 0 || eVassal == NO_PLAYER) return false;
@@ -45084,6 +45409,10 @@ bool CvPlayer::ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry)
 	vf.push_back(iStartFavor);
 	m_aiConcubineFavor = vf;
 
+	std::vector<int> vk = m_aiConcubineKind;
+	vk.push_back(iKind);
+	m_aiConcubineKind = vk;
+
 	if (bDowry)
 	{
 		int iOrigin = atoi(GetConcubineTemplateField(iTemplate, 1).c_str());
@@ -45095,13 +45424,21 @@ bool CvPlayer::ReceiveConcubine(PlayerTypes eVassal, int iTemplate, bool bDowry)
 
 	if (isHuman() && GetNotifications())
 	{
-		Localization::String sMsg = Localization::Lookup(bDowry
-			? "TXT_KEY_NOTIFICATION_CONCUBINE_RECEIVED"
-			: "TXT_KEY_NOTIFICATION_CONCUBINE_CAPTURED");
+		const char* szMsgKey = "TXT_KEY_NOTIFICATION_CONCUBINE_RECEIVED";
+		const char* szSumKey = "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_RECEIVED";
+		if (iKind == 1)
+		{
+			szMsgKey = "TXT_KEY_NOTIFICATION_CONCUBINE_CAPTURED";
+			szSumKey = "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CAPTURED";
+		}
+		else if (iKind == 2)
+		{
+			szMsgKey = "TXT_KEY_NOTIFICATION_CONCUBINE_PEACE_TRIBUTE";
+			szSumKey = "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_PEACE_TRIBUTE";
+		}
+		Localization::String sMsg = Localization::Lookup(szMsgKey);
 		sMsg << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
-		Localization::String sSum = Localization::Lookup(bDowry
-			? "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_RECEIVED"
-			: "TXT_KEY_NOTIFICATION_SUMMARY_CONCUBINE_CAPTURED");
+		Localization::String sSum = Localization::Lookup(szSumKey);
 		sSum << GET_PLAYER(eVassal).getCivilizationShortDescriptionKey();
 		GetNotifications()->Add(NOTIFICATION_GENERIC, sMsg.toUTF8(), sSum.toUTF8(), -1, -1, eVassal);
 	}
@@ -45311,6 +45648,8 @@ void CvPlayer::DoConcubineTurn()
 	{
 		for (int i = iCount - 1; i >= 0; i--)
 		{
+			// Captives and tributes have no patron to pine for.
+			if ((size_t)i < m_aiConcubineKind.size() && m_aiConcubineKind[i] != 0) continue;
 			PlayerTypes eV = (PlayerTypes)GetConcubineField(i, 1);
 			if (eV != NO_PLAYER && IsLiveVassal(eV)) continue;
 			ChangeConcubineFavor(i, iHostageDecay);
@@ -45632,6 +45971,8 @@ bool CvPlayer::IsConcubineHostage(int iIndex) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return false;
 	if (iIndex < 0 || iIndex >= GetConcubineCount()) return false;
+	// A captive or a peace tribute has no patron to lose.
+	if ((size_t)iIndex < m_aiConcubineKind.size() && m_aiConcubineKind[iIndex] != 0) return false;
 	PlayerTypes eHome = (PlayerTypes)GetConcubineField(iIndex, 1);
 	if (eHome == NO_PLAYER) return false;
 	if (!GET_PLAYER(eHome).isAlive()) return true;
@@ -45655,6 +45996,13 @@ bool CvPlayer::RemoveConcubine(int iIndex)
 		std::vector<int> vf = m_aiConcubineFavor;
 		vf.erase(vf.begin() + (size_t)iIndex);
 		m_aiConcubineFavor = vf;
+	}
+
+	if ((size_t)iIndex < m_aiConcubineKind.size())
+	{
+		std::vector<int> vk = m_aiConcubineKind;
+		vk.erase(vk.begin() + (size_t)iIndex);
+		m_aiConcubineKind = vk;
 	}
 
 	if (m_iEmpress == iIndex) m_iEmpress = -1;
@@ -46462,6 +46810,18 @@ int CvPlayer::ProposePeaceDemand(PlayerTypes eTarget, PlayerTypes eBeneficiary,
 		}
 		if (pWorst != NULL)
 			GET_PLAYER(eBeneficiary).acquireCity(pWorst, false, true);
+	}
+
+	// A beaten civ may sweeten the peace with a daughter of its court. This is a
+	// tribute, not a dowry, and she has no patron in the palace afterwards.
+	if (bCeaseFire && isHuman())
+	{
+		int iPct = SuzerainDefineInt("SUZERAIN_CONCUBINE_PEACE_TRIBUTE_PERCENT");
+		if (iPct > 0 && GC.getGame().getJonRandNum(100, "Concubine peace tribute") < iPct)
+		{
+			int iTpl = PickFreeConcubineTemplate();
+			if (iTpl > 0) ReceiveConcubine(eTarget, iTpl, false, 2);
+		}
 	}
 
 	ChangePressureOnCiv(eTarget, -iMax / 2);
