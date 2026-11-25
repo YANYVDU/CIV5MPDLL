@@ -10743,6 +10743,11 @@ void CvDiplomacyAI::ChangeOtherPlayerNumMajorsAttacked(PlayerTypes ePlayer, int 
 			if(GET_PLAYER(eAttackedPlayer).getTeam() != eAttackedTeam)
 				continue;
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+			// The exemption belongs to the attacked player, not an observer's wars.
+			if (MOD_GLOBAL_SUZERAIN && GET_PLAYER(ePlayer).HasVassalPunishRight(eAttackedPlayer))
+				return;
+#endif
 			// Don't ACTUALLY count this if we're at war with the guy also
 			if(IsAtWar(eAttackedPlayer))
 				return;
@@ -10801,6 +10806,8 @@ int CvDiplomacyAI::GetOtherPlayerWarmongerAmount(PlayerTypes ePlayer)
 #if defined(MOD_API_EXTENSIONS)
 void CvDiplomacyAI::ChangeOtherPlayerWarmongerAmountTimes100(PlayerTypes ePlayer, int iChangeAmount)
 {
+
+
 	int iNewValue = m_paiOtherPlayerWarmongerAmountTimes100[ePlayer] + iChangeAmount;
 	iNewValue = max(0, iNewValue);
 	m_paiOtherPlayerWarmongerAmountTimes100[ePlayer] = iNewValue;

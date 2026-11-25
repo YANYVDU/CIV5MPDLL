@@ -2442,27 +2442,47 @@ bool CvDeal::AreAllTradeItemsValid()
 
 #if defined(MOD_GLOBAL_SUZERAIN)
 //--------------------------------------------------------------------------------
-void CvGameDeals::ApplyVassalDealTax(PlayerTypes eRecipient, PlayerTypes eCounterparty, int iAmount, bool bPerTurn)
+// A positive tariff is received by the item giver, a negative one by the recipient.
+static int GetDealTariff(PlayerTypes eFrom, PlayerTypes eTo, int iAmount)
 {
-	PlayerTypes eVassalTaxOverlord = GET_PLAYER(eRecipient).GetOverlord();
-	if (eVassalTaxOverlord == NO_PLAYER) return;
-	int iVassalTaxPercent = GET_PLAYER(eVassalTaxOverlord).GetVassalTaxPercentFor(eRecipient);
-	if (iVassalTaxPercent <= 0) return;
-	int iVassalTax = iAmount * iVassalTaxPercent / 100;
-	if (iVassalTax <= 0) return;
+	if (!MOD_GLOBAL_SUZERAIN || iAmount <= 0) return 0;
+	if (GET_PLAYER(eFrom).HasAnyVassal() && !GET_PLAYER(eTo).IsVassalOf(eFrom))
+		return (int)std::min((long long)INT_MAX, (long long)iAmount * std::max(0, GET_PLAYER(eFrom).GetTariffPercentFor(eTo)) / 100);
+	if (GET_PLAYER(eTo).HasAnyVassal() && !GET_PLAYER(eFrom).IsVassalOf(eTo))
+		return -(int)std::min((long long)INT_MAX, (long long)iAmount * std::max(0, GET_PLAYER(eTo).GetTariffPercentFor(eFrom)) / 100);
+	return 0;
+}
+
+// GPT items already serialize Data3 and Flag1. The flag distinguishes a known zero
+// from a deal written before per-item tariffs were recorded.
+static int GetBookedTariff(const CvTradedItem& item, PlayerTypes eTo)
+{
+	if (item.m_bFlag1) return item.m_iData3;
+	return GetDealTariff(item.m_eFromPlayer, eTo, item.m_iData1);
+}
+
+static void BookDealTariff(PlayerTypes eFrom, PlayerTypes eTo, int iTariff, bool bPerTurn, bool bEnding = false)
+{
+	if (iTariff == 0) return;
+	CvPlayer& kOverlord = GET_PLAYER(iTariff > 0 ? eFrom : eTo);
+	CvPlayer& kPayer = GET_PLAYER(iTariff > 0 ? eTo : eFrom);
+	const int iTax = abs(iTariff);
 	if (bPerTurn)
 	{
-		GET_PLAYER(eRecipient).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-		GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-		GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPT(eRecipient, eCounterparty, iVassalTax);
+		const int iChange = bEnding ? -iTax : iTax;
+		kPayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iChange);
+		kOverlord.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iChange);
+		if (bEnding) kOverlord.RecordVassalDealGPTEnd(kPayer.GetID(), iTax);
+		else kOverlord.RecordVassalDealGPT(kPayer.GetID(), kPayer.GetID(), iTax);
 	}
 	else
 	{
-		GET_PLAYER(eRecipient).GetTreasury()->ChangeGold(-iVassalTax);
-		GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGold(iVassalTax);
-		GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGold(eRecipient, eCounterparty, iVassalTax);
+		kPayer.GetTreasury()->ChangeGold(-iTax);
+		kOverlord.GetTreasury()->ChangeGold(iTax);
+		kOverlord.RecordVassalDealGold(kPayer.GetID(), kPayer.GetID(), iTax);
 	}
 }
+
 #endif
 
 #if defined(MOD_AI_MP_DIPLOMACY)
@@ -2596,6 +2616,13 @@ void CvGameDeals::FinalizeDealValidAndAccepted(PlayerTypes eFromPlayer, PlayerTy
 	{
 		CvAssertMsg(it->m_eFromPlayer == kDeal.m_eFromPlayer || it->m_eFromPlayer == kDeal.m_eToPlayer, "DEAL: Adding deal that has an item for a player that's not actually in this deal!  Please send Jon this with your last 5 autosaves and what changelist # you're playing.");
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+		if (it->m_eItemType == TRADE_ITEM_GOLD_PER_TURN && !it->m_bToRenewed)
+		{
+			it->m_iData3 = GetDealTariff(it->m_eFromPlayer, kDeal.GetOtherPlayer(it->m_eFromPlayer), it->m_iData1);
+			it->m_bFlag1 = true;
+		}
+#endif
 		// Calculate duration
 		if(it->m_iDuration > 0)
 		{
@@ -2656,7 +2683,7 @@ void CvGameDeals::FinalizeDealValidAndAccepted(PlayerTypes eFromPlayer, PlayerTy
 			GET_PLAYER(eAcceptedFromPlayer).GetTreasury()->ChangeGold(-iGoldAmount);
 			GET_PLAYER(eAcceptedToPlayer).GetTreasury()->ChangeGold(iGoldAmount);
 #if defined(MOD_GLOBAL_SUZERAIN)
-			ApplyVassalDealTax(eAcceptedToPlayer, eAcceptedFromPlayer, iGoldAmount, false);
+			BookDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, GetDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, iGoldAmount), false);
 #endif
 		}
 		// Gold Per Turn
@@ -2666,7 +2693,7 @@ void CvGameDeals::FinalizeDealValidAndAccepted(PlayerTypes eFromPlayer, PlayerTy
 			GET_PLAYER(eAcceptedFromPlayer).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iGoldPerTurn);
 			GET_PLAYER(eAcceptedToPlayer).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iGoldPerTurn);
 #if defined(MOD_GLOBAL_SUZERAIN)
-			ApplyVassalDealTax(eAcceptedToPlayer, eAcceptedFromPlayer, iGoldPerTurn, true);
+			BookDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, it->m_iData3, true);
 #endif
 		}
 		// Resource
@@ -3022,6 +3049,13 @@ bool CvGameDeals::FinalizeDeal(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, b
 			{
 				CvAssertMsg(it->m_eFromPlayer == kDeal.m_eFromPlayer || it->m_eFromPlayer == kDeal.m_eToPlayer, "DEAL: Adding deal that has an item for a player that's not actually in this deal!  Please send Jon this with your last 5 autosaves and what changelist # you're playing.");
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+				if (it->m_eItemType == TRADE_ITEM_GOLD_PER_TURN && !it->m_bToRenewed)
+				{
+					it->m_iData3 = GetDealTariff(it->m_eFromPlayer, kDeal.GetOtherPlayer(it->m_eFromPlayer), it->m_iData1);
+					it->m_bFlag1 = true;
+				}
+#endif
 				// Calculate duration
 				if(it->m_iDuration > 0)
 				{
@@ -3079,7 +3113,7 @@ bool CvGameDeals::FinalizeDeal(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, b
 					GET_PLAYER(eAcceptedFromPlayer).GetTreasury()->ChangeGold(-iGoldAmount);
 					GET_PLAYER(eAcceptedToPlayer).GetTreasury()->ChangeGold(iGoldAmount);
 #if defined(MOD_GLOBAL_SUZERAIN)
-					ApplyVassalDealTax(eAcceptedToPlayer, eAcceptedFromPlayer, iGoldAmount, false);
+					BookDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, GetDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, iGoldAmount), false);
 #endif
 				}
 				// Gold Per Turn
@@ -3089,7 +3123,7 @@ bool CvGameDeals::FinalizeDeal(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, b
 					GET_PLAYER(eAcceptedFromPlayer).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iGoldPerTurn);
 					GET_PLAYER(eAcceptedToPlayer).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iGoldPerTurn);
 #if defined(MOD_GLOBAL_SUZERAIN)
-					ApplyVassalDealTax(eAcceptedToPlayer, eAcceptedFromPlayer, iGoldPerTurn, true);
+					BookDealTariff(eAcceptedFromPlayer, eAcceptedToPlayer, it->m_iData3, true);
 #endif
 				}
 				// Resource
@@ -3817,22 +3851,9 @@ void CvGameDeals::DoEndTradedItem(CvTradedItem* pItem, PlayerTypes eToPlayer, bo
 		fromPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iGoldPerTurn);
 		toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iGoldPerTurn);
 #if defined(MOD_GLOBAL_SUZERAIN)
-		// Reverse the vassal deal tax we collected when this GPT deal was made
-		PlayerTypes eVassalTaxOverlord = toPlayer.GetOverlord();
-		if (eVassalTaxOverlord != NO_PLAYER)
-		{
-			int iVassalTaxPercent = GET_PLAYER(eVassalTaxOverlord).GetVassalTaxPercentFor(eToPlayer);
-			if (iVassalTaxPercent > 0)
-			{
-				int iVassalTax = iGoldPerTurn * iVassalTaxPercent / 100;
-				if (iVassalTax > 0)
-				{
-					toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-					GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-					GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPTEnd(eToPlayer, iVassalTax);
-				}
-			}
-		}
+		BookDealTariff(eFromPlayer, eToPlayer, GetBookedTariff(*pItem, eToPlayer), true, true);
+		pItem->m_iData3 = 0;
+		pItem->m_bFlag1 = true;
 #endif
 
 		pNotifications = GET_PLAYER(eFromPlayer).GetNotifications();
@@ -4301,6 +4322,19 @@ void CvGameDeals::PrepareRenewDeal(CvDeal* pOldDeal, const CvDeal* pNewDeal)
 
 			if(oldDealItemIter->m_eItemType == TRADE_ITEM_GOLD_PER_TURN)
 			{
+#if defined(MOD_GLOBAL_SUZERAIN)
+				const PlayerTypes eFrom = oldDealItemIter->m_eFromPlayer;
+				const PlayerTypes eTo = pOldDeal->GetOtherPlayer(eFrom);
+				const int iOldTariff = GetBookedTariff(*oldDealItemIter, eTo);
+				const int iNewTariff = GetDealTariff(eFrom, eTo, newDealItemIter->m_iData1);
+				if (iOldTariff != iNewTariff)
+				{
+					BookDealTariff(eFrom, eTo, iOldTariff, true, true);
+					BookDealTariff(eFrom, eTo, iNewTariff, true);
+				}
+				newDealItemIter->m_iData3 = iNewTariff;
+				newDealItemIter->m_bFlag1 = true;
+#endif
 				int iOldGPTAmount = oldDealItemIter->m_iData1;
 				int iNewGPTAmount = newDealItemIter->m_iData1;
 
@@ -4312,61 +4346,11 @@ void CvGameDeals::PrepareRenewDeal(CvDeal* pOldDeal, const CvDeal* pNewDeal)
 					{
 						fromPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iGoldPerTurnDelta);
 						toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iGoldPerTurnDelta);
-#if defined(MOD_GLOBAL_SUZERAIN)
-						// Adjust vassal deal tax by the GPT delta (toPlayer is recipient here)
-						// Uses the current tax rate, so if the rate changed since the original deal this delta is approximate.
-						PlayerTypes eVassalTaxOverlord = toPlayer.GetOverlord();
-						if (eVassalTaxOverlord != NO_PLAYER)
-						{
-							int iVassalTaxPercent = GET_PLAYER(eVassalTaxOverlord).GetVassalTaxPercentFor(toPlayer.GetID());
-							if (iVassalTaxPercent > 0)
-							{
-								int iVassalTax = iGoldPerTurnDelta * iVassalTaxPercent / 100;
-								if (iVassalTax > 0)
-								{
-									toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPT(toPlayer.GetID(), fromPlayer.GetID(), iVassalTax);
-								}
-								else if (iVassalTax < 0)
-								{
-									toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPTEnd(toPlayer.GetID(), -iVassalTax);
-								}
-							}
-						}
-#endif
 					}
 					else
 					{
 						toPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iGoldPerTurnDelta);
 						fromPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iGoldPerTurnDelta);
-#if defined(MOD_GLOBAL_SUZERAIN)
-						// Adjust vassal deal tax by the GPT delta (fromPlayer is recipient here)
-						// Uses the current tax rate, so if the rate changed since the original deal this delta is approximate.
-						PlayerTypes eVassalTaxOverlord = fromPlayer.GetOverlord();
-						if (eVassalTaxOverlord != NO_PLAYER)
-						{
-							int iVassalTaxPercent = GET_PLAYER(eVassalTaxOverlord).GetVassalTaxPercentFor(fromPlayer.GetID());
-							if (iVassalTaxPercent > 0)
-							{
-								int iVassalTax = iGoldPerTurnDelta * iVassalTaxPercent / 100;
-								if (iVassalTax > 0)
-								{
-									fromPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPT(fromPlayer.GetID(), toPlayer.GetID(), iVassalTax);
-								}
-								else if (iVassalTax < 0)
-								{
-									fromPlayer.GetTreasury()->ChangeGoldPerTurnFromDiplomacy(-iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).GetTreasury()->ChangeGoldPerTurnFromDiplomacy(iVassalTax);
-									GET_PLAYER(eVassalTaxOverlord).RecordVassalDealGPTEnd(fromPlayer.GetID(), -iVassalTax);
-								}
-							}
-						}
-#endif
 					}
 				}
 			}
