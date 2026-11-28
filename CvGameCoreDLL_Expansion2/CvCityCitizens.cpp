@@ -2184,6 +2184,10 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 
 	// do a single update, but treat player happiness as constant
 	m_pCity->UpdateAllNonPlotYields();
+
+	// Planned reallocation moved citizens and specialists around, so the cached per-turn
+	// yield averages are stale
+	pCity->GetCityStrategyAI()->InvalidateYieldAverages();
 }
 
 
@@ -2228,6 +2232,9 @@ void CvCityCitizens::SetWorkingPlot(CvPlot* pPlot, bool bNewValue, bool bUseUnas
 #endif
 	{
 		m_pabWorkingPlot[iIndex] = bNewValue;
+
+		// The worked plot set changed, so the cached per-turn yield averages are stale
+		GetCity()->GetCityStrategyAI()->InvalidateYieldAverages();
 
 		// Don't look at the center Plot of a City, because we always work it for free
 		if(iIndex != CITY_HOME_PLOT)

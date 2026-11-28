@@ -18352,6 +18352,9 @@ void CvCity::DoAcquirePlot(int iPlotX, int iPlotY)
 	GET_PLAYER(getOwner()).AddAPlot(pPlot);
 	pPlot->setOwner(getOwner(), GetID(), /*bCheckUnits*/ true, /*bUpdateResources*/ true);
 
+	// A new workable plot of this player, so the cached per-turn yield averages are stale
+	GetCityStrategyAI()->InvalidateYieldAverages();
+
 	DoUpdateCheapestPlotInfluence();
 }
 
