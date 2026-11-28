@@ -1613,6 +1613,55 @@ void CvTacticalAI::FindTacticalTargets()
 	std::stable_sort(m_AllTargets.begin(), m_AllTargets.end());
 }
 
+// Classification of the dominance zone move names. Comparing this integer once
+// per move is much cheaper than comparing the move type string against seven
+// literals for every move/zone pair.
+enum TacticalMoveNameKind
+{
+	TACTICAL_NAME_KIND_OTHER = 0,
+	TACTICAL_NAME_KIND_CLOSE_ON_TARGET,
+	TACTICAL_NAME_KIND_POSTURE_WITHDRAW,
+	TACTICAL_NAME_KIND_POSTURE_HEDGEHOG,
+	TACTICAL_NAME_KIND_POSTURE_SHORE_BOMBARDMENT,
+	TACTICAL_NAME_KIND_EMERGENCY_PURCHASES,
+	TACTICAL_NAME_KIND_DEFENSIVE_AIRLIFT,
+	TACTICAL_NAME_KIND_OFFENSIVE_POSTURE_MOVES
+};
+
+static TacticalMoveNameKind GetTacticalMoveNameKind(const CvString& strMoveName)
+{
+	if(strMoveName == "TACTICAL_CLOSE_ON_TARGET")
+	{
+		return TACTICAL_NAME_KIND_CLOSE_ON_TARGET;
+	}
+	if(strMoveName == "TACTICAL_POSTURE_WITHDRAW")
+	{
+		return TACTICAL_NAME_KIND_POSTURE_WITHDRAW;
+	}
+	if(strMoveName == "TACTICAL_POSTURE_HEDGEHOG")
+	{
+		return TACTICAL_NAME_KIND_POSTURE_HEDGEHOG;
+	}
+	if(strMoveName == "TACTICAL_POSTURE_SHORE_BOMBARDMENT")
+	{
+		return TACTICAL_NAME_KIND_POSTURE_SHORE_BOMBARDMENT;
+	}
+	if(strMoveName == "TACTICAL_EMERGENCY_PURCHASES")
+	{
+		return TACTICAL_NAME_KIND_EMERGENCY_PURCHASES;
+	}
+	if(strMoveName == "TACTICAL_DEFENSIVE_AIRLIFT")
+	{
+		return TACTICAL_NAME_KIND_DEFENSIVE_AIRLIFT;
+	}
+	if(strMoveName == "TACTICAL_OFFENSIVE_POSTURE_MOVES")
+	{
+		return TACTICAL_NAME_KIND_OFFENSIVE_POSTURE_MOVES;
+	}
+
+	return TACTICAL_NAME_KIND_OTHER;
+}
+
 void CvTacticalAI::ProcessDominanceZones()
 {
 	CvTacticalDominanceZone* pZone;
@@ -1631,6 +1680,18 @@ void CvTacticalAI::ProcessDominanceZones()
 		EstablishTacticalPriorities();
 		UpdatePostures();
 
+		// Neither the zone count nor the zone postures change while the moves below
+		// are assigned, so gather both once instead of re-reading the map and walking
+		// the posture table for every move/zone pair. m_pMap is the same
+		// GC.getGame().GetTacticalAnalysisMap() object the zone list comes from.
+		const int iNumZones = m_pMap->GetNumZones();
+		std::vector<AITacticalPosture> vZonePosture;
+		vZonePosture.reserve(iNumZones);
+		for(int iZone = 0; iZone < iNumZones; iZone++)
+		{
+			vZonePosture.push_back(FindPosture(m_pMap->GetZone(iZone)));
+		}
+
 		// Proceed in priority order
 		for(it = m_MovePriorityList.begin(); it != m_MovePriorityList.end(); it++)
 		{
@@ -1641,41 +1702,45 @@ void CvTacticalAI::ProcessDominanceZones()
 				CvTacticalMoveXMLEntry* pkTacticalMoveInfo = GC.getTacticalMoveInfo(move.m_eMoveType);
 				if(pkTacticalMoveInfo && pkTacticalMoveInfo->IsDominanceZoneMove())
 				{
-					for(int iI = 0; iI < m_pMap->GetNumZones(); iI++)
+					// Classify the move name once; the zone loop below used to rebuild
+					// the string and compare it with seven literals per zone.
+					const CvString strMoveName = (CvString)pkTacticalMoveInfo->GetType();
+					const TacticalMoveNameKind eMoveName = GetTacticalMoveNameKind(strMoveName);
+
+					for(int iI = 0; iI < iNumZones; iI++)
 					{
 						m_iCurrentZoneIndex = iI;
 						pZone = m_pMap->GetZone(iI);
-						AITacticalPosture ePosture = FindPosture(pZone);
-						CvString strMoveName = (CvString)pkTacticalMoveInfo->GetType();
+						AITacticalPosture ePosture = vZonePosture[iI];
 						CvTacticalMove moveToPassOn = move;
 
 						// Is this move of the right type for this zone?
 						bool bMatch = false;
-						if(strMoveName == "TACTICAL_CLOSE_ON_TARGET")    // This one okay for all zones
+						if(eMoveName == TACTICAL_NAME_KIND_CLOSE_ON_TARGET)    // This one okay for all zones
 						{
 							bMatch = true;
 						}
-						else if(ePosture == AI_TACTICAL_POSTURE_WITHDRAW && strMoveName == "TACTICAL_POSTURE_WITHDRAW")
+						else if(ePosture == AI_TACTICAL_POSTURE_WITHDRAW && eMoveName == TACTICAL_NAME_KIND_POSTURE_WITHDRAW)
 						{
 							bMatch = true;
 						}
-						else if(ePosture == AI_TACTICAL_POSTURE_HEDGEHOG && strMoveName == "TACTICAL_POSTURE_HEDGEHOG")
+						else if(ePosture == AI_TACTICAL_POSTURE_HEDGEHOG && eMoveName == TACTICAL_NAME_KIND_POSTURE_HEDGEHOG)
 						{
 							bMatch = true;
 						}
-						else if(ePosture == AI_TACTICAL_POSTURE_SHORE_BOMBARDMENT && strMoveName == "TACTICAL_POSTURE_SHORE_BOMBARDMENT")
+						else if(ePosture == AI_TACTICAL_POSTURE_SHORE_BOMBARDMENT && eMoveName == TACTICAL_NAME_KIND_POSTURE_SHORE_BOMBARDMENT)
 						{
 							bMatch = true;
 						}
-						else if(pZone->GetDominanceFlag() != TACTICAL_DOMINANCE_FRIENDLY && pZone->GetTerritoryType() == TACTICAL_TERRITORY_FRIENDLY && strMoveName == "TACTICAL_EMERGENCY_PURCHASES")
+						else if(pZone->GetDominanceFlag() != TACTICAL_DOMINANCE_FRIENDLY && pZone->GetTerritoryType() == TACTICAL_TERRITORY_FRIENDLY && eMoveName == TACTICAL_NAME_KIND_EMERGENCY_PURCHASES)
 						{
 							bMatch = true;
 						}
-						else if(pZone->GetDominanceFlag() != TACTICAL_DOMINANCE_FRIENDLY && pZone->GetTerritoryType() == TACTICAL_TERRITORY_FRIENDLY && strMoveName == "TACTICAL_DEFENSIVE_AIRLIFT")
+						else if(pZone->GetDominanceFlag() != TACTICAL_DOMINANCE_FRIENDLY && pZone->GetTerritoryType() == TACTICAL_TERRITORY_FRIENDLY && eMoveName == TACTICAL_NAME_KIND_DEFENSIVE_AIRLIFT)
 						{
 							bMatch = true;
 						}
-						else if (strMoveName == "TACTICAL_OFFENSIVE_POSTURE_MOVES")
+						else if (eMoveName == TACTICAL_NAME_KIND_OFFENSIVE_POSTURE_MOVES)
 						{
 							// If this is an offensive posture move, map us to the detailed move type.  Why?  Well we want these offensive moves
 							// processed in order of zone priority. This allows us to set them all to the same priority but then break them out
