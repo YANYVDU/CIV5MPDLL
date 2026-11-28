@@ -1843,6 +1843,11 @@ int CvImprovementEntry::GetAdjacentImprovementYieldChanges(int i, int j) const
 	CvAssertMsg(i > -1, "Index out of bounds");
 	CvAssertMsg(j < NUM_YIELD_TYPES, "Index out of bounds");
 	CvAssertMsg(j > -1, "Index out of bounds");
+#if defined(SP_OUT_OF_PROCESS)
+	// An info the host has not cached yet must not be indexed through a NULL table.
+	if(m_ppiAdjacentImprovementYieldChanges == NULL)
+		return 0;
+#endif
 	return m_ppiAdjacentImprovementYieldChanges[i][j];
 }
 #endif

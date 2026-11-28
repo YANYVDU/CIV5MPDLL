@@ -6887,7 +6887,12 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 					continue;
 				}
 
-				if (GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange(eOldFeature) || GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange(eNewValue))
+			#if defined(SP_OUT_OF_PROCESS)
+	CvPlotInfo* pPlotInfoCheck = GC.getPlotInfo(ePlot);
+	if (pPlotInfoCheck && (pPlotInfoCheck->IsAdjacentFeatureYieldChange(eOldFeature) || pPlotInfoCheck->IsAdjacentFeatureYieldChange(eNewValue)))
+#else
+	if (GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange(eOldFeature) || GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange(eNewValue))
+#endif
 				{
 					for (int iJ = 0; iJ < NUM_DIRECTION_TYPES; iJ++)
 					{
@@ -8935,7 +8940,14 @@ int CvPlot::calculateNatureYield(YieldTypes eYield, TeamTypes eTeam, bool bIgnor
 
 #if defined(MOD_API_PLOT_YIELDS)
 	if (MOD_API_PLOT_YIELDS) {
+#if defined(SP_OUT_OF_PROCESS)
+		// The host can run before the Plots collection is filled; a missing entry must not be dereferenced.
+		const CvPlotInfo* pPlotInfo = GC.getPlotInfo(getPlotType());
+		if(pPlotInfo != NULL)
+			iYield += pPlotInfo->getYield(eYield);
+#else
 		iYield += GC.getPlotInfo(getPlotType())->getYield(eYield);
+#endif
 	}
 #endif
 
@@ -9176,7 +9188,12 @@ int CvPlot::calculateNatureYield(YieldTypes eYield, TeamTypes eTeam, bool bIgnor
 	if (MOD_ROG_CORE)
 	{
 		PlotTypes ePlot = getPlotType();
-		if (ePlot != NO_PLOT && GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange())
+	#if defined(SP_OUT_OF_PROCESS)
+	CvPlotInfo* pPlotInfoAdj = (ePlot != NO_PLOT) ? GC.getPlotInfo(ePlot) : NULL;
+	if (pPlotInfoAdj && pPlotInfoAdj->IsAdjacentFeatureYieldChange())
+#else
+	if (ePlot != NO_PLOT && GC.getPlotInfo(ePlot)->IsAdjacentFeatureYieldChange())
+#endif
 		{
 			// yield from adjacent features
 			bool bNaturalWonderPlot = IsNaturalWonder(true);
@@ -9189,7 +9206,12 @@ int CvPlot::calculateNatureYield(YieldTypes eYield, TeamTypes eTeam, bool bIgnor
 
 				if (pAdjacentPlot->getFeatureType() != NO_FEATURE)
 				{
-					iYield += GC.getPlotInfo(ePlot)->GetAdjacentFeatureYieldChange(pAdjacentPlot->getFeatureType(), eYield, bNaturalWonderPlot);
+			#if defined(SP_OUT_OF_PROCESS)
+		if (pPlotInfoAdj)
+			iYield += pPlotInfoAdj->GetAdjacentFeatureYieldChange(pAdjacentPlot->getFeatureType(), eYield, bNaturalWonderPlot);
+#else
+		iYield += GC.getPlotInfo(ePlot)->GetAdjacentFeatureYieldChange(pAdjacentPlot->getFeatureType(), eYield, bNaturalWonderPlot);
+#endif
 				}
 			}
 		}
@@ -9790,7 +9812,16 @@ int CvPlot::calculateYield(YieldTypes eYield, bool bDisplay)
 #if defined(MOD_API_UNIFIED_YIELDS) && defined(MOD_API_PLOT_YIELDS)
 		PlotTypes ePlot = getPlotType();
 		// Extra yield for plot City
-		if(ePlot != NO_PLOT) iYield += GC.getPlotInfo(ePlot)->getCityYield(eYield);
+	#if defined(SP_OUT_OF_PROCESS)
+	if(ePlot != NO_PLOT)
+	{
+		CvPlotInfo* pPlotInfoCity = GC.getPlotInfo(ePlot);
+		if(pPlotInfoCity)
+			iYield += pPlotInfoCity->getCityYield(eYield);
+	}
+#else
+	if(ePlot != NO_PLOT) iYield += GC.getPlotInfo(ePlot)->getCityYield(eYield);
+#endif
 #endif
 		// Mod for Player; used for Policies and such
 		int iTemp = GET_PLAYER(getOwner()).GetCityYieldChangeTimes100(eYield);	// In hundreds - will be added to capitalYieldChange below

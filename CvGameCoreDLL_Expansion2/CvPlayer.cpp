@@ -5257,6 +5257,11 @@ const char* CvPlayer::getName() const
 	const CvString& szPlayerName = CvPreGame::leaderName(GetID());
 	if(szPlayerName.GetLength() == 0)
 	{
+#if defined(SP_OUT_OF_PROCESS)
+		// The host assigns leaders after CvGame::Init; CvPlayer::init logs the turn start before that.
+		if(CvPreGame::leaderHead(GetID()) == NO_LEADER)
+			return "";
+#endif
 		return getLeaderInfo().GetDescription();
 	}
 
@@ -23724,6 +23729,16 @@ CvLeaderHeadInfo& CvPlayer::getLeaderInfo() const
 		const char* szError = "ERROR: Player does not contain valid leader type!!";
 		GC.LogMessage(szError);
 		CvAssertMsg(false, szError);
+#if defined(SP_OUT_OF_PROCESS)
+		// The host assigns leaders after CvGame::Init; an unassigned leader during init must not
+		// dereference NULL (CvPlayer::init and CvPlayerTraits call through here).
+		pkLeaderInfo = GC.getLeaderHeadInfo((LeaderHeadTypes)0);
+		if(pkLeaderInfo == NULL)
+		{
+			static CvLeaderHeadInfo s_kFallbackLeader;
+			return s_kFallbackLeader;
+		}
+#endif
 	}
 
 #pragma warning ( push )
@@ -26803,6 +26818,10 @@ int CvPlayer::getPlotYieldChange(PlotTypes eIndex1, YieldTypes eIndex2) const
 		CvAssertMsg(eIndex1 < GC.getNumPlotInfos(), "eIndex1 is expected to be within maximum bounds (invalid Index)");
 		CvAssertMsg(eIndex2 >= 0, "eIndex2 is expected to be non-negative (invalid Index)");
 		CvAssertMsg(eIndex2 < NUM_YIELD_TYPES, "eIndex2 is expected to be within maximum bounds (invalid Index)");
+#if defined(SP_OUT_OF_PROCESS)
+		if(m_ppiPlotYieldChange.size() <= (size_t)eIndex1)
+			return 0;
+#endif
 		return m_ppiPlotYieldChange[eIndex1][eIndex2];
 	} else {
 		return 0;

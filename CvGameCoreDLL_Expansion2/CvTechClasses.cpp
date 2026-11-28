@@ -1713,6 +1713,11 @@ void CvPlayerTechs::AddFlavorAsStrategies(int iPropagatePercent)
 		}
 	}
 
+#if defined(SP_OUT_OF_PROCESS)
+	// A host-created player has no leader flavors until the host assigns the leader.
+	if(iBiggestFlavor == 0)
+		return;
+#endif
 	// Now populate the AI with the current flavor information
 #if defined(MOD_AI_SMART_V3)
 	int iDifficultyBonus = (200 - ((GC.getGame().getHandicapInfo().getAIGrowthPercent() + GC.getGame().getHandicapInfo().getAITrainPercent()) / 2));

@@ -4084,6 +4084,11 @@ int CvPlayerTraits::GetPlotYieldChange(PlotTypes ePlot, YieldTypes eYield) const
 		CvAssertMsg(ePlot < GC.getNumPlotInfos(),  "Invalid ePlot parameter in call to CvPlayerTraits::GetPlotYieldChange()");
 		CvAssertMsg(eYield < NUM_YIELD_TYPES,  "Invalid eYield parameter in call to CvPlayerTraits::GetPlotYieldChange()");
 
+#if defined(SP_OUT_OF_PROCESS)
+		// A trait array that the host has not filled yet must not be indexed past its end.
+		if((int)m_ppiPlotYieldChange.size() <= (int)ePlot)
+			return 0;
+#endif
 		return m_ppiPlotYieldChange[(int)ePlot][(int)eYield];
 	} else {
 		return 0;

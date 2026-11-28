@@ -699,8 +699,33 @@ void CvGame::InitPlayers()
 			SlotStatus eStatus = CvPreGame::slotStatus(eLoopPlayer);
 			if(eStatus == SS_TAKEN || eStatus == SS_COMPUTER || eStatus == SS_OBSERVER)
 			{
+#if defined(SP_OUT_OF_PROCESS)
+				// The host leaves civilizations unassigned; give every taken/computer slot an unused one.
+				if(CvPreGame::civilization(eLoopPlayer) == NO_CIVILIZATION)
+				{
+					for(int iCiv = 0; iCiv < GC.getNumCivilizationInfos(); ++iCiv)
+					{
+						CivilizationTypes eTestCiv = static_cast<CivilizationTypes>(iCiv);
+						if(eTestCiv == (CivilizationTypes)GC.getBARBARIAN_CIVILIZATION() || eTestCiv == (CivilizationTypes)GC.getMINOR_CIVILIZATION())
+							continue;
+						bool bUsed = false;
+						for(int iJ = 0; iJ < MAX_MAJOR_CIVS; ++iJ)
+							if(iJ != iI && CvPreGame::civilization(static_cast<PlayerTypes>(iJ)) == eTestCiv)
+							{
+								bUsed = true;
+								break;
+							}
+						if(!bUsed)
+						{
+							CvPreGame::setCivilization(eLoopPlayer, eTestCiv);
+							break;
+						}
+					}
+				}
+#endif
 				CvCivilizationInfo* pCivilizationInfo = GC.getCivilizationInfo(CvPreGame::civilization(eLoopPlayer));
-				aePlayerColors[iI] = ((PlayerColorTypes)(pCivilizationInfo->getDefaultPlayerColor()));
+				if(pCivilizationInfo)
+					aePlayerColors[iI] = ((PlayerColorTypes)(pCivilizationInfo->getDefaultPlayerColor()));
 			}
 		}
 	}
@@ -5460,6 +5485,11 @@ void CvGame::setAIAutoPlay(int iNewValue, PlayerTypes eReturnAsPlayer)
 
 		if((iOldValue == 0) && (getAIAutoPlay() > 0))
 		{
+#if defined(SP_OUT_OF_PROCESS)
+			// The headless host has no observer seat: hand the active player to the AI and keep its
+			// units (the observer path kills them, and a player without units or cities is dead).
+			CvPreGame::setSlotStatus(getActivePlayer(), SS_COMPUTER);
+#else
 			if(CanMoveActivePlayerToObserver())
 			{
 				ActivateObserverSlot();
@@ -5472,6 +5502,7 @@ void CvGame::setAIAutoPlay(int iNewValue, PlayerTypes eReturnAsPlayer)
 				CvPreGame::setSlotStatus(getActivePlayer(), SS_OBSERVER);
 				SetAllPlotsVisible(GET_PLAYER(getActivePlayer()).getTeam());
 			}
+#endif
 		}
 	}
 }
