@@ -689,6 +689,27 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 		return true;
 	}
 
+	// Collect the plots that already hold a MISSIONAI_BUILD mission once per
+	// evaluation. ShouldBuilderConsiderPlot() used to call AI_plotTargetMissionAIs()
+	// for every plot, which walks all of the player's units. The set has to be
+	// rebuilt on every call because ExecuteWorkerMove() pushes missions between
+	// evaluations.
+	std::tr1::unordered_set<int> missionPlots;
+	int iUnitLoop;
+	for(CvUnit* pLoopUnit = m_pPlayer->firstUnit(&iUnitLoop); pLoopUnit != NULL; pLoopUnit = m_pPlayer->nextUnit(&iUnitLoop))
+	{
+		if(pLoopUnit->GetMissionAIType() != MISSIONAI_BUILD)
+		{
+			continue;
+		}
+
+		CvPlot* pMissionPlot = pLoopUnit->GetMissionAIPlot();
+		if(pMissionPlot != NULL)
+		{
+			missionPlots.insert(pMissionPlot->GetPlotIndex());
+		}
+	}
+
 	// go through all the plots the player has under their control
 	for(auto *pPlot : lPlayerPlots)
 	{
@@ -707,7 +728,7 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 			continue;
 		}
 
-		if(!ShouldBuilderConsiderPlot(pUnit, pPlot))
+		if(!ShouldBuilderConsiderPlot(pUnit, pPlot, missionPlots))
 		{
 			continue;
 		}
@@ -759,7 +780,7 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 			continue;
 		}
 
-		if(!ShouldBuilderConsiderPlot(pUnit, pPlot))
+		if(!ShouldBuilderConsiderPlot(pUnit, pPlot, missionPlots))
 		{
 			continue;
 		}
@@ -1716,7 +1737,7 @@ void CvBuilderTaskingAI::AddScrubFalloutDirectives(CvUnit* pUnit, CvPlot* pPlot,
 
 
 /// Evaluates all the circumstances to determine if the builder can and should evaluate the given plot
-bool CvBuilderTaskingAI::ShouldBuilderConsiderPlot(CvUnit* pUnit, CvPlot* pPlot)
+bool CvBuilderTaskingAI::ShouldBuilderConsiderPlot(CvUnit* pUnit, CvPlot* pPlot, const std::tr1::unordered_set<int>& missionPlots)
 {
 	// can't build on plots others own (unless inside a minor)
 	PlayerTypes eOwner = pPlot->getOwner();
@@ -1790,7 +1811,7 @@ bool CvBuilderTaskingAI::ShouldBuilderConsiderPlot(CvUnit* pUnit, CvPlot* pPlot)
 	// check to see if someone already has a mission here
 	if(pUnit->GetMissionAIPlot() != pPlot)
 	{
-		if(m_pPlayer->AI_plotTargetMissionAIs(pPlot, MISSIONAI_BUILD) > 0)
+		if(missionPlots.find(pPlot->GetPlotIndex()) != missionPlots.end())
 		{
 			if(m_bLogging)
 			{
