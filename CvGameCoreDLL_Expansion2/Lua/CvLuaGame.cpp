@@ -603,7 +603,7 @@ void CvLuaGame::RegisterMembers(lua_State* L)
 	Method(ChangeNuclearWinterNaturalReduction);
 #endif
 #if defined(MOD_GLOBAL_MAX_PLOT_BUILD)
-	Method(IsPlotExceedMaxBuild, PlayerTypes, int);
+	Method(IsPlotExceedMaxBuild);
 #endif
 	Method(DoOptionalUCCode);
 	Method(CheckDllVersion);

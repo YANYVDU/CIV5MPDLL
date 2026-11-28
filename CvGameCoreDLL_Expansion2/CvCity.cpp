@@ -8674,7 +8674,7 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bFirst, 
 						}
 						else {
 							for (size_t k = 0; k < -iChange; k++) {
-								for (auto& ite = m_ppiYieldFromOtherYield.begin(); ite != m_ppiYieldFromOtherYield.end(); ite++) {
+								for (auto ite = m_ppiYieldFromOtherYield.begin(); ite != m_ppiYieldFromOtherYield.end(); ite++) {
 									if ((*ite)[YieldFromYieldStruct::IN_YIELD_TYPE] == (int)eInYieldType
 										&& (*ite)[YieldFromYieldStruct::OUT_YIELD_TYPE] == (int)eOutYieldType
 										&& (*ite)[YieldFromYieldStruct::IN_YIELD_VALUE] == yieldInValue
@@ -12381,7 +12381,7 @@ void CvCity::doInstantYield(YieldTypes iYield, int iValue)
 			CvYieldInfo* pYieldInfo = GC.getYieldInfo(iYield);
 			char text[256] = {0};
 			sprintf_s(text, "%s+%d[ENDCOLOR] %s", pYieldInfo->getColorString(), iValue, pYieldInfo->getIconString());
-			SHOW_PLOT_POPUP(plot(), thisPlayer.GetID(), text);
+			SHOW_PLOT_POPUP(plot(), thisPlayer.GetID(), text, 1.0f);
 		}
 #endif
 	}
@@ -15566,7 +15566,7 @@ int CvCity::GetBaseYieldRateFromOtherYield(YieldTypes eYield) const
 			// It is disabled to get yields from the yields
 			continue;
 		}
-		for (auto& ite = m_ppiYieldFromOtherYield.begin(); ite != m_ppiYieldFromOtherYield.end(); ite++) {
+		for (auto ite = m_ppiYieldFromOtherYield.begin(); ite != m_ppiYieldFromOtherYield.end(); ite++) {
 			if ((*ite)[YieldFromYieldStruct::IN_YIELD_TYPE] == eInYield && (*ite)[YieldFromYieldStruct::OUT_YIELD_TYPE] == eYield) {
 				const int iInputThreshold = (*ite)[YieldFromYieldStruct::IN_YIELD_VALUE];
 				
@@ -25370,7 +25370,7 @@ bool CvCity::CanGrowNormally() const
 		return true;
 	}
 
-	for (auto& it = info->GetBuildingsSupportGrowth().begin(); it != info->GetBuildingsSupportGrowth().end(); it++)
+	for (auto it = info->GetBuildingsSupportGrowth().begin(); it != info->GetBuildingsSupportGrowth().end(); it++)
 	{
 		auto eBuilding = *it;
 		if (HasBuilding(eBuilding))

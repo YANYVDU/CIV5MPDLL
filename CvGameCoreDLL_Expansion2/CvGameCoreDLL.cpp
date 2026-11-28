@@ -21,6 +21,17 @@ extern "C" ICvGameContext1* DllGetGameContext()
 	return CvDllGameContext::GetSingleton();
 }
 
+#if defined(SP_OUT_OF_PROCESS)
+// The 64-bit host (server.exe) reads this number after it loads the DLL and refuses a DLL with
+// another one (CvOutOfProcessInterface.h says when it is raised). Exported here rather than in
+// CvGameCoreDLL.def, which the 32-bit build shares.
+#include "CvOutOfProcessInterface.h"
+extern "C" __declspec(dllexport) unsigned int DllGetOutOfProcessInterfaceVersion()
+{
+	return VP_OUT_OF_PROCESS_INTERFACE_VERSION;
+}
+#endif
+
 
 typedef bool(__thiscall *SetRichPresence_t)(void* ThisPointer, const char* Key, const char* Value);
 typedef const char* (__thiscall *GetPersonaName_t)(void* ThisPointer, const char *);

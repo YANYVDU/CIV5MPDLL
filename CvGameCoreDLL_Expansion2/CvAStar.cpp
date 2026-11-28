@@ -2768,7 +2768,6 @@ int JoinLandmass(CvAStarNode* parent, CvAStarNode* node, int data, const void* p
 /// Constructor
 CvTwoLayerPathFinder::CvTwoLayerPathFinder()
 {
-	CvAStar::CvAStar();
 	m_ppaaPartialMoveNodes = NULL;
 }
 

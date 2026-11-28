@@ -934,7 +934,7 @@ void CvDllNetMessageHandler::ResponseRenameCity(PlayerTypes ePlayer, int iCityID
 				}
 				else if (type == "LuaNetworkDebugMsg");//do nothing with debug message
 				else {
-					auto& name = type + "::PushToLua";
+					auto name = type + "::PushToLua";
 					auto basicArgPtr = (BasicArguments*)&arg;
 					try {
 						staticFunctions.ExecuteFunction<void>((name), L, basicArgPtr);

@@ -121,6 +121,7 @@ protected:
 #ifndef		_NDS
 	// On DS, UINT32 is a define for u32 which is a define for "unsigned long"
 	void Write(const unsigned long&);
+	void Write(const long&);
 #endif	//	_NDS
 	void Write(const INT16&);
 	void Write(const UINT16&);
@@ -180,6 +181,7 @@ protected:
 #ifndef		_NDS
 	// On DS, UINT32 is a define for u32 which is a define for "unsigned long"
 	void Read(unsigned long&);
+	void Read(long&);
 #endif	//	_NDS
 	void Read(INT16&);
 	void Read(UINT16&);
@@ -633,6 +635,9 @@ FDataStream& operator << (FDataStream& kStream, const FStaticVector< T, L, bPODT
 	}
 	return kStream;
 }
+
+inline void FDataStream::Write(const long& v) { Write((INT32)v); }
+inline void FDataStream::Read(long& v) { INT32 t; Read(t); v = t; }
 
 #endif	//FDATASTREAM_H
 

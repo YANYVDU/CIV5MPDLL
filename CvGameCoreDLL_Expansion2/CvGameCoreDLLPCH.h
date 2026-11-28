@@ -60,6 +60,8 @@
 #include <tchar.h>
 #include <assert.h>
 #include <map>
+#define _SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS
+#include <string>
 #include <hash_map>
 #include <limits>
 #include <unordered_set>
@@ -83,8 +85,8 @@ typedef wchar_t          wchar;
 // a GLOBAL_AI_PERF_LOGGING CustomModOptions row, or Lua SetAIPerfLogging(true), also enables it.
 #define AI_PERF_LOGGING
 #define AI_PERF(perfFileName, baseStringName) cvStopWatch kPerfTimer(baseStringName, perfFileName, FILogFile::kDontTimeStamp, !GC.getAIPerfLogging(), true)
-#define AI_PERF_FORMAT(perfFileName, FormatValue) CvString szPerfString; szPerfString.Format##FormatValue; cvStopWatch kPerfTimer(szPerfString, perfFileName, FILogFile::kDontTimeStamp, !GC.getAIPerfLogging(), true)
-#define AI_PERF_FORMAT_NESTED(perfFileName, FormatValue) CvString szPerfString2; szPerfString2.Format##FormatValue; cvStopWatch kPerfTimer2(szPerfString2, perfFileName, FILogFile::kDontTimeStamp, !GC.getAIPerfLogging(), true)
+#define AI_PERF_FORMAT(perfFileName, FormatValue) CvString szPerfString; szPerfString.Format FormatValue; cvStopWatch kPerfTimer(szPerfString, perfFileName, FILogFile::kDontTimeStamp, !GC.getAIPerfLogging(), true)
+#define AI_PERF_FORMAT_NESTED(perfFileName, FormatValue) CvString szPerfString2; szPerfString2.Format FormatValue; cvStopWatch kPerfTimer2(szPerfString2, perfFileName, FILogFile::kDontTimeStamp, !GC.getAIPerfLogging(), true)
 
 #include <FireWorks/FDefNew.h>
 #include <FireWorks/FFireTypes.h>

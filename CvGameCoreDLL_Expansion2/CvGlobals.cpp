@@ -2646,6 +2646,7 @@ void CvGlobals::init()
 	m_pIndependentPromotion = FNEW(CvIndependentPromotionInfo, c_eCiv5GameplayDLL, 0);
 	m_pUnitPurchaseCollections = FNEW(CvUnitPurchaseCollections, c_eCiv5GameplayDLL, 0);
 
+#if !defined(SP_OUT_OF_PROCESS)
 	auto_ptr<ICvDLLDatabaseUtility1> pkLoader(getDatabaseLoadUtility());
 
 	Database::Connection* pDB = GetGameDatabase();
@@ -2653,6 +2654,7 @@ void CvGlobals::init()
 
 	pkLoader->PerformDatabasePostProcessing();
 	pkLoader->CacheGameDatabaseData();
+#endif
 
 	CvPlayerAI::initStatics();
 	CvTeam::initStatics();
@@ -7327,6 +7329,12 @@ void CvGlobals::SetGameDatabase(Database::Connection* pGameDatabase)
 
 		m_pGameDatabase = pGameDatabase;
 	}
+#if defined(SP_OUT_OF_PROCESS)
+	// The host injects the loaded database through this hook after boot; the Defines lookup the
+	// 32-bit build prepares in CvGlobals::init is prepared here instead (boot has no database yet).
+	if(m_pGameDatabase)
+		m_pGameDatabase->Execute(m_kGlobalDefinesLookup, "SELECT Value from Defines where Name = ? LIMIT 1");
+#endif
 }
 //------------------------------------------------------------------------------
 
