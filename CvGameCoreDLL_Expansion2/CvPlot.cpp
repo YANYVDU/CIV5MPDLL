@@ -4555,6 +4555,14 @@ bool CvPlot::isVisibleEnemyUnit(PlayerTypes ePlayer) const
 
 		do
 		{
+			// Skip the owner's own units before the GET_PLAYER lookup: they can never be
+			// enemies, so resolving them is wasted work
+			if(pUnitNode->eOwner == ePlayer)
+			{
+				pUnitNode = m_units.next(pUnitNode);
+				continue;
+			}
+
 			const CvUnit* pLoopUnit = GetPlayerUnit(*pUnitNode);
 			pUnitNode = m_units.next(pUnitNode);
 
@@ -4584,6 +4592,14 @@ bool CvPlot::isVisibleEnemyUnit(const CvUnit* pUnit) const
 
 		do
 		{
+			// Skip the owner's own units before the GET_PLAYER lookup: they can never be
+			// enemies, so resolving them is wasted work
+			if(pUnitNode->eOwner == pUnit->getOwner())
+			{
+				pUnitNode = m_units.next(pUnitNode);
+				continue;
+			}
+
 			const CvUnit* pLoopUnit = GetPlayerUnit(*pUnitNode);
 			pUnitNode = m_units.next(pUnitNode);
 
@@ -4612,6 +4628,14 @@ bool CvPlot::isVisibleOtherUnit(PlayerTypes ePlayer) const
 
 		do
 		{
+			// Skip the owner's own units before the GET_PLAYER lookup: they are never on
+			// another team, so resolving them is wasted work
+			if(pUnitNode->eOwner == ePlayer)
+			{
+				pUnitNode = m_units.next(pUnitNode);
+				continue;
+			}
+
 			const CvUnit* pLoopUnit = GetPlayerUnit(*pUnitNode);
 			pUnitNode = m_units.next(pUnitNode);
 
