@@ -7696,6 +7696,21 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		}
 
 		m_eImprovementType = eNewValue;
+
+		// Barbarian camps are potential explorer targets, so flag the goody hut/exploration plot
+		// lists for a rebuild when a camp is created or removed. Garrison changes on an existing
+		// camp are not tracked here.
+		if(eOldImprovement == GC.getBARBARIAN_CAMP_IMPROVEMENT() || eNewValue == GC.getBARBARIAN_CAMP_IMPROVEMENT())
+		{
+			for(int iDirtyPlayerLoop = 0; iDirtyPlayerLoop < MAX_PLAYERS; iDirtyPlayerLoop++)
+			{
+				if(GET_PLAYER((PlayerTypes)iDirtyPlayerLoop).isAlive())
+				{
+					GET_PLAYER((PlayerTypes)iDirtyPlayerLoop).GetEconomicAI()->m_bExplorationPlotsDirty = true;
+				}
+			}
+		}
+
 #if defined(MOD_GLOBAL_STACKING_RULES)
 		calculateAdditionalUnitsFromImprovement();
 #endif

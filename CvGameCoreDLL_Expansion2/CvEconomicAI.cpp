@@ -544,7 +544,6 @@ void CvEconomicAI::DoTurn()
 {
 	AI_PERF_FORMAT("AI-perf.csv", ("CvEconomicAI::DoTurn, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), GetPlayer()->getCivilizationShortDescription()) );
 
-	UpdatePlots();
 	LogMonitor();
 	LogCityMonitor();
 
@@ -2509,6 +2508,14 @@ void CvEconomicAI::DisbandExtraArchaeologists(){
 /// Go through the plots for the exploration automation to evaluate
 void CvEconomicAI::UpdatePlots()
 {
+	// Rebuild only when something that affects the lists changed (camp/goody/reveal/automate).
+	// The getters already gate on this flag; the unconditional callers were re-scanning
+	// the whole map several times per turn slice.
+	if(!m_bExplorationPlotsDirty)
+	{
+		return;
+	}
+
 	// reset all plots
 	for(uint ui = 0; ui < m_aiExplorationPlots.size(); ui++)
 	{
