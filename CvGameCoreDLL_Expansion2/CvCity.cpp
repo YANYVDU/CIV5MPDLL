@@ -9329,6 +9329,13 @@ void CvCity::changeAddsFreshWater(int iChange)
 	{
 		m_iAddsFreshWater = (m_iAddsFreshWater + iChange);
 		CvAssert(m_iAddsFreshWater >= 0);
+
+		// The cached fresh-water flag of this plot and its neighbours depends on the city
+		CvPlot* pCityPlot = plot();
+		if(pCityPlot != NULL)
+		{
+			pCityPlot->invalidateWaterFlags();
+		}
 	}
 }
 

@@ -276,6 +276,10 @@ void CvPlot::reset(int iX, int iY, bool bConstructorCall)
 	m_bImprovedByGiftFromMajor = false;
 	m_bIsAdjacentToLand = false;
 	m_bIsImpassable = false;
+	m_bIsAdjacentToWater = false;
+	m_bIsLake = false;
+	m_bIsFreshwater = false;
+	m_bWaterFlagsValid = false;
 
 	m_eOwner = NO_PLAYER;
 	m_ePlotType = PLOT_OCEAN;
@@ -1169,12 +1173,22 @@ bool CvPlot::isAdjacentToIce() const
 
 
 //	--------------------------------------------------------------------------------
-bool CvPlot::isCoastalLand(int iMinWaterSize) const
+bool CvPlot::isCoastalLand(int iMinWaterSize, bool bUseCachedValue) const
 {
 	CvPlot* pAdjacentPlot;
 	int iI;
 
 	if(isWater())
+	{
+		return false;
+	}
+
+	if(!bUseCachedValue || !m_bWaterFlagsValid)
+	{
+		updateWaterFlags();
+	}
+
+	if(!m_bIsAdjacentToWater)
 	{
 		return false;
 	}
@@ -1324,74 +1338,146 @@ bool CvPlot::isWithinTeamCityRadius(TeamTypes eTeam, PlayerTypes eIgnorePlayer) 
 
 
 //	--------------------------------------------------------------------------------
-bool CvPlot::isLake() const
+bool CvPlot::isLake(bool bUseCachedValue) const
 {
-	CvLandmass* pLandmass = GC.getMap().getLandmass(m_iLandmass);
-
-	if(pLandmass != NULL)
+	if(!bUseCachedValue || !m_bWaterFlagsValid)
 	{
-		return pLandmass->isLake();
+		updateWaterFlags();
 	}
 
-	return false;
+	return m_bIsLake;
 }
 
 
 //	--------------------------------------------------------------------------------
-// XXX precalculate this???
-bool CvPlot::isFreshWater() const
+bool CvPlot::isFreshWater(bool bUseCachedValue) const
 {
-	CvPlot* pLoopPlot;
-	int iDX, iDY;
-
-	if((isWater() || isImpassable() || isMountain()) && !isCity()) return false;
-
-	if(isRiver()) return true;
-
-	for(iDX = -1; iDX <= 1; iDX++)
+	if(!bUseCachedValue || !m_bWaterFlagsValid)
 	{
-		for(iDY = -1; iDY <= 1; iDY++)
-		{
-			pLoopPlot	= plotXYWithRangeCheck(getX(), getY(), iDX, iDY, 1);
+		updateWaterFlags();
+	}
 
-			if(pLoopPlot != NULL)
+	return m_bIsFreshwater;
+}
+
+//	--------------------------------------------------------------------------------
+// Rebuilds the cached water flags. The valid bit is set first so that nothing in
+// here can recurse through the cached getters; only raw plot data is used.
+void CvPlot::updateWaterFlags() const
+{
+	m_bWaterFlagsValid = true;
+
+	// Adjacent to water (6 plot directions)
+	bool bAdjacentToWater = false;
+	for(int iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+	{
+		CvPlot* pAdjacentPlot = plotDirection(getX(), getY(), ((DirectionTypes)iI));
+
+		if(pAdjacentPlot != NULL && pAdjacentPlot->isWater())
+		{
+			bAdjacentToWater = true;
+			break;
+		}
+	}
+	m_bIsAdjacentToWater = bAdjacentToWater;
+
+	// Lake flag comes from this plot's own landmass
+	CvLandmass* pLandmass = GC.getMap().getLandmass(m_iLandmass);
+	m_bIsLake = ((pLandmass != NULL) && pLandmass->isLake());
+
+	// Fresh water, mirroring the original scan (self + 6 neighbours)
+	bool bFreshWater = false;
+
+	if((isWater() || isImpassable() || isMountain()) && !isCity())
+	{
+		bFreshWater = false;
+	}
+	else if(isRiver())
+	{
+		bFreshWater = true;
+	}
+	else
+	{
+		for(int iDX = -1; iDX <= 1 && !bFreshWater; ++iDX)
+		{
+			for(int iDY = -1; iDY <= 1 && !bFreshWater; ++iDY)
 			{
-				if(pLoopPlot->isLake())
+				CvPlot* pLoopPlot = plotXYWithRangeCheck(getX(), getY(), iDX, iDY, 1);
+
+				if(pLoopPlot == NULL)
 				{
-					return true;
+					continue;
 				}
 
-				FeatureTypes feature_type = pLoopPlot->getFeatureType();
+				// Use the neighbour's landmass directly, its cached lake flag may be stale here
+				CvLandmass* pLoopLandmass = GC.getMap().getLandmass(pLoopPlot->m_iLandmass);
 
-				if(feature_type != NO_FEATURE)
+				if((pLoopLandmass != NULL) && pLoopLandmass->isLake())
 				{
-					if(GC.getFeatureInfo(feature_type)->isAddsFreshWater())
+					bFreshWater = true;
+					continue;
+				}
+
+				FeatureTypes eFeature = pLoopPlot->getFeatureType();
+
+				if(eFeature != NO_FEATURE)
+				{
+					if(GC.getFeatureInfo(eFeature)->isAddsFreshWater())
 					{
-						return true;
+						bFreshWater = true;
+						continue;
 					}
 				}
 
 #if defined(MOD_API_EXTENSIONS)
-				ImprovementTypes improvement_type = pLoopPlot->getImprovementType();
+				ImprovementTypes eImprovement = pLoopPlot->getImprovementType();
 
-				if(improvement_type != NO_IMPROVEMENT)
+				if(eImprovement != NO_IMPROVEMENT)
 				{
-					if(GC.getImprovementInfo(improvement_type)->IsAddsFreshWater())
+					if(GC.getImprovementInfo(eImprovement)->IsAddsFreshWater())
 					{
-						return true;
+						bFreshWater = true;
+						continue;
 					}
 				}
 
-				if (pLoopPlot->isCity() && pLoopPlot->getPlotCity()->isAddsFreshWater())
+				if(pLoopPlot->isCity() && pLoopPlot->getPlotCity()->isAddsFreshWater())
 				{
-					return true;
+					bFreshWater = true;
+					continue;
 				}
 #endif
 			}
 		}
 	}
 
-	return false;
+	m_bIsFreshwater = bFreshWater;
+}
+
+//	--------------------------------------------------------------------------------
+// Marks only this plot as needing a water flag rebuild (used by the per-turn safety net).
+void CvPlot::dirtyWaterFlags()
+{
+	m_bWaterFlagsValid = false;
+}
+
+//	--------------------------------------------------------------------------------
+// Marks this plot and its neighbours as needing a water flag rebuild. Only the
+// valid bit is flipped here, the actual recompute stays lazy.
+void CvPlot::invalidateWaterFlags()
+{
+	for(int iDX = -1; iDX <= 1; ++iDX)
+	{
+		for(int iDY = -1; iDY <= 1; ++iDY)
+		{
+			CvPlot* pLoopPlot = plotXYWithRangeCheck(getX(), getY(), iDX, iDY, 1);
+
+			if(pLoopPlot != NULL)
+			{
+				pLoopPlot->m_bWaterFlagsValid = false;
+			}
+		}
+	}
 }
 
 
@@ -5110,6 +5196,8 @@ void CvPlot::setLandmass(int iNewValue)
 
 		m_iLandmass = iNewValue;
 
+		invalidateWaterFlags();
+
 		pLandmass = GC.getMap().getLandmass(m_iLandmass);
 		if(pLandmass != NULL)
 		{
@@ -6451,6 +6539,8 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 
 		m_ePlotType = eNewValue;
 
+		invalidateWaterFlags();
+
 		updateYield();
 
 		updateSeeFromSight(true);
@@ -6704,6 +6794,8 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 
 		m_eTerrainType = eNewValue;
 
+		invalidateWaterFlags();
+
 		updateYield();
 		updateImpassable();
 
@@ -6775,6 +6867,8 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 #endif
 
 		m_eFeatureType = eNewValue;
+
+		invalidateWaterFlags();
 
 #if defined(MOD_ROG_CORE)
 		CvCity* pOwningCity = getWorkingCity();
@@ -7696,6 +7790,8 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		}
 
 		m_eImprovementType = eNewValue;
+
+		invalidateWaterFlags();
 
 		// Barbarian camps are potential explorer targets, so flag the goody hut/exploration plot
 		// lists for a rebuild when a camp is created or removed. Garrison changes on an existing
@@ -8704,6 +8800,8 @@ void CvPlot::setPlotCity(CvCity* pNewValue)
 			m_plotCity.reset();
 		}
 
+		invalidateWaterFlags();
+
 		if(isCity())
 		{
 #if defined(MOD_GLOBAL_CITY_WORKING)
@@ -8898,8 +8996,17 @@ int CvPlot::getRiverCrossingCount() const
 //	--------------------------------------------------------------------------------
 void CvPlot::changeRiverCrossingCount(int iChange)
 {
+	const bool bWasRiver = isRiver();
+
 	m_iRiverCrossingCount = (m_iRiverCrossingCount + iChange);
 	CvAssert(getRiverCrossingCount() >= 0);
+
+	// isFreshWater() short-circuits on isRiver(), so a river appearing or
+	// disappearing changes this plot's and its neighbours' cached value.
+	if(bWasRiver != isRiver())
+	{
+		invalidateWaterFlags();
+	}
 }
 
 
@@ -13435,6 +13542,7 @@ void CvPlot::updateImpassable()
 {
 	const TerrainTypes eTerrain = getTerrainType();
 	const FeatureTypes eFeature = getFeatureType();
+	const bool bWasImpassable = m_bIsImpassable;
 
 	m_bIsImpassable = false;
 
@@ -13452,6 +13560,11 @@ void CvPlot::updateImpassable()
 			if(pkFeatureInfo)
 				m_bIsImpassable = pkFeatureInfo->isImpassable();
 		}
+	}
+
+	if(m_bIsImpassable != bWasImpassable)
+	{
+		invalidateWaterFlags();
 	}
 }
 

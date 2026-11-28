@@ -129,15 +129,19 @@ public:
 #if defined(MOD_PROMOTIONS_CROSS_ICE)
 	bool isAdjacentToIce() const;
 #endif
-	bool isCoastalLand(int iMinWaterSize = -1) const;
+	bool isCoastalLand(int iMinWaterSize = -1, bool bUseCachedValue = true) const;
 	bool isCoastalArea(int iMinWaterSize = -1) const;
 	int GetSizeLargestAdjacentWater() const;
 
 	bool isVisibleWorked() const;
 	bool isWithinTeamCityRadius(TeamTypes eTeam, PlayerTypes eIgnorePlayer = NO_PLAYER) const;
 
-	bool isLake() const;
-	bool isFreshWater() const;
+	bool isLake(bool bUseCachedValue = true) const;
+	bool isFreshWater(bool bUseCachedValue = true) const;
+
+	// Cached water flags (lazily rebuilt, never serialized)
+	void invalidateWaterFlags();	// marks this plot and its neighbours for a rebuild
+	void dirtyWaterFlags();			// marks only this plot for a rebuild
 
 	bool isRiverCrossingFlowClockwise(DirectionTypes eDirection) const;
 	bool isRiverSide() const;
@@ -1066,6 +1070,10 @@ protected:
 	bool m_bImprovedByGiftFromMajor:1;
 	bool m_bIsAdjacentToLand:1;				// Cached value, do not serialize
 	bool m_bIsImpassable:1;					// Cached value, do not serialize
+	mutable bool m_bIsAdjacentToWater:1;	// Cached value, do not serialize
+	mutable bool m_bIsLake:1;				// Cached value, do not serialize
+	mutable bool m_bIsFreshwater:1;			// Cached value, do not serialize
+	mutable bool m_bWaterFlagsValid:1;		// Cached value, do not serialize
 
 	CvArchaeologyData m_kArchaeologyData;
 
@@ -1079,6 +1087,9 @@ protected:
 	void processArea(CvArea* pArea, int iChange);
 	void doImprovementUpgrade();
 	void updateImpassable();
+
+	// Cached water flags (lazily rebuilt, never serialized)
+	void updateWaterFlags() const;
 
 
 	// added so under cheat mode we can access protected stuff

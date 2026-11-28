@@ -2177,6 +2177,16 @@ void CvMap::calculateLandmasses()
 	//      there is a problem with that. The yield bonus for a lake is dependent on the proximity to a plot that is a lake, and not the general landmass
 	//		'lake' flag.  During recalculation, a neighboring plot's 'lake' flag may not be set yet because it is in a landmass that has yet to be calculated
 	//		resulting in the wrong yield being applied to a plot.
+	//
+	//      The cached per-plot water flags have the same problem: they may have been
+	//      filled in while the landmasses above were still being built. Mark every
+	//      plot dirty so the next query rebuilds them from the finished landmasses
+	//      (the values themselves stay lazily recomputed).
+	for(int iI = 0; iI < numPlots(); iI++)
+	{
+		plotByIndexUnchecked(iI)->invalidateWaterFlags();
+	}
+
 	updateYield();
 }
 
