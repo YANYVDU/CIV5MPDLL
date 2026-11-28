@@ -105,6 +105,8 @@ CvAStar::CvAStar()
 
 	m_uiOpenSerialGenerator = 0;
 
+	m_iCurrentGenerationID = 0;
+
 	m_ppaaNodes = NULL;
 	m_papNeighbors = NULL;
 
@@ -231,6 +233,10 @@ bool CvAStar::GeneratePath(int iXstart, int iYstart, int iXdest, int iYdest, int
 	m_iXstart = iXstart;
 	m_iYstart = iYstart;
 	m_iInfo = iInfo;
+
+	// New search: invalidate the per-node cache data computed by previous searches
+	if(++m_iCurrentGenerationID == 0)
+		m_iCurrentGenerationID = 1;
 
 	if (udInitializeFunc)
 		udInitializeFunc(m_pData, this);
@@ -1232,31 +1238,37 @@ int PathValid(CvAStarNode* parent, CvAStarNode* node, int data, const void* poin
 
 	// Cache values for this node that we will use in the loop
 	CvPathNodeCacheData& kToNodeCacheData = node->m_kCostCacheData;
-	kToNodeCacheData.bPlotVisibleToTeam = pToPlot->isVisible(eUnitTeam);
-	kToNodeCacheData.iNumFriendlyUnitsOfType = pToPlot->getNumFriendlyUnitsOfType(pUnit);
-#if defined(MOD_GLOBAL_STACKING_RULES)
-	kToNodeCacheData.iUnitPlotLimit = pToPlot->getUnitLimit();
-#endif
-	kToNodeCacheData.bIsMountain = pToPlot->isMountain();
-#ifdef MOD_TRAITS_CAN_FOUND_MOUNTAIN_CITY
-	kToNodeCacheData.bIsCity = pToPlot->isCity();
-#endif
-	kToNodeCacheData.bIsWater = (pToPlot->isWater() && !pToPlot->IsAllowsWalkWater());
-#if defined(MOD_PATHFINDER_TERRAFIRMA)
-	kToNodeCacheData.bIsTerraFirma = pToPlot->isTerraFirma(pUnit) && !pToPlot->IsAllowsWalkWater();
-#endif
-	kToNodeCacheData.bCanEnterTerrain = pUnit->canEnterTerrain(*pToPlot, CvUnit::MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE);
-	kToNodeCacheData.bIsRevealedToTeam = pToPlot->isRevealed(eUnitTeam);
-	kToNodeCacheData.bContainsOtherFriendlyTeamCity = false;
-	CvCity* pCity = pToPlot->getPlotCity();
-	if(pCity)
+	// These values only depend on (plot, unit, team, owner), all of which are fixed for the duration of
+	// one GeneratePath call, so compute them at most once per search instead of on every visit.
+	if(kToNodeCacheData.iGenerationID != finder->GetCurrentGenerationID())
 	{
-		if(unit_owner != pCity->getOwner() && !kUnitTeam.isAtWar(pCity->getTeam()))
-			kToNodeCacheData.bContainsOtherFriendlyTeamCity = true;
+		kToNodeCacheData.bPlotVisibleToTeam = pToPlot->isVisible(eUnitTeam);
+		kToNodeCacheData.iNumFriendlyUnitsOfType = pToPlot->getNumFriendlyUnitsOfType(pUnit);
+#if defined(MOD_GLOBAL_STACKING_RULES)
+		kToNodeCacheData.iUnitPlotLimit = pToPlot->getUnitLimit();
+#endif
+		kToNodeCacheData.bIsMountain = pToPlot->isMountain();
+#ifdef MOD_TRAITS_CAN_FOUND_MOUNTAIN_CITY
+		kToNodeCacheData.bIsCity = pToPlot->isCity();
+#endif
+		kToNodeCacheData.bIsWater = (pToPlot->isWater() && !pToPlot->IsAllowsWalkWater());
+#if defined(MOD_PATHFINDER_TERRAFIRMA)
+		kToNodeCacheData.bIsTerraFirma = pToPlot->isTerraFirma(pUnit) && !pToPlot->IsAllowsWalkWater();
+#endif
+		kToNodeCacheData.bCanEnterTerrain = pUnit->canEnterTerrain(*pToPlot, CvUnit::MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE);
+		kToNodeCacheData.bIsRevealedToTeam = pToPlot->isRevealed(eUnitTeam);
+		kToNodeCacheData.bContainsOtherFriendlyTeamCity = false;
+		CvCity* pCity = pToPlot->getPlotCity();
+		if(pCity)
+		{
+			if(unit_owner != pCity->getOwner() && !kUnitTeam.isAtWar(pCity->getTeam()))
+				kToNodeCacheData.bContainsOtherFriendlyTeamCity = true;
+		}
+		kToNodeCacheData.bContainsEnemyCity = pToPlot->isEnemyCity(*pUnit);
+		kToNodeCacheData.bContainsVisibleEnemy = pToPlot->isVisibleEnemyUnit(pUnit);
+		kToNodeCacheData.bContainsVisibleEnemyDefender = pToPlot->getBestDefender(NO_PLAYER, unit_owner, pUnit).pointer() != NULL;
+		kToNodeCacheData.iGenerationID = finder->GetCurrentGenerationID();
 	}
-	kToNodeCacheData.bContainsEnemyCity = pToPlot->isEnemyCity(*pUnit);
-	kToNodeCacheData.bContainsVisibleEnemy = pToPlot->isVisibleEnemyUnit(pUnit);
-	kToNodeCacheData.bContainsVisibleEnemyDefender = pToPlot->getBestDefender(NO_PLAYER, unit_owner, pUnit).pointer() != NULL;
 
 	// If this is the first node in the path, it is always valid (starting location)
 	if (parent == NULL)

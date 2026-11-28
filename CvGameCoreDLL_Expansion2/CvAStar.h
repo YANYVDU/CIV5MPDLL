@@ -130,6 +130,13 @@ public:
 		return m_iInfo;
 	}
 
+	// Generation tag of the search currently running (or of the last one). Each node's cost cache is
+	// stamped with it, so a node's cache data is computed at most once per GeneratePath call.
+	inline unsigned short GetCurrentGenerationID() const
+	{
+		return m_iCurrentGenerationID;
+	}
+
 	inline void ForceReset()
 	{
 		m_bForceReset = true;
@@ -329,6 +336,10 @@ protected:
 	int m_iXdest;
 	int m_iYdest;
 	int m_iInfo;
+
+	// Search generation counter for the per-node cost cache; bumped by every GeneratePath call.
+	// Runtime only, never serialized.
+	unsigned short m_iCurrentGenerationID;
 
 	bool m_bWrapX;
 	bool m_bWrapY;
