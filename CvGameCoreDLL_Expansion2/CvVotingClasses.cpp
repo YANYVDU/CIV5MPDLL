@@ -1113,7 +1113,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvVoterDecision& readFrom)
 
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
-	saveTo << readFrom.m_vVotes.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vVotes.size());
 	for (CvResolutionDecision::PlayerVoteList::const_iterator it = readFrom.m_vVotes.begin(); it != readFrom.m_vVotes.end(); it++)
 	{
 		saveTo << *it;
@@ -7663,22 +7663,22 @@ FDataStream& operator<<(FDataStream& saveTo, const CvLeague& readFrom)
 	saveTo << readFrom.m_bInSession;
 	saveTo << readFrom.m_iTurnsUntilSession;
 	saveTo << readFrom.m_iNumResolutionsEverEnacted;
-	saveTo << readFrom.m_vEnactProposals.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vEnactProposals.size());
 	for (EnactProposalList::const_iterator it = readFrom.m_vEnactProposals.begin(); it != readFrom.m_vEnactProposals.end(); it++)
 	{
 		saveTo << *it;
 	}
-	saveTo << readFrom.m_vRepealProposals.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vRepealProposals.size());
 	for (RepealProposalList::const_iterator it = readFrom.m_vRepealProposals.begin(); it != readFrom.m_vRepealProposals.end(); it++)
 	{
 		saveTo << *it;
 	}
-	saveTo << readFrom.m_vActiveResolutions.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vActiveResolutions.size());
 	for (ActiveResolutionList::const_iterator it = readFrom.m_vActiveResolutions.begin(); it != readFrom.m_vActiveResolutions.end(); it++)
 	{
 		saveTo << *it;
 	}
-	saveTo << readFrom.m_vMembers.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vMembers.size());
 	for (CvLeague::MemberList::const_iterator it = readFrom.m_vMembers.begin(); it != readFrom.m_vMembers.end(); it++)
 	{
 		saveTo << it->ePlayer;
@@ -7692,7 +7692,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvLeague& readFrom)
 		saveTo << it->bAlwaysBeenHost;
 	}
 	saveTo << readFrom.m_eHost;
-	saveTo << readFrom.m_vProjects.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vProjects.size());
 	for (CvLeague::ProjectList::const_iterator it = readFrom.m_vProjects.begin(); it != readFrom.m_vProjects.end(); it++)
 	{
 		saveTo << it->eType;
@@ -7709,12 +7709,12 @@ FDataStream& operator<<(FDataStream& saveTo, const CvLeague& readFrom)
 	saveTo << readFrom.m_szCustomName;
 	saveTo << readFrom.m_eLastSpecialSession;
 	saveTo << readFrom.m_eCurrentSpecialSession;
-	saveTo << readFrom.m_vEnactProposalsOnHold.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vEnactProposalsOnHold.size());
 	for (EnactProposalList::const_iterator it = readFrom.m_vEnactProposalsOnHold.begin(); it != readFrom.m_vEnactProposalsOnHold.end(); ++it)
 	{
 		saveTo << *it;
 	}
-	saveTo << readFrom.m_vRepealProposalsOnHold.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vRepealProposalsOnHold.size());
 	for (RepealProposalList::const_iterator it = readFrom.m_vRepealProposalsOnHold.begin(); it != readFrom.m_vRepealProposalsOnHold.end(); ++it)
 	{
 		saveTo << *it;
@@ -8618,7 +8618,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameLeagues& readFrom)
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 	saveTo << readFrom.m_iGeneratedIDCount;
-	saveTo << readFrom.m_vActiveLeagues.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_vActiveLeagues.size());
 	for (uint iLeague = 0; iLeague < readFrom.m_vActiveLeagues.size(); iLeague++)
 	{
 		saveTo << readFrom.m_vActiveLeagues[iLeague];
@@ -8710,7 +8710,7 @@ void CvLeagueAI::Write(FDataStream& kStream)
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
-	kStream << m_vVoteCommitmentList.size();
+	kStream << static_cast<unsigned int>(m_vVoteCommitmentList.size());
 	for (VoteCommitmentList::iterator it = m_vVoteCommitmentList.begin(); it != m_vVoteCommitmentList.end(); ++it)
 	{
 		kStream << it->eToPlayer;

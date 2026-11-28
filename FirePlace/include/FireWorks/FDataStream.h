@@ -602,7 +602,7 @@ FDataStream& operator >> (FDataStream& kStream, FFastVector< T, bPODType, AllocP
 template< class T, bool bPODType, unsigned int AllocPool, unsigned int nSubID >
 FDataStream& operator << (FDataStream& kStream, const FFastVector< T, bPODType, AllocPool, nSubID >& kVec)
 {
-	kStream << kVec.size();
+	kStream << static_cast<unsigned int>(kVec.size());
 	for (unsigned int i = 0; i < kVec.size(); ++i)
 	{
 		kStream << kVec[i];

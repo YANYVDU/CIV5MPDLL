@@ -14803,7 +14803,13 @@ int CvCity::getCrimeFromSpy() const
 {
 	int iNumOtherSpy = getNumForeignSpy();
 
-	if (GetCityEspionage()->m_aiSpyAssignment[getOwner()] != -1)
+	// Custom (x64): m_aiSpyAssignment is sized MAX_MAJOR_CIVS while a player id runs to
+	// MAX_CIV_PLAYERS; a city-state's or barbarian's city (owner past the majors) indexed
+	// it past its end and the FArray assert ended the game in the city-state turn
+	// (CvEspionageClasses.cpp:1452 guards the same hazard). Non-majors own no spy.
+	const PlayerTypes eCrimeOwner = getOwner();
+	if (eCrimeOwner >= 0 && eCrimeOwner < MAX_MAJOR_CIVS &&
+	    GetCityEspionage()->m_aiSpyAssignment[eCrimeOwner] != -1)
 	{
 		iNumOtherSpy -= 1;
 	}

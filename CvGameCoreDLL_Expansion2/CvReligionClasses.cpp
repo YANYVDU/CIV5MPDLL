@@ -3046,7 +3046,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameReligions& readFrom)
 	saveTo << readFrom.GetMinimumFaithNextPantheon();
 
 	ReligionList::const_iterator it;
-	saveTo << readFrom.m_CurrentReligions.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_CurrentReligions.size());
 	for(it = readFrom.m_CurrentReligions.begin(); it != readFrom.m_CurrentReligions.end(); it++)
 	{
 		saveTo << *it;
@@ -5275,7 +5275,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvCityReligions& readFrom)
 	saveTo << readFrom.GetReligiousPressureModifier();
 
 	ReligionInCityList::const_iterator it;
-	saveTo << readFrom.m_ReligionStatus.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_ReligionStatus.size());
 	for(it = readFrom.m_ReligionStatus.begin(); it != readFrom.m_ReligionStatus.end(); it++)
 	{
 		saveTo << *it;

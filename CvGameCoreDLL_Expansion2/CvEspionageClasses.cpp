@@ -776,7 +776,9 @@ void CvPlayerEspionage::ProcessSpy(uint uiSpyIndex)
 				}
 
 				// level up the defending spy
-				int iDefendingSpy = pCityEspionage->m_aiSpyAssignment[eCityOwner];
+				// Custom (x64): the owner of a city-state's city is past MAX_MAJOR_CIVS
+				int iDefendingSpy = (eCityOwner >= 0 && eCityOwner < MAX_MAJOR_CIVS)
+				                        ? pCityEspionage->m_aiSpyAssignment[eCityOwner] : -1;
 				if(pDefendingPlayerEspionage)
 				{
 					CvAssertMsg(iDefendingSpy >= 0, "No defending spy. This is ok if debugging and killing a spy without having a defending spy present, but should not occur when playing the game normally.");
@@ -2378,19 +2380,22 @@ int CvPlayerEspionage::GetCoupChanceOfSuccess(uint uiSpyIndex)
 	}
 
 	PlayerTypes eAllyPlayer = pMinorCivAI->GetAlly();
+	// Custom (x64): GetAlly can be NO_PLAYER and the array stops at MAX_MAJOR_CIVS
+	const int iAllyAssignedSpy = (eAllyPlayer >= 0 && eAllyPlayer < MAX_MAJOR_CIVS)
+	                                 ? pCityEspionage->m_aiSpyAssignment[eAllyPlayer] : -1;
 	int iAllySpyRank = 0;
 	bool bNoAllySpy = true;
-	if(pCityEspionage->m_aiSpyAssignment[eAllyPlayer] != -1)
+	if(iAllyAssignedSpy != -1)
 	{
-		int iAllySpyIndex = pCityEspionage->m_aiSpyAssignment[eAllyPlayer];
+		int iAllySpyIndex = iAllyAssignedSpy;
 		iAllySpyRank = GET_PLAYER(eAllyPlayer).GetEspionage()->m_aSpyList[iAllySpyIndex].m_eRank;
 		bNoAllySpy = true;
 	}
 
 	// Master Spy defence: a Master Spy guarding the ally's city-state makes enemy coups always fail
-	if(eAllyPlayer != m_pPlayer->GetID() && pCityEspionage->m_aiSpyAssignment[eAllyPlayer] != -1)
+	if(eAllyPlayer != m_pPlayer->GetID() && iAllyAssignedSpy != -1)
 	{
-		int iAllySpyIndex = pCityEspionage->m_aiSpyAssignment[eAllyPlayer];
+		int iAllySpyIndex = iAllyAssignedSpy;
 		const CvEspionageSpy& kAllySpy = GET_PLAYER(eAllyPlayer).GetEspionage()->m_aSpyList[iAllySpyIndex];
 		if(kAllySpy.m_eRank == SPY_RANK_MASTER_SPY && kAllySpy.m_eSpyState == SPY_STATE_COUNTER_INTEL)
 		{
@@ -4809,13 +4814,13 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerEspionage& readFrom)
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
-	saveTo << readFrom.m_aSpyList.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aSpyList.size());
 	for(uint i = 0; i < readFrom.m_aSpyList.size(); i++)
 	{
 		saveTo << readFrom.m_aSpyList[i];
 	}
 
-	saveTo << readFrom.m_aiSpyListNameOrder.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiSpyListNameOrder.size());
 	for(uint ui = 0; ui < readFrom.m_aiSpyListNameOrder.size(); ui++)
 	{
 		saveTo << readFrom.m_aiSpyListNameOrder[ui];
@@ -4823,17 +4828,17 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerEspionage& readFrom)
 
 	saveTo << readFrom.m_iSpyListNameOrderIndex;
 
-	saveTo << readFrom.m_aaPlayerStealableTechList.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aaPlayerStealableTechList.size());
 	for(uint uiCiv = 0; uiCiv < readFrom.m_aaPlayerStealableTechList.size(); uiCiv++)
 	{
-		saveTo << readFrom.m_aaPlayerStealableTechList[uiCiv].size();
+		saveTo << static_cast<unsigned int>(readFrom.m_aaPlayerStealableTechList[uiCiv].size());
 		for(uint uiTech = 0; uiTech < readFrom.m_aaPlayerStealableTechList[uiCiv].size(); uiTech++)
 		{
 			saveTo << readFrom.m_aaPlayerStealableTechList[uiCiv][uiTech];
 		}
 	}
 
-	saveTo << readFrom.m_aiNumTechsToStealList.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiNumTechsToStealList.size());
 	for(uint uiCiv = 0; uiCiv < readFrom.m_aiNumTechsToStealList.size(); uiCiv++)
 	{
 		saveTo << readFrom.m_aiNumTechsToStealList[uiCiv];
@@ -4848,7 +4853,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerEspionage& readFrom)
 	saveTo << MAX_MAJOR_CIVS;
 	for(uint uiCiv = 0; uiCiv < MAX_MAJOR_CIVS; uiCiv++)
 	{
-		saveTo << readFrom.m_aHeistLocations[uiCiv].size();
+		saveTo << static_cast<unsigned int>(readFrom.m_aHeistLocations[uiCiv].size());
 		for(uint ui = 0; ui < readFrom.m_aHeistLocations[uiCiv].size(); ui++)
 		{
 			saveTo << readFrom.m_aHeistLocations[uiCiv][ui].m_iX;
@@ -4856,7 +4861,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerEspionage& readFrom)
 		}
 	}
 
-	saveTo << readFrom.m_aSpyNotificationMessages.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aSpyNotificationMessages.size());
 	for(uint ui = 0; ui < readFrom.m_aSpyNotificationMessages.size(); ui++)
 	{
 		saveTo << readFrom.m_aSpyNotificationMessages[ui].m_iCityX;
@@ -4866,7 +4871,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerEspionage& readFrom)
 		saveTo << readFrom.m_aSpyNotificationMessages[ui].m_eStolenTech;
 	}
 
-	saveTo << readFrom.m_aIntrigueNotificationMessages.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aIntrigueNotificationMessages.size());
 	for(uint ui = 0; ui < readFrom.m_aIntrigueNotificationMessages.size(); ui++)
 	{
 		saveTo << readFrom.m_aIntrigueNotificationMessages[ui].m_eDiscoveringPlayer;
@@ -5011,7 +5016,11 @@ void CvCityEspionage::SetSpyResult(PlayerTypes eSpyOwner, int iResult)
 /// HasCounterSpy - if this city is occupied
 bool CvCityEspionage::HasCounterSpy()
 {
-	return m_aiSpyAssignment[m_pCity->getOwner()] != -1;
+	// Custom (x64): a city-state's or barbarian's city is past the array's end
+	const PlayerTypes eOwner = m_pCity->getOwner();
+	if(eOwner < 0 || eOwner >= MAX_MAJOR_CIVS)
+		return false;
+	return m_aiSpyAssignment[eOwner] != -1;
 }
 
 // serialization read
@@ -6786,43 +6795,43 @@ FDataStream& operator<<(FDataStream& saveTo, const CvEspionageAI& readFrom)
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
-	saveTo << readFrom.m_aiCivOutOfTechTurn.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiCivOutOfTechTurn.size());
 	for(uint ui = 0; ui < readFrom.m_aiCivOutOfTechTurn.size(); ui++)
 	{
 		saveTo << readFrom.m_aiCivOutOfTechTurn[ui];
 	}
 
-	saveTo << readFrom.m_aiNumSpiesCaught.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiNumSpiesCaught.size());
 	for(uint ui = 0; ui < readFrom.m_aiNumSpiesCaught.size(); ui++)
 	{
 		saveTo << readFrom.m_aiNumSpiesCaught[ui];
 	}
 
-	saveTo << readFrom.m_aiNumSpiesKilled.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiNumSpiesKilled.size());
 	for(uint ui = 0; ui < readFrom.m_aiNumSpiesKilled.size(); ui++)
 	{
 		saveTo << readFrom.m_aiNumSpiesKilled[ui];
 	}
 
-	saveTo << readFrom.m_aiNumSpiesDied.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiNumSpiesDied.size());
 	for(uint ui = 0; ui < readFrom.m_aiNumSpiesDied.size(); ui++)
 	{
 		saveTo << readFrom.m_aiNumSpiesDied[ui];
 	}
 
-	saveTo << readFrom.m_aiTurnLastSpyCaught.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiTurnLastSpyCaught.size());
 	for(uint ui = 0; ui < readFrom.m_aiTurnLastSpyCaught.size(); ui++)
 	{
 		saveTo << readFrom.m_aiTurnLastSpyCaught[ui];
 	}
 
-	saveTo << readFrom.m_aiTurnLastSpyKilled.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiTurnLastSpyKilled.size());
 	for(uint ui = 0; ui < readFrom.m_aiTurnLastSpyKilled.size(); ui++)
 	{
 		saveTo << readFrom.m_aiTurnLastSpyKilled[ui];
 	}
 
-	saveTo << readFrom.m_aiTurnLastSpyDied.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aiTurnLastSpyDied.size());
 	for(uint ui = 0; ui < readFrom.m_aiTurnLastSpyDied.size(); ui++)
 	{
 		saveTo << readFrom.m_aiTurnLastSpyDied[ui];

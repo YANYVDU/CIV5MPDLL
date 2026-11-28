@@ -4307,7 +4307,7 @@ void CvUnitPromotions::Reset()
 #ifdef MOD_API_PROMOTION_TO_PROMOTION_MODIFIERS
 inline FDataStream& operator<<(FDataStream& os, const std::tr1::unordered_map<PromotionTypes, int>& promotionIntMap)
 {
-	os << promotionIntMap.size();
+	os << static_cast<unsigned int>(promotionIntMap.size());
 	for (auto iter = promotionIntMap.begin(); iter != promotionIntMap.end(); ++iter)
 	{
 		os << (int)iter->first;

@@ -32651,7 +32651,7 @@ void CvPlayer::Write(FDataStream& kStream) const
 	kStream << m_iProductionNeededProjectMax;
 
 #if defined(MOD_PROMOTION_AURA_PROMOTION)
-	kStream << m_mAuraPromotionUnits.size();
+	kStream << static_cast<unsigned int>(m_mAuraPromotionUnits.size());
 	for (auto iter = m_mAuraPromotionUnits.begin(); iter != m_mAuraPromotionUnits.end(); iter++)
 	{
 		kStream << (int) iter->first;

@@ -508,6 +508,7 @@ void ReadTypeArrayDBLookup(FDataStream& kStream, std::vector<TType>& aArray, con
 	uint uiNumEntries;
 	kStream >> uiNumEntries;
 
+
 	if(aArray.size() < uiNumEntries)
 		aArray.resize(uiNumEntries);
 
@@ -569,7 +570,7 @@ void WriteHashedDataArray(FDataStream& kStream, TData* paArray, uint uiArraySize
 template<typename TType, typename TData>
 void WriteDataArray(FDataStream& kStream, const std::vector<TData>& aArray)
 {
-	kStream << aArray.size();
+	kStream << static_cast<unsigned int>(aArray.size());
 
 	for(uint iI = 0; iI < aArray.size(); iI++)
 	{
@@ -585,7 +586,7 @@ void WriteDataArray(FDataStream& kStream, const std::vector<TData>& aArray)
 template<typename TType, typename TData>
 void WriteHashedDataArray(FDataStream& kStream, const std::vector<TData>& aArray)
 {
-	kStream << aArray.size();
+	kStream << static_cast<unsigned int>(aArray.size());
 
 	for(uint iI = 0; iI < aArray.size(); iI++)
 	{
@@ -643,7 +644,7 @@ void WriteHashedDataArray(FDataStream& kStream, TData** ppaArray, uint uiSubArra
 template<typename TType>
 void WriteTypeArray(FDataStream& kStream, const std::vector<TType>& aiArray)
 {
-	kStream << aiArray.size();
+	kStream << static_cast<unsigned int>(aiArray.size());   // Custom (x64): 32-bit count
 
 	for(uint iI = 0; iI < aiArray.size(); iI++)
 	{
@@ -655,7 +656,7 @@ void WriteTypeArray(FDataStream& kStream, const std::vector<TType>& aiArray)
 template<typename TType>
 void WriteHashedTypeArray(FDataStream& kStream, const std::vector<TType>& aiArray)
 {
-	kStream << aiArray.size();
+	kStream << static_cast<unsigned int>(aiArray.size());   // Custom (x64): 32-bit count
 
 	for(uint iI = 0; iI < aiArray.size(); iI++)
 	{

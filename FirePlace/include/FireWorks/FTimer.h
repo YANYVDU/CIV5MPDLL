@@ -115,6 +115,29 @@ struct FTimer
 #endif	//	_XBOX
 
 
+#if defined(__clang__)
+inline unsigned __int64 GetTicks()
+{
+	unsigned int lo, hi;
+	__asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
+	return ((unsigned __int64)hi << 32) | lo;
+}
+
+
+//---------------------------------------------------------------------------------------
+//  P5time  --  return TICKS since last call
+//---------------------------------------------------------------------------------------
+inline unsigned int P5time()
+{
+	static unsigned int tick = 0;
+	unsigned int lo, hi;
+	__asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
+	(void)hi;
+	const unsigned int prev = tick;
+	tick = lo;
+	return lo - prev;
+}
+#else
 __forceinline __int64 GetTicks() { __asm rdtsc }
 
 
@@ -131,6 +154,7 @@ inline __declspec(naked) uint P5time()
 	__asm  sub   eax,ecx
 	__asm  ret
 }
+#endif
 #endif	//	!defined( _XENON ) && !defined( _PS3 )
 
 #endif	//	FTIMER_H

@@ -28592,7 +28592,7 @@ void CvUnit::write(FDataStream& kStream) const
 	kStream << m_iCityAttackPlunderModifier;
 	kStream << m_iExtraPopConsume;
 #if defined(MOD_PROMOTION_AURA_PROMOTION)
-	kStream << m_sAuraPromotions.size();
+	kStream << static_cast<unsigned int>(m_sAuraPromotions.size());
 	for (auto iter = m_sAuraPromotions.begin(); iter != m_sAuraPromotions.end(); iter++)
 	{
 		kStream << (int) *iter;
@@ -28765,7 +28765,7 @@ void CvUnit::write(FDataStream& kStream) const
 #endif
 
 #ifdef MOD_PROMOTION_SPLASH_DAMAGE
-	kStream << m_asSplashInfoVec.size();
+	kStream << static_cast<unsigned int>(m_asSplashInfoVec.size());
 	for (int i = 0; i < m_asSplashInfoVec.size(); i++)
 	{
 		m_asSplashInfoVec[i].write(kStream);
@@ -28777,7 +28777,7 @@ void CvUnit::write(FDataStream& kStream) const
 #endif
 
 #ifdef MOD_PROMOTION_COLLATERAL_DAMAGE
-	kStream << m_asCollateralInfoVec.size();
+	kStream << static_cast<unsigned int>(m_asCollateralInfoVec.size());
 	for (int i = 0; i < m_asCollateralInfoVec.size(); i++)
 	{
 		m_asCollateralInfoVec[i].write(kStream);
@@ -28788,7 +28788,7 @@ void CvUnit::write(FDataStream& kStream) const
 #endif
 
 #ifdef MOD_PROMOTION_COLLECTIONS
-	kStream << m_sPromotionCollections.size();
+	kStream << static_cast<unsigned int>(m_sPromotionCollections.size());
 	for (auto iter = m_sPromotionCollections.begin(); iter != m_sPromotionCollections.end(); iter++)
 	{
 		kStream << (int) iter->first;
@@ -28797,7 +28797,7 @@ void CvUnit::write(FDataStream& kStream) const
 #endif
 
 #ifdef MOD_PROMOTION_CITY_DESTROYER
-	kStream << m_mapDestroyBuildings.size();
+	kStream << static_cast<unsigned int>(m_mapDestroyBuildings.size());
 	for (auto iter = m_mapDestroyBuildings.begin(); iter != m_mapDestroyBuildings.end(); iter++)
 	{
 		kStream << (int) iter->first;
@@ -28813,14 +28813,14 @@ void CvUnit::write(FDataStream& kStream) const
 #endif
 
 #ifdef MOD_GLOBAL_PROMOTIONS_REMOVAL
-	kStream << m_mapAutoRemovePromotions.size();
+	kStream << static_cast<unsigned int>(m_mapAutoRemovePromotions.size());
 	for (auto iter = m_mapAutoRemovePromotions.begin(); iter != m_mapAutoRemovePromotions.end(); iter++)
 	{
 		kStream << (int) iter->first;
 		kStream << iter->second;
 	}
 
-	kStream << m_sPromotionsThatCanBeActionCleared.size();
+	kStream << static_cast<unsigned int>(m_sPromotionsThatCanBeActionCleared.size());
 	for (auto iter = m_sPromotionsThatCanBeActionCleared.begin(); iter != m_sPromotionsThatCanBeActionCleared.end(); iter++)
 	{
 		kStream << (int) *iter;

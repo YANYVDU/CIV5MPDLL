@@ -2646,15 +2646,25 @@ void CvGlobals::init()
 	m_pIndependentPromotion = FNEW(CvIndependentPromotionInfo, c_eCiv5GameplayDLL, 0);
 	m_pUnitPurchaseCollections = FNEW(CvUnitPurchaseCollections, c_eCiv5GameplayDLL, 0);
 
+	// The 32-bit engine caches the gameplay database here, before it reads the pregame ini:
+	// every info array is filled when CvPreGame::loadFromIni runs (setWorldSize ->
+	// CvBaseInfo::CacheResult -> CvWorldInfo::CacheResults, which resizes
+	// m_viHandicapExtraAIStartingUnit to GC.getNumHandicapInfos()). The x64 host injects its
+	// database in SetGameDatabase, which runs before Init, so the caching belongs here too; only
+	// a boot without a database skips it (the host then caches in its own phase).
+	if(GetGameDatabase() != NULL)
+	{
+		auto_ptr<ICvDLLDatabaseUtility1> pkLoader(getDatabaseLoadUtility());
+
 #if !defined(SP_OUT_OF_PROCESS)
-	auto_ptr<ICvDLLDatabaseUtility1> pkLoader(getDatabaseLoadUtility());
-
-	Database::Connection* pDB = GetGameDatabase();
-	pDB->Execute(m_kGlobalDefinesLookup, "SELECT Value from Defines where Name = ? LIMIT 1");
-
-	pkLoader->PerformDatabasePostProcessing();
-	pkLoader->CacheGameDatabaseData();
+		// SP_OUT_OF_PROCESS: SetGameDatabase prepares m_kGlobalDefinesLookup itself.
+		Database::Connection* pDB = GetGameDatabase();
+		pDB->Execute(m_kGlobalDefinesLookup, "SELECT Value from Defines where Name = ? LIMIT 1");
 #endif
+
+		pkLoader->PerformDatabasePostProcessing();
+		pkLoader->CacheGameDatabaseData();
+	}
 
 	CvPlayerAI::initStatics();
 	CvTeam::initStatics();

@@ -5149,7 +5149,7 @@ int CvLuaCity::lHasDiplomat(lua_State* L)
 	bool bResult = false;
 	CvCity* pkCity = GetInstance(L);
 	const PlayerTypes iPlayer = toValue<PlayerTypes>(L, 2);
-	if(iPlayer != NO_PLAYER && pkCity->isCapital())
+	if(iPlayer != NO_PLAYER && iPlayer < MAX_MAJOR_CIVS && pkCity->isCapital())   // Custom (x64): the array stops at MAX_MAJOR_CIVS
 	{
 		int iSpyIndex = pkCity->GetCityEspionage()->m_aiSpyAssignment[iPlayer];
 		bResult = (iSpyIndex != -1 && GET_PLAYER(iPlayer).GetEspionage()->IsDiplomat(iSpyIndex));
@@ -5163,7 +5163,7 @@ int CvLuaCity::lHasSpy(lua_State* L)
 	bool bResult = false;
 	CvCity* pkCity = GetInstance(L);
 	const PlayerTypes iPlayer = toValue<PlayerTypes>(L, 2);
-	if(iPlayer != NO_PLAYER)
+	if(iPlayer != NO_PLAYER && iPlayer < MAX_MAJOR_CIVS)   // Custom (x64): the array stops at MAX_MAJOR_CIVS
 	{
 		int iSpyIndex = pkCity->GetCityEspionage()->m_aiSpyAssignment[iPlayer];
 		bResult = (iSpyIndex != -1 && !GET_PLAYER(iPlayer).GetEspionage()->IsDiplomat(iSpyIndex));
@@ -5176,7 +5176,9 @@ int CvLuaCity::lHasCounterSpy(lua_State* L)
 {
 	bool bResult = false;
 	CvCity* pkCity = GetInstance(L);
-	bResult = (pkCity->GetCityEspionage()->m_aiSpyAssignment[pkCity->getOwner()] != -1);
+	const PlayerTypes eCounterOwner = pkCity->getOwner();   // Custom (x64): city-states are past the array
+	bResult = (eCounterOwner >= 0 && eCounterOwner < MAX_MAJOR_CIVS &&
+	           pkCity->GetCityEspionage()->m_aiSpyAssignment[eCounterOwner] != -1);
 	lua_pushboolean(L, bResult);
 	return 1;
 }
@@ -5184,7 +5186,9 @@ int CvLuaCity::lHasCounterSpy(lua_State* L)
 int CvLuaCity::lGetCounterSpy(lua_State* L)
 {
 	CvCity* pkCity = GetInstance(L);
-	lua_pushinteger(L, pkCity->GetCityEspionage()->m_aiSpyAssignment[pkCity->getOwner()]);
+	const PlayerTypes eCounterOwner = pkCity->getOwner();   // Custom (x64): city-states are past the array
+	lua_pushinteger(L, (eCounterOwner >= 0 && eCounterOwner < MAX_MAJOR_CIVS)
+	                     ? pkCity->GetCityEspionage()->m_aiSpyAssignment[eCounterOwner] : -1);
 	return 1;
 }
 #endif

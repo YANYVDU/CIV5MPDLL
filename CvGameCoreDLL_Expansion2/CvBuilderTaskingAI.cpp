@@ -156,7 +156,7 @@ void CvBuilderTaskingAI::Write(FDataStream& kStream)
 	kStream << m_eRepairBuild;
 
 	// non-territory plots
-	kStream << m_aiNonTerritoryPlots.size();
+	kStream << static_cast<unsigned int>(m_aiNonTerritoryPlots.size());
 	for(uint ui = 0; ui < m_aiNonTerritoryPlots.size(); ui++)
 	{
 		kStream << m_aiNonTerritoryPlots[ui];

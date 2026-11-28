@@ -1951,7 +1951,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameTrade& readFrom)
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
-	saveTo << readFrom.m_aTradeConnections.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aTradeConnections.size());
 	for (uint ui = 0; ui < readFrom.m_aTradeConnections.size(); ui++)
 	{
 		saveTo << readFrom.m_aTradeConnections[ui].m_iID;
@@ -1974,7 +1974,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameTrade& readFrom)
         MOD_SERIALIZE_WRITE(saveTo, readFrom.m_aTradeConnections[ui].m_bTradeUnitRecalled);
 #endif
 
-		saveTo << readFrom.m_aTradeConnections[ui].m_aPlotList.size();
+		saveTo << static_cast<unsigned int>(readFrom.m_aTradeConnections[ui].m_aPlotList.size());
 		for (uint ui2 = 0; ui2 < readFrom.m_aTradeConnections[ui].m_aPlotList.size(); ui2++)
 		{
 			saveTo << readFrom.m_aTradeConnections[ui].m_aPlotList[ui2].m_iX;
@@ -4770,7 +4770,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerTrade& readFrom)
 	saveTo << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
-	saveTo << readFrom.m_aRecentlyExpiredConnections.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aRecentlyExpiredConnections.size());
 	for (uint ui = 0; ui < readFrom.m_aRecentlyExpiredConnections.size(); ui++)
 	{
 		saveTo << readFrom.m_aRecentlyExpiredConnections[ui].m_iID;
@@ -4791,7 +4791,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerTrade& readFrom)
 		saveTo << readFrom.m_aRecentlyExpiredConnections[ui].m_iTurnRouteComplete;
 	}
 
-	saveTo << readFrom.m_aTradeConnectionWasPlundered.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aTradeConnectionWasPlundered.size());
 	for (uint ui = 0; ui < readFrom.m_aTradeConnectionWasPlundered.size(); ui++)
 	{
 		saveTo << readFrom.m_aTradeConnectionWasPlundered[ui].m_iTurnPlundered;

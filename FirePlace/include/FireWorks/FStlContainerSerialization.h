@@ -68,7 +68,8 @@ struct SerializeFromSequenceContainer
 		m_saveTo(saveTo)
 		, m_container(container)
 	{
-		m_saveTo << container.size();
+		// Custom (x64): the save format has a 32-bit count (size_t is 8 bytes here)
+		m_saveTo << static_cast<unsigned int>(container.size());
 	}
 
 	void operator() (ElementType& i)
@@ -83,14 +84,15 @@ template<typename ElementType, typename ContainerType>
 void SerializeToSequenceContainer(FDataStream& loadFrom, ContainerType& container)
 {
 	container.clear();
-	typename ContainerType::size_type count = 0;
+	// Custom (x64): 32-bit, as WriteTypeArray and the 32-bit build write it
+	unsigned int count = 0;
 	loadFrom >> count;
 
 	//failsafe - may be pointless but let's try
 	if (count == 0xFFFFFFFF)
 		return;
 
-	typename ContainerType::size_type i = 0;
+	unsigned int i = 0;
 	for (i = 0; i < count; ++i)
 	{
 		ElementType v;
@@ -129,7 +131,8 @@ struct SerializeFromAssociativeContainer
 		m_saveTo(saveTo)
 		, m_container(container)
 	{
-		size_t count = container.size();
+		// Custom (x64): the save format has a 32-bit count
+		const unsigned int count = static_cast<unsigned int>(container.size());
 		m_saveTo << count;
 	}
 
@@ -146,7 +149,8 @@ template<typename ElementType, typename ContainerType>
 void SerializeToAssociativeContainer(FDataStream& loadFrom, ContainerType& container)
 {
 	container.clear();
-	size_t count = 0;
+	// Custom (x64): the save format has a 32-bit count
+	unsigned int count = 0;
 	loadFrom >> count;
 
 	//failsafe - may be pointless but let's try

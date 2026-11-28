@@ -456,14 +456,14 @@ void CvEconomicAI::Write(FDataStream& kStream)
 	}
 
 	kStream << m_bExplorationPlotsDirty;
-	kStream << m_aiExplorationPlots.size();
+	kStream << static_cast<unsigned int>(m_aiExplorationPlots.size());
 	for(uint ui = 0; ui < m_aiExplorationPlots.size(); ui++)
 	{
 		kStream << m_aiExplorationPlots[ui];
 		kStream << m_aiExplorationPlotRatings[ui];
 	}
 
-	kStream << m_aiGoodyHutPlots.size();
+	kStream << static_cast<unsigned int>(m_aiGoodyHutPlots.size());
 	for(uint ui = 0; ui < m_aiGoodyHutPlots.size(); ui++)
 	{
 		kStream << m_aiGoodyHutPlots[ui];

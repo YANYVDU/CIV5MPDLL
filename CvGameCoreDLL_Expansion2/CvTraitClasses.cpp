@@ -5745,7 +5745,7 @@ void CvPlayerTraits::Write(FDataStream& kStream)
 	kStream << m_iBaktunPreviousTurn;
 
 	std::vector<MayaBonusChoice>::const_iterator it;
-	kStream << m_aMayaBonusChoices.size();
+	kStream << static_cast<unsigned int>(m_aMayaBonusChoices.size());
 	for(it = m_aMayaBonusChoices.begin(); it != m_aMayaBonusChoices.end(); it++)
 	{
 		kStream << it->m_eUnitType;
@@ -5781,13 +5781,13 @@ void CvPlayerTraits::Write(FDataStream& kStream)
 	CvInfosSerializationHelper::WriteHashedDataArray<ResourceTypes>(kStream, m_aiResourceQuantityModifier);
 	MOD_SERIALIZE_WRITE_HASH_VECTOR(kStream, m_aiBuildCostChange, BuildTypes);
 
-	kStream << m_abNoTrain.size();
+	kStream << static_cast<unsigned int>(m_abNoTrain.size());
 	for (uint ui = 0; ui < m_abNoTrain.size(); ui++)
 	{
 		kStream << m_abNoTrain[ui];
 	}
 
-	kStream << m_aFreeTraitUnits.size();
+	kStream << static_cast<unsigned int>(m_aFreeTraitUnits.size());
 	for(uint ui = 0; ui < m_aFreeTraitUnits.size(); ui++)
 	{
 		kStream << m_aFreeTraitUnits[ui].m_iFreeUnit;

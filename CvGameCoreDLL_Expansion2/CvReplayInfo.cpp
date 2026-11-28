@@ -594,7 +594,7 @@ void CvReplayInfo::write(FDataStream& kStream) const
 	kStream << m_listPlayerDataSets;
 
 	kStream << CvReplayMessage::Version();
-	kStream << m_listReplayMessages.size();
+	kStream << static_cast<unsigned int>(m_listReplayMessages.size());
 	for(ReplayMessageList::const_iterator it = m_listReplayMessages.begin(); it != m_listReplayMessages.end(); ++it)
 	{
 		(*it).write(kStream);
@@ -705,7 +705,7 @@ FDataStream& operator>>(FDataStream& loadFrom, CvReplayInfo::PlotState& writeTo)
 
 FDataStream& operator<<(FDataStream& saveTo, const CvReplayInfo::TurnData& readFrom)
 {
-	const size_t count = readFrom.size();
+	const unsigned int count = static_cast<unsigned int>(readFrom.size());   // Custom (x64): 32-bit count
 	saveTo << count;
 	for(CvReplayInfo::TurnData::const_iterator it = readFrom.begin(); it != readFrom.end(); ++it)
 	{
@@ -717,7 +717,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvReplayInfo::TurnData& readF
 
 FDataStream& operator>>(FDataStream& loadFrom, CvReplayInfo::TurnData& writeTo)
 {
-	size_t uiSize;
+	unsigned int uiSize;   // Custom (x64): the save format has a 32-bit count
 	loadFrom >> uiSize;
 
 	unsigned int uiTurn;

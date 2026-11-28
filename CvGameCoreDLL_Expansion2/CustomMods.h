@@ -1416,7 +1416,7 @@ enum BattleTypeTypes
 	}
 #define MOD_SERIALIZE_WRITE_UNORDERED_MAP(stream, map) \
 	CvAssert(uiDllSaveVersion == MOD_DLL_VERSION_NUMBER); \
-	stream << map.size(); \
+	stream << static_cast<unsigned int>(map.size()); \
 	for (auto iter = map.begin(); iter != map.end(); iter++) { \
 		stream << iter->first; \
 		stream << iter->second; \
@@ -1474,7 +1474,7 @@ enum BattleTypeTypes
 }
 #define SERIALIZE_WRITE_UNORDERED_MAP(stream, map) \
 { \
-	stream << map.size(); \
+	stream << static_cast<unsigned int>(map.size()); \
 	for (auto iter = map.begin(); iter != map.end(); iter++) \
 	{ \
 		stream << iter->first; \

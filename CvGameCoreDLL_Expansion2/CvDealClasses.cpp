@@ -2241,7 +2241,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvDeal& readFrom)
 	saveTo << readFrom.m_eSurrenderingPlayer;
 	saveTo << readFrom.m_eDemandingPlayer;
 	saveTo << readFrom.m_eRequestingPlayer;
-	saveTo << readFrom.m_TradedItems.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_TradedItems.size());
 	TradedItemList::const_iterator it;
 	for(it = readFrom.m_TradedItems.begin(); it != readFrom.m_TradedItems.end(); ++it)
 	{
@@ -4965,14 +4965,14 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameDeals& readFrom)
 				saveList.push_back(*it);
 			}
 		}
-		saveTo << saveList.size();
+		saveTo << static_cast<unsigned int>(saveList.size());
 		for (it = saveList.begin(); it != saveList.end(); ++it) 
 		{
 			saveTo << *it;
 		}
 	} else {
 #endif
-	saveTo << readFrom.m_ProposedDeals.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_ProposedDeals.size());
 	for(it = readFrom.m_ProposedDeals.begin(); it != readFrom.m_ProposedDeals.end(); ++it)
 	{
 		saveTo << *it;
@@ -4980,12 +4980,12 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameDeals& readFrom)
 #if defined(MOD_AI_MP_DIPLOMACY)
 	}
 #endif
-	saveTo << readFrom.m_CurrentDeals.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_CurrentDeals.size());
 	for(it = readFrom.m_CurrentDeals.begin(); it != readFrom.m_CurrentDeals.end(); ++it)
 	{
 		saveTo << *it;
 	}
-	saveTo << readFrom.m_HistoricalDeals.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_HistoricalDeals.size());
 	for(it = readFrom.m_HistoricalDeals.begin(); it != readFrom.m_HistoricalDeals.end(); ++it)
 	{
 		saveTo << *it;

@@ -3114,7 +3114,7 @@ void CvReligionBeliefs::Write(FDataStream& kStream) const
 	kStream << m_eSpreadModifierDoublingTech;
 
 	// m_ReligionBeliefs contains the BeliefTypes, which are indices into the religion info table (GC.getBeliefInfo).  Write out the info hashes
-	kStream << m_ReligionBeliefs.size();
+	kStream << static_cast<unsigned int>(m_ReligionBeliefs.size());
 	for (uint i = 0; i < m_ReligionBeliefs.size(); ++i)
 	{
 		CvInfosSerializationHelper::WriteHashed(kStream, (BeliefTypes)m_ReligionBeliefs[i]);

@@ -798,7 +798,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvGameCulture& readFrom)
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
 	GreatWorkList::const_iterator it;
-	saveTo << readFrom.m_CurrentGreatWorks.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_CurrentGreatWorks.size());
 	for(it = readFrom.m_CurrentGreatWorks.begin(); it != readFrom.m_CurrentGreatWorks.end(); it++)
 	{
 		saveTo << *it;
@@ -4387,7 +4387,7 @@ FDataStream& operator<<(FDataStream& saveTo, const CvPlayerCulture& readFrom)
 	MOD_SERIALIZE_INIT_WRITE(saveTo);
 
 	vector<CvPlot *>::const_iterator it;
-	saveTo << readFrom.m_aDigCompletePlots.size();
+	saveTo << static_cast<unsigned int>(readFrom.m_aDigCompletePlots.size());
 	for(it = readFrom.m_aDigCompletePlots.begin(); it != readFrom.m_aDigCompletePlots.end(); it++)
 	{
 		CvPlot *pPlot = *it;
