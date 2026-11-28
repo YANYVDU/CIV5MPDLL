@@ -5899,7 +5899,11 @@ int CvCity::getProductionTurnsLeft(UnitTypes eUnit, int iNum) const
 	iProductionNeeded = getProductionNeeded(eUnit) * 100;
 	iProductionModifier = getProductionModifier(eUnit);
 
-	return getProductionTurnsLeft(iProductionNeeded, iProduction, getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), (iNum == 0)), getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false));
+	// Compute the production difference once; only the first item in the queue sees the overflow
+	const int iDifference = getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, isFoodProduction(eUnit), false);
+	const int iOverflow = (iNum == 0 && !GET_PLAYER(getOwner()).IsAnarchy() && !IsResistance() && !IsRazing()) ? (getOverflowProductionTimes100() + getFeatureProduction() * 100) : 0;
+
+	return getProductionTurnsLeft(iProductionNeeded, iProduction, iDifference, iOverflow);
 }
 
 
@@ -5925,7 +5929,11 @@ int CvCity::getProductionTurnsLeft(BuildingTypes eBuilding, int iNum) const
 
 	iProductionModifier = getProductionModifier(eBuilding);
 
-	return getProductionTurnsLeft(iProductionNeeded, iProduction, getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0)), getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false));
+	// Compute the production difference once; only the first item in the queue sees the overflow
+	const int iDifference = getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false);
+	const int iOverflow = (iNum == 0 && !GET_PLAYER(getOwner()).IsAnarchy() && !IsResistance() && !IsRazing()) ? (getOverflowProductionTimes100() + getFeatureProduction() * 100) : 0;
+
+	return getProductionTurnsLeft(iProductionNeeded, iProduction, iDifference, iOverflow);
 }
 
 
@@ -5950,7 +5958,11 @@ int CvCity::getProductionTurnsLeft(ProjectTypes eProject, int iNum) const
 	iProductionNeeded = getProductionNeeded(eProject) * 100;
 	iProductionModifier = getProductionModifier(eProject);
 
-	return getProductionTurnsLeft(iProductionNeeded, iProduction, getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0)), getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false));
+	// Compute the production difference once; only the first item in the queue sees the overflow
+	const int iDifference = getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false);
+	const int iOverflow = (iNum == 0 && !GET_PLAYER(getOwner()).IsAnarchy() && !IsResistance() && !IsRazing()) ? (getOverflowProductionTimes100() + getFeatureProduction() * 100) : 0;
+
+	return getProductionTurnsLeft(iProductionNeeded, iProduction, iDifference, iOverflow);
 }
 
 
@@ -5975,7 +5987,11 @@ int CvCity::getProductionTurnsLeft(SpecialistTypes eSpecialist, int iNum) const
 	iProductionNeeded = getProductionNeeded(eSpecialist) * 100;
 	iProductionModifier = getProductionModifier(eSpecialist);
 
-	return getProductionTurnsLeft(iProductionNeeded, iProduction, getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, (iNum == 0)), getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false));
+	// Compute the production difference once; only the first item in the queue sees the overflow
+	const int iDifference = getProductionDifferenceTimes100(iProductionNeeded, iProduction, iProductionModifier, false, false);
+	const int iOverflow = (iNum == 0 && !GET_PLAYER(getOwner()).IsAnarchy() && !IsResistance() && !IsRazing()) ? (getOverflowProductionTimes100() + getFeatureProduction() * 100) : 0;
+
+	return getProductionTurnsLeft(iProductionNeeded, iProduction, iDifference, iOverflow);
 }
 
 #if defined(MOD_PROCESS_STOCKPILE)
@@ -6002,7 +6018,7 @@ int CvCity::getProductionTurnsLeft(ProcessTypes eProcess, int) const
 		int iProductionModifier = getProductionModifier(eProcess);
 		int iProductionDifference = getProductionDifference(iProductionNeeded, iProduction, iProductionModifier, false, false);
 
-		return getProductionTurnsLeft(iProductionNeeded, iProduction, iProductionDifference, iProductionDifference);
+		return getProductionTurnsLeft(iProductionNeeded, iProduction, iProductionDifference, 0);
 	}
 
 	return INT_MAX;
@@ -6010,22 +6026,22 @@ int CvCity::getProductionTurnsLeft(ProcessTypes eProcess, int) const
 #endif
 
 //	--------------------------------------------------------------------------------
-int CvCity::getProductionTurnsLeft(int iProductionNeeded, int iProduction, int iFirstProductionDifference, int iProductionDifference) const
+int CvCity::getProductionTurnsLeft(int iProductionNeeded, int iProduction, int iDifference, int iOverflow) const
 {
 	VALIDATE_OBJECT
 	int iProductionLeft;
 	int iTurnsLeft;
 
-	iProductionLeft = std::max(0, (iProductionNeeded - iProduction - iFirstProductionDifference));
+	iProductionLeft = std::max(0, (iProductionNeeded - iProduction - iDifference - iOverflow));
 
-	if(iProductionDifference == 0)
+	if(iDifference == 0)
 	{
 		return iProductionLeft + 1;
 	}
 
-	iTurnsLeft = (iProductionLeft / iProductionDifference);
+	iTurnsLeft = (iProductionLeft / iDifference);
 
-	if((iTurnsLeft * iProductionDifference) < iProductionLeft)
+	if((iTurnsLeft * iDifference) < iProductionLeft)
 	{
 		iTurnsLeft++;
 	}
