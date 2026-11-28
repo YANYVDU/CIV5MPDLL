@@ -427,6 +427,15 @@ bool CvUnitMovement::IsSlowedByZOC(const CvUnit* pUnit, const CvPlot* pFromPlot,
 				// Loop through all units to see if there's an enemy unit here
 				while(pAdjUnitNode != NULL)
 				{
+					// The mover's own units cannot impose ZOC on it, so skip them before the
+					// GET_PLAYER lookup. Barbarians are the exception: their team is handled
+					// specially below, so their units must still be examined
+					if(pAdjUnitNode->eOwner == pUnit->getOwner() && pUnit->getTeam() != BARBARIAN_TEAM)
+					{
+						pAdjUnitNode = pAdjPlot->nextUnitNode(pAdjUnitNode);
+						continue;
+					}
+
 					if((pAdjUnitNode->eOwner >= 0) && pAdjUnitNode->eOwner < MAX_PLAYERS)
 					{
 						pLoopUnit = (GET_PLAYER(pAdjUnitNode->eOwner).getUnit(pAdjUnitNode->iID));
