@@ -1123,6 +1123,10 @@ BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 	SpecialistTypes eSpecialist;
 	int iValue;
 
+	// GetSpecialistValue() only depends on the specialist type, so evaluate each type once instead
+	// of once per building that offers it
+	std::vector<int> aSpecialistValue100(GC.getNumSpecialistInfos(), MIN_INT);
+
 	// Loop through all Buildings
 	for(int iBuildingLoop = 0; iBuildingLoop < GC.getNumBuildingInfos(); iBuildingLoop++)
 	{
@@ -1139,7 +1143,12 @@ BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 				{
 					eSpecialist = (SpecialistTypes) pkBuildingInfo->GetSpecialistType();
 
-					iValue = GetSpecialistValue(eSpecialist);
+					iValue = aSpecialistValue100[eSpecialist];
+					if(iValue == MIN_INT)
+					{
+						iValue = GetSpecialistValue(eSpecialist);
+						aSpecialistValue100[eSpecialist] = iValue;
+					}
 
 					// Add a bit more weight to a Building if it has more slots (10% per).  This will bias the AI to fill a single building over spreading Specialists out
 					int iTemp = ((GetNumSpecialistsAllowedByBuilding(*pkBuildingInfo) - 1) * iValue * 10);
