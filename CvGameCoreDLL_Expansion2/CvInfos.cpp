@@ -6561,6 +6561,16 @@ void CvWorldInfo::readFrom(FDataStream& loadFrom)
 #endif
 	loadFrom >> m_iExtraCityDistance;
 	loadFrom >> m_viHandicapExtraAIStartingUnit;
+
+	// Custom (x64, from the upstream fix): EstimatedNumCities is not serialized, so a loaded
+	// world info carried 0 and the warmonger AI computed a zero offset; take it from the
+	// database entry of this world size.
+	if(GetID() != NO_WORLDSIZE)
+	{
+		Database::SingleResult kEstimatedCivs;
+		if(DB.SelectAt(kEstimatedCivs, "Worlds", GetID()))
+			m_iEstimatedNumCities = kEstimatedCivs.GetInt("EstimatedNumCities");
+	}
 }
 
 // A special reader for version 0 (pre-versioning)

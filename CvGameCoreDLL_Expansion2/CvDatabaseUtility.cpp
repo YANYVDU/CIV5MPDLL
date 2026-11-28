@@ -475,7 +475,7 @@ bool CvDatabaseUtility::Initialize2DArray(int**& ppArray, const char* szTable1Na
 		return false;
 	}
 
-	unsigned int iNumBytes = iCount1 * sizeof(int*) + iCount1 * iCount2 * sizeof(int);
+	size_t iNumBytes = iCount1 * sizeof(int*) + iCount1 * iCount2 * sizeof(int);   // Custom (x64): sizeof(int*) is 8 bytes here
 	unsigned char* pData = FNEW(unsigned char[iNumBytes], c_eCiv5GameplayDLL, 0);
 	ppArray = (int**)pData;
 	ppArray[0] = (int*)(pData + iCount1 * sizeof(int*));
@@ -503,7 +503,7 @@ void CvDatabaseUtility::Initialize2DArray(int**& ppArray, const size_t iCount1, 
 		return;
 	}
 
-	unsigned int iNumBytes = iCount1 * sizeof(int*) + iCount1 * iCount2 * sizeof(int);
+	size_t iNumBytes = iCount1 * sizeof(int*) + iCount1 * iCount2 * sizeof(int);   // Custom (x64): sizeof(int*) is 8 bytes here
 	unsigned char* pData = FNEW(unsigned char[iNumBytes], c_eCiv5GameplayDLL, 0);
 	ppArray = (int**)pData;
 	ppArray[0] = (int*)(pData + iCount1 * sizeof(int*));
