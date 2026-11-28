@@ -5303,12 +5303,37 @@ void CvTradeAI::PrioritizeTradeRoutes(TradeConnectionList& aTradeConnectionList)
 		return;
 	}
 
+	// Count the candidates per connection type once. Every score function rejects
+	// connections of the other types, so these counts bound the score vectors and
+	// the output list and keep them from reallocating while they fill up. Each
+	// reallocation would copy a TradeConnection, path list and all.
+	uint auiNumCandidates[NUM_TRADE_CONNECTION_TYPES];
+	for (int iConnectionType = 0; iConnectionType < NUM_TRADE_CONNECTION_TYPES; iConnectionType++)
+	{
+		auiNumCandidates[iConnectionType] = 0;
+	}
+	for (uint uiCandidate = 0; uiCandidate < aTradeConnectionList.size(); uiCandidate++)
+	{
+		TradeConnectionType eCandidateType = aTradeConnectionList[uiCandidate].m_eConnectionType;
+		if (eCandidateType >= 0 && eCandidateType < NUM_TRADE_CONNECTION_TYPES)
+		{
+			auiNumCandidates[eCandidateType]++;
+		}
+	}
+
 	// score TR
 	std::vector<TRSortElement> aProductionSortedTR;
 	std::vector<TRSortElement> aFoodSortedTR;
 	std::vector<TRSortElement> aGoldSortedTR;
 #if defined(MOD_TRADE_WONDER_RESOURCE_ROUTES)
 	std::vector<TRSortElement> aWonderSortedTR;
+#endif
+
+	aProductionSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_PRODUCTION]);
+	aFoodSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_FOOD]);
+	aGoldSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_INTERNATIONAL]);
+#if defined(MOD_TRADE_WONDER_RESOURCE_ROUTES)
+	aWonderSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_WONDER_RESOURCE]);
 #endif
 
 	// FOOD FOOD FOOD FOOD
@@ -5478,6 +5503,9 @@ void CvTradeAI::PrioritizeTradeRoutes(TradeConnectionList& aTradeConnectionList)
 
 	// clear list
 	aTradeConnectionList.clear();
+	// The output list ends up holding every international route plus at most one
+	// food, wonder and production route, so the count is a safe upper bound.
+	aTradeConnectionList.reserve(auiNumCandidates[TRADE_CONNECTION_INTERNATIONAL] + 3);
 
 	// add all the gold trs
 	for (uint ui = 0; ui < uiNumInternationalTradesToAdd && ui < aGoldSortedTR.size(); ui++)
