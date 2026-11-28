@@ -14983,6 +14983,158 @@ bool CvUnit::hasMoved()	const
 
 
 //	--------------------------------------------------------------------------------
+// Cheap arrival precheck used by TurnsToReachTarget(): returns 0 when the unit is already
+// standing on the target, MAX_INT when it provably cannot arrive within iTargetTurns turns,
+// and -1 when a real path search is required. Only an optimistic upper bound of the distance
+// the unit could possibly cover is compared here, so MAX_INT is never returned for a target
+// the pathfinder would report as reachable.
+int CvUnit::GetTurnsToReachTargetEstimate(CvPlot* pTarget, int iFlags, int iTargetTurns) const
+{
+	VALIDATE_OBJECT
+
+	// No SP pathfinder flag changes how many plots a unit can cover in a turn.
+	UNREFERENCED_PARAMETER(iFlags);
+
+	if(pTarget == NULL)
+	{
+		return MAX_INT;
+	}
+
+	// Without an upper bound there is nothing to prune.
+	if(iTargetTurns == MAX_INT)
+	{
+		return (pTarget == plot()) ? 0 : -1;
+	}
+
+	// 0 is not a plain turn count: the 0 returned by TurnsToReachTarget means "arrived with
+	// moves left", which this model cannot decide. Negative or absurd bounds fall back too.
+	if(iTargetTurns <= 0 || iTargetTurns > 1000)
+	{
+		return -1;
+	}
+
+	// Air units move by mission range / rebasing rules, not by ground movement.
+	if(getDomainType() == DOMAIN_AIR)
+	{
+		return -1;
+	}
+
+	int iDistance = plotDistance(getX(), getY(), pTarget->getX(), pTarget->getY());
+
+	// Move points spendable per turn. maxMoves() already covers baseMoves(), the extra move
+	// promotions, ExtraMoveTimesXX and the great general stack movement. The pathfinder refills
+	// with baseMoves() of the domain it walks in (CvAStar.cpp, PathAdd), so both domain values
+	// are taken into account as well: a unit may embark or disembark along the way.
+	int iPointsPerTurn = maxMoves();
+	// Moves already spent this turn are irrelevant for the bound, but a mod can hand out
+	// more than maxMoves(), so take the larger of the two.
+	if(movesLeft() > iPointsPerTurn)
+	{
+		iPointsPerTurn = movesLeft();
+	}
+	int iLandPoints = baseMoves(DOMAIN_LAND) * GC.getMOVE_DENOMINATOR() + GetExtraMoveTimesXX();
+	if(iLandPoints > iPointsPerTurn)
+	{
+		iPointsPerTurn = iLandPoints;
+	}
+	int iSeaPoints = baseMoves(DOMAIN_SEA) * GC.getMOVE_DENOMINATOR() + GetExtraMoveTimesXX();
+	if(iSeaPoints > iPointsPerTurn)
+	{
+		iPointsPerTurn = iSeaPoints;
+	}
+
+	// Cheapest possible cost of a single plot. Half of the standard cost leaves room for the
+	// double movement promotions; route movement can be cheaper still.
+	int iMinCost = GC.getMOVE_DENOMINATOR() / 2;
+
+	if(getDomainType() == DOMAIN_LAND && !flatMovementCost())
+	{
+		CvTeam& kTeam = GET_TEAM(getTeam());
+
+		// Any plot can carry a route somebody else built (CvPlot::isValidRoute does not check
+		// tech or ownership), so every route in the game data must be considered, not just the
+		// ones this team could build.
+		for(int iRoute = 0; iRoute < GC.getNumRouteInfos(); iRoute++)
+		{
+			const RouteTypes eRoute = (RouteTypes)iRoute;
+			CvRouteInfo* pRouteInfo = GC.getRouteInfo(eRoute);
+			if(pRouteInfo == NULL)
+			{
+				continue;
+			}
+
+			// The unit's own route modifiers are included so that a cheaper-than-standard
+			// route cost is not missed.
+			int iRouteCost = pRouteInfo->getMovementCost() + kTeam.getRouteChange(eRoute) + getRouteMovementChanges(eRoute);
+			if(iRouteCost < 1)
+			{
+				iRouteCost = 1;
+			}
+			if(iRouteCost < iMinCost)
+			{
+				iMinCost = iRouteCost;
+			}
+
+			// The movement code multiplies the flat route cost by the unit's base moves and
+			// never lets a plot cost less than one point; using the undivided value (and
+			// clamping to one point) keeps the bound on the safe side.
+			int iRouteFlatCost = pRouteInfo->getFlatMovementCost();
+			if(iRouteFlatCost < 1)
+			{
+				iRouteFlatCost = 1;
+			}
+			if(iRouteFlatCost < iMinCost)
+			{
+				iMinCost = iRouteFlatCost;
+			}
+		}
+	}
+
+	if(iMinCost <= 0)
+	{
+		iMinCost = 1;
+	}
+
+	// Move points available within the bound (iMoves * iTargetTurns, expressed in move points).
+	int iRange = iPointsPerTurn * iTargetTurns;
+
+	if(iRange <= 0)
+	{
+		// Corrected versus the reference implementation: a zero range can only be satisfied
+		// on the spot.
+		if(canAirlift(plot()))
+		{
+			return -1;
+		}
+
+		return (pTarget == plot()) ? 0 : MAX_INT;
+	}
+
+	// A turn can always end by entering one extra plot with whatever points are left
+	// (CvAStar::PathCost allows spending the remainder on one step), hence the margin.
+	if((iDistance - iTargetTurns) * iMinCost > iRange)
+	{
+		// SP has airlifting. If the unit could airlift from where it stands, its arrival turn is
+		// not bounded by walking speed, so give up on pruning. The check is done only here so the
+		// city lookups cost nothing on the common (non-pruning) path.
+		if(canAirlift(plot()))
+		{
+			return -1;
+		}
+
+		return MAX_INT;
+	}
+
+	if(pTarget == plot())
+	{
+		return 0;
+	}
+
+	return -1;
+}
+
+
+//	--------------------------------------------------------------------------------
 int CvUnit::GetRange() const
 {
 	VALIDATE_OBJECT

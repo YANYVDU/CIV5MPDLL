@@ -3882,7 +3882,8 @@ bool CanReachInXTurns(UnitHandle pUnit, CvPlot* pTarget, int iTurns, bool bIgnor
 	// Distance not too far, now use pathfinder
 	else
 	{
-		int iTurnsCalculated = TurnsToReachTarget(pUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits);
+		// The caller only compares the result with iTurns, so the search can be bounded.
+		int iTurnsCalculated = TurnsToReachTarget(pUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits, false /*bIgnoreStacking*/, iTurns);
 		if (piTurns)
 			*piTurns = iTurnsCalculated;
 		return (iTurnsCalculated <= iTurns);
@@ -3893,10 +3894,18 @@ bool CanReachInXTurns(UnitHandle pUnit, CvPlot* pTarget, int iTurns, bool bIgnor
 /// How many turns will it take a unit to get to a target plot (returns MAX_INT if can't reach at all; returns 0 if makes it in 1 turn and has movement left)
 // Should call it with bIgnoreStacking true if want foolproof way to see if can make it in 0 turns (since that way doesn't open
 // open the 2nd layer of the pathfinder)
-int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths, bool bIgnoreUnits, bool bIgnoreStacking)
+int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths, bool bIgnoreUnits, bool bIgnoreStacking, int iTargetTurns)
 {
 	int rtnValue = MAX_INT;
 	CvAStarNode* pNode = NULL;
+
+	// Cheap precheck: a bounded call only needs to know whether the target is reachable within
+	// iTargetTurns, which is often decided by distance alone.
+	int iEstimate = pUnit->GetTurnsToReachTargetEstimate(pTarget, MOVE_UNITS_IGNORE_DANGER | (bIgnoreStacking ? MOVE_IGNORE_STACKING : 0), iTargetTurns);
+	if(iEstimate >= 0)
+	{
+		return iEstimate;
+	}
 
 	if(pTarget == pUnit->plot())
 	{

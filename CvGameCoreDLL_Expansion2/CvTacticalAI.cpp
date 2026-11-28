@@ -4151,7 +4151,7 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 					pEscort = m_pPlayer->getUnit(pThisArmy->GetNextUnitID());
 
 					// See if escort can move to the same location in one turn
-					if(TurnsToReachTarget(pEscort, pCivilianMove) <= 1)
+					if(TurnsToReachTarget(pEscort, pCivilianMove, false /*bReusePaths*/, false /*bIgnoreUnits*/, false /*bIgnoreStacking*/, 1) <= 1)
 					{
 						ExecuteMoveToPlot(pCivilian, pCivilianMove, bSaveMoves);
 						ExecuteMoveToPlot(pEscort, pCivilianMove);
@@ -4199,7 +4199,7 @@ void CvTacticalAI::PlotSingleHexOperationMoves(CvAIEscortedOperation* pOperation
 								bSaveMoves = (pEscortMove == pOperation->GetTargetPlot());
 
 								// See if civilian can move to the same location in one turn
-								if(TurnsToReachTarget(pCivilian, pEscortMove) <= 1)
+								if(TurnsToReachTarget(pCivilian, pEscortMove, false /*bReusePaths*/, false /*bIgnoreUnits*/, false /*bIgnoreStacking*/, 1) <= 1)
 								{
 									ExecuteMoveToPlot(pEscort, pEscortMove);
 									ExecuteMoveToPlot(pCivilian, pEscortMove, bSaveMoves);
@@ -8801,7 +8801,7 @@ void CvTacticalAI::ExecuteEscortEmbarkedMoves()
 
 				// Can this unit get to the embarked unit in one move?
 				CvPlot *pTarget = pLoopUnit->plot();
-				if (TurnsToReachTarget(pUnit, pTarget) <= 1)
+				if (TurnsToReachTarget(pUnit, pTarget, false /*bReusePaths*/, false /*bIgnoreUnits*/, false /*bIgnoreStacking*/, 1) <= 1)
 				{
 					int iDanger = m_pPlayer->GetPlotDanger(*pTarget);
 					if (iDanger > iHighestDanger)
