@@ -2110,6 +2110,10 @@ public:
 	void ChangeTurnsSinceSettledLastCity(int iChange);
 
 	int GetBestSettleAreas(int iMinScore, int& iFirstArea, int& iSecondArea);
+	void updatePlotFoundValues();
+	int getPlotFoundValue(int iX, int iY);
+	void setPlotFoundValue(int iX, int iY, int iValue);
+	void invalidatePlotFoundValues();
 	CvPlot* GetBestSettlePlot(CvUnit* pUnit, bool bEscorted, int iArea = -1) const;
 
 	// New Victory Stuff
@@ -3465,6 +3469,10 @@ protected:
 	std::vector<int> m_aiNegateWarmongerTurn;
 
 	std::vector<int> m_viSecondCapitals;
+
+	// not serialized: rebuilt on demand each turn
+	std::vector<int> m_viPlotFoundValues;
+	int m_iPlotFoundValuesUpdateTurn;
 
 	std::tr1::unordered_set<UnitTypes> m_sCanTrainUnitsFromCapturedOriginalCapitals;
 	std::tr1::unordered_set<BuildingTypes> m_sCanConstructBuildingsFromCapturedOriginalCapitals;

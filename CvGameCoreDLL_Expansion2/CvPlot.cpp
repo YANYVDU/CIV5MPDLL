@@ -9954,12 +9954,8 @@ int CvPlot::getFoundValue(PlayerTypes eIndex)
 	CvAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	CvAssertMsg(eIndex < MAX_PLAYERS, "eIndex is expected to be within maximum bounds (invalid Index)");
 
-	if(m_aiFoundValue[eIndex] == -1)
-	{
-		m_aiFoundValue[eIndex] = GET_PLAYER(eIndex).AI_foundValue(getX(), getY(), -1, true);
-	}
-
-	return m_aiFoundValue[eIndex];
+	// Found values now live in a per-player, per-turn cache (CvPlayer::m_viPlotFoundValues)
+	return GET_PLAYER(eIndex).getPlotFoundValue(getX(), getY());
 }
 
 
@@ -10000,7 +9996,9 @@ void CvPlot::setFoundValue(PlayerTypes eIndex, int iNewValue)
 	CvAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	CvAssertMsg(eIndex < MAX_PLAYERS, "eIndex is expected to be within maximum bounds (invalid Index)");
 
-	m_aiFoundValue[eIndex] = iNewValue;
+	// Writing through the player cache also marks it up to date, so a manual write survives
+	// the next lazy update (CvStartPositioner relies on this)
+	GET_PLAYER(eIndex).setPlotFoundValue(getX(), getY(), iNewValue);
 }
 
 
