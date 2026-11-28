@@ -106,6 +106,7 @@ CvAStar::CvAStar()
 	m_uiOpenSerialGenerator = 0;
 
 	m_ppaaNodes = NULL;
+	m_papNeighbors = NULL;
 
 	m_bIsMPCacheSafe = false;
 	m_bDataChangeInvalidatesCache = false;
@@ -140,6 +141,13 @@ void CvAStar::DeInit()
 
 		FFREEALIGNED(m_ppaaNodes);
 		m_ppaaNodes=0;
+	}
+
+	// The neighbour table only holds pointers into m_ppaaNodes, so it can be freed on its own.
+	if(m_papNeighbors != NULL)
+	{
+		FFREEALIGNED(m_papNeighbors);
+		m_papNeighbors = 0;
 	}
 }
 
@@ -197,6 +205,11 @@ void CvAStar::Initialize(int iColumns, int iRows, bool bWrapX, bool bWrapY, CvAP
 			m_ppaaNodes[iI][iJ].m_iY = iJ;
 		}
 	}
+
+	// Flat neighbour table: the hex neighbours of every coordinate depend only on (columns, rows, wrap),
+	// so they are computed once here instead of on every CreateChildren expansion.
+	m_papNeighbors = reinterpret_cast<CvAStarNode**>(FMALLOCALIGNED(sizeof(CvAStarNode*) * m_iColumns * m_iRows * 6, 64, c_eCiv5GameplayDLL, 0));
+	PrecalcNeighbors();
 }
 
 //	--------------------------------------------------------------------------------
@@ -386,6 +399,48 @@ CvAStarNode* CvAStar::GetBest()
 }
 
 //	--------------------------------------------------------------------------------
+// Hex-direction offsets used to enumerate the six neighbours of a node.
+static const int s_CvAStarChildHexX[6] = { 0, 1,  1,  0, -1, -1, };
+static const int s_CvAStarChildHexY[6] = { 1, 0, -1, -1,  0,  1, };
+
+//	--------------------------------------------------------------------------------
+/// Precomputes the six hex neighbours of every node into a flat (x * m_iRows + y) * 6 table
+void CvAStar::PrecalcNeighbors()
+{
+	if((m_papNeighbors == NULL) || (m_ppaaNodes == NULL))
+	{
+		return;
+	}
+
+	for(int iCol = 0; iCol < m_iColumns; iCol++)
+	{
+		for(int iRow = 0; iRow < m_iRows; iRow++)
+		{
+			const int iBase = (iCol * m_iRows + iRow) * 6;
+
+			for(int i = 0; i < 6; i++)
+			{
+				// Same hex math as the old CreateChildren loop, verbatim.
+				int x = iCol - ((iRow >= 0) ? (iRow>>1) : ((iRow - 1)/2));
+				x += s_CvAStarChildHexX[i];
+				int y = yRange(iRow + s_CvAStarChildHexY[i]);
+				x += ((y >= 0) ? (y>>1) : ((y - 1)/2));
+				x = xRange(x);
+
+				if(isValid(x, y))
+				{
+					m_papNeighbors[iBase + i] = &(m_ppaaNodes[x][y]);
+				}
+				else
+				{
+					m_papNeighbors[iBase + i] = NULL;
+				}
+			}
+		}
+	}
+}
+
+//	--------------------------------------------------------------------------------
 /// Creates children for the node
 void CvAStar::CreateChildren(CvAStarNode* node)
 {
@@ -394,26 +449,18 @@ void CvAStar::CreateChildren(CvAStarNode* node)
 	int x, y;
 	int i;
 
-	static int s_CvAStarChildHexX[6] = { 0, 1,  1,  0, -1, -1, };
-	static int s_CvAStarChildHexY[6] = { 1, 0, -1, -1,  0,  1, };
-
+	const int iNeighborBase = (node->m_iX * m_iRows + node->m_iY) * 6;
 	for(i = 0; i < range; i++)
 	{
-		x = node->m_iX - ((node->m_iY >= 0) ? (node->m_iY>>1) : ((node->m_iY - 1)/2));
-		x += s_CvAStarChildHexX[i];
-		y = yRange(node->m_iY + s_CvAStarChildHexY[i]);
-		x += ((y >= 0) ? (y>>1) : ((y - 1)/2));
-		x = xRange(x);
-
-		PREFETCH_FASTAR_NODE(&(m_ppaaNodes[x][y]));
-		if(isValid(x, y))
+		check = m_papNeighbors[iNeighborBase + i];
+		if(check == NULL)
 		{
-			check = &(m_ppaaNodes[x][y]);
+			continue;
+		}
 
-			if(udFunc(udValid, node, check, 0, m_pData))
-			{
-				LinkChild(node, check);
-			}
+		if(udFunc(udValid, node, check, 0, m_pData))
+		{
+			LinkChild(node, check);
 		}
 	}
 

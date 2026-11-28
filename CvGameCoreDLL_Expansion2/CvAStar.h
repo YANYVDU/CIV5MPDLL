@@ -286,6 +286,7 @@ protected:
 	CvAStarNode*	GetBest();
 
 	void CreateChildren(CvAStarNode* node);
+	void PrecalcNeighbors();
 	void LinkChild(CvAStarNode* node, CvAStarNode* check);
 	void UpdateOpenNode(CvAStarNode* node);
 	void UpdateParents(CvAStarNode* node);
@@ -346,6 +347,10 @@ protected:
 	unsigned int m_uiOpenSerialGenerator;
 
 	CvAStarNode** m_ppaaNodes;
+
+	// Per-node 6-neighbour table, indexed by (x * m_iRows + y) * 6. Entries point into m_ppaaNodes,
+	// or are NULL when the neighbour coordinate is off-map. Rebuilt by Initialize()/PrecalcNeighbors().
+	CvAStarNode** m_papNeighbors;
 
 	// Scratch buffers
 	void* m_pScratchPtr1;						// Will be cleared to NULL before each GeneratePath call
