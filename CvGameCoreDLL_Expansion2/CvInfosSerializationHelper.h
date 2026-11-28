@@ -526,6 +526,10 @@ int Read(FDataStream& kStream, bool* bValid = NULL);
 /// Helper function to read a single resource type ID as a hash and convert it to an ID
 int ReadHashed(FDataStream& kStream, bool* bValid = NULL);
 
+/// Helper function to convert a type ID hash that was already read from the stream
+/// (the 80 plot arrays read all their hashes in one block)
+int ReadHashedValue(uint uiHash, bool* bValid = NULL);
+
 /// Helper function to read a single type ID as a string and convert it to an ID using the database (not InfoTables)
 int ReadDBLookup(FDataStream& kStream, const char* szTable, bool* bValid = NULL);
 

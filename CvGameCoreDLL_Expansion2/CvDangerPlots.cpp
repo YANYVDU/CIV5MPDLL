@@ -728,10 +728,9 @@ void CvDangerPlots::Read(FDataStream& kStream)
 	kStream >> iGridSize;
 
 	m_DangerPlots.resize(iGridSize);
-	for(int i = 0; i < iGridSize; i++)
-	{
-		kStream >> m_DangerPlots[i];
-	}
+	// vp64: one stream read per map instead of one per plot (10240 reads per player)
+	if(iGridSize > 0)
+		FDataStreamReadBlock(kStream, &m_DangerPlots[0], (uint)iGridSize);
 
 	m_bDirty = false;
 }

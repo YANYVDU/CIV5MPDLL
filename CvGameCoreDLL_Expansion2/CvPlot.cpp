@@ -12278,56 +12278,49 @@ void CvPlot::read(FDataStream& kStream)
 	kStream >> m_purchaseCity.eOwner;
 	kStream >> m_purchaseCity.iID;
 
-	for(uint i = 0; i < NUM_YIELD_TYPES; i++)
-		kStream >> m_aiYield[i];
+	FDataStreamReadBlock(kStream, m_aiYield, NUM_YIELD_TYPES);
 
-	for(uint i = 0; i < REALLY_MAX_PLAYERS; i++)
-		kStream >> m_aiFoundValue[i];
+	FDataStreamReadBlock(kStream, m_aiFoundValue, REALLY_MAX_PLAYERS);
 
-	for(uint i = 0; i < REALLY_MAX_PLAYERS; i++)
-		kStream >> m_aiPlayerCityRadiusCount[i];
+	FDataStreamReadBlock(kStream, m_aiPlayerCityRadiusCount, REALLY_MAX_PLAYERS);
 
+	FDataStreamReadBlock(kStream, m_aiVisibilityCount, REALLY_MAX_TEAMS);
 	for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
 	{
-		kStream >> m_aiVisibilityCount[i];
 		if (m_aiVisibilityCount[i] < 0)
 			m_aiVisibilityCount[i] = 0;
 	}
 
-	for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
-		kStream >> m_aiRevealedOwner[i];
+	FDataStreamReadBlock(kStream, m_aiRevealedOwner, REALLY_MAX_TEAMS);
 
 	kStream >> m_cRiverCrossing;
 
-	for(uint i = 0; i<PlotBoolField::eCount; ++i)
-	{
-		kStream >> m_bfRevealed.m_dwBits[i];
-	}
+	FDataStreamReadBlock(kStream, m_bfRevealed.m_dwBits, PlotBoolField::eCount);
 
-	for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
-		kStream >> m_abResourceForceReveal[i];
+	FDataStreamReadBlock(kStream, m_abResourceForceReveal, REALLY_MAX_TEAMS);
 
 	if (uiVersion >= 6)
 	{
+		// vp64: the 80 hashed ids are 80 reads of a plain uint; read them in one block, then look them up
+		uint auiRevealedImprovementHash[REALLY_MAX_TEAMS];
+		FDataStreamReadBlock(kStream, auiRevealedImprovementHash, REALLY_MAX_TEAMS);
 		for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
-			m_aeRevealedImprovementType[i] = (ImprovementTypes) CvInfosSerializationHelper::ReadHashed(kStream);
+			m_aeRevealedImprovementType[i] = (ImprovementTypes) CvInfosSerializationHelper::ReadHashedValue(auiRevealedImprovementHash[i]);
 	}
 	else
 	{
+		FDataStreamReadBlock(kStream, m_aeRevealedImprovementType, REALLY_MAX_TEAMS);
 		for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
 		{
-			kStream >> m_aeRevealedImprovementType[i];
 			if (m_aeRevealedImprovementType[i] != NO_IMPROVEMENT)
 				if (GC.getImprovementInfo((ImprovementTypes)m_aeRevealedImprovementType[i]) == NULL)
 					m_aeRevealedImprovementType[i] = NO_IMPROVEMENT;
 		}
 	}
 
-	for(uint i = 0; i < REALLY_MAX_TEAMS; i++)
-		kStream >> m_aeRevealedRouteType[i];
+	FDataStreamReadBlock(kStream, m_aeRevealedRouteType, REALLY_MAX_TEAMS);
 
-	for(uint i = 0; i < MAX_MAJOR_CIVS; i++)
-		kStream >> m_abNoSettling[i];
+	FDataStreamReadBlock(kStream, m_abNoSettling, MAX_MAJOR_CIVS);
 
 	bool hasScriptData = false;
 	kStream >> hasScriptData;
@@ -12349,7 +12342,7 @@ void CvPlot::read(FDataStream& kStream)
 		BuildArrayHelpers::Read(kStream, m_paiBuildProgress);
 	}
 
-	kStream >> m_apaiInvisibleVisibilityCount;
+	FDataStreamReadBlock(kStream, &m_apaiInvisibleVisibilityCount[0][0], REALLY_MAX_TEAMS * NUM_INVISIBLE_TYPES);
 
 	//m_units.Read(kStream);
 	UINT uLength;

@@ -31741,9 +31741,11 @@ void CvPlayer::Read(FDataStream& kStream)
 		// trying to cut down how big saves are
 		int iSize;
 		kStream >> iSize;
-		for(int i = 0; i < iSize; i++)
+		if(iSize > 0)
 		{
-			kStream >> m_aiPlots[i];
+			// vp64: m_aiPlots was just filled with numPlots entries, so iSize of them is one block read
+			CvAssertMsg(iSize <= (int)m_aiPlots.size(), "Plot values read past the end of m_aiPlots");
+			FDataStreamReadBlock(kStream, &m_aiPlots[0], (uint)iSize);
 		}
 	}
 

@@ -242,17 +242,37 @@ FDataStream& operator>>(FDataStream& loadFrom, std::list<ElementType>& writeTo)
 }
 
 template<typename ElementType>
-FDataStream& operator>>(FDataStream& loadFrom, std::vector<ElementType>& writeTo)
+FDataStream& ReadVectorBlocked(FDataStream& loadFrom, std::vector<ElementType>& writeTo, FDataStreamBlockTag)
 {
-	// The functor needs to be instantiated to properly resize the container based 
-	// on how many elements the stream says it should have before passing it along
-	// to std::for_each
-	SerializeToSequenceContainer<ElementType, std::vector<ElementType> >(loadFrom, writeTo);
-
-	//std::for_each(writeTo.begin(), writeTo.end(), func);
+	// vp64: a vector of plain scalars (or of Firaxis::Array of them) is a 32-bit count followed by one contiguous
+	// run of elements, so read it in one stream read. The element loop this replaces was one read per element, and
+	// the x64 remote load pays a round trip per read (a player section had ~100 000 of them).
+	writeTo.clear();
+	unsigned int count = 0;
+	loadFrom >> count;
+	if(count == 0xFFFFFFFFu)
+		return loadFrom;
+	writeTo.resize(count);
+	if(count)
+		FDataStreamReadBlock(loadFrom, &writeTo[0], count);
 	return loadFrom;
 }
 
+template<typename ElementType>
+FDataStream& ReadVectorBlocked(FDataStream& loadFrom, std::vector<ElementType>& writeTo, FDataStreamLoopTag)
+{
+	// The functor needs to be instantiated to properly resize the container based
+	// on how many elements the stream says it should have before passing it along
+	// to std::for_each
+	SerializeToSequenceContainer<ElementType, std::vector<ElementType> >(loadFrom, writeTo);
+	return loadFrom;
+}
+
+template<typename ElementType>
+FDataStream& operator>>(FDataStream& loadFrom, std::vector<ElementType>& writeTo)
+{
+	return ReadVectorBlocked(loadFrom, writeTo, typename FDataStreamVectorBlock<ElementType>::Tag());
+}
 template<typename KeyType, typename ElementType>
 FDataStream& operator>>(FDataStream& loadFrom, std::map<KeyType, ElementType>& writeTo)
 {

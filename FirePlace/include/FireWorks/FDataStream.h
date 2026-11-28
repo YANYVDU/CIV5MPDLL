@@ -216,6 +216,68 @@ protected:
 	unsigned int m_uiPosition;
 };
 
+//-----------------------------------------------------------------------
+// Block reads for the element loops over player/team sized arrays
+//-----------------------------------------------------------------------
+// vp64: with the game DLL in its own 64-bit process every FDataStream read is one round trip to
+// the game process, so a loop that reads 80 ints costs 80 round trips and one map load costs
+// millions of them. FDataStreamReadBlock reads the same bytes with a single ReadIt for the plain
+// scalar types: in the game library every scalar Read(T&) is ReadIt(sizeof(T), &value) plus a
+// byte swap that only happens when the stream's endianness differs from the machine's, which it
+// never does here (every stream is ENDIAN_LITTLE and so is the machine). Anything else keeps the
+// element by element path, which is the only correct one for it.
+struct FDataStreamLoopTag {};
+struct FDataStreamBlockTag {};
+
+template < class T > struct FDataStreamBlockRead
+{
+	typedef FDataStreamLoopTag Tag;
+	enum { value = 0 };
+};
+template <> struct FDataStreamBlockRead< bool > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< char > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< signed char > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< unsigned char > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< short > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< unsigned short > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< int > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< unsigned int > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< long > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< unsigned long > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< __int64 > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< unsigned __int64 > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< float > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< double > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+template <> struct FDataStreamBlockRead< wchar_t > { typedef FDataStreamBlockTag Tag; enum { value = 1 }; };
+
+// Firaxis::Array<T, N> is a plain T[N]: in the stream it is N scalars, so it can be block read as one run, and a
+// std::vector of them is a single block.
+template < class T, unsigned int ARRAY_SIZE > struct FDataStreamBlockRead< Firaxis::Array< T, ARRAY_SIZE > >
+{
+	typedef typename FDataStreamBlockRead< T >::Tag Tag;
+	enum { value = FDataStreamBlockRead< T >::value };
+};
+
+// std::vector: the elements must be contiguous and addressable (std::vector<bool> is a bitset, not either).
+template < class T > struct FDataStreamVectorBlock { typedef typename FDataStreamBlockRead< T >::Tag Tag; };
+template <> struct FDataStreamVectorBlock< bool > { typedef FDataStreamLoopTag Tag; };
+
+template < class T >
+inline void FDataStreamReadBlock(FDataStream& kStream, T* paValues, unsigned int uiCount)
+{
+	if(uiCount == 0)
+		return;
+	if(FDataStreamBlockRead< T >::value && kStream.GetDesiredEndianNess() == FEndian::GetEndianness())
+	{
+		kStream.ReadIt(uiCount * (unsigned int)sizeof(T), paValues);
+		return;
+	}
+	for(unsigned int i = 0; i < uiCount; ++i)
+	{
+		kStream >> paValues[i];
+	}
+}
+
 template<typename ValueType, size_t count>
 FDataStream& operator<<(FDataStream& saveTo, const ValueType(&readFrom)[count])
 {
@@ -230,11 +292,7 @@ FDataStream& operator<<(FDataStream& saveTo, const ValueType(&readFrom)[count])
 template<typename ValueType, size_t count>
 FDataStream& operator>>(FDataStream& loadFrom, ValueType(&writeTo)[count])
 {
-	size_t i = 0;
-	for (i = 0; i < count; ++i)
-	{
-		loadFrom >> writeTo[i];
-	}
+	FDataStreamReadBlock(loadFrom, &writeTo[0], (unsigned int)count);
 	return loadFrom;
 }
 
@@ -511,13 +569,9 @@ FDataStream& operator<<(FDataStream& saveTo, const ArrayWrapper<ValueType>& v)
 template<typename ValueType>
 FDataStream& operator>>(FDataStream& loadFrom, ArrayWrapper<ValueType>& v)
 {
-	int i = 0;
-	int count = v.getCount();
-	ValueType* values = v.getArray();
-	for (i = 0; i < count; ++i)
-	{
-		loadFrom >> values[i];
-	}
+	// vp64: the wrapper is a flat array of small values; read it in one stream read (the diplomacy AI alone was
+	// hundreds of these per player, each 22 to 63 element reads over the remote transport).
+	FDataStreamReadBlock(loadFrom, v.getArray(), (unsigned int)v.getCount());
 	return loadFrom;
 }
 
@@ -556,10 +610,7 @@ FDataStream& operator>>(FDataStream& loadFrom, ArrayWrapperConst<ValueType>& v)
 template< class T, unsigned int ARRAY_SIZE >
 FDataStream& operator >> (FDataStream& kStream, Firaxis::Array<T, ARRAY_SIZE>& kArray)
 {
-	for (unsigned int i = 0; i < kArray.size(); ++i)
-	{
-		kStream >> kArray[i];
-	}
+	FDataStreamReadBlock(kStream, (T*)kArray.Bytes(), kArray.size());
 	return kStream;
 }
 
@@ -591,11 +642,8 @@ FDataStream& operator >> (FDataStream& kStream, FFastVector< T, bPODType, AllocP
 		kVec.push_back_copy(T(), count);
 	}
 
-	unsigned int i = 0;
-	for (i = 0; i < iSize; ++i)
-	{
-		kStream >> kVec[i];
-	}
+	if(iSize > 0)
+		FDataStreamReadBlock(kStream, &kVec[0], iSize);
 	return kStream;
 }
 
@@ -617,10 +665,8 @@ FDataStream& operator >> (FDataStream& kStream, FStaticVector< T, L, bPODType, A
 	kStream >> iSize;
 	kVec.resize(iSize);
 
-	for (unsigned int i = 0; i < iSize; ++i)
-	{
-		kStream >> kVec[i];
-	}
+	if(iSize > 0)
+		FDataStreamReadBlock(kStream, &kVec[0], iSize);
 	return kStream;
 }
 
