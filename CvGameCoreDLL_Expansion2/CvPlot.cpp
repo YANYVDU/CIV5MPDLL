@@ -10702,6 +10702,16 @@ bool CvPlot::setRevealed(TeamTypes eTeam, bool bNewValue, bool bTerrainOnly, Tea
 
 		m_bfRevealed.ToggleBit(eTeam);
 
+		// The map-wide recon counts cached by the economic AI are stale for every player on this team
+		for(int iDirtyPlayerLoop = 0; iDirtyPlayerLoop < MAX_PLAYERS; iDirtyPlayerLoop++)
+		{
+			CvPlayerAI& kDirtyPlayer = GET_PLAYER((PlayerTypes)iDirtyPlayerLoop);
+			if(kDirtyPlayer.isAlive() && kDirtyPlayer.getTeam() == eTeam)
+			{
+				kDirtyPlayer.GetEconomicAI()->InvalidateReconCounts();
+			}
+		}
+
 #if !defined(NO_ACHIEVEMENTS)
 		bool bEligibleForAchievement = GET_PLAYER(GC.getGame().getActivePlayer()).isHuman() && !GC.getGame().isGameMultiPlayer();
 #endif

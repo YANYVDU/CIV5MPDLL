@@ -245,7 +245,12 @@ CvEconomicAI::CvEconomicAI():
 	m_pabUsingStrategy(NULL),
 	m_paiTurnStrategyAdopted(NULL),
 	m_aiTempFlavors(NULL),
-	m_iEarlyCityNumberTarget(1)
+	m_iEarlyCityNumberTarget(1),
+	m_iReconCountsTurn(-1),
+	m_iReconLandCount(0),
+	m_iReconLandAdjacentFogCount(0),
+	m_iReconCoastalCount(0),
+	m_iReconCoastalAdjacentFogCount(0)
 {
 }
 
@@ -317,6 +322,8 @@ void CvEconomicAI::Reset()
 	}
 
 	m_bExplorationPlotsDirty = true;
+
+	m_iReconCountsTurn = -1;
 
 	for(uint ui = 0; ui < NUM_PURCHASE_TYPES; ui++)
 	{
@@ -2037,6 +2044,12 @@ void CvEconomicAI::DoPlotPurchases()
 }
 
 
+/// Forget the cached map-wide recon counts, they are recomputed on the next DoReconState()
+void CvEconomicAI::InvalidateReconCounts()
+{
+	m_iReconCountsTurn = -1;
+}
+
 /// Determine how our recon efforts are going
 void CvEconomicAI::DoReconState()
 {
@@ -2063,59 +2076,76 @@ void CvEconomicAI::DoReconState()
 	int iNumCoastalTilesRevealed = 1;
 	int iNumCoastalTilesWithAdjacentFog = 1;
 
-	bool bNeedToLookAtDeepWaterAlso = GET_TEAM(m_pPlayer->getTeam()).canEmbarkAllWaterPassage();
-
-	// Look at map size and gauge how much of it we know about
-	for(iPlotLoop = 0; iPlotLoop < GC.getMap().numPlots(); iPlotLoop++)
+	if(m_iReconCountsTurn == GC.getGame().getGameTurn())
 	{
-		pPlot = GC.getMap().plotByIndexUnchecked(iPlotLoop);
+		// The map-wide counts were already computed this turn
+		iNumLandPlotsRevealed = m_iReconLandCount;
+		iNumLandPlotsWithAdjacentFog = m_iReconLandAdjacentFogCount;
+		iNumCoastalTilesRevealed = m_iReconCoastalCount;
+		iNumCoastalTilesWithAdjacentFog = m_iReconCoastalAdjacentFogCount;
+	}
+	else
+	{
+		bool bNeedToLookAtDeepWaterAlso = GET_TEAM(m_pPlayer->getTeam()).canEmbarkAllWaterPassage();
 
-		if(pPlot->isRevealed(m_pPlayer->getTeam()))
+		// Look at map size and gauge how much of it we know about
+		for(iPlotLoop = 0; iPlotLoop < GC.getMap().numPlots(); iPlotLoop++)
 		{
-			bIsLand = false;
-			bIsCoastalWater = false;
+			pPlot = GC.getMap().plotByIndexUnchecked(iPlotLoop);
 
-			// Count Revealed Land Plots
-			if(!pPlot->isWater())
+			if(pPlot->isRevealed(m_pPlayer->getTeam()))
 			{
-				bIsLand = true;
-				iNumLandPlotsRevealed++;
-			}
-			else if(pPlot->isShallowWater() || bNeedToLookAtDeepWaterAlso)
-			{
-				bIsCoastalWater = true;
-				iNumCoastalTilesRevealed++;
-			}
+				bIsLand = false;
+				bIsCoastalWater = false;
 
-			// Check adjacent Plots for THEIR visibility
-			for(iDirectionLoop = 0; iDirectionLoop < NUM_DIRECTION_TYPES; ++iDirectionLoop)
-			{
-				pAdjacentPlot = plotDirection(pPlot->getX(), pPlot->getY(), ((DirectionTypes)iDirectionLoop));
-
-				if(pAdjacentPlot != NULL)
+				// Count Revealed Land Plots
+				if(!pPlot->isWater())
 				{
-					// Check to see if adjacent Tile is land or water...
-					if(pAdjacentPlot->isWater())
+					bIsLand = true;
+					iNumLandPlotsRevealed++;
+				}
+				else if(pPlot->isShallowWater() || bNeedToLookAtDeepWaterAlso)
+				{
+					bIsCoastalWater = true;
+					iNumCoastalTilesRevealed++;
+				}
+
+				// Check adjacent Plots for THEIR visibility
+				for(iDirectionLoop = 0; iDirectionLoop < NUM_DIRECTION_TYPES; ++iDirectionLoop)
+				{
+					pAdjacentPlot = plotDirection(pPlot->getX(), pPlot->getY(), ((DirectionTypes)iDirectionLoop));
+
+					if(pAdjacentPlot != NULL)
 					{
-						// This is a slight cheat (because the AI rules out water tiles) but helps prevents the AI from building too many Land explorers
-						if((bNeedToLookAtDeepWaterAlso || pAdjacentPlot->isShallowWater()) && !pAdjacentPlot->isRevealed(m_pPlayer->getTeam()))
+						// Check to see if adjacent Tile is land or water...
+						if(pAdjacentPlot->isWater())
 						{
-							iNumCoastalTilesWithAdjacentFog++;
-							break;
+							// This is a slight cheat (because the AI rules out water tiles) but helps prevents the AI from building too many Land explorers
+							if((bNeedToLookAtDeepWaterAlso || pAdjacentPlot->isShallowWater()) && !pAdjacentPlot->isRevealed(m_pPlayer->getTeam()))
+							{
+								iNumCoastalTilesWithAdjacentFog++;
+								break;
+							}
 						}
-					}
-					else
-					{
-						// This is a slight cheat (because the AI rules out water tiles) but helps prevents the AI from building too many Land explorers
-						if(!pAdjacentPlot->isRevealed(m_pPlayer->getTeam()))
+						else
 						{
-							iNumLandPlotsWithAdjacentFog++;
-							break;
+							// This is a slight cheat (because the AI rules out water tiles) but helps prevents the AI from building too many Land explorers
+							if(!pAdjacentPlot->isRevealed(m_pPlayer->getTeam()))
+							{
+								iNumLandPlotsWithAdjacentFog++;
+								break;
+							}
 						}
 					}
 				}
 			}
 		}
+
+		m_iReconLandCount = iNumLandPlotsRevealed;
+		m_iReconLandAdjacentFogCount = iNumLandPlotsWithAdjacentFog;
+		m_iReconCoastalCount = iNumCoastalTilesRevealed;
+		m_iReconCoastalAdjacentFogCount = iNumCoastalTilesWithAdjacentFog;
+		m_iReconCountsTurn = GC.getGame().getGameTurn();
 	}
 
 	// RECON ON OUR HOME CONTINENT
