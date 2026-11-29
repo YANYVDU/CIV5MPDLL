@@ -245,10 +245,15 @@ public:
 	// Precomputed neighbours; one row of NUM_DIRECTION_TYPES + 2 pointers per plot, indexed by DirectionTypes
 	__forceinline CvPlot** getNeighborsUnchecked(const CvPlot* pPlot) const
 	{
+		// x64 fix: the table is allocated at the end of InitPlots(); a path that reaches a plot before the map is set up
+		// leaves it NULL, and adding the plot offset to a NULL base made a NON-NULL wild pointer (NULL + plotNum*8)
+		// that the callers' NULL check accepted and dereferenced (0xC0000005 at 0x230). Return NULL so they fall back.
+		if (m_pPlotNeighbors == NULL) return NULL;
 		return m_pPlotNeighbors + plotNum(pPlot->getX(), pPlot->getY()) * (NUM_DIRECTION_TYPES + 2);
 	}
 	__forceinline CvPlot* getNeighborUnchecked(const CvPlot* pPlot, DirectionTypes eDirection) const
 	{
+		if (m_pPlotNeighbors == NULL) return NULL;
 		return m_pPlotNeighbors[plotNum(pPlot->getX(), pPlot->getY()) * (NUM_DIRECTION_TYPES + 2) + (int)eDirection];
 	}
 
