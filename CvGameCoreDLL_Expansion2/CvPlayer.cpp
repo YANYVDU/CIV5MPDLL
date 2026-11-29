@@ -2468,6 +2468,13 @@ CvCity* CvPlayer::initCity(int iX, int iY, bool bBumpUnits, bool bInitialFoundin
 		// a city this is deferred by the suppression flag and happens once in acquireCity().
 		UpdateReligion();
 		pCity->GetCityStrategyAI()->UpdateFlavorsForNewCity();
+
+		// PERF: a new city can cut a trade path; drop the per-turn path cache
+		CvGameTrade* pGameTrade = GC.getGame().GetGameTrade();
+		if (pGameTrade != NULL)
+		{
+			pGameTrade->InvalidateTradePathCache();
+		}
 	}
 
 	return pCity;

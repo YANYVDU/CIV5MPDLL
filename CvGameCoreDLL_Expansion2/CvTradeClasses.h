@@ -70,6 +70,8 @@ public:
 	bool CreateTradeRoute (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain, TradeConnectionType eConnectionType, int& iRouteID);
 
 	bool IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain);
+	bool ComputeTradePathValid (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain);
+	void InvalidateTradePathCache (void);
 	CvPlot* GetPlotAdjacentToWater (CvPlot* pTarget, CvPlot* pOrigin);
 
 	bool IsDestinationExclusive(const TradeConnection& kTradeConnection);
@@ -145,6 +147,13 @@ public:
 
 	TradeConnectionList m_aTradeConnections;
 	int m_iNextID; // used to assign IDs to trade routes to avoid confusion when some are disrupted in multiplayer
+
+	// PERF: per-turn cache of the boolean trade path reachability (not serialized). It is
+	// rebuilt on first use each turn and cleared whenever the connection table or a city
+	// changes. The keys pack the city owner because city IDs are per player and get reused.
+	std::map<int, std::map<int, bool> > m_landTradePathValid;
+	std::map<int, std::map<int, bool> > m_waterTradePathValid;
+	int m_iTradePathCacheTurn;
 
 	int m_aaiTechDifference[MAX_MAJOR_CIVS][MAX_MAJOR_CIVS];
 

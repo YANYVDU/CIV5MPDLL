@@ -67,6 +67,9 @@ void CvGameTrade::Reset (void)
 {
 	m_aTradeConnections.clear();
 	m_iNextID = 0;
+	m_landTradePathValid.clear();
+	m_waterTradePathValid.clear();
+	m_iTradePathCacheTurn = -1;
 	m_CurrentTemporaryPopupRoute.iPlotX = 0;
 	m_CurrentTemporaryPopupRoute.iPlotY = 0;
 	m_CurrentTemporaryPopupRoute.type = TRADE_CONNECTION_INTERNATIONAL;
@@ -281,6 +284,9 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 		return false;
 	}
 
+	// PERF: the connection table changes below; drop the cached path results
+	InvalidateTradePathCache();
+
 	PlayerTypes eOriginPlayer = pOriginCity->getOwner();
 	PlayerTypes eDestPlayer = pDestCity->getOwner();
 
@@ -440,7 +446,7 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 }
 
 //	--------------------------------------------------------------------------------
-bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
+bool CvGameTrade::ComputeTradePathValid (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
 {
 	// AI_PERF_FORMAT("Trade-route-perf.csv", ("CvGameTrade::IsValidTradeRoutePath, Turn %03d, %s, %s, %d, %d, %s, %d, %d", GC.getGame().getElapsedGameTurns(), pOriginCity->GetPlayer()->getCivilizationShortDescription(), pOriginCity->getName().c_str(), pOriginCity->getX(), pOriginCity->getY(), pDestCity->getName().c_str(), pDestCity->getX(), pDestCity->getY()) );
 
@@ -489,6 +495,61 @@ bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity,
 	}
 
 	return true;
+}
+
+//	--------------------------------------------------------------------------------
+// PERF: same result as ComputeTradePathValid(), remembered for the current game turn.
+// The A* and the trade-range test inside ComputeTradePathValid() are unchanged; only the
+// boolean is cached. The UI thread bypasses the cache so it never races the game core
+// thread's writes.
+bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
+{
+	if (!gDLL->IsGameCoreThread())
+	{
+		return ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	}
+
+	if (eDomain != DOMAIN_LAND && eDomain != DOMAIN_SEA)
+	{
+		return ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	}
+
+	const int iTurn = GC.getGame().getGameTurn();
+	if (m_iTradePathCacheTurn != iTurn)
+	{
+		m_landTradePathValid.clear();
+		m_waterTradePathValid.clear();
+		m_iTradePathCacheTurn = iTurn;
+	}
+
+	// City IDs are per player and get reused once a city is destroyed, so the key also
+	// packs the owner (MAX_PLAYERS comes from CvDLLUtilDefines.h).
+	const int iOriginKey = pOriginCity->GetID() * MAX_PLAYERS + (int) pOriginCity->getOwner();
+	const int iDestKey = pDestCity->GetID() * MAX_PLAYERS + (int) pDestCity->getOwner();
+
+	std::map<int, std::map<int, bool> >& kCache = (eDomain == DOMAIN_SEA) ? m_waterTradePathValid : m_landTradePathValid;
+
+	std::map<int, std::map<int, bool> >::iterator itOrigin = kCache.find(iOriginKey);
+	if (itOrigin != kCache.end())
+	{
+		std::map<int, bool>::iterator itDest = itOrigin->second.find(iDestKey);
+		if (itDest != itOrigin->second.end())
+		{
+			return itDest->second;
+		}
+	}
+
+	const bool bValid = ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	kCache[iOriginKey][iDestKey] = bValid;
+	return bValid;
+}
+
+//	--------------------------------------------------------------------------------
+void CvGameTrade::InvalidateTradePathCache (void)
+{
+	// The tables are cleared lazily on the next query, so a burst of invalidations costs
+	// nothing until someone asks for a path again.
+	m_iTradePathCacheTurn = -1;
 }
 
 //	--------------------------------------------------------------------------------
@@ -944,6 +1005,9 @@ bool CvGameTrade::EmptyTradeRoute(int iIndex)
 	GET_PLAYER(eDestPlayer).GetTrade()->UpdateTradeConnectionValues();
 
 	gDLL->TradeVisuals_DestroyRoute(iIndex, eOriginPlayer);
+
+	// PERF: every route that ends (plunder, city capture, world congress) funnels through here
+	InvalidateTradePathCache();
 	return true;
 }
 
@@ -959,6 +1023,9 @@ void CvGameTrade::ClearAllCityTradeRoutes (CvPlot* pPlot)
 
 	if (pPlot)
 	{
+		// PERF: a city founded/captured/razed can change path validity
+		InvalidateTradePathCache();
+
 		int iX = pPlot->getX();
 		int iY = pPlot->getY();
 		for (uint ui = 0; ui < m_aTradeConnections.size(); ui++)
@@ -1100,6 +1167,9 @@ void CvGameTrade::CancelTradeBetweenTeams (TeamTypes eTeam1, TeamTypes eTeam2)
 	{
 		return;
 	}
+
+	// PERF: war changes which plots a trade path may cross
+	InvalidateTradePathCache();
 
 	for (uint ui = 0; ui < m_aTradeConnections.size(); ui++)
 	{
@@ -1528,6 +1598,8 @@ void CvGameTrade::EndTradeRoute (int iIndex) {
 	TradeConnection &kTradeConnection = m_aTradeConnections[iIndex];
 	kTradeConnection.m_iCircuitsCompleted = kTradeConnection.m_iCircuitsToComplete;
 	kTradeConnection.m_bTradeUnitRecalled = true;
+
+	InvalidateTradePathCache();
 }
 #endif
 
