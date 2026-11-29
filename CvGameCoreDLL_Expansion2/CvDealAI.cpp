@@ -56,7 +56,7 @@ int calculateModifiedValueFromResource(int iNumExported, int iNumThisDeal, int i
 //======================================================================================================
 //					CvDealAI
 //======================================================================================================
-CvDealAI::CvDealAI()
+CvDealAI::CvDealAI() : m_iDealItemValuesTurnSlice(-1)
 {
 }
 
@@ -83,6 +83,8 @@ void CvDealAI::Uninit()
 void CvDealAI::Reset()
 {
 	m_iCachedValueOfPeaceWithHuman = 0;
+	m_dealItemValues.clear();
+	m_iDealItemValuesTurnSlice = -1;
 }
 
 /// Serialization read
@@ -941,6 +943,20 @@ int CvDealAI::GetTradeItemValue(TradeableItems eItem, bool bFromMe, PlayerTypes 
 	CvAssertMsg(GetPlayer()->GetID() != eOtherPlayer, "DEAL_AI: Trying to get deal item value for trading to oneself.  Please send Jon this with your last 5 autosaves and what changelist # you're playing.");
 	CvAssertMsg(eItem != TRADE_ITEM_NONE, "DEAL_AI: Trying to get value of TRADE_ITEM_NONE.  Please send Jon this with your last 5 autosaves and what changelist # you're playing.");
 
+	// The memoized values are only valid for the turn slice they were computed in
+	if(GC.getGame().getTurnSlice() != m_iDealItemValuesTurnSlice)
+	{
+		m_iDealItemValuesTurnSlice = GC.getGame().getTurnSlice();
+		m_dealItemValues.clear();
+	}
+
+	const SDealItemValueParams currentCall(eItem, bFromMe, eOtherPlayer, iData1, iData2, iData3, bFlag1, iDuration, bUseEvenValue);
+	DealItemValueMap::const_iterator itCachedValue = m_dealItemValues.find(currentCall);
+	if(itCachedValue != m_dealItemValues.end())
+	{
+		return itCachedValue->second;
+	}
+
 	int iItemValue = 0;
 
 	if(eItem == TRADE_ITEM_GOLD)
@@ -986,7 +1002,16 @@ int CvDealAI::GetTradeItemValue(TradeableItems eItem, bool bFromMe, PlayerTypes 
 
 	CvAssertMsg(iItemValue >= 0 || eItem == TRADE_ITEM_NON_AGGRESSION_PACT, "DEAL_AI: Trade Item value is negative.  Please send Jon this with your last 5 autosaves and what changelist # you're playing.");
 
+	m_dealItemValues[currentCall] = iItemValue;
+
 	return iItemValue;
+}
+
+/// Drop the memoized trade item values; any deal that changes state must call this
+void CvDealAI::ClearCachedDealItemValues() const
+{
+	m_iDealItemValuesTurnSlice = -1;
+	m_dealItemValues.clear();
 }
 
 /// How much Gold should be provided if we're trying to make it worth iValue?
