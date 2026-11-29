@@ -121,6 +121,7 @@ CvGame::CvGame() :
 	, m_iCurrentEraCacheTurn(-1)
 {
 	m_iSuppressHappinessUpdate = 0; // reset transient suppression counter (guards against residue across game restarts)
+	m_iCacheStamp = 1; // bug 0116: the key of the caches that live for one turn slice
 	m_aiEndTurnMessagesReceived = FNEW(int[MAX_PLAYERS], c_eCiv5GameplayDLL, 0);
 	m_aiRankPlayer = FNEW(int[MAX_PLAYERS], c_eCiv5GameplayDLL, 0);        // Ordered by rank...
 	m_aiPlayerRank = FNEW(int[MAX_PLAYERS], c_eCiv5GameplayDLL, 0);        // Ordered by player ID...
@@ -158,7 +159,9 @@ CvGame::CvGame() :
 	m_pAdvisorCounsel = NULL;
 	m_pAdvisorRecommender = NULL;
 
-	m_endTurnTimer.Start();
+	// x64: call through a function pointer, not inline: clang -O2 turns the direct call
+	// after m_endTurnTimer.Start() into int3 (treats Start as noreturn).
+	{ void (FTimer::*pfnStart)() = &FTimer::Start; (m_endTurnTimer.*pfnStart)(); }
 	m_endTurnTimer.Stop();
 
 	reset(NO_HANDICAP, true);
@@ -1149,6 +1152,7 @@ void CvGame::uninit()
 	m_iEstimateEndTurn = 0;
 	m_iDefaultEstimateEndTurn = 0;
 	m_iTurnSlice = 0;
+	m_iCacheStamp = 1;
 	m_iCutoffSlice = 0;
 	m_iNumCities = 0;
 	m_iTotalPopulation = 0;
@@ -1611,6 +1615,7 @@ void CvGame::assignStartingPlots()
 //	---------------------------------------------------------------------------
 void CvGame::update()
 {
+	m_iCacheStamp++; // bug 0116: see GetCacheStamp
 	if(IsWaitingForBlockingInput())
 	{
 		if(!GC.GetEngineUserInterface()->isDiploActive())
@@ -2341,7 +2346,9 @@ void CvGame::updateTestEndTurn()
 #if !defined(NO_ACHIEVEMENTS)
 						CvAchievementUnlocker::EndTurn();
 #endif
-						m_endTurnTimer.Start();
+						// x64: call through a function pointer, not inline: clang -O2 turns the direct call
+	// after m_endTurnTimer.Start() into int3 (treats Start as noreturn).
+	{ void (FTimer::*pfnStart)() = &FTimer::Start; (m_endTurnTimer.*pfnStart)(); }
 					}
 				}
 			}
@@ -2433,7 +2440,9 @@ void CvGame::updateTestEndTurn()
 								if(isGameMultiPlayer())
 								{
 									GC.GetEngineUserInterface()->setCanEndTurn(true);
-									m_endTurnTimer.Start();
+									// x64: call through a function pointer, not inline: clang -O2 turns the direct call
+	// after m_endTurnTimer.Start() into int3 (treats Start as noreturn).
+	{ void (FTimer::*pfnStart)() = &FTimer::Start; (m_endTurnTimer.*pfnStart)(); }
 								}
 							}
 						}
@@ -5102,6 +5111,17 @@ void CvGame::setTurnSlice(int iNewValue)
 void CvGame::changeTurnSlice(int iChange)
 {
 	setTurnSlice(getTurnSlice() + iChange);
+	m_iCacheStamp++;
+}
+
+//	--------------------------------------------------------------------------------
+/// Key for caches that live for one turn slice. It changes where the turn slice changes and also at the start of every
+/// CvGame::update(), so that a value cached by a call between two updates (UI Lua, a headless host's per-turn checkpoint,
+/// network message handling) is not used by the next update: such calls would otherwise decide which state the game's
+/// own reads in that update see (bug 0116, one-off 9044).
+int CvGame::GetCacheStamp() const
+{
+	return m_iCacheStamp;
 }
 
 //	--------------------------------------------------------------------------------
@@ -5177,7 +5197,7 @@ void CvGame::SetStaticTutorialActive(bool bStaticTutorialActive)
 bool CvGame::HasAdvisorMessageBeenSeen(const char* szAdvisorMessageName)
 {
 	std::string strAdvisorMessageName = szAdvisorMessageName;
-	std::tr1::unordered_set<std::string>::iterator it = m_AdvisorMessagesViewed.find(strAdvisorMessageName);
+	std::set<std::string>::iterator it = m_AdvisorMessagesViewed.find(strAdvisorMessageName);
 	return it != m_AdvisorMessagesViewed.end();
 }
 
@@ -11547,7 +11567,9 @@ void CvGame::endTurnTimerSemaphoreDecrement()
 	if(m_endTurnTimerSemaphore <= 0)
 	{
 		m_endTurnTimerSemaphore = 0;
-		m_endTurnTimer.Start();
+		// x64: call through a function pointer, not inline: clang -O2 turns the direct call
+	// after m_endTurnTimer.Start() into int3 (treats Start as noreturn).
+	{ void (FTimer::*pfnStart)() = &FTimer::Start; (m_endTurnTimer.*pfnStart)(); }
 	}
 }
 
@@ -11555,7 +11577,9 @@ void CvGame::endTurnTimerSemaphoreDecrement()
 void CvGame::endTurnTimerReset()
 {
 	m_endTurnTimerSemaphore = 0;
-	m_endTurnTimer.Start();
+	// x64: call through a function pointer, not inline: clang -O2 turns the direct call
+	// after m_endTurnTimer.Start() into int3 (treats Start as noreturn).
+	{ void (FTimer::*pfnStart)() = &FTimer::Start; (m_endTurnTimer.*pfnStart)(); }
 }
 
 //	--------------------------------------------------------------------------------

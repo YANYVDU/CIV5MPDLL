@@ -15,6 +15,7 @@
 #ifndef		FTIMER_H
 #define		FTIMER_H
 #pragma		once
+#include <intrin.h>
 
 // Add the standard low resolution Windows time functions to the PS3
 #ifdef		_PS3
@@ -44,14 +45,16 @@ struct FTimer
 {
 	FTimer()		 { Start(); }
 
-	float Start()
+	__declspec(noinline) void Start()
 	{
 #ifdef		_PS3
         SYS_TIMEBASE_GET(m_qStart);
 #else	//	_PS3
-        QueryPerformanceCounter( (LARGE_INTEGER*)&m_qStart );
+        // x64: write a local LARGE_INTEGER, not &m_qStart cast to LARGE_INTEGER*: the
+        // reinterpret_cast let clang treat the store as UB under -O2 and trap (release int3).
+        m_qStart = __rdtsc();
 #endif	//	_PS3
-        return (m_fTimer = 0);
+        m_fTimer = 0;
 	}
 
 	float StartWithOffset(float offset)

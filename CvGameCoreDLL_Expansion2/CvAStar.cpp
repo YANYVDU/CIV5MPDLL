@@ -127,6 +127,7 @@ void CvAStar::DeInit()
 {
 	// The heap holds no ownership; the nodes are destroyed below.
 	m_vOpenHeap.clear();
+	m_childNodes.clear();
 
 	if(m_ppaaNodes != NULL)
 	{
@@ -259,6 +260,7 @@ bool CvAStar::GeneratePath(int iXstart, int iYstart, int iXdest, int iYdest, int
 			m_vOpenHeap[i]->clear();
 		}
 		m_vOpenHeap.clear();
+		m_childNodes.clear();
 
 		// Every node takes a fresh serial below, so restarting the counter is safe and keeps the
 		// tie-breaking order from depending on how many insertions the process has done so far.
@@ -501,8 +503,7 @@ void CvAStar::LinkChild(CvAStarNode* node, CvAStarNode* check)
 
 	if(check->m_eCvAStarListType == CVASTARLIST_OPEN)
 	{
-		node->m_apChildren.push_back(check);
-		node->m_iNumChildren++;
+		AddChild(node, check);
 
 		if(iKnownCost < check->m_iKnownCost)
 		{
@@ -518,8 +519,7 @@ void CvAStar::LinkChild(CvAStarNode* node, CvAStarNode* check)
 	}
 	else if(check->m_eCvAStarListType == CVASTARLIST_CLOSED)
 	{
-		node->m_apChildren.push_back(check);
-		node->m_iNumChildren++;
+		AddChild(node, check);
 
 		if(iKnownCost < check->m_iKnownCost)
 		{
@@ -552,9 +552,29 @@ void CvAStar::LinkChild(CvAStarNode* node, CvAStarNode* check)
 
 		AddToOpen(check);
 
-		node->m_apChildren.push_back(check);
-		node->m_iNumChildren++;
+		AddChild(node, check);
 	}
+}
+
+//	--------------------------------------------------------------------------------
+/// x64: appends check to node's children, kept contiguous in m_childNodes (CvAStar.h).
+void CvAStar::AddChild(CvAStarNode* node, CvAStarNode* check)
+{
+	if(node->m_iNumChildren == 0)
+		node->m_iFirstChild = static_cast<unsigned int>(m_childNodes.size());
+	else if(node->m_iFirstChild + node->m_iNumChildren != m_childNodes.size())
+	{
+		//the children are normally all added in one go; otherwise move the existing ones to the end first
+		unsigned int iNewFirst = static_cast<unsigned int>(m_childNodes.size());
+		for(unsigned int i = 0; i < node->m_iNumChildren; i++)
+		{
+			CvAStarNode* pChild = m_childNodes[node->m_iFirstChild + i]; //copy first, push_back may reallocate
+			m_childNodes.push_back(pChild);
+		}
+		node->m_iFirstChild = iNewFirst;
+	}
+	m_childNodes.push_back(check);
+	node->m_iNumChildren++;
 }
 
 //	--------------------------------------------------------------------------------
@@ -694,7 +714,7 @@ void CvAStar::UpdateParents(CvAStarNode* node)
 
 		for(i = 0; i < iNumChildren; i++)
 		{
-			kid = parent->m_apChildren[i];
+			kid = m_childNodes[parent->m_iFirstChild + i];
 
 			iKnownCost = (parent->m_iKnownCost + udFunc(udCost, parent, kid, 0, m_pData));
 

@@ -132,7 +132,7 @@ public:
 
 	// Generation tag of the search currently running (or of the last one). Each node's cost cache is
 	// stamped with it, so a node's cache data is computed at most once per GeneratePath call.
-	inline unsigned short GetCurrentGenerationID() const
+	inline unsigned int GetCurrentGenerationID() const
 	{
 		return m_iCurrentGenerationID;
 	}
@@ -295,6 +295,8 @@ protected:
 	void CreateChildren(CvAStarNode* node);
 	void PrecalcNeighbors();
 	void LinkChild(CvAStarNode* node, CvAStarNode* check);
+	// x64: appends check to node's children in m_childNodes, keeping them contiguous
+	void AddChild(CvAStarNode* node, CvAStarNode* check);
 	void UpdateOpenNode(CvAStarNode* node);
 	void UpdateParents(CvAStarNode* node);
 
@@ -339,7 +341,11 @@ protected:
 
 	// Search generation counter for the per-node cost cache; bumped by every GeneratePath call.
 	// Runtime only, never serialized.
-	unsigned short m_iCurrentGenerationID;
+	unsigned int m_iCurrentGenerationID;
+
+	// x64: children of all nodes in the current search, each node's children stored contiguously (one buffer per
+	// pathfinder instead of one heap block per node); see CvAStarNode::m_iFirstChild and CvAStar::LinkChild.
+	std::vector<CvAStarNode*> m_childNodes;
 
 	bool m_bWrapX;
 	bool m_bWrapY;

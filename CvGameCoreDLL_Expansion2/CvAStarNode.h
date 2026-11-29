@@ -74,7 +74,7 @@ struct CvPathNodeCacheData
 	bool bIsCity:1;
 #endif
 	// Search generation that filled this cache; 0 means "never computed". Runtime only, never serialized.
-	unsigned short iGenerationID;
+	unsigned int iGenerationID;
 };
 
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -135,7 +135,8 @@ public:
 		m_pPrev = NULL;
 		m_pStack = NULL;
 
-		m_apChildren.clear();
+		m_iFirstChild = 0;
+		m_iNumChildren = 0;
 
 		// 0 is the "not computed by this search yet" sentinel (generations start at 1).
 		m_kCostCacheData.iGenerationID = 0;
@@ -157,10 +158,12 @@ public:
 	int m_iOpenIndex;						// Index in the finder's open heap, -1 when not in the heap
 	unsigned int m_uiOpenSerial;			// Heap insertion serial: ties on total cost pop in insertion order (deterministic)
 
-	FStaticVector<CvAStarNode*, 6, true, c_eCiv5GameplayDLL, 0> m_apChildren;
+	// x64: a node's children are kept contiguous in the pathfinder's child list (CvAStar::m_childNodes); one
+	// buffer per pathfinder instead of one heap block per node.
+	unsigned int m_iFirstChild;
+	unsigned int m_iNumChildren;
 
 	short m_iX, m_iY;         // Coordinate position
-	short m_iNumChildren;
 	bool m_bOnStack;
 
 	CvPathNodeCacheData m_kCostCacheData;
