@@ -1611,6 +1611,10 @@ void CvTacticalAI::FindTacticalTargets()
 
 	// Sort remaining targets by aux data (if used for that target type)
 	std::stable_sort(m_AllTargets.begin(), m_AllTargets.end());
+
+	// Target list changed, so the per-zone index cache is stale
+	m_ZoneTargetIndexCache.clear();
+	m_ZoneTargetIndexCacheValid.clear();
 }
 
 // Classification of the dominance zone move names. Comparing this integer once
@@ -6126,44 +6130,57 @@ void CvTacticalAI::ExtractTargetsForZone(CvTacticalDominanceZone* pZone /* Pass 
 	TacticalList::iterator it;
 
 	m_ZoneTargets.clear();
-	for(it = m_AllTargets.begin(); it != m_AllTargets.end(); ++it)
+	if(pZone == NULL)
 	{
-		bool bValid = false;
+		m_ZoneTargets = m_AllTargets;
+		return;
+	}
 
-		if(pZone == NULL)
+	DomainTypes eDomain = DOMAIN_LAND;
+	if(pZone->IsWater())
+	{
+		eDomain = DOMAIN_SEA;
+	}
+
+	const int iZoneID = pZone->GetDominanceZoneID();
+	if(iZoneID >= (int)m_ZoneTargetIndexCache.size())
+	{
+		m_ZoneTargetIndexCache.resize(iZoneID + 1);
+		m_ZoneTargetIndexCacheValid.resize(iZoneID + 1, 0);
+	}
+
+	std::vector<int>& zoneIndices = m_ZoneTargetIndexCache[iZoneID];
+
+	// Cache miss: collect the indices of the targets that belong to this zone once
+	if(!m_ZoneTargetIndexCacheValid[iZoneID])
+	{
+		CvCity* pCity = pZone->GetClosestCity();
+		int iIndex = 0;
+		for(it = m_AllTargets.begin(); it != m_AllTargets.end(); ++it, ++iIndex)
 		{
-			bValid = true;
-		}
-		else
-		{
-			DomainTypes eDomain = DOMAIN_LAND;
-			if(pZone->IsWater())
+			if(!it->IsTargetValidInThisDomain(eDomain))
 			{
-				eDomain = DOMAIN_SEA;
+				continue;
 			}
-			bValid = it->IsTargetValidInThisDomain(eDomain);
-		}
-		if(bValid)
-		{
-			if(pZone == NULL || it->GetDominanceZone() == pZone->GetDominanceZoneID())
+
+			if(it->GetDominanceZone() == iZoneID)
 			{
-				m_ZoneTargets.push_back(*it);
+				zoneIndices.push_back(iIndex);
 			}
 
 			// Not obviously in this zone, but if within 2 of city we want them anyway
-			else
+			else if(pCity != NULL && plotDistance(pCity->getX(), pCity->getY(), it->GetTargetX(), it->GetTargetY()) <= 2)
 			{
-				CvCity* pCity;
-				pCity = pZone->GetClosestCity();
-				if(pCity)
-				{
-					if(plotDistance(pCity->getX(), pCity->getY(), it->GetTargetX(), it->GetTargetY()) <= 2)
-					{
-						m_ZoneTargets.push_back(*it);
-					}
-				}
+				zoneIndices.push_back(iIndex);
 			}
 		}
+		m_ZoneTargetIndexCacheValid[iZoneID] = 1;
+	}
+
+	// Copy the targets by value (these are still copies of m_AllTargets entries)
+	for(size_t i = 0; i < zoneIndices.size(); ++i)
+	{
+		m_ZoneTargets.push_back(m_AllTargets[zoneIndices[i]]);
 	}
 }
 
