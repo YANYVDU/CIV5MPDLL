@@ -12,6 +12,7 @@
 #include "CvDiplomacyAI.h"
 #include "CvMinorCivAI.h"
 #include "CvCityStateUAClasses.h"
+#include "CvDealAI.h"
 
 // must be included after all other headers
 #include "LintFree.h"
@@ -2800,6 +2801,10 @@ void CvGameDeals::FinalizeDealValidAndAccepted(PlayerTypes eFromPlayer, PlayerTy
 	}
 
 	LogDealComplete(&kDeal);
+
+	// Everything the deal changed is now owned or promised, so both sides' cached item values are stale
+	GET_PLAYER(kDeal.m_eFromPlayer).GetDealAI()->ClearCachedDealItemValues();
+	GET_PLAYER(kDeal.m_eToPlayer).GetDealAI()->ClearCachedDealItemValues();
 }
 
 void CvGameDeals::FinalizeDealNotify(PlayerTypes eFromPlayer, PlayerTypes eToPlayer, CvWeightedVector<TeamTypes, MAX_CIV_TEAMS, true>& veNowAtPeacePairs)
@@ -3713,6 +3718,10 @@ void CvGameDeals::DoEndTradedItem(CvTradedItem* pItem, PlayerTypes eToPlayer, bo
 
 	CvPlayerAI& fromPlayer = GET_PLAYER(eFromPlayer);
 	CvPlayerAI& toPlayer = GET_PLAYER(eToPlayer);
+
+	// Ending an item changes what both sides can still offer
+	fromPlayer.GetDealAI()->ClearCachedDealItemValues();
+	toPlayer.GetDealAI()->ClearCachedDealItemValues();
 
 	TeamTypes eFromTeam = fromPlayer.getTeam();
 	TeamTypes eToTeam = toPlayer.getTeam();

@@ -105,7 +105,10 @@ CvAStar::CvAStar()
 
 	m_uiOpenSerialGenerator = 0;
 
+	m_iCurrentGenerationID = 0;
+
 	m_ppaaNodes = NULL;
+	m_papNeighbors = NULL;
 
 	m_bIsMPCacheSafe = false;
 	m_bDataChangeInvalidatesCache = false;
@@ -140,6 +143,13 @@ void CvAStar::DeInit()
 
 		FFREEALIGNED(m_ppaaNodes);
 		m_ppaaNodes=0;
+	}
+
+	// The neighbour table only holds pointers into m_ppaaNodes, so it can be freed on its own.
+	if(m_papNeighbors != NULL)
+	{
+		FFREEALIGNED(m_papNeighbors);
+		m_papNeighbors = 0;
 	}
 }
 
@@ -197,6 +207,11 @@ void CvAStar::Initialize(int iColumns, int iRows, bool bWrapX, bool bWrapY, CvAP
 			m_ppaaNodes[iI][iJ].m_iY = iJ;
 		}
 	}
+
+	// Flat neighbour table: the hex neighbours of every coordinate depend only on (columns, rows, wrap),
+	// so they are computed once here instead of on every CreateChildren expansion.
+	m_papNeighbors = reinterpret_cast<CvAStarNode**>(FMALLOCALIGNED(sizeof(CvAStarNode*) * m_iColumns * m_iRows * 6, 64, c_eCiv5GameplayDLL, 0));
+	PrecalcNeighbors();
 }
 
 //	--------------------------------------------------------------------------------
@@ -218,6 +233,10 @@ bool CvAStar::GeneratePath(int iXstart, int iYstart, int iXdest, int iYdest, int
 	m_iXstart = iXstart;
 	m_iYstart = iYstart;
 	m_iInfo = iInfo;
+
+	// New search: invalidate the per-node cache data computed by previous searches
+	if(++m_iCurrentGenerationID == 0)
+		m_iCurrentGenerationID = 1;
 
 	if (udInitializeFunc)
 		udInitializeFunc(m_pData, this);
@@ -386,6 +405,48 @@ CvAStarNode* CvAStar::GetBest()
 }
 
 //	--------------------------------------------------------------------------------
+// Hex-direction offsets used to enumerate the six neighbours of a node.
+static const int s_CvAStarChildHexX[6] = { 0, 1,  1,  0, -1, -1, };
+static const int s_CvAStarChildHexY[6] = { 1, 0, -1, -1,  0,  1, };
+
+//	--------------------------------------------------------------------------------
+/// Precomputes the six hex neighbours of every node into a flat (x * m_iRows + y) * 6 table
+void CvAStar::PrecalcNeighbors()
+{
+	if((m_papNeighbors == NULL) || (m_ppaaNodes == NULL))
+	{
+		return;
+	}
+
+	for(int iCol = 0; iCol < m_iColumns; iCol++)
+	{
+		for(int iRow = 0; iRow < m_iRows; iRow++)
+		{
+			const int iBase = (iCol * m_iRows + iRow) * 6;
+
+			for(int i = 0; i < 6; i++)
+			{
+				// Same hex math as the old CreateChildren loop, verbatim.
+				int x = iCol - ((iRow >= 0) ? (iRow>>1) : ((iRow - 1)/2));
+				x += s_CvAStarChildHexX[i];
+				int y = yRange(iRow + s_CvAStarChildHexY[i]);
+				x += ((y >= 0) ? (y>>1) : ((y - 1)/2));
+				x = xRange(x);
+
+				if(isValid(x, y))
+				{
+					m_papNeighbors[iBase + i] = &(m_ppaaNodes[x][y]);
+				}
+				else
+				{
+					m_papNeighbors[iBase + i] = NULL;
+				}
+			}
+		}
+	}
+}
+
+//	--------------------------------------------------------------------------------
 /// Creates children for the node
 void CvAStar::CreateChildren(CvAStarNode* node)
 {
@@ -394,26 +455,18 @@ void CvAStar::CreateChildren(CvAStarNode* node)
 	int x, y;
 	int i;
 
-	static int s_CvAStarChildHexX[6] = { 0, 1,  1,  0, -1, -1, };
-	static int s_CvAStarChildHexY[6] = { 1, 0, -1, -1,  0,  1, };
-
+	const int iNeighborBase = (node->m_iX * m_iRows + node->m_iY) * 6;
 	for(i = 0; i < range; i++)
 	{
-		x = node->m_iX - ((node->m_iY >= 0) ? (node->m_iY>>1) : ((node->m_iY - 1)/2));
-		x += s_CvAStarChildHexX[i];
-		y = yRange(node->m_iY + s_CvAStarChildHexY[i]);
-		x += ((y >= 0) ? (y>>1) : ((y - 1)/2));
-		x = xRange(x);
-
-		PREFETCH_FASTAR_NODE(&(m_ppaaNodes[x][y]));
-		if(isValid(x, y))
+		check = m_papNeighbors[iNeighborBase + i];
+		if(check == NULL)
 		{
-			check = &(m_ppaaNodes[x][y]);
+			continue;
+		}
 
-			if(udFunc(udValid, node, check, 0, m_pData))
-			{
-				LinkChild(node, check);
-			}
+		if(udFunc(udValid, node, check, 0, m_pData))
+		{
+			LinkChild(node, check);
 		}
 	}
 
@@ -1185,31 +1238,37 @@ int PathValid(CvAStarNode* parent, CvAStarNode* node, int data, const void* poin
 
 	// Cache values for this node that we will use in the loop
 	CvPathNodeCacheData& kToNodeCacheData = node->m_kCostCacheData;
-	kToNodeCacheData.bPlotVisibleToTeam = pToPlot->isVisible(eUnitTeam);
-	kToNodeCacheData.iNumFriendlyUnitsOfType = pToPlot->getNumFriendlyUnitsOfType(pUnit);
-#if defined(MOD_GLOBAL_STACKING_RULES)
-	kToNodeCacheData.iUnitPlotLimit = pToPlot->getUnitLimit();
-#endif
-	kToNodeCacheData.bIsMountain = pToPlot->isMountain();
-#ifdef MOD_TRAITS_CAN_FOUND_MOUNTAIN_CITY
-	kToNodeCacheData.bIsCity = pToPlot->isCity();
-#endif
-	kToNodeCacheData.bIsWater = (pToPlot->isWater() && !pToPlot->IsAllowsWalkWater());
-#if defined(MOD_PATHFINDER_TERRAFIRMA)
-	kToNodeCacheData.bIsTerraFirma = pToPlot->isTerraFirma(pUnit) && !pToPlot->IsAllowsWalkWater();
-#endif
-	kToNodeCacheData.bCanEnterTerrain = pUnit->canEnterTerrain(*pToPlot, CvUnit::MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE);
-	kToNodeCacheData.bIsRevealedToTeam = pToPlot->isRevealed(eUnitTeam);
-	kToNodeCacheData.bContainsOtherFriendlyTeamCity = false;
-	CvCity* pCity = pToPlot->getPlotCity();
-	if(pCity)
+	// These values only depend on (plot, unit, team, owner), all of which are fixed for the duration of
+	// one GeneratePath call, so compute them at most once per search instead of on every visit.
+	if(kToNodeCacheData.iGenerationID != finder->GetCurrentGenerationID())
 	{
-		if(unit_owner != pCity->getOwner() && !kUnitTeam.isAtWar(pCity->getTeam()))
-			kToNodeCacheData.bContainsOtherFriendlyTeamCity = true;
+		kToNodeCacheData.bPlotVisibleToTeam = pToPlot->isVisible(eUnitTeam);
+		kToNodeCacheData.iNumFriendlyUnitsOfType = pToPlot->getNumFriendlyUnitsOfType(pUnit);
+#if defined(MOD_GLOBAL_STACKING_RULES)
+		kToNodeCacheData.iUnitPlotLimit = pToPlot->getUnitLimit();
+#endif
+		kToNodeCacheData.bIsMountain = pToPlot->isMountain();
+#ifdef MOD_TRAITS_CAN_FOUND_MOUNTAIN_CITY
+		kToNodeCacheData.bIsCity = pToPlot->isCity();
+#endif
+		kToNodeCacheData.bIsWater = (pToPlot->isWater() && !pToPlot->IsAllowsWalkWater());
+#if defined(MOD_PATHFINDER_TERRAFIRMA)
+		kToNodeCacheData.bIsTerraFirma = pToPlot->isTerraFirma(pUnit) && !pToPlot->IsAllowsWalkWater();
+#endif
+		kToNodeCacheData.bCanEnterTerrain = pUnit->canEnterTerrain(*pToPlot, CvUnit::MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE);
+		kToNodeCacheData.bIsRevealedToTeam = pToPlot->isRevealed(eUnitTeam);
+		kToNodeCacheData.bContainsOtherFriendlyTeamCity = false;
+		CvCity* pCity = pToPlot->getPlotCity();
+		if(pCity)
+		{
+			if(unit_owner != pCity->getOwner() && !kUnitTeam.isAtWar(pCity->getTeam()))
+				kToNodeCacheData.bContainsOtherFriendlyTeamCity = true;
+		}
+		kToNodeCacheData.bContainsEnemyCity = pToPlot->isEnemyCity(*pUnit);
+		kToNodeCacheData.bContainsVisibleEnemy = pToPlot->isVisibleEnemyUnit(pUnit);
+		kToNodeCacheData.bContainsVisibleEnemyDefender = pToPlot->getBestDefender(NO_PLAYER, unit_owner, pUnit).pointer() != NULL;
+		kToNodeCacheData.iGenerationID = finder->GetCurrentGenerationID();
 	}
-	kToNodeCacheData.bContainsEnemyCity = pToPlot->isEnemyCity(*pUnit);
-	kToNodeCacheData.bContainsVisibleEnemy = pToPlot->isVisibleEnemyUnit(pUnit);
-	kToNodeCacheData.bContainsVisibleEnemyDefender = pToPlot->getBestDefender(NO_PLAYER, unit_owner, pUnit).pointer() != NULL;
 
 	// If this is the first node in the path, it is always valid (starting location)
 	if (parent == NULL)
@@ -3822,7 +3881,8 @@ bool CanReachInXTurns(UnitHandle pUnit, CvPlot* pTarget, int iTurns, bool bIgnor
 	// Distance not too far, now use pathfinder
 	else
 	{
-		int iTurnsCalculated = TurnsToReachTarget(pUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits);
+		// The caller only compares the result with iTurns, so the search can be bounded.
+		int iTurnsCalculated = TurnsToReachTarget(pUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits, false /*bIgnoreStacking*/, iTurns);
 		if (piTurns)
 			*piTurns = iTurnsCalculated;
 		return (iTurnsCalculated <= iTurns);
@@ -3833,10 +3893,18 @@ bool CanReachInXTurns(UnitHandle pUnit, CvPlot* pTarget, int iTurns, bool bIgnor
 /// How many turns will it take a unit to get to a target plot (returns MAX_INT if can't reach at all; returns 0 if makes it in 1 turn and has movement left)
 // Should call it with bIgnoreStacking true if want foolproof way to see if can make it in 0 turns (since that way doesn't open
 // open the 2nd layer of the pathfinder)
-int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths, bool bIgnoreUnits, bool bIgnoreStacking)
+int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths, bool bIgnoreUnits, bool bIgnoreStacking, int iTargetTurns)
 {
 	int rtnValue = MAX_INT;
 	CvAStarNode* pNode = NULL;
+
+	// Cheap precheck: a bounded call only needs to know whether the target is reachable within
+	// iTargetTurns, which is often decided by distance alone.
+	int iEstimate = pUnit->GetTurnsToReachTargetEstimate(pTarget, MOVE_UNITS_IGNORE_DANGER | (bIgnoreStacking ? MOVE_IGNORE_STACKING : 0), iTargetTurns);
+	if(iEstimate >= 0)
+	{
+		return iEstimate;
+	}
 
 	if(pTarget == pUnit->plot())
 	{

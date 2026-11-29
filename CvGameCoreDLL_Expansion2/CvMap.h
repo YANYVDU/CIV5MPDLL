@@ -242,6 +242,19 @@ public:
 		return &(m_pMapPlots[plotNum(iX, iY)]);
 	}
 
+	// Precomputed neighbours; one row of NUM_DIRECTION_TYPES + 2 pointers per plot, indexed by DirectionTypes
+	__forceinline CvPlot** getNeighborsUnchecked(const CvPlot* pPlot) const
+	{
+		return m_pPlotNeighbors + plotNum(pPlot->getX(), pPlot->getY()) * (NUM_DIRECTION_TYPES + 2);
+	}
+	__forceinline CvPlot* getNeighborUnchecked(const CvPlot* pPlot, DirectionTypes eDirection) const
+	{
+		return m_pPlotNeighbors[plotNum(pPlot->getX(), pPlot->getY()) * (NUM_DIRECTION_TYPES + 2) + (int)eDirection];
+	}
+
+	// Fills the neighbour table; called at the end of InitPlots(), never serialized
+	void PrecalcNeighbors();
+
 	CvPlotManager& plotManager() { return m_kPlotManager; }
 
 	/// Areas
@@ -322,6 +335,7 @@ protected:
 	int* m_paiNumResourceOnLand;
 
 	CvPlot* m_pMapPlots;
+	CvPlot** m_pPlotNeighbors;	// precomputed neighbours for every plot
 
 	short* m_pYields;
 	int*   m_pFoundValue;

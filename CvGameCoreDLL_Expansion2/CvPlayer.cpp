@@ -517,6 +517,7 @@ CvPlayer::CvPlayer() :
 	, m_aiImmigrationCounter()
 #endif
 	, m_aiNegateWarmongerTurn()
+	, m_iPlotFoundValuesUpdateTurn(-1)
 	, m_aiPolicyModifiers("CvPlayer::m_aiPolicyModifiers", m_syncArchive)
 
 	, m_aiCoastalCityYieldChange("CvPlayer::m_aiCoastalCityYieldChange", m_syncArchive)
@@ -1513,6 +1514,10 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_aiNegateWarmongerTurn.clear();
 	m_aiNegateWarmongerTurn.resize(MAX_CIV_PLAYERS, 0);
 
+	// Found-value cache, not serialized: rebuilt on demand each turn
+	m_iPlotFoundValuesUpdateTurn = -1;
+	m_viPlotFoundValues.clear();
+
 	m_ownedNaturalWonders.clear();
 
 #ifdef MOD_ROG_CORE
@@ -2463,6 +2468,13 @@ CvCity* CvPlayer::initCity(int iX, int iY, bool bBumpUnits, bool bInitialFoundin
 		// a city this is deferred by the suppression flag and happens once in acquireCity().
 		UpdateReligion();
 		pCity->GetCityStrategyAI()->UpdateFlavorsForNewCity();
+
+		// PERF: a new city can cut a trade path; drop the per-turn path cache
+		CvGameTrade* pGameTrade = GC.getGame().GetGameTrade();
+		if (pGameTrade != NULL)
+		{
+			pGameTrade->InvalidateTradePathCache();
+		}
 	}
 
 	return pCity;
@@ -3624,6 +3636,10 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 
 	// Do the same for the new owner
 	GetCitySpecializationAI()->SetSpecializationsDirty(SPECIALIZATION_UPDATE_ENEMY_CITY_CAPTURED);
+
+	// The captured city changes what the remaining plots are worth, for both sides
+	invalidatePlotFoundValues();
+	GET_PLAYER(eOldOwner).invalidatePlotFoundValues();
 
 	bool bDisbanded = false;
 
@@ -7424,6 +7440,9 @@ void CvPlayer::disband(CvCity* pCity)
 			}
 		}
 	}
+
+	// The city is gone: what the surrounding plots are worth has changed
+	invalidatePlotFoundValues();
 }
 
 //	--------------------------------------------------------------------------------
@@ -8855,6 +8874,9 @@ void CvPlayer::found(int iX, int iY)
 		// AI civ, may need to redo city specializations
 		GetCitySpecializationAI()->SetSpecializationsDirty(SPECIALIZATION_UPDATE_CITY_FOUNDED);
 	}
+
+	// A new city changes what the surrounding plots are worth
+	invalidatePlotFoundValues();
 
 	ICvEngineScriptSystem1* pkScriptSystem = gDLL->GetScriptSystem();
 	if(pkScriptSystem)
@@ -11106,7 +11128,7 @@ int CvPlayer::GetWorldWonderYieldChange(int iYield)
 /// Can we eBuild on pPlot?
 bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, bool bTestVisible, bool bTestGold, bool bTestPlotOwner) const
 {
-	if(!(pPlot->canBuild(eBuild, GetID(), bTestVisible, bTestPlotOwner)))
+	if(pPlot && !(pPlot->canBuild(eBuild, GetID(), bTestVisible, bTestPlotOwner)))
 	{
 		return false;
 	}
@@ -11160,7 +11182,7 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 		}
 	}
 
-	if(!bTestVisible)
+	if(pPlot && !bTestVisible)
 	{
 		if(IsBuildBlockedByFeature(eBuild, pPlot->getFeatureType()))
 		{
@@ -35359,6 +35381,96 @@ void CvPlayer::ChangeTurnsSinceSettledLastCity(int iChange)
 }
 
 //	--------------------------------------------------------------------------------
+/// Drop the per-turn found-value cache; the next query recomputes it
+void CvPlayer::invalidatePlotFoundValues()
+{
+	m_iPlotFoundValuesUpdateTurn = -1;
+}
+
+//	--------------------------------------------------------------------------------
+/// Recompute the found value of every revealed plot for this player, at most once per turn
+void CvPlayer::updatePlotFoundValues()
+{
+	if(m_iPlotFoundValuesUpdateTurn == GC.getGame().getGameTurn())
+	{
+		return;
+	}
+
+	m_viPlotFoundValues.assign(GC.getMap().numPlots(), -1);
+
+	// Nothing below would ever be looked at for a player that cannot settle.
+	// Mark the turn anyway: the refill above already produced the -1 cache, so
+	// repeated queries must not refill it again.
+	if(isBarbarian())
+	{
+		m_iPlotFoundValuesUpdateTurn = GC.getGame().getGameTurn();
+		return;
+	}
+
+	// Count units being trained as well, so a minor that is building a settler
+	// does not lose its found values (and the expansion strategy that reads them).
+	if(isMinorCiv() && GetNumUnitsWithUnitAI(UNITAI_SETTLE, true) == 0)
+	{
+		m_iPlotFoundValuesUpdateTurn = GC.getGame().getGameTurn();
+		return;
+	}
+
+	GC.getGame().GetSettlerSiteEvaluator()->ComputeFlavorMultipliers(this);
+
+	const int iNumPlots = GC.getMap().numPlots();
+	const TeamTypes eTeam = getTeam();
+	for(int iI = 0; iI < iNumPlots; iI++)
+	{
+		CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(iI);
+
+		if(!pPlot->isRevealed(eTeam))
+		{
+			continue;
+		}
+
+		m_viPlotFoundValues[iI] = GC.getGame().GetSettlerSiteEvaluator()->PlotFoundValue(pPlot, this, NO_YIELD, false);
+	}
+
+	m_iPlotFoundValuesUpdateTurn = GC.getGame().getGameTurn();
+}
+
+//	--------------------------------------------------------------------------------
+int CvPlayer::getPlotFoundValue(int iX, int iY)
+{
+	// lazy update
+	updatePlotFoundValues();
+
+	const size_t iIndex = (size_t)GC.getMap().plotNum(iX, iY);
+
+	if(iIndex < m_viPlotFoundValues.size())
+	{
+		return m_viPlotFoundValues[iIndex];
+	}
+
+	return 0;
+}
+
+//	--------------------------------------------------------------------------------
+void CvPlayer::setPlotFoundValue(int iX, int iY, int iValue)
+{
+	// A manual write must not be clobbered by the lazy update, so keep the size right
+	if(m_viPlotFoundValues.size() != (size_t)GC.getMap().numPlots())
+	{
+		m_viPlotFoundValues.assign(GC.getMap().numPlots(), -1);
+	}
+
+	const size_t iIndex = (size_t)GC.getMap().plotNum(iX, iY);
+
+	if(iIndex < m_viPlotFoundValues.size())
+	{
+		m_viPlotFoundValues[iIndex] = iValue;
+	}
+
+	// Prevent the lazy update from overwriting this
+	m_iPlotFoundValuesUpdateTurn = GC.getGame().getGameTurn();
+}
+
+//	--------------------------------------------------------------------------------
 /// Find best continents to settle next two cities; returns number found over minimum
 int CvPlayer::GetBestSettleAreas(int iMinScore, int& iFirstArea, int& iSecondArea)
 {
@@ -35373,12 +35485,37 @@ int CvPlayer::GetBestSettleAreas(int iMinScore, int& iFirstArea, int& iSecondAre
 
 	CvMap& theMap = GC.getMap();
 
+	// The per-area totals used to be accumulated once per turn by AI_updateFoundValues(); now
+	// they are rebuilt from the per-plot cache here, with exactly the same summation rule.
+	updatePlotFoundValues();
+
+	// Area IDs are FFreeListTrashArray IDs (generation bits are significant), so they cannot
+	// index a plain vector; a map keeps the same "sum of qualifying plots per area" semantics.
+	std::map<int, int> mapAreaTotals;
+	const int iNumPlots = (int)m_viPlotFoundValues.size();
+	for(int iPlotLoop = 0; iPlotLoop < iNumPlots; iPlotLoop++)
+	{
+		const int iPlotValue = m_viPlotFoundValues[iPlotLoop];
+
+		if(iPlotValue < GC.getAI_STRATEGY_MINIMUM_SETTLE_FERTILITY())
+		{
+			continue;
+		}
+
+		CvArea* pPlotArea = theMap.getArea(theMap.plotByIndexUnchecked(iPlotLoop)->getArea());
+
+		if(pPlotArea != NULL && !pPlotArea->isWater())
+		{
+			mapAreaTotals[pPlotArea->GetID()] += iPlotValue;
+		}
+	}
+
 	// Find best two scores above minimum
 	for(pLoopArea = theMap.firstArea(&iLoop); pLoopArea != NULL; pLoopArea = theMap.nextArea(&iLoop))
 	{
 		if(!pLoopArea->isWater())
 		{
-			iScore = pLoopArea->getTotalFoundValue();
+			iScore = mapAreaTotals[pLoopArea->GetID()];
 
 			if(iScore >= iMinScore)
 			{

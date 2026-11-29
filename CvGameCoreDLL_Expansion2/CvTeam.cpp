@@ -1692,6 +1692,10 @@ void CvTeam::DoMakePeace(TeamTypes eTeam, bool bBumpUnits, bool bSuppressNotific
 		GET_TEAM(eTeam).setAtWar(GetID(), false);
 #endif
 
+		// Peace can make trade routes valid again within the same turn, so drop the cached
+		// reachability instead of waiting for the next turn
+		GC.getGame().GetGameTrade()->InvalidateTradePathCache();
+
 #if defined(MOD_EVENTS_WAR_AND_PEACE)
 		if (MOD_EVENTS_WAR_AND_PEACE) {
 			GAMEEVENTINVOKE_HOOK(GAMEEVENT_MakePeace, eOriginatingPlayer, eTeam, bPacifier);

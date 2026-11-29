@@ -3118,6 +3118,11 @@ void CvMinorCivAI::Reset()
 	m_eMajorBoughtOutBy = NO_PLAYER;
 	m_bDisableNotifications = false;
 
+	m_iBullyScanAnchorPlot = -1;
+	m_vBullyScanPlots.clear();
+	m_iBullyRankingsTurn = -1;
+	m_vBullyMilitaryScoreByPlayer.clear();
+
 	int iI, iJ;
 
 	for(iI = 0; iI < MAX_MAJOR_CIVS; iI++)
@@ -12477,6 +12482,70 @@ int CvMinorCivAI::GetBullyGoldAmount(PlayerTypes /*eBullyPlayer*/)
 	return iGold;
 }
 
+// Plots around the minor's capital used by the bully metric, cached until the capital plot changes
+const std::vector<int>& CvMinorCivAI::GetBullyScanPlots(int iAnchorPlot)
+{
+	if(iAnchorPlot != m_iBullyScanAnchorPlot)
+	{
+		m_iBullyScanAnchorPlot = iAnchorPlot;
+		m_vBullyScanPlots.clear();
+
+		CvPlot* pAnchorPlot = (iAnchorPlot >= 0) ? GC.getMap().plotByIndexUnchecked(iAnchorPlot) : NULL;
+		CvAssertMsg(pAnchorPlot != NULL, "Anchor plot of the bully scan expected to exist");
+		if(pAnchorPlot != NULL)
+		{
+			const int iComparisonRadius = std::max(GC.getMap().getGridWidth() / 10, 5);
+
+			for(int iDX = -iComparisonRadius; iDX <= iComparisonRadius; iDX++)
+			{
+				for(int iDY = -iComparisonRadius; iDY <= iComparisonRadius; iDY++)
+				{
+					CvPlot* pLoopPlot = ::plotXYWithRangeCheck(pAnchorPlot->getX(), pAnchorPlot->getY(), iDX, iDY, iComparisonRadius);
+
+					if(pLoopPlot != NULL)
+					{
+						m_vBullyScanPlots.push_back(pLoopPlot->GetPlotIndex());
+					}
+				}
+			}
+		}
+	}
+
+	return m_vBullyScanPlots;
+}
+
+// Global military score (0..75) of every major, built from the military might ranking once per turn
+const std::vector<int>& CvMinorCivAI::GetBullyGlobalMilitaryScore()
+{
+	const int iTurn = GC.getGame().getGameTurn();
+
+	if(iTurn != m_iBullyRankingsTurn)
+	{
+		m_iBullyRankingsTurn = iTurn;
+
+		CvWeightedVector<PlayerTypes, MAX_MAJOR_CIVS, true> veMilitaryRankings;
+		for(int iMajorLoop = 0; iMajorLoop < MAX_MAJOR_CIVS; iMajorLoop++)
+		{
+			PlayerTypes eMajorLoop = (PlayerTypes) iMajorLoop;
+			if(GET_PLAYER(eMajorLoop).isAlive() && !GET_PLAYER(eMajorLoop).isMinorCiv())
+			{
+				veMilitaryRankings.push_back(eMajorLoop, GET_PLAYER(eMajorLoop).GetMilitaryMight()); // Don't recalculate within a turn, can cause inconsistency
+			}
+		}
+		CvAssertMsg(veMilitaryRankings.size() > 0, "WeightedVector of military might rankings not expected to be size 0");
+		veMilitaryRankings.SortItems();
+
+		m_vBullyMilitaryScoreByPlayer.assign(MAX_MAJOR_CIVS, 0);
+		for(int iRanking = 0; iRanking < veMilitaryRankings.size(); iRanking++)
+		{
+			float fRankRatio = (float)(veMilitaryRankings.size() - iRanking) / (float)(veMilitaryRankings.size());
+			m_vBullyMilitaryScoreByPlayer[veMilitaryRankings.GetElement(iRanking)] = (int)(fRankRatio * 75); // A score between 75*(1 / num majors alive) and 75, with the highest rank major getting 75
+		}
+	}
+
+	return m_vBullyMilitaryScoreByPlayer;
+}
+
 // Calculates a basic score for whether the major can bully this minor based on many factors.
 // Negative score if bully attempt is a failure, zero or positive if success.
 // May be modified after return, if the task is easier or harder (ex. bully a worker vs. bully gold)
@@ -12513,32 +12582,17 @@ int CvMinorCivAI::CalculateBullyMetric(PlayerTypes eBullyPlayer, bool bForUnit, 
 	//
 	// +0 ~ +75
 	// **************************
-	CvWeightedVector<PlayerTypes, MAX_MAJOR_CIVS, true> veMilitaryRankings;
 	PlayerTypes eMajorLoop;
 	int iGlobalMilitaryScore = 0;
 	int iAllyMilitaryScore = 0;
-	for(int iMajorLoop = 0; iMajorLoop < MAX_MAJOR_CIVS; iMajorLoop++)
+	const std::vector<int>& vMilitaryScoreByPlayer = GetBullyGlobalMilitaryScore();
+	if(eBullyPlayer >= 0 && eBullyPlayer < (int)vMilitaryScoreByPlayer.size())
 	{
-		eMajorLoop = (PlayerTypes) iMajorLoop;
-		if(GET_PLAYER(eMajorLoop).isAlive() && !GET_PLAYER(eMajorLoop).isMinorCiv())
-		{
-			veMilitaryRankings.push_back(eMajorLoop, GET_PLAYER(eMajorLoop).GetMilitaryMight()); // Don't recalculate within a turn, can cause inconsistency
-		}
+		iGlobalMilitaryScore = vMilitaryScoreByPlayer[eBullyPlayer];
 	}
-	CvAssertMsg(veMilitaryRankings.size() > 0, "WeightedVector of military might rankings not expected to be size 0");
-	veMilitaryRankings.SortItems();
-	for(int iRanking = 0; iRanking < veMilitaryRankings.size(); iRanking++)
+	if(eAllyPlayer != NO_PLAYER && eAllyPlayer < (int)vMilitaryScoreByPlayer.size())
 	{
-		if(veMilitaryRankings.GetElement(iRanking) == eBullyPlayer)
-		{
-			float fRankRatio = (float)(veMilitaryRankings.size() - iRanking) / (float)(veMilitaryRankings.size());
-			iGlobalMilitaryScore = (int)(fRankRatio * 75); // A score between 75*(1 / num majors alive) and 75, with the highest rank major getting 75
-		}
-		else if(veMilitaryRankings.GetElement(iRanking) == eAllyPlayer)
-		{
-			float fRankRatio = (float)(veMilitaryRankings.size() - iRanking) / (float)(veMilitaryRankings.size());
-			iAllyMilitaryScore = (int)(fRankRatio * 75); // A score between 75*(1 / num majors alive) and 75, with the highest rank major getting 75
-		}
+		iAllyMilitaryScore = vMilitaryScoreByPlayer[eAllyPlayer];
 	}
 
 	if(iAllyBullyScoreModifier != 0)
@@ -12562,15 +12616,12 @@ int CvMinorCivAI::CalculateBullyMetric(PlayerTypes eBullyPlayer, bool bForUnit, 
 	//
 	// +0 ~ +125
 	// **************************
-	int iComparisonRadius = std::max(GC.getMap().getGridWidth() / 10, 5);
 	CvCity* pMinorCapital = GetPlayer()->getCapitalCity();
 	if(pMinorCapital == NULL)
 		return iFailScore;
 	CvPlot* pMinorCapitalPlot = pMinorCapital->plot();
 	if(pMinorCapitalPlot == NULL)
 		return iFailScore;
-	int iMinorCapitalX = pMinorCapitalPlot->getX();
-	int iMinorCapitalY = pMinorCapitalPlot->getY();
 	int iMinorLocalPower = 0;
 	int iBullyLocalPower = 0;
 	int iAllyLocalPower = 0;
@@ -12582,43 +12633,39 @@ int CvMinorCivAI::CalculateBullyMetric(PlayerTypes eBullyPlayer, bool bForUnit, 
 	// Include the minor's city power
 	iMinorLocalPower += pMinorCapital->GetPower();
 
-	for(int iDX = -iComparisonRadius; iDX <= iComparisonRadius; iDX++)
+	const std::vector<int>& vScanPlots = GetBullyScanPlots(pMinorCapitalPlot->GetPlotIndex());
+	for(size_t iScan = 0; iScan < vScanPlots.size(); iScan++)
 	{
-		for(int iDY = -iComparisonRadius; iDY <= iComparisonRadius; iDY++)
+		pLoopPlot = GC.getMap().plotByIndexUnchecked(vScanPlots[iScan]);
+		if(pLoopPlot != NULL)
 		{
-			pLoopPlot = ::plotXYWithRangeCheck(iMinorCapitalX, iMinorCapitalY, iDX, iDY, iComparisonRadius);
-
-			if(pLoopPlot != NULL)
+			// If there are Units here, loop through them
+			if(pLoopPlot->getNumUnits() > 0)
 			{
-				// If there are Units here, loop through them
-				if(pLoopPlot->getNumUnits() > 0)
+				pUnitNode = pLoopPlot->headUnitNode();
+
+				while(pUnitNode != NULL)
 				{
-					pUnitNode = pLoopPlot->headUnitNode();
+					pLoopUnit = ::getUnit(*pUnitNode);
+					pUnitNode = pLoopPlot->nextUnitNode(pUnitNode);
 
-					while(pUnitNode != NULL)
+					// Is a combat unit
+					if(pLoopUnit && pLoopUnit->IsCombatUnit())
 					{
-						pLoopUnit = ::getUnit(*pUnitNode);
-						pUnitNode = pLoopPlot->nextUnitNode(pUnitNode);
-
-						// Is a combat unit
-						if(pLoopUnit && pLoopUnit->IsCombatUnit())
+						if(pLoopUnit->getOwner() == eBullyPlayer)
 						{
-							if(pLoopUnit->getOwner() == eBullyPlayer)
-							{
-								iBullyLocalPower += pLoopUnit->GetPower();
-							}
-							else if(pLoopUnit->getOwner() == eMinorPlayer)
-							{
-								iMinorLocalPower += pLoopUnit->GetPower();
-							}
-							else if(pLoopUnit->getOwner() == eAllyPlayer)
-							{
-								iAllyLocalPower += pLoopUnit->GetPower();
-							}
+							iBullyLocalPower += pLoopUnit->GetPower();
+						}
+						else if(pLoopUnit->getOwner() == eMinorPlayer)
+						{
+							iMinorLocalPower += pLoopUnit->GetPower();
+						}
+						else if(pLoopUnit->getOwner() == eAllyPlayer)
+						{
+							iAllyLocalPower += pLoopUnit->GetPower();
 						}
 					}
 				}
-
 			}
 		}
 	}

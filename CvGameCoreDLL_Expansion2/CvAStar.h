@@ -130,6 +130,13 @@ public:
 		return m_iInfo;
 	}
 
+	// Generation tag of the search currently running (or of the last one). Each node's cost cache is
+	// stamped with it, so a node's cache data is computed at most once per GeneratePath call.
+	inline unsigned short GetCurrentGenerationID() const
+	{
+		return m_iCurrentGenerationID;
+	}
+
 	inline void ForceReset()
 	{
 		m_bForceReset = true;
@@ -286,6 +293,7 @@ protected:
 	CvAStarNode*	GetBest();
 
 	void CreateChildren(CvAStarNode* node);
+	void PrecalcNeighbors();
 	void LinkChild(CvAStarNode* node, CvAStarNode* check);
 	void UpdateOpenNode(CvAStarNode* node);
 	void UpdateParents(CvAStarNode* node);
@@ -329,6 +337,10 @@ protected:
 	int m_iYdest;
 	int m_iInfo;
 
+	// Search generation counter for the per-node cost cache; bumped by every GeneratePath call.
+	// Runtime only, never serialized.
+	unsigned short m_iCurrentGenerationID;
+
 	bool m_bWrapX;
 	bool m_bWrapY;
 	bool m_bForceReset;
@@ -346,6 +358,10 @@ protected:
 	unsigned int m_uiOpenSerialGenerator;
 
 	CvAStarNode** m_ppaaNodes;
+
+	// Per-node 6-neighbour table, indexed by (x * m_iRows + y) * 6. Entries point into m_ppaaNodes,
+	// or are NULL when the neighbour coordinate is off-map. Rebuilt by Initialize()/PrecalcNeighbors().
+	CvAStarNode** m_papNeighbors;
 
 	// Scratch buffers
 	void* m_pScratchPtr1;						// Will be cleared to NULL before each GeneratePath call
@@ -467,7 +483,7 @@ int AttackCityPathDest(int iToX, int iToY, const void* pointer, CvAStar* finder)
 int TacticalAnalysisMapPathValid(CvAStarNode* parent, CvAStarNode* node, int data, const void* pointer, CvAStar* finder);
 int FindValidDestinationDest(int iToX, int iToY, const void* pointer, CvAStar* finder);
 int FindValidDestinationPathValid(CvAStarNode* parent, CvAStarNode* node, int data, const void* pointer, CvAStar* finder);
-int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths=false, bool bIgnoreUnits=false, bool bIgnoreStacking=false);
+int TurnsToReachTarget(UnitHandle pUnit, CvPlot* pTarget, bool bReusePaths=false, bool bIgnoreUnits=false, bool bIgnoreStacking=false, int iTargetTurns=MAX_INT);
 bool CanReachInXTurns(UnitHandle pUnit, CvPlot* pTarget, int iTurns, bool bIgnoreUnits=false, int* piTurns = NULL);
 int TradeRouteHeuristic(int iFromX, int iFromY, int iToX, int iToY);
 int TradeRouteLandPathCost(CvAStarNode* parent, CvAStarNode* node, int data, const void* pointer, CvAStar* finder);

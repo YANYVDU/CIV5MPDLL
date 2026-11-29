@@ -11216,7 +11216,13 @@ const std::map<int, std::string>& CvGame::GetAllProjectFirstCityNames() const
 //	--------------------------------------------------------------------------------
 void CvGame::doUpdateCacheOnTurn()
 {
-
+	// Safety net for the cached plot water flags. The DLL writers invalidate their own
+	// neighbourhood, but this guarantees nothing can stay stale for more than a turn.
+	// The recompute itself stays lazy: the getters rebuild a plot's flags on first use.
+	for(int iI = 0; iI < GC.getMap().numPlots(); iI++)
+	{
+		GC.getMap().plotByIndexUnchecked(iI)->dirtyWaterFlags();
+	}
 }
 
 //	--------------------------------------------------------------------------------

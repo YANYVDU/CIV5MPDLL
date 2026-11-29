@@ -32,6 +32,8 @@ CvCityCitizens::CvCityCitizens()
 	m_aiNumSpecialistsInBuilding = NULL;
 	m_aiNumForcedSpecialistsInBuilding = NULL;
 	m_piBuildingGreatPeopleRateChanges = NULL;
+
+	m_bBlockadesDirty = true;
 }
 
 /// Destructor
@@ -89,6 +91,9 @@ void CvCityCitizens::Reset()
 		m_pabWorkingPlot[iI] = false;
 		m_pabForcedWorkingPlot[iI] = false;
 	}
+
+	m_vBlockadedPlots.clear();
+	m_bBlockadesDirty = true;
 
 	m_iNumDefaultSpecialists = 0;
 	m_iNumForcedDefaultSpecialists = 0;
@@ -255,6 +260,7 @@ void CvCityCitizens::DoFoundCity()
 void CvCityCitizens::DoTurn()
 {
 	AI_PERF_FORMAT("City-AI-perf.csv", ("CvCityCitizens::DoTurn, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
+	RefreshBlockades();
 	DoVerifyWorkingPlots();
 
 	CvPlayerAI& thisPlayer = GET_PLAYER(GetOwner());
@@ -506,6 +512,14 @@ void CvCityCitizens::DoTurn()
 /// What is the overall value of the current Plot?
 int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetPlotValue(pPlot, bUseAllowGrowthFlag, iExcessFoodTimes100);
+}
+
+/// What is the overall value of the current Plot? iExcessFoodTimes100 is the city's
+/// getYieldRateTimes100(YIELD_FOOD, false) - foodConsumption() * 100, hoisted by the caller.
+int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag, int iExcessFoodTimes100)
+{
 	int iValue = 0;
 
 	// Yield Values
@@ -518,8 +532,6 @@ int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 #if defined(MOD_API_UNIFIED_YIELDS_MORE)
 	int iHealthYieldValue = (GC.getAI_CITIZEN_VALUE_HEALTH() * pPlot->getYield(YIELD_HEALTH));
 #endif
-	// How much surplus food are we making?
-	int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 
 	bool bAvoidGrowth = IsAvoidGrowth();
 
@@ -1116,12 +1128,22 @@ bool CvCityCitizens::IsAIWantSpecialistRightNow()
 /// What is the Building Type the AI likes the Specialist of most right now?
 BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
+}
+
+BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue, int iExcessFoodTimes100)
+{
 	BuildingTypes eBestBuilding = NO_BUILDING;
 	int iBestSpecialistValue = -1;
 	int iBestUnmodifiedSpecialistValue = -1;
 
 	SpecialistTypes eSpecialist;
 	int iValue;
+
+	// GetSpecialistValue() only depends on the specialist type, so evaluate each type once instead
+	// of once per building that offers it
+	std::vector<int> aSpecialistValue100(GC.getNumSpecialistInfos(), MIN_INT);
 
 	// Loop through all Buildings
 	for(int iBuildingLoop = 0; iBuildingLoop < GC.getNumBuildingInfos(); iBuildingLoop++)
@@ -1139,7 +1161,12 @@ BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 				{
 					eSpecialist = (SpecialistTypes) pkBuildingInfo->GetSpecialistType();
 
-					iValue = GetSpecialistValue(eSpecialist);
+					iValue = aSpecialistValue100[eSpecialist];
+					if(iValue == MIN_INT)
+					{
+						iValue = GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
+						aSpecialistValue100[eSpecialist] = iValue;
+					}
 
 					// Add a bit more weight to a Building if it has more slots (10% per).  This will bias the AI to fill a single building over spreading Specialists out
 					int iTemp = ((GetNumSpecialistsAllowedByBuilding(*pkBuildingInfo) - 1) * iValue * 10);
@@ -1247,6 +1274,14 @@ int CvCityCitizens::GetMaxSpecialistSlotsInBuildingsForType(SpecialistTypes eSpe
 /// How valuable is eSpecialist?
 int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
+}
+
+/// How valuable is eSpecialist? iExcessFoodTimes100 is the city's
+/// getYieldRateTimes100(YIELD_FOOD, false) - foodConsumption() * 100, hoisted by the caller.
+int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist, int iExcessFoodTimes100)
+{
 
 	CvSpecialistInfo* pSpecialistInfo = GC.getSpecialistInfo(eSpecialist);
 	if (pSpecialistInfo == NULL)
@@ -1290,9 +1325,6 @@ int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist)
 			if(iNumResource < 0) iResourceValue -= iNumResource * rinfo.m_iQuantity;
 		}
 	}*/
-
-	// How much surplus food are we making?
-	int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 
 	bool bAvoidGrowth = IsAvoidGrowth();
 
@@ -1486,6 +1518,9 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 		return false;
 	}
 
+	// The city's surplus food cannot change while this search runs, so read it once
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// First Specialist Pass
 	int iSpecialistValue = 0;
 	SpecialistTypes eBestSpecialist = NO_SPECIALIST;
@@ -1503,7 +1538,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 		}
 		else
 		{
-			eBestSpecialistBuilding = GetAIBestSpecialistBuilding(iSpecialistValue);
+			eBestSpecialistBuilding = GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
 			if (eBestSpecialistBuilding != NO_BUILDING)
 			{
 				CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBestSpecialistBuilding);
@@ -1526,7 +1561,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 	}
 
 	int iBestPlotValue = 0;
-	CvPlot* pBestPlot = GetBestCityPlotWithValue(iBestPlotValue, /*bBest*/ true, /*bWorked*/ false);
+	CvPlot* pBestPlot = GetBestCityPlotWithValue(iBestPlotValue, /*bBest*/ true, /*bWorked*/ false, iExcessFoodTimes100);
 
 	bool bSpecialistBetterThanPlot = (eBestSpecialist != NO_SPECIALIST && iSpecialistValue >= iBestPlotValue);
 
@@ -1582,7 +1617,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 				}
 				else
 				{
-					BuildingTypes eBestBuilding = GetAIBestSpecialistBuilding(iSpecialistValue);
+					BuildingTypes eBestBuilding = GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
 					if(eBestBuilding != NO_BUILDING)
 					{
 						CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBestBuilding);
@@ -1681,6 +1716,14 @@ bool CvCityCitizens::DoRemoveWorstCitizen(bool bRemoveForcedStatus, SpecialistTy
 /// Find a Plot the City is either working or not, and the best/worst value for it - this function does "double duty" depending on what the user wants to find
 CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetBestCityPlotWithValue(iValue, bWantBest, bWantWorked, iExcessFoodTimes100);
+}
+
+/// Same as above, with the city's excess food hoisted by the caller: every candidate Plot is
+/// valued against the same surplus.
+CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked, int iExcessFoodTimes100)
+{
 	bool bPlotForceWorked;
 
 	int iBestPlotValue = -1;
@@ -1711,7 +1754,7 @@ CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bo
 						// Working the Plot or CAN work the Plot?
 						if(bWantWorked || IsCanWork(pLoopPlot))
 						{
-							iValue = GetPlotValue(pLoopPlot, bWantBest);
+							iValue = GetPlotValue(pLoopPlot, bWantBest, iExcessFoodTimes100);
 
 							bPlotForceWorked = IsForcedWorkingPlot(pLoopPlot);
 
@@ -1869,6 +1912,10 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 	int iCitizensToPlace = iPopulation - iNumForced;
 
 	// ---- 1. Value every candidate once ----
+	// Nothing moves before the plan is applied, so the city's excess food is read once here
+	// instead of once per Plot and once per Specialist type.
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// The values are computed before anything moves. GetPlotValue() and GetSpecialistValue() read
 	// the city's live food rate, which does change as citizens are reassigned, so this plan can
 	// differ slightly from the classical search, which re-values after every assignment.
@@ -1907,7 +1954,7 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 			continue;
 		}
 
-		int iValue = GetPlotValue(pPlot, /*bUseAllowGrowthFlag*/ true);
+		int iValue = GetPlotValue(pPlot, /*bUseAllowGrowthFlag*/ true, iExcessFoodTimes100);
 		if(IsForcedWorkingPlot(pPlot))
 		{
 			// Forced Plots are picked first, exactly like the +10000 in GetBestCityPlotWithValue()
@@ -1968,7 +2015,7 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 				continue;
 			}
 
-			const int iValue = GetSpecialistValue(eSpecialist);
+			const int iValue = GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
 
 			// Same bias the classical search applies. SP_SPECIALIST_AI_BY_TYPE ranks the TYPES from
 			// the City slot inventory; otherwise the ranking follows GetAIBestSpecialistBuilding()
@@ -2184,6 +2231,10 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 
 	// do a single update, but treat player happiness as constant
 	m_pCity->UpdateAllNonPlotYields();
+
+	// Planned reallocation moved citizens and specialists around, so the cached per-turn
+	// yield averages are stale
+	pCity->GetCityStrategyAI()->InvalidateYieldAverages();
 }
 
 
@@ -2228,6 +2279,9 @@ void CvCityCitizens::SetWorkingPlot(CvPlot* pPlot, bool bNewValue, bool bUseUnas
 #endif
 	{
 		m_pabWorkingPlot[iIndex] = bNewValue;
+
+		// The worked plot set changed, so the cached per-turn yield averages are stale
+		GetCity()->GetCityStrategyAI()->InvalidateYieldAverages();
 
 		// Don't look at the center Plot of a City, because we always work it for free
 		if(iIndex != CITY_HOME_PLOT)
@@ -2555,6 +2609,9 @@ void CvCityCitizens::DoDemoteWorstForcedWorkingPlot()
 
 	CvPlot* pLoopPlot;
 
+	// Every forced Plot is valued against the same surplus food
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// Look at all workable Plots
 #if defined(MOD_GLOBAL_CITY_WORKING)
 	for(int iPlotLoop = 0; iPlotLoop < GetCity()->GetNumWorkablePlots(); iPlotLoop++)
@@ -2570,7 +2627,7 @@ void CvCityCitizens::DoDemoteWorstForcedWorkingPlot()
 			{
 				if(IsForcedWorkingPlot(pLoopPlot))
 				{
-					iValue = GetPlotValue(pLoopPlot, false);
+					iValue = GetPlotValue(pLoopPlot, false, iExcessFoodTimes100);
 
 					// First, or worst yet?
 					if(iBestPlotValue == -1 || iValue < iBestPlotValue)
@@ -2648,8 +2705,9 @@ bool CvCityCitizens::IsCanWork(CvPlot* pPlot) const
 	return true;
 }
 
-// Is there a naval blockade on this water tile?
-bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
+// Is there a naval blockade on this water tile? This is the uncached 5x5 neighbourhood
+// rule; IsPlotBlockaded() is the cached view of it and the only thing callers should use.
+bool CvCityCitizens::ComputePlotBlockaded(CvPlot* pPlot) const
 {
 	// See if there are any enemy boats near us that are blockading this plot
 	int iBlockadeDistance = /*2*/ GC.getNAVAL_PLOT_BLOCKADE_RANGE();
@@ -2725,33 +2783,54 @@ bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
 	return false;
 }
 
-// Is there a naval blockade on any of this city's water tiles?
-bool CvCityCitizens::IsAnyPlotBlockaded() const
+// Is there a naval blockade on this water tile?
+bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
 {
-	CvPlot* pLoopPlot;
+	if(m_bBlockadesDirty)
+	{
+		RefreshBlockades();
+	}
 
-	// Look at all workable Plots
+	return std::find(m_vBlockadedPlots.begin(), m_vBlockadedPlots.end(), pPlot->GetPlotIndex()) != m_vBlockadedPlots.end();
+}
+
+// Rebuild the cached list of blockaded workable plots
+void CvCityCitizens::RefreshBlockades(bool bForce) const
+{
+	if(!bForce && !m_bBlockadesDirty)
+	{
+		return;
+	}
+
+	m_vBlockadedPlots.clear();
+
 #if defined(MOD_GLOBAL_CITY_WORKING)
 	for(int iPlotLoop = 0; iPlotLoop < m_pCity->GetNumWorkablePlots(); iPlotLoop++)
 #else
 	for(int iPlotLoop = 0; iPlotLoop < NUM_CITY_PLOTS; iPlotLoop++)
 #endif
 	{
-		if(iPlotLoop != CITY_HOME_PLOT)
-		{
-			pLoopPlot = GetCityPlotFromIndex(iPlotLoop);
+		CvPlot* pLoopPlot = GetCityPlotFromIndex(iPlotLoop);
 
-			if(pLoopPlot != NULL)
-			{
-				if(IsPlotBlockaded(pLoopPlot))
-				{
-					return true;
-				}
-			}
+		// The city plot itself is land, so the water-only blockade rule never hits it
+		if(pLoopPlot != NULL && ComputePlotBlockaded(pLoopPlot))
+		{
+			m_vBlockadedPlots.push_back(pLoopPlot->GetPlotIndex());
 		}
 	}
 
-	return false;
+	m_bBlockadesDirty = false;
+}
+
+// Is there a naval blockade on any of this city's water tiles?
+bool CvCityCitizens::IsAnyPlotBlockaded() const
+{
+	if(m_bBlockadesDirty)
+	{
+		RefreshBlockades();
+	}
+
+	return !m_vBlockadedPlots.empty();
 }
 
 /// If we're working this plot make sure we're allowed, and if we're not then correct the situation
@@ -2773,6 +2852,8 @@ void CvCityCitizens::DoVerifyWorkingPlot(CvPlot* pPlot)
 /// Check all Plots by this City to see if we can actually be working them (if we are)
 void CvCityCitizens::DoVerifyWorkingPlots()
 {
+	RefreshBlockades();
+
 	int iI;
 	CvPlot* pPlot;
 

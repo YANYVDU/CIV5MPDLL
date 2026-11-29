@@ -73,6 +73,8 @@ struct CvPathNodeCacheData
 #ifdef MOD_TRAITS_CAN_FOUND_MOUNTAIN_CITY
 	bool bIsCity:1;
 #endif
+	// Search generation that filled this cache; 0 means "never computed". Runtime only, never serialized.
+	unsigned short iGenerationID;
 };
 
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -107,6 +109,10 @@ public:
 
 		m_iOpenIndex = -1;
 		m_uiOpenSerial = 0;
+
+		// The rest of m_kCostCacheData is left uninitialized on purpose; the search generation sentinel
+		// is what guarantees the cache is computed before the first read.
+		m_kCostCacheData.iGenerationID = 0;
 	}
 
 	void clear()
@@ -130,6 +136,9 @@ public:
 		m_pStack = NULL;
 
 		m_apChildren.clear();
+
+		// 0 is the "not computed by this search yet" sentinel (generations start at 1).
+		m_kCostCacheData.iGenerationID = 0;
 	}
 
 	int m_iTotalCost;	  // Fitness (f)

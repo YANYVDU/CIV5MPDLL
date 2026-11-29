@@ -67,6 +67,9 @@ void CvGameTrade::Reset (void)
 {
 	m_aTradeConnections.clear();
 	m_iNextID = 0;
+	m_landTradePathValid.clear();
+	m_waterTradePathValid.clear();
+	m_iTradePathCacheTurn = -1;
 	m_CurrentTemporaryPopupRoute.iPlotX = 0;
 	m_CurrentTemporaryPopupRoute.iPlotY = 0;
 	m_CurrentTemporaryPopupRoute.type = TRADE_CONNECTION_INTERNATIONAL;
@@ -281,6 +284,9 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 		return false;
 	}
 
+	// PERF: the connection table changes below; drop the cached path results
+	InvalidateTradePathCache();
+
 	PlayerTypes eOriginPlayer = pOriginCity->getOwner();
 	PlayerTypes eDestPlayer = pDestCity->getOwner();
 
@@ -342,6 +348,10 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 
 	// increment m_iNextID for the next connection
 	m_iNextID += 1;
+
+	// PERF: the new route changes the city-state route count of both owners
+	GET_PLAYER(eOriginPlayer).GetTrade()->ResetTradeStats();
+	GET_PLAYER(eDestPlayer).GetTrade()->ResetTradeStats();
 
 	CopyPathIntoTradeConnection(pPathfinderNode, &(m_aTradeConnections[iNewTradeRouteIndex]));
 
@@ -440,7 +450,7 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 }
 
 //	--------------------------------------------------------------------------------
-bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
+bool CvGameTrade::ComputeTradePathValid (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
 {
 	// AI_PERF_FORMAT("Trade-route-perf.csv", ("CvGameTrade::IsValidTradeRoutePath, Turn %03d, %s, %s, %d, %d, %s, %d, %d", GC.getGame().getElapsedGameTurns(), pOriginCity->GetPlayer()->getCivilizationShortDescription(), pOriginCity->getName().c_str(), pOriginCity->getX(), pOriginCity->getY(), pDestCity->getName().c_str(), pDestCity->getX(), pDestCity->getY()) );
 
@@ -489,6 +499,61 @@ bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity,
 	}
 
 	return true;
+}
+
+//	--------------------------------------------------------------------------------
+// PERF: same result as ComputeTradePathValid(), remembered for the current game turn.
+// The A* and the trade-range test inside ComputeTradePathValid() are unchanged; only the
+// boolean is cached. The UI thread bypasses the cache so it never races the game core
+// thread's writes.
+bool CvGameTrade::IsValidTradeRoutePath (CvCity* pOriginCity, CvCity* pDestCity, DomainTypes eDomain)
+{
+	if (!gDLL->IsGameCoreThread())
+	{
+		return ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	}
+
+	if (eDomain != DOMAIN_LAND && eDomain != DOMAIN_SEA)
+	{
+		return ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	}
+
+	const int iTurn = GC.getGame().getGameTurn();
+	if (m_iTradePathCacheTurn != iTurn)
+	{
+		m_landTradePathValid.clear();
+		m_waterTradePathValid.clear();
+		m_iTradePathCacheTurn = iTurn;
+	}
+
+	// City IDs are per player and get reused once a city is destroyed, so the key also
+	// packs the owner (MAX_PLAYERS comes from CvDLLUtilDefines.h).
+	const int iOriginKey = pOriginCity->GetID() * MAX_PLAYERS + (int) pOriginCity->getOwner();
+	const int iDestKey = pDestCity->GetID() * MAX_PLAYERS + (int) pDestCity->getOwner();
+
+	std::map<int, std::map<int, bool> >& kCache = (eDomain == DOMAIN_SEA) ? m_waterTradePathValid : m_landTradePathValid;
+
+	std::map<int, std::map<int, bool> >::iterator itOrigin = kCache.find(iOriginKey);
+	if (itOrigin != kCache.end())
+	{
+		std::map<int, bool>::iterator itDest = itOrigin->second.find(iDestKey);
+		if (itDest != itOrigin->second.end())
+		{
+			return itDest->second;
+		}
+	}
+
+	const bool bValid = ComputeTradePathValid(pOriginCity, pDestCity, eDomain);
+	kCache[iOriginKey][iDestKey] = bValid;
+	return bValid;
+}
+
+//	--------------------------------------------------------------------------------
+void CvGameTrade::InvalidateTradePathCache (void)
+{
+	// The tables are cleared lazily on the next query, so a burst of invalidations costs
+	// nothing until someone asks for a path again.
+	m_iTradePathCacheTurn = -1;
 }
 
 //	--------------------------------------------------------------------------------
@@ -904,6 +969,11 @@ bool CvGameTrade::EmptyTradeRoute(int iIndex)
 	PlayerTypes eOriginPlayer = kTradeConnection.m_eOriginOwner;
 	PlayerTypes eDestPlayer = kTradeConnection.m_eDestOwner;
 
+	// PERF: every route that ends (plunder, city capture, world congress ClearAll* helpers)
+	// funnels through here, so both owners' cached counts are dropped here.
+	GET_PLAYER(eOriginPlayer).GetTrade()->ResetTradeStats();
+	GET_PLAYER(eDestPlayer).GetTrade()->ResetTradeStats();
+
 	// Remove any visualization
 	if (kTradeConnection.m_unitID != -1)
 	{
@@ -944,6 +1014,9 @@ bool CvGameTrade::EmptyTradeRoute(int iIndex)
 	GET_PLAYER(eDestPlayer).GetTrade()->UpdateTradeConnectionValues();
 
 	gDLL->TradeVisuals_DestroyRoute(iIndex, eOriginPlayer);
+
+	// PERF: every route that ends (plunder, city capture, world congress) funnels through here
+	InvalidateTradePathCache();
 	return true;
 }
 
@@ -959,6 +1032,9 @@ void CvGameTrade::ClearAllCityTradeRoutes (CvPlot* pPlot)
 
 	if (pPlot)
 	{
+		// PERF: a city founded/captured/razed can change path validity
+		InvalidateTradePathCache();
+
 		int iX = pPlot->getX();
 		int iY = pPlot->getY();
 		for (uint ui = 0; ui < m_aTradeConnections.size(); ui++)
@@ -1100,6 +1176,9 @@ void CvGameTrade::CancelTradeBetweenTeams (TeamTypes eTeam1, TeamTypes eTeam2)
 	{
 		return;
 	}
+
+	// PERF: war changes which plots a trade path may cross
+	InvalidateTradePathCache();
 
 	for (uint ui = 0; ui < m_aTradeConnections.size(); ui++)
 	{
@@ -1528,6 +1607,10 @@ void CvGameTrade::EndTradeRoute (int iIndex) {
 	TradeConnection &kTradeConnection = m_aTradeConnections[iIndex];
 	kTradeConnection.m_iCircuitsCompleted = kTradeConnection.m_iCircuitsToComplete;
 	kTradeConnection.m_bTradeUnitRecalled = true;
+
+	InvalidateTradePathCache();
+	GET_PLAYER(kTradeConnection.m_eOriginOwner).GetTrade()->ResetTradeStats();
+	GET_PLAYER(kTradeConnection.m_eDestOwner).GetTrade()->ResetTradeStats();
 }
 #endif
 
@@ -2039,6 +2122,7 @@ void CvPlayerTrade::Reset(void)
 	m_pPlayer = NULL;
 	m_aRecentlyExpiredConnections.clear();
 	m_aTradeConnectionWasPlundered.clear();
+	ResetTradeStats();
 }
 
 //	--------------------------------------------------------------------------------
@@ -3547,22 +3631,46 @@ TradeConnection* CvPlayerTrade::GetTradeConnection(CvCity* pOriginCity, CvCity* 
 //Returns the number of city state trade routes connected to a city
 int CvPlayerTrade::GetNumberOfCityStateTradeRoutes()
 {
-	CvGameTrade* pTrade = GC.getGame().GetGameTrade();
-	int iNumConnections = 0;
-	for (uint ui = 0; ui < pTrade->m_aTradeConnections.size(); ui++)
-	{
-		TradeConnection* pConnection = &(pTrade->m_aTradeConnections[ui]);
+	return UpdateTradeStats().iMinorTRs;
+}
 
-		if (pConnection->m_eOriginOwner == m_pPlayer->GetID())
+//	--------------------------------------------------------------------------------
+// PERF: CvCity reads this count once per yield (GetCityStateTradeRouteYieldModifier), so
+// scanning the whole connection table every time is wasteful. The slice is rebuilt at most
+// once per game turn; ResetTradeStats() drops it from every connection-table mutation.
+const SPlayerTradeStats& CvPlayerTrade::UpdateTradeStats()
+{
+	const int iGameTurn = GC.getGame().getGameTurn();
+	if (m_TradeStats.iTurnSliceBuilt != iGameTurn)
+	{
+		CvGameTrade* pTrade = GC.getGame().GetGameTrade();
+		int iNumConnections = 0;
+		if (pTrade != NULL)
 		{
-			if(GET_PLAYER(pConnection->m_eDestOwner).isMinorCiv())
+			for (uint ui = 0; ui < pTrade->m_aTradeConnections.size(); ui++)
 			{
-				iNumConnections++;
+				const TradeConnection& kConnection = pTrade->m_aTradeConnections[ui];
+
+				if (kConnection.m_eOriginOwner == m_pPlayer->GetID()
+					&& GET_PLAYER(kConnection.m_eDestOwner).isMinorCiv())
+				{
+					iNumConnections++;
+				}
 			}
 		}
+
+		m_TradeStats.iMinorTRs = iNumConnections;
+		m_TradeStats.iTurnSliceBuilt = iGameTurn;
 	}
 
-	return iNumConnections;
+	return m_TradeStats;
+}
+
+//	--------------------------------------------------------------------------------
+void CvPlayerTrade::ResetTradeStats()
+{
+	m_TradeStats.iTurnSliceBuilt = -1;
+	m_TradeStats.iMinorTRs = 0;
 }
 
 //Returns the number of international land trade routes this player runs to any other player
@@ -5303,12 +5411,37 @@ void CvTradeAI::PrioritizeTradeRoutes(TradeConnectionList& aTradeConnectionList)
 		return;
 	}
 
+	// Count the candidates per connection type once. Every score function rejects
+	// connections of the other types, so these counts bound the score vectors and
+	// the output list and keep them from reallocating while they fill up. Each
+	// reallocation would copy a TradeConnection, path list and all.
+	uint auiNumCandidates[NUM_TRADE_CONNECTION_TYPES];
+	for (int iConnectionType = 0; iConnectionType < NUM_TRADE_CONNECTION_TYPES; iConnectionType++)
+	{
+		auiNumCandidates[iConnectionType] = 0;
+	}
+	for (uint uiCandidate = 0; uiCandidate < aTradeConnectionList.size(); uiCandidate++)
+	{
+		TradeConnectionType eCandidateType = aTradeConnectionList[uiCandidate].m_eConnectionType;
+		if (eCandidateType >= 0 && eCandidateType < NUM_TRADE_CONNECTION_TYPES)
+		{
+			auiNumCandidates[eCandidateType]++;
+		}
+	}
+
 	// score TR
 	std::vector<TRSortElement> aProductionSortedTR;
 	std::vector<TRSortElement> aFoodSortedTR;
 	std::vector<TRSortElement> aGoldSortedTR;
 #if defined(MOD_TRADE_WONDER_RESOURCE_ROUTES)
 	std::vector<TRSortElement> aWonderSortedTR;
+#endif
+
+	aProductionSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_PRODUCTION]);
+	aFoodSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_FOOD]);
+	aGoldSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_INTERNATIONAL]);
+#if defined(MOD_TRADE_WONDER_RESOURCE_ROUTES)
+	aWonderSortedTR.reserve(auiNumCandidates[TRADE_CONNECTION_WONDER_RESOURCE]);
 #endif
 
 	// FOOD FOOD FOOD FOOD
@@ -5478,6 +5611,9 @@ void CvTradeAI::PrioritizeTradeRoutes(TradeConnectionList& aTradeConnectionList)
 
 	// clear list
 	aTradeConnectionList.clear();
+	// The output list ends up holding every international route plus at most one
+	// food, wonder and production route, so the count is a safe upper bound.
+	aTradeConnectionList.reserve(auiNumCandidates[TRADE_CONNECTION_INTERNATIONAL] + 3);
 
 	// add all the gold trs
 	for (uint ui = 0; ui < uiNumInternationalTradesToAdd && ui < aGoldSortedTR.size(); ui++)
