@@ -195,17 +195,33 @@ void CvBuilderTaskingAI::Update(void)
 	m_mPlotScores.clear();
 	m_uiPlotScoreStamp = CvPlot::GetYieldStamp();
 
-	// Only the builds the player is allowed to use at all are worth iterating per plot.
-	// pPlot is NULL on purpose: the plot and the unit level rules are still checked in
-	// the per plot loops, this is only the plot independent pre-filter.
+	// x64: the plot independent pre-filter is written out inline instead of calling
+	// CvPlayer::canBuild(NULL, ...), whose NULL-plot path corrupted memory in the x64 build
+	// (the citizen AI then crashed on a garbage CvBuildingEntry*). Same set of builds:
+	// the tech prerequisite is usable and the obsolete tech is not owned.
 	m_aePlayerBuilds.clear();
 	for(int iBuild = 0; iBuild < GC.getNumBuildInfos(); iBuild++)
 	{
 		BuildTypes eBuild = (BuildTypes)iBuild;
-		if(m_pPlayer->canBuild(NULL, eBuild, true, true, false, false))
+		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
+		if(pkBuild == NULL)
 		{
-			m_aePlayerBuilds.push_back(eBuild);
+			continue;
 		}
+
+		const TechTypes ePrereq = (TechTypes)pkBuild->getTechPrereq();
+		if(ePrereq != NO_TECH && !GET_TEAM(m_pPlayer->getTeam()).GetTeamTechs()->HasTech(ePrereq))
+		{
+			continue;
+		}
+
+		const TechTypes eObsolete = (TechTypes)pkBuild->getTechObsolete();
+		if(eObsolete != NO_TECH && GET_TEAM(m_pPlayer->getTeam()).GetTeamTechs()->HasTech(eObsolete))
+		{
+			continue;
+		}
+
+		m_aePlayerBuilds.push_back(eBuild);
 	}
 
 	int iLoop;
