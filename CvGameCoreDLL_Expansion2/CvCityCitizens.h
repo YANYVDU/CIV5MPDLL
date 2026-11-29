@@ -97,6 +97,10 @@ public:
 	bool IsPlotBlockaded(CvPlot* pPlot) const;
 	bool IsAnyPlotBlockaded() const;
 
+	// Rebuild the cached blockaded plots when it is marked dirty; bForce rebuilds it
+	// unconditionally, which is what the per-turn hooks use to pick up unit movement.
+	void RefreshBlockades(bool bForce = false) const;
+
 	void DoVerifyWorkingPlot(CvPlot* pPlot);
 	void DoVerifyWorkingPlots();
 
@@ -174,6 +178,11 @@ private:
 	bool m_pabForcedWorkingPlot[NUM_CITY_PLOTS];
 #endif
 
+	// Blockade cache, rebuilt by RefreshBlockades(): map plot indices of the workable
+	// plots that are under a naval blockade. Not serialized.
+	mutable std::vector<int> m_vBlockadedPlots;
+	mutable bool m_bBlockadesDirty;
+
 	int m_iNumDefaultSpecialists;
 	int m_iNumForcedDefaultSpecialists;
 	int* m_aiSpecialistCounts;
@@ -183,6 +192,9 @@ private:
 	int* m_piBuildingGreatPeopleRateChanges;
 
 	bool m_bInited;
+
+	// The uncached 5x5 neighbourhood rule; IsPlotBlockaded() is the cached view of it.
+	bool ComputePlotBlockaded(CvPlot* pPlot) const;
 
 	// Shared cores of the building-based and the type-based entry points above. eBuilding may be
 	// NO_BUILDING, in which case the Specialist is only counted in the city-wide pool and no

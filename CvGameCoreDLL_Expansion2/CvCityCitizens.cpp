@@ -32,6 +32,8 @@ CvCityCitizens::CvCityCitizens()
 	m_aiNumSpecialistsInBuilding = NULL;
 	m_aiNumForcedSpecialistsInBuilding = NULL;
 	m_piBuildingGreatPeopleRateChanges = NULL;
+
+	m_bBlockadesDirty = true;
 }
 
 /// Destructor
@@ -89,6 +91,9 @@ void CvCityCitizens::Reset()
 		m_pabWorkingPlot[iI] = false;
 		m_pabForcedWorkingPlot[iI] = false;
 	}
+
+	m_vBlockadedPlots.clear();
+	m_bBlockadesDirty = true;
 
 	m_iNumDefaultSpecialists = 0;
 	m_iNumForcedDefaultSpecialists = 0;
@@ -255,6 +260,7 @@ void CvCityCitizens::DoFoundCity()
 void CvCityCitizens::DoTurn()
 {
 	AI_PERF_FORMAT("City-AI-perf.csv", ("CvCityCitizens::DoTurn, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
+	RefreshBlockades();
 	DoVerifyWorkingPlots();
 
 	CvPlayerAI& thisPlayer = GET_PLAYER(GetOwner());
@@ -2664,8 +2670,9 @@ bool CvCityCitizens::IsCanWork(CvPlot* pPlot) const
 	return true;
 }
 
-// Is there a naval blockade on this water tile?
-bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
+// Is there a naval blockade on this water tile? This is the uncached 5x5 neighbourhood
+// rule; IsPlotBlockaded() is the cached view of it and the only thing callers should use.
+bool CvCityCitizens::ComputePlotBlockaded(CvPlot* pPlot) const
 {
 	// See if there are any enemy boats near us that are blockading this plot
 	int iBlockadeDistance = /*2*/ GC.getNAVAL_PLOT_BLOCKADE_RANGE();
@@ -2741,33 +2748,54 @@ bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
 	return false;
 }
 
-// Is there a naval blockade on any of this city's water tiles?
-bool CvCityCitizens::IsAnyPlotBlockaded() const
+// Is there a naval blockade on this water tile?
+bool CvCityCitizens::IsPlotBlockaded(CvPlot* pPlot) const
 {
-	CvPlot* pLoopPlot;
+	if(m_bBlockadesDirty)
+	{
+		RefreshBlockades();
+	}
 
-	// Look at all workable Plots
+	return std::find(m_vBlockadedPlots.begin(), m_vBlockadedPlots.end(), pPlot->GetPlotIndex()) != m_vBlockadedPlots.end();
+}
+
+// Rebuild the cached list of blockaded workable plots
+void CvCityCitizens::RefreshBlockades(bool bForce) const
+{
+	if(!bForce && !m_bBlockadesDirty)
+	{
+		return;
+	}
+
+	m_vBlockadedPlots.clear();
+
 #if defined(MOD_GLOBAL_CITY_WORKING)
 	for(int iPlotLoop = 0; iPlotLoop < m_pCity->GetNumWorkablePlots(); iPlotLoop++)
 #else
 	for(int iPlotLoop = 0; iPlotLoop < NUM_CITY_PLOTS; iPlotLoop++)
 #endif
 	{
-		if(iPlotLoop != CITY_HOME_PLOT)
-		{
-			pLoopPlot = GetCityPlotFromIndex(iPlotLoop);
+		CvPlot* pLoopPlot = GetCityPlotFromIndex(iPlotLoop);
 
-			if(pLoopPlot != NULL)
-			{
-				if(IsPlotBlockaded(pLoopPlot))
-				{
-					return true;
-				}
-			}
+		// The city plot itself is land, so the water-only blockade rule never hits it
+		if(pLoopPlot != NULL && ComputePlotBlockaded(pLoopPlot))
+		{
+			m_vBlockadedPlots.push_back(pLoopPlot->GetPlotIndex());
 		}
 	}
 
-	return false;
+	m_bBlockadesDirty = false;
+}
+
+// Is there a naval blockade on any of this city's water tiles?
+bool CvCityCitizens::IsAnyPlotBlockaded() const
+{
+	if(m_bBlockadesDirty)
+	{
+		RefreshBlockades();
+	}
+
+	return !m_vBlockadedPlots.empty();
 }
 
 /// If we're working this plot make sure we're allowed, and if we're not then correct the situation
@@ -2789,6 +2817,8 @@ void CvCityCitizens::DoVerifyWorkingPlot(CvPlot* pPlot)
 /// Check all Plots by this City to see if we can actually be working them (if we are)
 void CvCityCitizens::DoVerifyWorkingPlots()
 {
+	RefreshBlockades();
+
 	int iI;
 	CvPlot* pPlot;
 

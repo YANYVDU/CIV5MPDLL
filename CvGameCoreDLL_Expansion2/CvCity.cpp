@@ -2355,6 +2355,10 @@ void CvCity::doTurn()
 
 	DoUpdateFeatureSurrounded();
 
+	// Blockades change when units move, so recompute the cached blockaded plots once per
+	// city turn, before the city strategy and the citizen AI read them.
+	GetCityCitizens()->RefreshBlockades(true);
+
 	GetCityStrategyAI()->DoTurn();
 
 	GetCityCitizens()->DoTurn();
