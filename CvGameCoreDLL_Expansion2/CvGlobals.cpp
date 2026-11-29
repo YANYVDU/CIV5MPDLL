@@ -3250,6 +3250,44 @@ CvGreatPersonInfo* CvGlobals::getGreatPersonInfo(GreatPersonTypes eGreatPersonNu
 		return NULL;
 	}
 }
+
+/// Rebuilds the great person lookup tables from the loaded rows; the first row for a key wins
+void CvGlobals::CacheGreatPersonLookups()
+{
+	m_specialistToGreatPersonCache.clear();
+	m_unitClassToGreatPersonCache.clear();
+
+	for (int iI = 0; iI < getNumGreatPersonInfos(); ++iI)
+	{
+		CvGreatPersonInfo* pGreatPersonInfo = getGreatPersonInfo((GreatPersonTypes)iI);
+		if (pGreatPersonInfo == NULL)
+		{
+			continue;
+		}
+
+		const SpecialistTypes eSpecialist = (SpecialistTypes)pGreatPersonInfo->GetSpecialistType();
+		if (m_specialistToGreatPersonCache.find(eSpecialist) == m_specialistToGreatPersonCache.end())
+		{
+			m_specialistToGreatPersonCache[eSpecialist] = (GreatPersonTypes)iI;
+		}
+
+		const UnitClassTypes eUnitClass = (UnitClassTypes)pGreatPersonInfo->GetUnitClassType();
+		if (m_unitClassToGreatPersonCache.find(eUnitClass) == m_unitClassToGreatPersonCache.end())
+		{
+			m_unitClassToGreatPersonCache[eUnitClass] = (GreatPersonTypes)iI;
+		}
+	}
+}
+
+std::map<SpecialistTypes, GreatPersonTypes>& CvGlobals::getSpecialistToGreatPersonCache()
+{
+	return m_specialistToGreatPersonCache;
+}
+
+std::map<UnitClassTypes, GreatPersonTypes>& CvGlobals::getUnitClassToGreatPersonCache()
+{
+	return m_unitClassToGreatPersonCache;
+}
 #endif
 
 int CvGlobals::getNumTerrainInfos()
@@ -7044,6 +7082,9 @@ void CvGlobals::cacheGlobals()
 	GD_INT_CACHE(CORRUPTION_SCORE_PER_DISTANCE);
 	GD_INT_CACHE(CORRUPTION_SCORE_COASTAL_BONUS);
 #endif
+
+	// Great person rows are loaded after this, so this only invalidates; the tables rebuild on first use
+	CacheGreatPersonLookups();
 }
 
 

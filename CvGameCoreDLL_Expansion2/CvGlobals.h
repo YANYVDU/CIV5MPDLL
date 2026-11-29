@@ -349,6 +349,11 @@ public:
 	int getNumGreatPersonInfos();
 	std::vector<CvGreatPersonInfo*>& getGreatPersonInfo();
 	CvGreatPersonInfo* getGreatPersonInfo(GreatPersonTypes eGreatPersonNum);
+
+	// First-hit lookup tables for the great person rows; rebuilt when the rows are reloaded and never serialized
+	void CacheGreatPersonLookups();
+	std::map<SpecialistTypes, GreatPersonTypes>& getSpecialistToGreatPersonCache();
+	std::map<UnitClassTypes, GreatPersonTypes>& getUnitClassToGreatPersonCache();
 #endif
 
 	int getNumTerrainInfos();
@@ -8050,6 +8055,8 @@ protected:
 #endif
 #if defined(MOD_API_UNIFIED_YIELDS)
 	std::vector<CvGreatPersonInfo*> m_paGreatPersonInfo;
+	std::map<SpecialistTypes, GreatPersonTypes> m_specialistToGreatPersonCache;
+	std::map<UnitClassTypes, GreatPersonTypes> m_unitClassToGreatPersonCache;
 #endif
 	std::vector<CvTerrainInfo*> m_paTerrainInfo;
 	std::vector<CvYieldInfo*> m_paYieldInfo;
