@@ -198,8 +198,11 @@ update_commit_id.bat
 # Build: Release|x64 / Debug|x64 in the same solution (NMake project CvGameCoreDLL_x64 -> build_x64.cmd)
 # Output: BuildOutput/VS2022_Releasex64/CvGameCore_Expansion2.dll  (deploy as VP64\CvGameCore_Expansion2_x64.dll)
 # Command line: build_x64.cmd release|debug ; toolchain path via VP64_TOOLCHAIN (default %TEMP%\vp64src1),
-# stubs via VP64_STUBS. The x64 build is not reproducible (COFF timestamps): verify with the headless load,
-# not by hash.
+# stubs via VP64_STUBS. First Debug|x64 use: build_x64.cmd deps-debug (debug stubs + CvGameDatabase/
+# CvLocalization + protobuf, ~10 s; VPDEBUG changes FAutoVariableBase, so a debug DLL must link debug stubs).
+# The x64 build is not reproducible (COFF timestamps) and the headless final-summary is per configuration
+# (release E68C5E9E..., debug BA95AA91...: stable per binary, different across configs): compare equivalence
+# within one configuration, use release for regressions.
 ```
 
 **Prerequisites**: VS2008 SP1 toolset + VS2013/2022 IDE; for x64 the VP64 toolchain (`%TEMP%\vp64src1`, clang-cl 19 +
