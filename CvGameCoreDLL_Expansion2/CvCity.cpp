@@ -51,6 +51,7 @@
 #include "NetworkMessageUtil.h"
 
 #include "CvLuaCity.h"
+#include "CvLuaSupport.h"
 
 
 OBJECT_VALIDATE_DEFINITION(CvCity)
@@ -2189,6 +2190,10 @@ void CvCity::kill()
 		}
 	}
 
+	// The dying city is inconsistent until it is deleted; Lua hooks would
+	// release the game core lock and let UI scripts read it (see
+	// LuaSupport::DeferredHookScope). They run after the deletion instead.
+	LuaSupport::DeferredHookScope kDeferHooks;
 #if defined(MOD_GLOBAL_VENICE_KEEPS_RESOURCES) || defined(MOD_GLOBAL_CS_MARRIAGE_KEEPS_RESOURCES)
 	PreKill(bKeepResources);
 #else
@@ -2222,6 +2227,7 @@ void CvCity::kill()
 	}
 	GET_PLAYER(getOwner()).deleteCity(m_iID);
 	GET_PLAYER(eOwner).GetCityConnections()->Update();
+	kDeferHooks.Flush();
 
 	// clean up
 	PostKill(bCapital, pPlot, eOwner);
