@@ -8152,7 +8152,13 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 
 		SetImprovedByGiftFromMajor(bGiftFromMajor); // Assumes that only one tile improvement can be on this plot at a time
 
-		if(GC.getGame().isDebugMode() || GET_PLAYER(GC.getGame().getActivePlayer()).isObserver())
+		// x64 render split: with ServerLandmarks the EXE still lays the landmarks out and the server draws them, and
+		// the EXE re-reads a plot's improvement only when its layout is sent (CvPlot::updateLayout). The
+		// debug/observer-only flag this replaces therefore left removed improvements standing (an ancient ruin
+		// kept its model after being taken; 2026-11-29). One plot per change is the same cost as setResourceType.
+		PlayerTypes eActivePlayer = GC.getGame().getActivePlayer();
+		if(GC.IsGraphicsInitialized() || GC.getGame().isDebugMode() ||
+		        (eActivePlayer != NO_PLAYER && GET_PLAYER(eActivePlayer).isObserver()))
 		{
 			setLayoutDirty(true);
 		}
