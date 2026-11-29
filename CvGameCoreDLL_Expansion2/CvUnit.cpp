@@ -15019,6 +15019,19 @@ int CvUnit::GetTurnsToReachTargetEstimate(CvPlot* pTarget, int iFlags, int iTarg
 		return -1;
 	}
 
+	// Units that ignore terrain cost, or whose owner has the faster-along-river / faster-in-hills
+	// trait, pay one point per plot (CvUnitMovement::MovementCost) and can therefore cross an
+	// unbounded number of plots per turn; the distance model does not apply to them.
+	if(ignoreTerrainCost())
+	{
+		return -1;
+	}
+	const CvPlayerTraits* pOwnerTraits = GET_PLAYER(getOwner()).GetPlayerTraits();
+	if((pOwnerTraits != NULL) && (pOwnerTraits->IsFasterAlongRiver() || pOwnerTraits->IsFasterInHills()))
+	{
+		return -1;
+	}
+
 	int iDistance = plotDistance(getX(), getY(), pTarget->getX(), pTarget->getY());
 
 	// Move points spendable per turn. maxMoves() already covers baseMoves(), the extra move
