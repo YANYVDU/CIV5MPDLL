@@ -174,6 +174,13 @@ struct TradeConnectionWasPlundered
 
 typedef FStaticVector<TradeConnectionWasPlundered, 10, false, c_eCiv5GameplayDLL > TradeConnectionWasPlunderedList;
 
+// PERF: per-player trade stats that are expensive to scan for and cheap to keep per turn.
+struct SPlayerTradeStats
+{
+	int iTurnSliceBuilt;
+	int iMinorTRs;
+};
+
 class CvPlayerTrade
 {
 public:
@@ -221,6 +228,10 @@ public:
 
 	TradeConnection* GetTradeConnection(CvCity* pOriginCity, CvCity* pDestCity);
 	int GetNumberOfCityStateTradeRoutes();
+	// PERF: city-state route count, rebuilt at most once per game turn and reset by every
+	// connection-table change that can affect it.
+	const SPlayerTradeStats& UpdateTradeStats();
+	void ResetTradeStats();
 	int GetNumberOfSeaTradeRoutes();
 	int GetNumberOfInternationalLandTradeRoutes();
 
@@ -271,6 +282,7 @@ public:
 	TradeConnectionWasPlunderedList m_aTradeConnectionWasPlundered;
 
 	CvPlayer* m_pPlayer;
+	SPlayerTradeStats m_TradeStats;
 };
 
 FDataStream& operator>>(FDataStream&, CvPlayerTrade&);

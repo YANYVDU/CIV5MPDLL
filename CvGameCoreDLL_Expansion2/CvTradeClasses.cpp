@@ -349,6 +349,10 @@ bool CvGameTrade::CreateTradeRoute(CvCity* pOriginCity, CvCity* pDestCity, Domai
 	// increment m_iNextID for the next connection
 	m_iNextID += 1;
 
+	// PERF: the new route changes the city-state route count of both owners
+	GET_PLAYER(eOriginPlayer).GetTrade()->ResetTradeStats();
+	GET_PLAYER(eDestPlayer).GetTrade()->ResetTradeStats();
+
 	CopyPathIntoTradeConnection(pPathfinderNode, &(m_aTradeConnections[iNewTradeRouteIndex]));
 
 	// reveal all plots to the player who created the trade route
@@ -964,6 +968,11 @@ bool CvGameTrade::EmptyTradeRoute(int iIndex)
 	TradeConnection& kTradeConnection = m_aTradeConnections[iIndex];
 	PlayerTypes eOriginPlayer = kTradeConnection.m_eOriginOwner;
 	PlayerTypes eDestPlayer = kTradeConnection.m_eDestOwner;
+
+	// PERF: every route that ends (plunder, city capture, world congress ClearAll* helpers)
+	// funnels through here, so both owners' cached counts are dropped here.
+	GET_PLAYER(eOriginPlayer).GetTrade()->ResetTradeStats();
+	GET_PLAYER(eDestPlayer).GetTrade()->ResetTradeStats();
 
 	// Remove any visualization
 	if (kTradeConnection.m_unitID != -1)
@@ -1600,6 +1609,8 @@ void CvGameTrade::EndTradeRoute (int iIndex) {
 	kTradeConnection.m_bTradeUnitRecalled = true;
 
 	InvalidateTradePathCache();
+	GET_PLAYER(kTradeConnection.m_eOriginOwner).GetTrade()->ResetTradeStats();
+	GET_PLAYER(kTradeConnection.m_eDestOwner).GetTrade()->ResetTradeStats();
 }
 #endif
 
@@ -2111,6 +2122,7 @@ void CvPlayerTrade::Reset(void)
 	m_pPlayer = NULL;
 	m_aRecentlyExpiredConnections.clear();
 	m_aTradeConnectionWasPlundered.clear();
+	ResetTradeStats();
 }
 
 //	--------------------------------------------------------------------------------
@@ -3619,22 +3631,46 @@ TradeConnection* CvPlayerTrade::GetTradeConnection(CvCity* pOriginCity, CvCity* 
 //Returns the number of city state trade routes connected to a city
 int CvPlayerTrade::GetNumberOfCityStateTradeRoutes()
 {
-	CvGameTrade* pTrade = GC.getGame().GetGameTrade();
-	int iNumConnections = 0;
-	for (uint ui = 0; ui < pTrade->m_aTradeConnections.size(); ui++)
-	{
-		TradeConnection* pConnection = &(pTrade->m_aTradeConnections[ui]);
+	return UpdateTradeStats().iMinorTRs;
+}
 
-		if (pConnection->m_eOriginOwner == m_pPlayer->GetID())
+//	--------------------------------------------------------------------------------
+// PERF: CvCity reads this count once per yield (GetCityStateTradeRouteYieldModifier), so
+// scanning the whole connection table every time is wasteful. The slice is rebuilt at most
+// once per game turn; ResetTradeStats() drops it from every connection-table mutation.
+const SPlayerTradeStats& CvPlayerTrade::UpdateTradeStats()
+{
+	const int iGameTurn = GC.getGame().getGameTurn();
+	if (m_TradeStats.iTurnSliceBuilt != iGameTurn)
+	{
+		CvGameTrade* pTrade = GC.getGame().GetGameTrade();
+		int iNumConnections = 0;
+		if (pTrade != NULL)
 		{
-			if(GET_PLAYER(pConnection->m_eDestOwner).isMinorCiv())
+			for (uint ui = 0; ui < pTrade->m_aTradeConnections.size(); ui++)
 			{
-				iNumConnections++;
+				const TradeConnection& kConnection = pTrade->m_aTradeConnections[ui];
+
+				if (kConnection.m_eOriginOwner == m_pPlayer->GetID()
+					&& GET_PLAYER(kConnection.m_eDestOwner).isMinorCiv())
+				{
+					iNumConnections++;
+				}
 			}
 		}
+
+		m_TradeStats.iMinorTRs = iNumConnections;
+		m_TradeStats.iTurnSliceBuilt = iGameTurn;
 	}
 
-	return iNumConnections;
+	return m_TradeStats;
+}
+
+//	--------------------------------------------------------------------------------
+void CvPlayerTrade::ResetTradeStats()
+{
+	m_TradeStats.iTurnSliceBuilt = -1;
+	m_TradeStats.iMinorTRs = 0;
 }
 
 //Returns the number of international land trade routes this player runs to any other player
