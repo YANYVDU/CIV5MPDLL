@@ -352,6 +352,7 @@ public:
 
 	// First-hit lookup tables for the great person rows; rebuilt when the rows are reloaded and never serialized
 	void CacheGreatPersonLookups();
+	void ClearGreatPersonLookups();
 	std::map<SpecialistTypes, GreatPersonTypes>& getSpecialistToGreatPersonCache();
 	std::map<UnitClassTypes, GreatPersonTypes>& getUnitClassToGreatPersonCache();
 #endif

@@ -3251,11 +3251,17 @@ CvGreatPersonInfo* CvGlobals::getGreatPersonInfo(GreatPersonTypes eGreatPersonNu
 	}
 }
 
-/// Rebuilds the great person lookup tables from the loaded rows; the first row for a key wins
-void CvGlobals::CacheGreatPersonLookups()
+/// Drops the great person lookup tables; they rebuild lazily on the next query
+void CvGlobals::ClearGreatPersonLookups()
 {
 	m_specialistToGreatPersonCache.clear();
 	m_unitClassToGreatPersonCache.clear();
+}
+
+/// Rebuilds the great person lookup tables from the loaded rows; the first row for a key wins
+void CvGlobals::CacheGreatPersonLookups()
+{
+	ClearGreatPersonLookups();
 
 	for (int iI = 0; iI < getNumGreatPersonInfos(); ++iI)
 	{
@@ -7083,8 +7089,10 @@ void CvGlobals::cacheGlobals()
 	GD_INT_CACHE(CORRUPTION_SCORE_COASTAL_BONUS);
 #endif
 
-	// Great person rows are loaded after this, so this only invalidates; the tables rebuild on first use
-	CacheGreatPersonLookups();
+	// Great person rows are loaded after this and the previous generation may still be in the
+	// tables, so only drop them here; they rebuild lazily from the freshly loaded rows on the
+	// first query (see CvGreatPersonInfo.cpp).
+	ClearGreatPersonLookups();
 }
 
 
