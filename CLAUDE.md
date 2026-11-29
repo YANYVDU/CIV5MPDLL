@@ -189,13 +189,21 @@ m_iValue("CvUnit::m_iValue", m_syncArchive)
 cd CIV5MPDLL
 update_commit_id.bat
 
-# Build with Visual Studio
+# 32-bit: Build with Visual Studio
 # Open: CvGameCoreDLL.vs2022.sln
 # Build: Release|Win32
 # Output: BuildOutput/VS2022_ReleaseWin32/CvGameCore_Expansion2.dll
+
+# 64-bit (the VP64 out-of-process game core; needs the x64 toolchain)
+# Build: Release|x64 / Debug|x64 in the same solution (NMake project CvGameCoreDLL_x64 -> build_x64.cmd)
+# Output: BuildOutput/VS2022_Releasex64/CvGameCore_Expansion2.dll  (deploy as VP64\CvGameCore_Expansion2_x64.dll)
+# Command line: build_x64.cmd release|debug ; toolchain path via VP64_TOOLCHAIN (default %TEMP%\vp64src1),
+# stubs via VP64_STUBS. The x64 build is not reproducible (COFF timestamps): verify with the headless load,
+# not by hash.
 ```
 
-**Prerequisites**: VS2008 SP1 toolset + VS2013/2022 IDE
+**Prerequisites**: VS2008 SP1 toolset + VS2013/2022 IDE; for x64 the VP64 toolchain (`%TEMP%\vp64src1`, clang-cl 19 +
+lld-link, closed-library stubs).
 
 ## File Organization
 
