@@ -2358,8 +2358,8 @@ int CvBuilderTaskingAI::GetCachedPlotScore(CvPlot* pPlot, BuildTypes eBuild, Imp
 		m_uiPlotScoreStamp = uiStamp;
 	}
 
-	// A build index has to fit in the lower 8 bits of the key
-	const unsigned long long ullKey = ((unsigned long long)(unsigned)pPlot->GetPlotIndex() << 8) | (unsigned)eBuild;
+	// The plot index starts at bit 16; a build index has to fit in the lower 16 bits
+	const unsigned long long ullKey = ((unsigned long long)(unsigned)pPlot->GetPlotIndex() << 16) | (unsigned)eBuild;
 
 	std::tr1::unordered_map<unsigned long long, SCachedPlotScore>::const_iterator it = m_mPlotScores.find(ullKey);
 	if(it != m_mPlotScores.end())
