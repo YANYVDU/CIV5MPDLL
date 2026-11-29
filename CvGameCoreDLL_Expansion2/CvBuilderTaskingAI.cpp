@@ -2234,6 +2234,14 @@ int CvBuilderTaskingAI::ScorePlot(ImprovementTypes eImprovement, ImprovementType
 
 	int iScore = 0;
 	bool bAnyNegativeMultiplier = false;
+
+#if defined(MOD_API_VP_ADJACENT_YIELD_BOOST)
+	// The bonus from the adjacent improvements only depends on this improvement and the
+	// neighbouring plots, so collect it once for all the yields.
+	int aiAdjacentImprovementYield[NUM_YIELD_TYPES];
+	const bool bAdjacentYieldBoost = (m_pTargetPlot->calcAdjacentImprovementYieldForAllYields(eImprovement, aiAdjacentImprovementYield) != 0);
+#endif
+
 	YieldTypes eFocusYield = pCityStrategy->GetFocusYield();
 	for(uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
 	{
@@ -2268,7 +2276,10 @@ int CvBuilderTaskingAI::ScorePlot(ImprovementTypes eImprovement, ImprovementType
 		}
 
 #if defined(MOD_API_VP_ADJACENT_YIELD_BOOST)
-		iScore += (100 * m_pTargetPlot->ComputeYieldToOtherAdjacentImprovement(*pImprovement, eYield));
+		if(bAdjacentYieldBoost)
+		{
+			iScore += (100 * aiAdjacentImprovementYield[ui]);
+		}
 #endif
 	}
 

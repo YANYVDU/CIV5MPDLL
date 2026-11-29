@@ -13898,6 +13898,35 @@ int CvPlot::ComputeYieldToOtherAdjacentImprovement(CvImprovementEntry& kImprovem
 	}
 	return iRtnValue;
 }
+
+int CvPlot::calcAdjacentImprovementYieldForAllYields(ImprovementTypes eImprovement, int (&aiYieldOut)[NUM_YIELD_TYPES]) const
+{
+	for(uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
+	{
+		aiYieldOut[ui] = 0;
+	}
+
+	if(!MOD_API_VP_ADJACENT_YIELD_BOOST) return 0;
+
+	CvImprovementEntry* pImprovement = GC.getImprovementInfo(eImprovement);
+	if(pImprovement == NULL) return 0;
+
+	// Direction loop on the outside so that the six neighbours are walked only once
+	for(int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
+	{
+		CvPlot* pAdjacentPlot = plotDirection(getX(), getY(), ((DirectionTypes)iI));
+		if(pAdjacentPlot && pAdjacentPlot->getImprovementType() != NO_IMPROVEMENT)
+		{
+			ImprovementTypes eAdjacentImprovement = pAdjacentPlot->getImprovementType();
+			for(uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
+			{
+				aiYieldOut[ui] += pImprovement->GetAdjacentImprovementYieldChanges(eAdjacentImprovement, (YieldTypes)ui);
+			}
+		}
+	}
+
+	return 1;
+}
 #endif
 
 int CvPlot::ComputeYieldFromAdjacentResource(CvImprovementEntry& kImprovement, YieldTypes eYield, TeamTypes eTeam) const

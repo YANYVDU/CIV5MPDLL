@@ -881,6 +881,9 @@ public:
 #if defined(MOD_API_VP_ADJACENT_YIELD_BOOST)
 	int CvPlot::ComputeYieldFromOtherAdjacentImprovement(CvImprovementEntry& kImprovement, YieldTypes eYield) const;
 	int CvPlot::ComputeYieldToOtherAdjacentImprovement(CvImprovementEntry& kImprovement, YieldTypes eYield) const;
+	// Same as ComputeYieldToOtherAdjacentImprovement() but fills every yield at once.
+	// Returns 0 (and leaves the array zeroed) when the adjacent yield boost is off.
+	int calcAdjacentImprovementYieldForAllYields(ImprovementTypes eImprovement, int (&aiYieldOut)[NUM_YIELD_TYPES]) const;
 #endif
 	
 #if defined(MOD_ROG_CORE)
