@@ -223,6 +223,15 @@ void CvPlayerAI::AI_unitUpdate()
 	GC.getRouteFinder().ForceReset();
 	GC.GetWaterRouteFinder().ForceReset();
 
+	// Set individual pathers as MP cache safe.  A global for all pathers might be simpler,
+	// but this will allow selective control in case one type of pather is causing out-of-syncs.
+	bool bCommonPathFinderMPCaching = GC.getPathFinder().SetMPCacheSafe(true);
+	bool bIgnoreUnitsPathFinderMPCaching = GC.getIgnoreUnitsPathFinder().SetMPCacheSafe(true);
+	bool bTacticalPathFinderMPCaching = GC.GetTacticalAnalysisMapFinder().SetMPCacheSafe(true);
+	bool bInfluencePathFinderMPCaching = GC.getInfluenceFinder().SetMPCacheSafe(true);
+	bool bRoutePathFinderMPCaching = GC.getRouteFinder().SetMPCacheSafe(true);
+	bool bWaterRoutePathFinderMPCaching = GC.GetWaterRouteFinder().SetMPCacheSafe(true);
+
 	ICvEngineScriptSystem1* pkScriptSystem = gDLL->GetScriptSystem();
 	if(pkScriptSystem)
 	{
@@ -267,6 +276,13 @@ void CvPlayerAI::AI_unitUpdate()
 			GetHomelandAI()->Update();
 		}
 	}
+
+	GC.getPathFinder().SetMPCacheSafe(bCommonPathFinderMPCaching);
+	GC.getIgnoreUnitsPathFinder().SetMPCacheSafe(bIgnoreUnitsPathFinderMPCaching);
+	GC.GetTacticalAnalysisMapFinder().SetMPCacheSafe(bTacticalPathFinderMPCaching);
+	GC.getInfluenceFinder().SetMPCacheSafe(bInfluencePathFinderMPCaching);
+	GC.getRouteFinder().SetMPCacheSafe(bRoutePathFinderMPCaching);
+	GC.GetWaterRouteFinder().SetMPCacheSafe(bWaterRoutePathFinderMPCaching);
 }
 
 
