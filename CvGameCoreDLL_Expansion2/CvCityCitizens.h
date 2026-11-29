@@ -38,6 +38,9 @@ public:
 	void DoTurn();
 
 	int GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag);
+	// Same value with the city's excess food (yield rate - consumption, times 100) hoisted by
+	// the caller; a search over several candidates reads it once instead of once per candidate.
+	int GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag, int iExcessFoodTimes100);
 
 	// Are this City's Citizens automated? (always true for AI civs)
 	bool IsAutomated() const;
@@ -55,12 +58,14 @@ public:
 	// Specialist AI
 	bool IsAIWantSpecialistRightNow();
 	BuildingTypes GetAIBestSpecialistBuilding(int& iSpecialistValue);
+	BuildingTypes GetAIBestSpecialistBuilding(int& iSpecialistValue, int iExcessFoodTimes100);
 	// SP_SPECIALIST_AI_BY_TYPE: pick the best Specialist TYPE from the City-owned slot pool
 	// instead of walking every building that offers a slot.
 	SpecialistTypes GetAIBestSpecialist(int& iSpecialistValue);
 	// Slot count of the best building offering this Specialist type (0 if none)
 	int GetMaxSpecialistSlotsInBuildingsForType(SpecialistTypes eSpecialist);
 	int GetSpecialistValue(SpecialistTypes eSpecialist);
+	int GetSpecialistValue(SpecialistTypes eSpecialist, int iExcessFoodTimes100);
 	bool IsBetterThanDefaultSpecialist(SpecialistTypes eSpecialist);
 
 	// Citizen Assignment
@@ -77,6 +82,7 @@ public:
 	void DoReallocateCitizensPlanned();
 
 	CvPlot* GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked);
+	CvPlot* GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked, int iExcessFoodTimes100);
 
 	// Worked Plots
 	bool IsWorkingPlot(const CvPlot* pPlot) const;

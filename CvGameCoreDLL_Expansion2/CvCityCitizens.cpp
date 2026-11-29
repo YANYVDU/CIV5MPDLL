@@ -512,6 +512,14 @@ void CvCityCitizens::DoTurn()
 /// What is the overall value of the current Plot?
 int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetPlotValue(pPlot, bUseAllowGrowthFlag, iExcessFoodTimes100);
+}
+
+/// What is the overall value of the current Plot? iExcessFoodTimes100 is the city's
+/// getYieldRateTimes100(YIELD_FOOD, false) - foodConsumption() * 100, hoisted by the caller.
+int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag, int iExcessFoodTimes100)
+{
 	int iValue = 0;
 
 	// Yield Values
@@ -524,8 +532,6 @@ int CvCityCitizens::GetPlotValue(CvPlot* pPlot, bool bUseAllowGrowthFlag)
 #if defined(MOD_API_UNIFIED_YIELDS_MORE)
 	int iHealthYieldValue = (GC.getAI_CITIZEN_VALUE_HEALTH() * pPlot->getYield(YIELD_HEALTH));
 #endif
-	// How much surplus food are we making?
-	int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 
 	bool bAvoidGrowth = IsAvoidGrowth();
 
@@ -1122,6 +1128,12 @@ bool CvCityCitizens::IsAIWantSpecialistRightNow()
 /// What is the Building Type the AI likes the Specialist of most right now?
 BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
+}
+
+BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue, int iExcessFoodTimes100)
+{
 	BuildingTypes eBestBuilding = NO_BUILDING;
 	int iBestSpecialistValue = -1;
 	int iBestUnmodifiedSpecialistValue = -1;
@@ -1152,7 +1164,7 @@ BuildingTypes CvCityCitizens::GetAIBestSpecialistBuilding(int& iSpecialistValue)
 					iValue = aSpecialistValue100[eSpecialist];
 					if(iValue == MIN_INT)
 					{
-						iValue = GetSpecialistValue(eSpecialist);
+						iValue = GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
 						aSpecialistValue100[eSpecialist] = iValue;
 					}
 
@@ -1262,6 +1274,14 @@ int CvCityCitizens::GetMaxSpecialistSlotsInBuildingsForType(SpecialistTypes eSpe
 /// How valuable is eSpecialist?
 int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
+}
+
+/// How valuable is eSpecialist? iExcessFoodTimes100 is the city's
+/// getYieldRateTimes100(YIELD_FOOD, false) - foodConsumption() * 100, hoisted by the caller.
+int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist, int iExcessFoodTimes100)
+{
 
 	CvSpecialistInfo* pSpecialistInfo = GC.getSpecialistInfo(eSpecialist);
 	if (pSpecialistInfo == NULL)
@@ -1305,9 +1325,6 @@ int CvCityCitizens::GetSpecialistValue(SpecialistTypes eSpecialist)
 			if(iNumResource < 0) iResourceValue -= iNumResource * rinfo.m_iQuantity;
 		}
 	}*/
-
-	// How much surplus food are we making?
-	int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 
 	bool bAvoidGrowth = IsAvoidGrowth();
 
@@ -1501,6 +1518,9 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 		return false;
 	}
 
+	// The city's surplus food cannot change while this search runs, so read it once
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// First Specialist Pass
 	int iSpecialistValue = 0;
 	SpecialistTypes eBestSpecialist = NO_SPECIALIST;
@@ -1518,7 +1538,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 		}
 		else
 		{
-			eBestSpecialistBuilding = GetAIBestSpecialistBuilding(iSpecialistValue);
+			eBestSpecialistBuilding = GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
 			if (eBestSpecialistBuilding != NO_BUILDING)
 			{
 				CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBestSpecialistBuilding);
@@ -1541,7 +1561,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 	}
 
 	int iBestPlotValue = 0;
-	CvPlot* pBestPlot = GetBestCityPlotWithValue(iBestPlotValue, /*bBest*/ true, /*bWorked*/ false);
+	CvPlot* pBestPlot = GetBestCityPlotWithValue(iBestPlotValue, /*bBest*/ true, /*bWorked*/ false, iExcessFoodTimes100);
 
 	bool bSpecialistBetterThanPlot = (eBestSpecialist != NO_SPECIALIST && iSpecialistValue >= iBestPlotValue);
 
@@ -1597,7 +1617,7 @@ bool CvCityCitizens::DoAddBestCitizenFromUnassigned()
 				}
 				else
 				{
-					BuildingTypes eBestBuilding = GetAIBestSpecialistBuilding(iSpecialistValue);
+					BuildingTypes eBestBuilding = GetAIBestSpecialistBuilding(iSpecialistValue, iExcessFoodTimes100);
 					if(eBestBuilding != NO_BUILDING)
 					{
 						CvBuildingEntry* pkBuildingInfo = GC.getBuildingInfo(eBestBuilding);
@@ -1696,6 +1716,14 @@ bool CvCityCitizens::DoRemoveWorstCitizen(bool bRemoveForcedStatus, SpecialistTy
 /// Find a Plot the City is either working or not, and the best/worst value for it - this function does "double duty" depending on what the user wants to find
 CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked)
 {
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	return GetBestCityPlotWithValue(iValue, bWantBest, bWantWorked, iExcessFoodTimes100);
+}
+
+/// Same as above, with the city's excess food hoisted by the caller: every candidate Plot is
+/// valued against the same surplus.
+CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bool bWantWorked, int iExcessFoodTimes100)
+{
 	bool bPlotForceWorked;
 
 	int iBestPlotValue = -1;
@@ -1726,7 +1754,7 @@ CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bo
 						// Working the Plot or CAN work the Plot?
 						if(bWantWorked || IsCanWork(pLoopPlot))
 						{
-							iValue = GetPlotValue(pLoopPlot, bWantBest);
+							iValue = GetPlotValue(pLoopPlot, bWantBest, iExcessFoodTimes100);
 
 							bPlotForceWorked = IsForcedWorkingPlot(pLoopPlot);
 
@@ -1884,6 +1912,10 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 	int iCitizensToPlace = iPopulation - iNumForced;
 
 	// ---- 1. Value every candidate once ----
+	// Nothing moves before the plan is applied, so the city's excess food is read once here
+	// instead of once per Plot and once per Specialist type.
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// The values are computed before anything moves. GetPlotValue() and GetSpecialistValue() read
 	// the city's live food rate, which does change as citizens are reassigned, so this plan can
 	// differ slightly from the classical search, which re-values after every assignment.
@@ -1922,7 +1954,7 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 			continue;
 		}
 
-		int iValue = GetPlotValue(pPlot, /*bUseAllowGrowthFlag*/ true);
+		int iValue = GetPlotValue(pPlot, /*bUseAllowGrowthFlag*/ true, iExcessFoodTimes100);
 		if(IsForcedWorkingPlot(pPlot))
 		{
 			// Forced Plots are picked first, exactly like the +10000 in GetBestCityPlotWithValue()
@@ -1983,7 +2015,7 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 				continue;
 			}
 
-			const int iValue = GetSpecialistValue(eSpecialist);
+			const int iValue = GetSpecialistValue(eSpecialist, iExcessFoodTimes100);
 
 			// Same bias the classical search applies. SP_SPECIALIST_AI_BY_TYPE ranks the TYPES from
 			// the City slot inventory; otherwise the ranking follows GetAIBestSpecialistBuilding()
@@ -2577,6 +2609,9 @@ void CvCityCitizens::DoDemoteWorstForcedWorkingPlot()
 
 	CvPlot* pLoopPlot;
 
+	// Every forced Plot is valued against the same surplus food
+	const int iExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+
 	// Look at all workable Plots
 #if defined(MOD_GLOBAL_CITY_WORKING)
 	for(int iPlotLoop = 0; iPlotLoop < GetCity()->GetNumWorkablePlots(); iPlotLoop++)
@@ -2592,7 +2627,7 @@ void CvCityCitizens::DoDemoteWorstForcedWorkingPlot()
 			{
 				if(IsForcedWorkingPlot(pLoopPlot))
 				{
-					iValue = GetPlotValue(pLoopPlot, false);
+					iValue = GetPlotValue(pLoopPlot, false, iExcessFoodTimes100);
 
 					// First, or worst yet?
 					if(iBestPlotValue == -1 || iValue < iBestPlotValue)
