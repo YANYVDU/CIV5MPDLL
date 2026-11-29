@@ -229,6 +229,7 @@ public:
 	int getMinutesPlayed() const;
 	void setTurnSlice(int iNewValue);
 	void changeTurnSlice(int iChange);
+	int GetCacheStamp() const;
 
 	void resetTurnTimer(bool resetGameTurnStart = true);
 	int getMaxTurnLen();
@@ -805,6 +806,7 @@ protected:
 	int m_iEstimateEndTurn;
 	int m_iDefaultEstimateEndTurn;
 	int m_iTurnSlice;
+	int m_iCacheStamp; // not serialized (bug 0116)
 	int m_iCutoffSlice;
 	int m_iNumCities;
 	int m_iTotalPopulation;
@@ -860,7 +862,7 @@ protected:
 	bool m_bTutorialEverAttacked;
 	bool m_bEverRightClickMoved;
 	bool m_bCombatWarned;
-	std::tr1::unordered_set<std::string> m_AdvisorMessagesViewed;
+	std::set<std::string> m_AdvisorMessagesViewed;
 	// slewis - tutorial values
 
 	HandicapTypes m_eHandicap;

@@ -178,7 +178,7 @@ void CvReplayInfo::createInfo()
 				CvPlayer::TurnData playerData = player.getReplayDataHistory(uiPlayerDataSet);
 				TurnData turnData;
 
-				for(CvPlayer::TurnData::iterator it = playerData.begin(); it != playerData.end(); ++it)
+				for(CvPlayer::TurnData::const_iterator it = playerData.begin(); it != playerData.end(); ++it)
 				{
 					turnData[(*it).first - m_iInitialTurn] = (*it).second;
 				}

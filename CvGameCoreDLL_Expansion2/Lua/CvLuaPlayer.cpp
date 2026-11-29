@@ -9324,7 +9324,7 @@ int CvLuaPlayer::lGetReplayData(lua_State* L)
 
 		lua_createtable(L, data.size() - 1, 1);
 
-		for(CvPlayer::TurnData::iterator it = data.begin(); it != data.end(); ++it)
+		for(CvPlayer::TurnData::const_iterator it = data.begin(); it != data.end(); ++it)
 		{
 			lua_pushinteger(L, (*it).second);
 			lua_rawseti(L, -2, (*it).first);

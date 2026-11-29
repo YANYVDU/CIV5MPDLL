@@ -3863,6 +3863,12 @@ bool CvTeam::isHasMet(TeamTypes eIndex)	const
 {
 	CvAssertMsg(eIndex >= 0, "eIndex is expected to be non-negative (invalid Index)");
 	CvAssertMsg(eIndex < MAX_TEAMS, "eIndex is expected to be within maximum bounds (invalid Index)");
+	// x64: the asserts above are off in release; a NO_TEAM/-1 index (e.g. eWinningTeam when no
+	// team owns a unique majority of original capitals) would read m_abHasMet[-1]. Guard it.
+	if(eIndex < 0 || eIndex >= MAX_TEAMS)
+	{
+		return false;
+	}
 	return m_abHasMet[eIndex];
 }
 

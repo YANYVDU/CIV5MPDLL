@@ -5454,8 +5454,18 @@ bool CvTacticalAI::ScoreDeploymentPlots(CvPlot* pTarget, CvArmyAI* pArmy, int iN
 					if(bValid)
 					{
 						// Skip this plot if friendly unit that isn't in this army
-						CvUnit* pFriendlyUnit;
-						pFriendlyUnit = pCell->GetFriendlyMilitaryUnit();
+						// x64: the cell caches CvUnit* from Build; a unit deleted later this turn leaves
+						// it dangling (getArmyID then reads freed memory). Walk the plot's live list.
+						CvUnit* pFriendlyUnit = NULL;
+						for(int iUnitLoop = 0; iUnitLoop < pPlot->getNumUnits(); iUnitLoop++)
+						{
+							CvUnit* pLoopUnit = pPlot->getUnitByIndex(iUnitLoop);
+							if(pLoopUnit != NULL && pLoopUnit->getOwner() == m_pPlayer->GetID() && pLoopUnit->IsCombatUnit())
+							{
+								pFriendlyUnit = pLoopUnit;
+								break;
+							}
+						}
 						if(pFriendlyUnit != NULL)
 						{
 							if(pFriendlyUnit->getArmyID() != pArmy->GetID())
@@ -5588,8 +5598,18 @@ bool CvTacticalAI::ScoreFormationPlots(CvArmyAI* pArmy, CvPlot* pForwardTarget, 
 					if(bValid)
 					{
 						// Skip this plot if friendly unit that isn't in this army
-						CvUnit* pFriendlyUnit;
-						pFriendlyUnit = pCell->GetFriendlyMilitaryUnit();
+						// x64: the cell caches CvUnit* from Build; a unit deleted later this turn leaves
+						// it dangling (getArmyID then reads freed memory). Walk the plot's live list.
+						CvUnit* pFriendlyUnit = NULL;
+						for(int iUnitLoop = 0; iUnitLoop < pPlot->getNumUnits(); iUnitLoop++)
+						{
+							CvUnit* pLoopUnit = pPlot->getUnitByIndex(iUnitLoop);
+							if(pLoopUnit != NULL && pLoopUnit->getOwner() == m_pPlayer->GetID() && pLoopUnit->IsCombatUnit())
+							{
+								pFriendlyUnit = pLoopUnit;
+								break;
+							}
+						}
 						if(pFriendlyUnit != NULL)
 						{
 							if(pFriendlyUnit->getArmyID() != pArmy->GetID())
