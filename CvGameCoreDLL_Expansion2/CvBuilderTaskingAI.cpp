@@ -107,6 +107,7 @@ void CvBuilderTaskingAI::Uninit(void)
 	m_iNumCities = -1;
 	m_pTargetPlot = NULL;
 	m_vKeepAdjacentFeatures.clear();
+	m_aePlayerBuilds.clear();
 	m_mPlotScores.clear();
 	m_uiPlotScoreStamp = 0;
 }
@@ -182,6 +183,19 @@ void CvBuilderTaskingAI::Update(void)
 	// policies, the golden age state and so on also feed them.
 	m_mPlotScores.clear();
 	m_uiPlotScoreStamp = CvPlot::GetYieldStamp();
+
+	// Only the builds the player is allowed to use at all are worth iterating per plot.
+	// pPlot is NULL on purpose: the plot and the unit level rules are still checked in
+	// the per plot loops, this is only the plot independent pre-filter.
+	m_aePlayerBuilds.clear();
+	for(int iBuild = 0; iBuild < GC.getNumBuildInfos(); iBuild++)
+	{
+		BuildTypes eBuild = (BuildTypes)iBuild;
+		if(m_pPlayer->canBuild(NULL, eBuild, true, true, false, false))
+		{
+			m_aePlayerBuilds.push_back(eBuild);
+		}
+	}
 
 	int iLoop;
 	CvCity* pCity;
@@ -719,6 +733,19 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 		}
 	}
 
+	// Filter the player wide build list down to the builds this unit can do at all.
+	// Every plot below would otherwise walk the whole build table.
+	std::vector<BuildTypes> aUnitBuilds;
+	aUnitBuilds.reserve(m_aePlayerBuilds.size());
+	CvUnitEntry& kUnitInfo = pUnit->getUnitInfo();
+	for(BuildTypes eBuild : m_aePlayerBuilds)
+	{
+		if(kUnitInfo.GetBuilds(eBuild) || pUnit->IsPromotionBuilds(eBuild))
+		{
+			aUnitBuilds.push_back(eBuild);
+		}
+	}
+
 	// go through all the plots the player has under their control
 	for(auto *pPlot : lPlayerPlots)
 	{
@@ -746,9 +773,9 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 
 		//AddRepairDirectives(pUnit, pPlot, iMoveTurnsAway);
 		AddRouteDirectives(pUnit, pPlot, iMoveTurnsAway);
-		AddImprovingResourcesDirectives(pUnit, pPlot, iMoveTurnsAway);
-		AddImprovingPlotsDirectives(pUnit, pPlot, iMoveTurnsAway);
-		AddChopDirectives(pUnit, pPlot, iMoveTurnsAway);
+		AddImprovingResourcesDirectives(pUnit, pPlot, iMoveTurnsAway, aUnitBuilds);
+		AddImprovingPlotsDirectives(pUnit, pPlot, iMoveTurnsAway, aUnitBuilds);
+		AddChopDirectives(pUnit, pPlot, iMoveTurnsAway, aUnitBuilds);
 		AddScrubFalloutDirectives(pUnit, pPlot, iMoveTurnsAway);
 		// only AIs have permission to remove roads
 		/*if(!m_pPlayer->isHuman())
@@ -880,7 +907,7 @@ bool CvBuilderTaskingAI::EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDire
 
 
 /// Evaluating a plot to see if we can build resources there
-void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway)
+void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds)
 {
 	ImprovementTypes eExistingPlotImprovement = pPlot->getImprovementType();
 
@@ -905,12 +932,9 @@ void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* 
 	}
 
 	// loop through the build types to find one that we can use
-	BuildTypes eBuild;
 	BuildTypes eOriginalBuild;
-	int iBuildIndex;
-	for(iBuildIndex = 0; iBuildIndex < GC.getNumBuildInfos(); iBuildIndex++)
+	for(BuildTypes eBuild : aUnitBuilds)
 	{
-		eBuild = (BuildTypes)iBuildIndex;
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
 		if(pkBuild == NULL)
 			continue;
@@ -1043,7 +1067,7 @@ void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* 
 }
 
 /// Evaluating a plot to determine what improvement could be best there
-void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway)
+void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds)
 {
 	ImprovementTypes eExistingImprovement = pPlot->getImprovementType();
 
@@ -1089,12 +1113,9 @@ void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlo
 	}
 
 	// loop through the build types to find one that we can use
-	BuildTypes eBuild;
 	BuildTypes eOriginalBuildType;
-	int iBuildIndex;
-	for (iBuildIndex = 0; iBuildIndex < GC.getNumBuildInfos(); iBuildIndex++)
+	for (BuildTypes eBuild : aUnitBuilds)
 	{
-		eBuild = (BuildTypes)iBuildIndex;
 		eOriginalBuildType = eBuild;
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
 		if (pkBuild == NULL)
@@ -1424,7 +1445,7 @@ void CvBuilderTaskingAI::AddRouteDirectives(CvUnit* pUnit, CvPlot* pPlot, int iM
 }
 
 /// Determines if the builder should "chop" the feature in the tile
-void CvBuilderTaskingAI::AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway)
+void CvBuilderTaskingAI::AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds)
 {
 	// if it's not within a city radius
 	if(!pPlot->isWithinTeamCityRadius(pUnit->getTeam()))
@@ -1481,9 +1502,8 @@ void CvBuilderTaskingAI::AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMo
 	}
 
 	BuildTypes eChopBuild = NO_BUILD;
-	for(int iBuildIndex = 0; iBuildIndex < GC.getNumBuildInfos(); iBuildIndex++)
+	for(BuildTypes eBuild : aUnitBuilds)
 	{
-		BuildTypes eBuild = (BuildTypes)iBuildIndex;
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
 		if(NULL != pkBuild && pkBuild->getImprovement() == NO_IMPROVEMENT && pkBuild->isFeatureRemove(eFeature) && pkBuild->getFeatureProduction(eFeature) > 0 && pUnit->canBuild(pPlot, eBuild))
 		{
@@ -1638,7 +1658,7 @@ void CvBuilderTaskingAI::AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMo
 	}
 }
 
-void CvBuilderTaskingAI::AddRemoveUselessRoadDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway)
+void CvBuilderTaskingAI::AddRemoveUselessRoadDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds)
 {
 	// if it's not within a city radius
 	if(!pPlot->isWithinTeamCityRadius(pUnit->getTeam()))
@@ -1665,9 +1685,8 @@ void CvBuilderTaskingAI::AddRemoveUselessRoadDirectives(CvUnit* pUnit, CvPlot* p
 	}
 
 	BuildTypes eRemoveRouteBuild = NO_BUILD;
-	for(int iBuildIndex = 0; iBuildIndex < GC.getNumBuildInfos(); iBuildIndex++)
+	for(BuildTypes eBuild : aUnitBuilds)
 	{
-		BuildTypes eBuild = (BuildTypes)iBuildIndex;
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
 		if(NULL != pkBuild && pkBuild->IsRemoveRoute() && pUnit->canBuild(pPlot, eBuild))
 		{

@@ -95,12 +95,12 @@ public:
 
 	bool EvaluateBuilder(CvUnit* pUnit, BuilderDirective* paDirectives, UINT uaDirectives, std::list<CvPlot*>& lPlayerPlots, bool bKeepOnlyBest = false, bool bOnlyEvaluateWorkersPlot = false, bool bLimit = false);
 
-	void AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
-	void AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
+	void AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds);
+	void AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds);
 	void AddRouteDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
 	void AddRepairDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
-	void AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
-	void AddRemoveUselessRoadDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
+	void AddChopDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds);
+	void AddRemoveUselessRoadDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway, const std::vector<BuildTypes>& aUnitBuilds);
 	void AddScrubFalloutDirectives(CvUnit* pUnit, CvPlot* pPlot, int iMoveTurnsAway);
 
 	bool ShouldBuilderConsiderPlot(CvUnit* pUnit, CvPlot* pPlot, const std::tr1::unordered_set<int>& missionPlots);  // determines all the logistics if the builder should get to the plot
@@ -149,6 +149,8 @@ protected:
 	CvPlotsVector m_aiPlots;
 	bool m_bLogging;
 	int m_iNumCities;
+
+	std::vector<BuildTypes> m_aePlayerBuilds; // builds the player may use, refilled once per turn in Update()
 
 	CvPlot* m_pTargetPlot;
 	int m_aiCurrentPlotYields[NUM_YIELD_TYPES];
