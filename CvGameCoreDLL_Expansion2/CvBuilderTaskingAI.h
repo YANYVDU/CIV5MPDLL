@@ -151,6 +151,7 @@ protected:
 	int m_iNumCities;
 
 	std::vector<BuildTypes> m_aePlayerBuilds; // builds the player may use, refilled once per turn in Update()
+	std::vector<BuildTypes> m_aeBuildForImprovement; // reverse lookup, first build that creates an improvement
 
 	CvPlot* m_pTargetPlot;
 	int m_aiCurrentPlotYields[NUM_YIELD_TYPES];

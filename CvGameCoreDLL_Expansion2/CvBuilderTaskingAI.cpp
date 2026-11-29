@@ -55,6 +55,11 @@ void CvBuilderTaskingAI::Init(CvPlayer* pPlayer)
 	m_vKeepAdjacentFeatures.clear();
 	m_vKeepAdjacentFeatures.resize(GC.getNumFeatureInfos(), false);
 
+	// Reverse lookup used by the plot evaluation. The builds are visited in index order and
+	// only the first hit is stored, which is the build the old linear scans used to pick.
+	m_aeBuildForImprovement.clear();
+	m_aeBuildForImprovement.resize(GC.getNumImprovementInfos(), NO_BUILD);
+
 	for(int i = 0; i < GC.getNumBuildInfos(); i++)
 	{
 		BuildTypes eBuild = (BuildTypes)i;
@@ -68,6 +73,11 @@ void CvBuilderTaskingAI::Init(CvPlayer* pPlayer)
 		if(eImprovement == NO_IMPROVEMENT)
 		{
 			continue;
+		}
+
+		if(eImprovement < (int)m_aeBuildForImprovement.size() && m_aeBuildForImprovement[eImprovement] == NO_BUILD)
+		{
+			m_aeBuildForImprovement[eImprovement] = eBuild;
 		}
 
 		CvImprovementEntry* pkImprovementInfo = GC.getImprovementInfo(eImprovement);
@@ -108,6 +118,7 @@ void CvBuilderTaskingAI::Uninit(void)
 	m_pTargetPlot = NULL;
 	m_vKeepAdjacentFeatures.clear();
 	m_aePlayerBuilds.clear();
+	m_aeBuildForImprovement.clear();
 	m_mPlotScores.clear();
 	m_uiPlotScoreStamp = 0;
 }
@@ -990,18 +1001,7 @@ void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* 
 		int iInvestedImprovementTime = 0;
 		if(eExistingPlotImprovement != NO_IMPROVEMENT)
 		{
-			BuildTypes eExistingBuild = NO_BUILD;
-			BuildTypes eBuild2 = NO_BUILD;
-			for(int iBuildIndex2 = 0; iBuildIndex2 < GC.getNumBuildInfos(); iBuildIndex2++)
-			{
-				eBuild2 = (BuildTypes)iBuildIndex2;
-				CvBuildInfo* pkBuild2 = GC.getBuildInfo(eBuild2);
-				if(pkBuild2 && pkBuild2->getImprovement() == eExistingPlotImprovement)
-				{
-					eExistingBuild = eBuild2;
-					break;
-				}
-			}
+			BuildTypes eExistingBuild = GetBuildTypeFromImprovement(eExistingPlotImprovement);
 
 			if(eExistingBuild != NO_BUILD)
 			{
@@ -2359,18 +2359,12 @@ int CvBuilderTaskingAI::GetCachedPlotScore(CvPlot* pPlot, BuildTypes eBuild, Imp
 
 BuildTypes CvBuilderTaskingAI::GetBuildTypeFromImprovement(ImprovementTypes eImprovement)
 {
-	for(int iBuildIndex = 0; iBuildIndex < GC.getNumBuildInfos(); iBuildIndex++)
+	if(eImprovement == NO_IMPROVEMENT || (int)eImprovement < 0 || (int)eImprovement >= (int)m_aeBuildForImprovement.size())
 	{
-		BuildTypes eBuild = (BuildTypes)iBuildIndex;
-		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
-
-		if(NULL != pkBuild && eImprovement == (ImprovementTypes)pkBuild->getImprovement())
-		{
-			return eBuild;
-		}
+		return NO_BUILD;
 	}
 
-	return NO_BUILD;
+	return m_aeBuildForImprovement[eImprovement];
 }
 
 BuildTypes CvBuilderTaskingAI::GetRepairBuild(void)
