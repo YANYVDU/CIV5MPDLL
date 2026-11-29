@@ -134,6 +134,8 @@ CvReligion::CvReligion(ReligionTypes eReligion, PlayerTypes eFounder, CvCity* pH
 	: m_eReligion(eReligion)
 	, m_eFounder(eFounder)
 	, m_eOriginalFounder(eFounder)
+	, m_iHolyCityX(-1)
+	, m_iHolyCityY(-1)
 	, m_bPantheon(bPantheon)
 	, m_bEnhanced(false)
 	, m_iNumFirstConversions(0)
