@@ -616,6 +616,10 @@ public:
 
 	int CalculateBullyMetric(PlayerTypes eBullyPlayer, bool bForUnit, CvString* sTooltipSink = NULL);
 
+	// Inputs of CalculateBullyMetric that are cached across calls
+	const std::vector<int>& GetBullyScanPlots(int iAnchorPlot);
+	const std::vector<int>& GetBullyGlobalMilitaryScore();
+
 	int GetBullyInfluenceLoss(PlayerTypes eBullyPlayer, int iOriginalLoss);
 
 	bool CanMajorBullyGold(PlayerTypes ePlayer);
@@ -788,6 +792,12 @@ private:
 
 	int m_aiMajorScratchPad[MAX_MAJOR_CIVS];
 	bool m_bDisableNotifications;
+
+	// Bully metric caches, derived state only (not serialized)
+	std::vector<int> m_vBullyScanPlots;              // plot indices around the capital, in scan order
+	int m_iBullyScanAnchorPlot;                      // capital plot index m_vBullyScanPlots was built for
+	int m_iBullyRankingsTurn;                        // turn m_vBullyMilitaryScoreByPlayer was built for
+	std::vector<int> m_vBullyMilitaryScoreByPlayer;  // 0..75 global military score by player
 };
 
 
