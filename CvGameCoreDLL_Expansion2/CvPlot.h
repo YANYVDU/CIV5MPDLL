@@ -630,6 +630,11 @@ public:
 	bool hasYield() const;
 	void updateYield();
 
+	// Bumped by every plot mutation that can change the plot yields. AI side caches store
+	// the value they were built with so that they can drop stale entries. Not serialized.
+	static unsigned sm_uiYieldStamp;
+	static unsigned GetYieldStamp() { return sm_uiYieldStamp; }
+
 	int getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade, PlayerTypes ePlayer) const;
 
 	int countNumAirUnits(TeamTypes eTeam) const;

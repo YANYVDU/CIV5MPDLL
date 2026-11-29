@@ -107,6 +107,8 @@ void CvBuilderTaskingAI::Uninit(void)
 	m_iNumCities = -1;
 	m_pTargetPlot = NULL;
 	m_vKeepAdjacentFeatures.clear();
+	m_mPlotScores.clear();
+	m_uiPlotScoreStamp = 0;
 }
 
 /// Serialization read
@@ -143,6 +145,8 @@ void CvBuilderTaskingAI::Read(FDataStream& kStream)
 	kStream >> m_vKeepAdjacentFeatures;
 	m_iNumCities = -1; //Force everyone to do an CvBuilderTaskingAI::Update() after loading
 	m_pTargetPlot = NULL;		//Force everyone to recalculate current yields after loading.
+	m_mPlotScores.clear();
+	m_uiPlotScoreStamp = 0;
 }
 
 /// Serialization write
@@ -173,6 +177,11 @@ void CvBuilderTaskingAI::Update(void)
 {
 	UpdateRoutePlots();
 	m_iNumCities = m_pPlayer->getNumCities();
+
+	// The cached plot scores are only valid within one turn: the city strategies, the
+	// policies, the golden age state and so on also feed them.
+	m_mPlotScores.clear();
+	m_uiPlotScoreStamp = CvPlot::GetYieldStamp();
 
 	int iLoop;
 	CvCity* pCity;
@@ -983,8 +992,7 @@ void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* 
 		iWeight += GetResourceWeight(eResource, eImprovement, pPlot->getNumResource());
 		iWeight = CorrectWeight(iWeight);
 
-		UpdateProjectedPlotYields(pPlot, eBuild);
-		int iScore = ScorePlot(eImprovement, eExistingPlotImprovement);
+		int iScore = GetCachedPlotScore(pPlot, eBuild, eImprovement, eExistingPlotImprovement);
 		if(iScore > 0)
 		{
 			long long i64Value = (long long)iWeight;
@@ -1255,8 +1263,8 @@ void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlo
 			}
 		}
 
-		UpdateProjectedPlotYields(pPlot, eBuild);
-		int iScore = ScorePlot(eImprovement, eExistingImprovement);
+		int iBuildCost = 0;
+		int iScore = GetCachedPlotScore(pPlot, eBuild, eImprovement, eExistingImprovement, &iBuildCost);
 		//if this plot already has a improvement, reduce the iScore
 		if (eExistingImprovement != NO_IMPROVEMENT) iScore -= 150;
 		if (pkBuild->isFeatureRemove(FEATURE_ICE)) iScore += 600;
@@ -1282,7 +1290,7 @@ void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlo
 
 		min(iScore, 0x7FFF);
 
-		iWeight = GetBuildCostWeight(iWeight, pPlot, eBuild);
+		iWeight = GetBuildCostWeight(iWeight, iBuildCost);
 		int iBuildTimeWeight = GetBuildTimeWeight(pUnit, pPlot, eBuild, DoesBuildHelpRush(pUnit, pPlot, eBuild), iMoveTurnsAway);
 		iWeight += iBuildTimeWeight;
 		iWeight *= iScore;
@@ -1899,9 +1907,8 @@ int CvBuilderTaskingAI::FindTurnsAway(CvUnit* pUnit, CvPlot* pPlot, bool bLimit)
 }
 
 /// Get the weight determined by the cost of building the item
-int CvBuilderTaskingAI::GetBuildCostWeight(int iWeight, CvPlot* pPlot, BuildTypes eBuild)
+int CvBuilderTaskingAI::GetBuildCostWeight(int iWeight, int iBuildCost)
 {
-	int iBuildCost = m_pPlayer->getBuildCost(pPlot, eBuild);
 	if(iBuildCost > 0)
 	{
 		iWeight = (iWeight * 100) / iBuildCost;
@@ -1915,6 +1922,12 @@ int CvBuilderTaskingAI::GetBuildCostWeight(int iWeight, CvPlot* pPlot, BuildType
 		iWeight = (iWeight * 100);
 	}
 	return iWeight;
+}
+
+/// Get the weight determined by the cost of building the item
+int CvBuilderTaskingAI::GetBuildCostWeight(int iWeight, CvPlot* pPlot, BuildTypes eBuild)
+{
+	return GetBuildCostWeight(iWeight, m_pPlayer->getBuildCost(pPlot, eBuild));
 }
 
 /// Get the weight determined by the building time of the item
@@ -2265,6 +2278,50 @@ int CvBuilderTaskingAI::ScorePlot(ImprovementTypes eImprovement, ImprovementType
 	else if (pCity->IsOriginalCapital()) // this was a particularly good city and needs a little emphasis
 	{
 		iScore *= 2;
+	}
+
+	return iScore;
+}
+
+/// Score the build on the plot, reusing the result of an earlier evaluation as long as
+/// nothing that changes the plot yields has happened since. Only the outcome is cached,
+/// the m_aiCurrentPlotYields/m_aiProjectedPlotYields buffers stay whatever the last
+/// evaluation left in them, exactly like before.
+int CvBuilderTaskingAI::GetCachedPlotScore(CvPlot* pPlot, BuildTypes eBuild, ImprovementTypes eImprovement, ImprovementTypes eExistingImprovement, int* piBuildCost)
+{
+	const unsigned uiStamp = CvPlot::GetYieldStamp();
+	if(uiStamp != m_uiPlotScoreStamp)
+	{
+		m_mPlotScores.clear();
+		m_uiPlotScoreStamp = uiStamp;
+	}
+
+	// A build index has to fit in the lower 8 bits of the key
+	const unsigned long long ullKey = ((unsigned long long)(unsigned)pPlot->GetPlotIndex() << 8) | (unsigned)eBuild;
+
+	std::tr1::unordered_map<unsigned long long, SCachedPlotScore>::const_iterator it = m_mPlotScores.find(ullKey);
+	if(it != m_mPlotScores.end())
+	{
+		if(piBuildCost != NULL)
+		{
+			*piBuildCost = it->second.iBuildCost;
+		}
+
+		return it->second.iScore;
+	}
+
+	UpdateProjectedPlotYields(pPlot, eBuild);
+	const int iScore = ScorePlot(eImprovement, eExistingImprovement);
+
+	SCachedPlotScore kCached;
+	kCached.iScore = iScore;
+	kCached.iBuildCost = m_pPlayer->getBuildCost(pPlot, eBuild);
+	kCached.uiYieldStamp = uiStamp;
+	m_mPlotScores.insert(std::make_pair(ullKey, kCached));
+
+	if(piBuildCost != NULL)
+	{
+		*piBuildCost = kCached.iBuildCost;
 	}
 
 	return iScore;

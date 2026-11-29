@@ -175,6 +175,10 @@ CvPlot* CvPlot::Provide(int x, int y) {
 //////////////////////////////////////////////////////////////////////////
 // CvPlot
 //////////////////////////////////////////////////////////////////////////
+
+// Global stamp of the plot yield inputs, see CvPlot::GetYieldStamp()
+unsigned CvPlot::sm_uiYieldStamp = 0;
+
 CvPlot::CvPlot() :
 	m_syncArchive(*this)
 	, m_eFeatureType("CvPlot::m_eFeatureType", m_syncArchive, true)
@@ -6851,6 +6855,8 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 //	--------------------------------------------------------------------------------
 void CvPlot::setFeatureType(FeatureTypes eNewValue, int iVariety)
 {
+	++sm_uiYieldStamp;
+
 	FeatureTypes eOldFeature;
 	bool bUpdateSight;
 
@@ -7551,6 +7557,8 @@ ImprovementTypes CvPlot::getImprovementTypeNeededToImproveResource(PlayerTypes e
 //	--------------------------------------------------------------------------------
 void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder)
 {
+	++sm_uiYieldStamp;
+
 	int iI;
 	ImprovementTypes eOldImprovement = getImprovementType();
 	bool bGiftFromMajor = false;
@@ -8173,6 +8181,8 @@ void CvPlot::SetImprovementPillaged(bool bPillaged, bool bEvents)
 void CvPlot::SetImprovementPillaged(bool bPillaged)
 #endif
 {
+	++sm_uiYieldStamp;
+
 	bool bWasPillaged = m_bImprovementPillaged;
 
 	if(bPillaged != bWasPillaged)
@@ -8400,6 +8410,8 @@ RouteTypes CvPlot::getRouteType() const
 //	--------------------------------------------------------------------------------
 void CvPlot::setRouteType(RouteTypes eNewValue)
 {
+	++sm_uiYieldStamp;
+
 	bool bOldRoute;
 	RouteTypes eOldRoute = getRouteType();
 	int iI;
@@ -10047,6 +10059,8 @@ bool CvPlot::hasYield() const
 //	--------------------------------------------------------------------------------
 void CvPlot::updateYield()
 {
+	++sm_uiYieldStamp;
+
 	CvCity* pWorkingCity;
 	bool bChange;
 	short iNewYield;
