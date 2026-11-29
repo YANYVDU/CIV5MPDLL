@@ -12916,18 +12916,11 @@ void CvPlot::getVisibleResourceState(ResourceTypes& eType, bool& bImproved, bool
 //	--------------------------------------------------------------------------------
 int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade, PlayerTypes ePlayer) const
 {
-	int iYield;
-
-	const CvYieldInfo& kYield = *GC.getYieldInfo(eYield);
-	TeamTypes eTeam = GET_PLAYER(ePlayer).getTeam();
-
 	if(getTerrainType() == NO_TERRAIN)
 		return 0;
 
 	if(!isPotentialCityWork())
 		return 0;
-
-	bool bCity = false;
 
 	// Will the build remove the feature?
 	bool bIgnoreFeature = false;
@@ -12939,9 +12932,6 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 
 	// Will the build remove the Resource?
 	bool bIgnoreResource = (getResourceType() != NO_RESOURCE && GC.getBuildInfo(eBuild)->isResourceRemove(getResourceType()));
-
-	// Nature yield
-	iYield = calculateNatureYield(eYield, getTeam(), bIgnoreFeature, bIgnoreResource);
 
 	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild)->getImprovement();
 
@@ -12963,6 +12953,43 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 			eImprovement = eNewImprovement;
 		}
 #endif
+	}
+
+	RouteTypes eRoute = (RouteTypes)GC.getBuildInfo(eBuild)->getRoute();
+
+	// If we're not changing the route that's here, use the route that's here already
+	if(eRoute == NO_ROUTE)
+	{
+		if(!IsRoutePillaged() || GC.getBuildInfo(eBuild)->isRepair())
+		{
+			eRoute = getRouteType();
+		}
+	}
+
+	return getYieldWithBuild(eBuild, eYield, bWithUpgrade, ePlayer, getWorkingCity(), bIgnoreFeature, bIgnoreResource, eImprovement, eRoute);
+}
+
+//	--------------------------------------------------------------------------------
+int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade, PlayerTypes ePlayer, CvCity* pOwningCity, bool bIgnoreFeature, bool bIgnoreResource, ImprovementTypes eImprovement, RouteTypes eRoute) const
+{
+	int iYield;
+
+	const CvYieldInfo& kYield = *GC.getYieldInfo(eYield);
+	TeamTypes eTeam = GET_PLAYER(ePlayer).getTeam();
+
+	if(getTerrainType() == NO_TERRAIN)
+		return 0;
+
+	if(!isPotentialCityWork())
+		return 0;
+
+	bool bCity = false;
+
+	// Nature yield
+	iYield = calculateNatureYield(eYield, getTeam(), bIgnoreFeature, bIgnoreResource);
+
+	if(eImprovement != NO_IMPROVEMENT)
+	{
 		if(bWithUpgrade)
 		{
 			//in the case that improvements upgrade, use 2 upgrade levels higher for the
@@ -12990,26 +13017,15 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 		iYield += calculateImprovementYieldChange(eImprovement, eYield, ePlayer, false);
 	}
 
-	RouteTypes eRoute = (RouteTypes)GC.getBuildInfo(eBuild)->getRoute();
-
-	// If we're not changing the route that's here, use the route that's here already
-	if(eRoute == NO_ROUTE)
+	if(eRoute != NO_ROUTE)
 	{
-		if(!IsRoutePillaged() || GC.getBuildInfo(eBuild)->isRepair())
+		ImprovementTypes eRouteImprovement = getImprovementType();
+		if(eRouteImprovement != NO_IMPROVEMENT)
 		{
-			eRoute = getRouteType();
-		}
-	}
-
-	if (eRoute != NO_ROUTE)
-	{
-		eImprovement = getImprovementType();
-		if (eImprovement != NO_IMPROVEMENT)
-		{
-			iYield += GC.getImprovementInfo(eImprovement)->GetRouteYieldChanges(eRoute, eYield);
+			iYield += GC.getImprovementInfo(eRouteImprovement)->GetRouteYieldChanges(eRoute, eYield);
 			if (getRouteType() != NO_ROUTE)
 			{
-				iYield -= GC.getImprovementInfo(eImprovement)->GetRouteYieldChanges(getRouteType(), eYield);
+				iYield -= GC.getImprovementInfo(eRouteImprovement)->GetRouteYieldChanges(getRouteType(), eYield);
 			}
 
 		}
@@ -13033,7 +13049,8 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 			}
 		}
 
-		CvCity* pWorkingCity = getWorkingCity();
+		CvCity* pWorkingCity = pOwningCity;
+		const ResourceTypes ePlotResource = getResourceType(eTeam);
 
 		// Water plots
 		if(isWater())
@@ -13061,7 +13078,7 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 				}
 
 				// Worked water resources
-				if(getResourceType(GET_PLAYER(ePlayer).getTeam()) != NO_RESOURCE)
+				if(ePlotResource != NO_RESOURCE)
 				{
 					if(pWorkingCity != NULL)
 					{
@@ -13120,7 +13137,7 @@ int CvPlot::getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUp
 			iYield += GET_PLAYER(ePlayer).getTerrainYieldChange(getTerrainType(), eYield);
 		}
 
-		ResourceTypes eResource = getResourceType(GET_PLAYER(ePlayer).getTeam());
+		ResourceTypes eResource = ePlotResource;
 		if(eResource != NO_RESOURCE)
 		{
 			const CvResourceInfo* pkResourceInfo = GC.getResourceInfo(eResource);

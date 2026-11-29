@@ -636,6 +636,10 @@ public:
 	static unsigned GetYieldStamp() { return sm_uiYieldStamp; }
 
 	int getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade, PlayerTypes ePlayer) const;
+	// Same as above but with the values that do not depend on eYield already resolved by the
+	// caller (see CvBuilderTaskingAI::UpdateProjectedPlotYields). The improvement has to have
+	// the NO_IMPROVEMENT fallback and the improvement creation replacement applied already.
+	int getYieldWithBuild(BuildTypes eBuild, YieldTypes eYield, bool bWithUpgrade, PlayerTypes ePlayer, CvCity* pOwningCity, bool bIgnoreFeature, bool bIgnoreResource, ImprovementTypes eImprovement, RouteTypes eRoute) const;
 
 	int countNumAirUnits(TeamTypes eTeam) const;
 

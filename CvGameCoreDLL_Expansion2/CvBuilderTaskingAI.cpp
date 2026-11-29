@@ -2655,9 +2655,64 @@ void CvBuilderTaskingAI::UpdateProjectedPlotYields(CvPlot* pPlot, BuildTypes eBu
 		UpdateCurrentPlotYields(pPlot);
 	}
 
+	CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
+	if(pkBuild == NULL)
+	{
+		for(uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
+		{
+			m_aiProjectedPlotYields[ui] = 0;
+		}
+		return;
+	}
+
+	// Resolve what does not depend on the yield once, the per yield calls below then only
+	// recompute the yields themselves.
+	const PlayerTypes ePlayer = m_pPlayer->GetID();
+
+	bool bIgnoreFeature = false;
+	FeatureTypes eFeature = pPlot->getFeatureType();
+	if(eFeature != NO_FEATURE && pkBuild->isFeatureRemove(eFeature))
+	{
+		bIgnoreFeature = true;
+	}
+
+	const ResourceTypes ePlotResource = pPlot->getResourceType();
+	const bool bIgnoreResource = (ePlotResource != NO_RESOURCE && pkBuild->isResourceRemove(ePlotResource));
+
+	ImprovementTypes eImprovement = (ImprovementTypes)pkBuild->getImprovement();
+	if(eImprovement == NO_IMPROVEMENT)
+	{
+		if(!pPlot->IsImprovementPillaged() || pkBuild->isRepair())
+		{
+			eImprovement = pPlot->getImprovementType();
+		}
+	}
+
+	if(eImprovement != NO_IMPROVEMENT)
+	{
+#if defined(MOD_IMPROVEMENTS_CREATE_ITEMS)
+		ImprovementTypes eNewImprovement = (ImprovementTypes)GC.getImprovementInfo(eImprovement)->GetNewImprovement();
+		if(GC.getImprovementInfo(eImprovement)->GetCreateItemMod() <= 2 && eNewImprovement != NO_IMPROVEMENT)
+		{
+			eImprovement = eNewImprovement;
+		}
+#endif
+	}
+
+	RouteTypes eRoute = (RouteTypes)pkBuild->getRoute();
+	if(eRoute == NO_ROUTE)
+	{
+		if(!pPlot->IsRoutePillaged() || pkBuild->isRepair())
+		{
+			eRoute = pPlot->getRouteType();
+		}
+	}
+
+	CvCity* pOwningCity = pPlot->getWorkingCity();
+
 	for(uint ui = 0; ui < NUM_YIELD_TYPES; ui++)
 	{
-		m_aiProjectedPlotYields[ui] = pPlot->getYieldWithBuild(eBuild, (YieldTypes)ui, false, m_pPlayer->GetID());
+		m_aiProjectedPlotYields[ui] = pPlot->getYieldWithBuild(eBuild, (YieldTypes)ui, false, ePlayer, pOwningCity, bIgnoreFeature, bIgnoreResource, eImprovement, eRoute);
 		m_aiProjectedPlotYields[ui] = max(m_aiProjectedPlotYields[ui], 0);
 
 		if(m_bLogging){
