@@ -942,9 +942,24 @@ void CvBuilderTaskingAI::AddImprovingResourcesDirectives(CvUnit* pUnit, CvPlot* 
 		return;
 	}
 
+	// A pillaged resource improvement can be repaired through any build that defines it, even
+	// when this player could not build it from scratch; walk that build too.
+	std::vector<BuildTypes> aPillagedSourceBuilds;
+	const std::vector<BuildTypes>* pBuildsToWalk = &aUnitBuilds;
+	if(pPlot->IsImprovementPillaged() && eExistingPlotImprovement != NO_IMPROVEMENT)
+	{
+		const BuildTypes eSourceBuild = GetBuildTypeFromImprovement(eExistingPlotImprovement);
+		if(eSourceBuild != NO_BUILD && std::find(aUnitBuilds.begin(), aUnitBuilds.end(), eSourceBuild) == aUnitBuilds.end())
+		{
+			aPillagedSourceBuilds = aUnitBuilds;
+			aPillagedSourceBuilds.push_back(eSourceBuild);
+			pBuildsToWalk = &aPillagedSourceBuilds;
+		}
+	}
+
 	// loop through the build types to find one that we can use
 	BuildTypes eOriginalBuild;
-	for(BuildTypes eBuild : aUnitBuilds)
+	for(BuildTypes eBuild : *pBuildsToWalk)
 	{
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
 		if(pkBuild == NULL)
@@ -1112,9 +1127,26 @@ void CvBuilderTaskingAI::AddImprovingPlotsDirectives(CvUnit* pUnit, CvPlot* pPlo
 		return;
 	}
 
+	// A pillaged improvement can be repaired through any build that defines it, including
+	// builds this player could not start from scratch (captured or obsolete improvements).
+	// Walk that build too when the plot independent pre-filter dropped it, otherwise the plot
+	// would stay pillaged (special improvements cannot be replaced by another improvement).
+	std::vector<BuildTypes> aPillagedSourceBuilds;
+	const std::vector<BuildTypes>* pBuildsToWalk = &aUnitBuilds;
+	if(pPlot->IsImprovementPillaged() && eExistingImprovement != NO_IMPROVEMENT)
+	{
+		const BuildTypes eSourceBuild = GetBuildTypeFromImprovement(eExistingImprovement);
+		if(eSourceBuild != NO_BUILD && std::find(aUnitBuilds.begin(), aUnitBuilds.end(), eSourceBuild) == aUnitBuilds.end())
+		{
+			aPillagedSourceBuilds = aUnitBuilds;
+			aPillagedSourceBuilds.push_back(eSourceBuild);
+			pBuildsToWalk = &aPillagedSourceBuilds;
+		}
+	}
+
 	// loop through the build types to find one that we can use
 	BuildTypes eOriginalBuildType;
-	for (BuildTypes eBuild : aUnitBuilds)
+	for (BuildTypes eBuild : *pBuildsToWalk)
 	{
 		eOriginalBuildType = eBuild;
 		CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
