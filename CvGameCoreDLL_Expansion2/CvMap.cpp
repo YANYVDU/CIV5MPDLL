@@ -228,6 +228,7 @@ CvMap::CvMap()
 	m_paiNumResourceOnLand = NULL;
 
 	m_pMapPlots = NULL;
+	m_pPlotNeighbors = NULL;
 
 
 	m_pYields = NULL;
@@ -323,6 +324,45 @@ void CvMap::InitPlots()
 	}
 
 	m_kPlotManager.Init(getGridWidth(), getGridHeight());
+
+	// One row of NUM_DIRECTION_TYPES + 2 pointers per plot; the two spare slots stay NULL
+	m_pPlotNeighbors = FNEW(CvPlot*[iNumPlots * (NUM_DIRECTION_TYPES + 2)], c_eCiv5GameplayDLL, 0);
+	memset(m_pPlotNeighbors, 0, iNumPlots * (NUM_DIRECTION_TYPES + 2) * sizeof(CvPlot*));
+	PrecalcNeighbors();
+}
+
+//	--------------------------------------------------------------------------------
+// Same coordinate maths as plotDirection(): hex-space offset, back to storage space, wrap, bounds check
+void CvMap::PrecalcNeighbors()
+{
+	if(m_pPlotNeighbors == NULL)
+	{
+		return;
+	}
+
+	const int iW = getGridWidth();
+	const int iH = getGridHeight();
+	const int iStride = NUM_DIRECTION_TYPES + 2;
+	CvPlot** pNeighbors = m_pPlotNeighbors;
+
+	for(int iY = 0; iY < iH; iY++)
+	{
+		for(int iX = 0; iX < iW; iX++)
+		{
+			for(int iDirection = 0; iDirection < NUM_DIRECTION_TYPES; iDirection++)
+			{
+				const int iHX = xToHexspaceX(iX, iY) + GC.getPlotDirectionX()[iDirection];
+				const int iHY = iY + GC.getPlotDirectionY()[iDirection];
+
+				const int iNX = coordRange(hexspaceXToX(iHX, iHY), iW, m_bWrapX);
+				const int iNY = coordRange(iHY, iH, m_bWrapY);
+
+				pNeighbors[iDirection] = isPlot(iNX, iNY) ? (m_pMapPlots + plotNum(iNX, iNY)) : NULL;
+			}
+
+			pNeighbors += iStride;
+		}
+	}
 }
 
 //	--------------------------------------------------------------------------------
@@ -373,6 +413,7 @@ void CvMap::uninit()
 	SAFE_DELETE_ARRAY(m_paiNumResourceOnLand);
 
 	SAFE_DELETE_ARRAY(m_pMapPlots);
+	SAFE_DELETE_ARRAY(m_pPlotNeighbors);
 
 
 	SAFE_DELETE_ARRAY(m_pYields);
