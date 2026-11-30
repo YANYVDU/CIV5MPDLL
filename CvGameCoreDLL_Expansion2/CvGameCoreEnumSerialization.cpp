@@ -238,3 +238,5 @@ std::string toString(const YieldTypes& v)
 
 
 }
+
+// vp64 (32-bit clang build): PlayerVoteTypes' stream operators come from CvGameCoreDLLUtilWin32.lib (CvEnumSerialization.obj); defining them here too is LNK2005.
