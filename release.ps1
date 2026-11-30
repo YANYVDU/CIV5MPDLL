@@ -267,8 +267,42 @@ if ($Pack) {
     $builder = Join-Path (Split-Path $repo -Parent) 'civ5-mod-builder.exe'
     if (-not (Test-Path -LiteralPath $builder)) { Die ('没有打包工具: ' + $builder) }
     Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+
+    # 基础工程只含「纯 32 位」内容（CI 只编 32 位并打包，工程里不能引用它不存在的插件文件）；
+    # 发布包要带插件，所以这里生成一份发布专用工程再打包。
+    $relProj = Join-Path $modRoot '(1) CIV5MPDLL.release.civ5proj'
+    $nl = [string][char]10
+    $relFiles = @(
+        'DLL/CvGameCore_Expansion2_x86.openfires.dll',
+        'DLL/shell_composite.dll',
+        'DLL/shell_composite.ini',
+        'DLL/shell_composite.sha256',
+        'DLL/vp64helper.exe',
+        'DLL/vpproxy.ini',
+        'DLL/VP64/CvGameCore_Expansion2_x64.dll',
+        'DLL/VP64/CvGameDatabase_x64.dll',
+        'DLL/VP64/CvLocalization_x64.dll',
+        'DLL/VP64/lua51_x64.dll',
+        'DLL/VP64/purity.tsv',
+        'DLL/VP64/server.exe')
+    $block = ''
+    foreach ($n in $relFiles) {
+        $block += '    <Content Include="' + $n + '">' + $nl + '      <SubType>Lua</SubType>' + $nl + '      <ImportIntoVFS>False</ImportIntoVFS>' + $nl + '    </Content>' + $nl
+    }
+    $base = [IO.File]::ReadAllText($proj)
+    $anchor = '    <Content Include="DLL/CvGameCore_Expansion2.dll">'
+    $i = $base.IndexOf($anchor)
+    if ($i -lt 0) { Die '发布工程：找不到 DLL/CvGameCore_Expansion2.dll 条目' }
+    $tail = '    </Content>' + $nl
+    $j = $base.IndexOf($tail, $i)
+    if ($j -lt 0) { Die '发布工程：条目结构不认识' }
+    $base = $base.Insert($j + $tail.Length, $block)
+    $base = $base.Replace('    <Folder Include="DLL" />' + $nl, '    <Folder Include="DLL" />' + $nl + '    <Folder Include="DLL/VP64" />' + $nl)
+    [IO.File]::WriteAllText($relProj, $base, (New-Object System.Text.UTF8Encoding($false)))
+    Say ('发布工程: ' + (Split-Path $relProj -Leaf))
+
     Say ('打包到 ' + $ModsDir)
-    & $builder --from $proj --to $ModsDir
+    & $builder --from $relProj --to $ModsDir
     if ($LASTEXITCODE -ne 0) { Die ('civ5-mod-builder 退出码 ' + $LASTEXITCODE) }
     $xml = [xml](Get-Content -LiteralPath $proj -Raw)
     # 工程文件带默认命名空间，XPath 里要带前缀才行：直接用元素名取
