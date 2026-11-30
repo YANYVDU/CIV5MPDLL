@@ -239,16 +239,4 @@ std::string toString(const YieldTypes& v)
 
 }
 
-FDataStream& operator<<(FDataStream& saveTo, const PlayerVoteTypes& readFrom)
-{
-	const int iValue = static_cast<int>(readFrom);
-	saveTo << iValue;
-	return saveTo;
-}
-FDataStream& operator>>(FDataStream& loadFrom, PlayerVoteTypes& writeTo)
-{
-	int iValue;
-	loadFrom >> iValue;
-	writeTo = static_cast<PlayerVoteTypes>(iValue);
-	return loadFrom;
-}
+// vp64 (32-bit clang build): PlayerVoteTypes' stream operators come from CvGameCoreDLLUtilWin32.lib (CvEnumSerialization.obj); defining them here too is LNK2005.
