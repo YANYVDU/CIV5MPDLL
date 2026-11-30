@@ -34,6 +34,9 @@
 #include "CvDiplomacyAI.h"
 #endif
 
+#if defined(VP64_RENDER_EVENTS)
+#include "VP64RenderEvents.h"
+#endif
 #include "CvDllPlot.h"
 #include "CvDllUnit.h"
 #include "CvUnitMovement.h"
@@ -6535,6 +6538,10 @@ void CvPlot::SetRoughFeature(bool bValue)
 //	--------------------------------------------------------------------------------
 void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGraphics, bool bEraseUnitsIfWater)
 {
+#if defined(VP64_RENDER_EVENTS)
+	const PlotTypes eVp64OldPlot = getPlotType();
+	const TerrainTypes eVp64OldTerrain = getTerrainType();
+#endif
 	CvArea* pNewArea;
 	CvArea* pCurrArea;
 	CvArea* pLastArea;
@@ -6783,6 +6790,11 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 			//Update terrain graphical
 			setLayoutDirty(true);
 		}
+#if defined(VP64_RENDER_EVENTS)
+		// The layout update above reports the plot to the host; a change without it is reported here.
+		if(!bRebuildGraphics && GC.IsGraphicsInitialized())
+			VP64_RENDER_EVENT(VP64_RENDER_EVENT_PLOT_CHANGED, GetPlotIndex(), getPlotType(), getTerrainType(), eVp64OldPlot, eVp64OldTerrain);
+#endif
 	}
 }
 
@@ -6797,6 +6809,10 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 
 	if(getTerrainType() != eNewValue)
 	{
+#if defined(VP64_RENDER_EVENTS)
+		const PlotTypes eVp64OldPlot = getPlotType();
+		const TerrainTypes eVp64OldTerrain = getTerrainType();
+#endif
 		if((getTerrainType() != NO_TERRAIN) &&
 		        (eNewValue != NO_TERRAIN) &&
 		        ((GC.getTerrainInfo(getTerrainType())->getSeeFromLevel() != GC.getTerrainInfo(eNewValue)->getSeeFromLevel()) ||
@@ -6849,6 +6865,11 @@ void CvPlot::setTerrainType(TerrainTypes eNewValue, bool bRecalculate, bool bReb
 		{
 			setPlotType((bTypeIsWater)? PLOT_OCEAN : PLOT_LAND, bRecalculate, bRebuildGraphics);
 		}
+#if defined(VP64_RENDER_EVENTS)
+		// The layout update the caller may do reports the plot to the host; a change without it is reported here.
+		if(!bRebuildGraphics && GC.IsGraphicsInitialized())
+			VP64_RENDER_EVENT(VP64_RENDER_EVENT_PLOT_CHANGED, GetPlotIndex(), getPlotType(), getTerrainType(), eVp64OldPlot, eVp64OldTerrain);
+#endif
 	}
 }
 

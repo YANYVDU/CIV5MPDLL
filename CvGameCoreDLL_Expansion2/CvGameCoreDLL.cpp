@@ -26,6 +26,10 @@ extern "C" ICvGameContext1* DllGetGameContext()
 // another one (CvOutOfProcessInterface.h says when it is raised). Exported here rather than in
 // CvGameCoreDLL.def, which the 32-bit build shares.
 #include "CvOutOfProcessInterface.h"
+
+#if defined(VP64_RENDER_EVENTS)
+#include "VP64RenderEvents.inl"
+#endif
 extern "C" __declspec(dllexport) unsigned int DllGetOutOfProcessInterfaceVersion()
 {
 	return VP_OUT_OF_PROCESS_INTERFACE_VERSION;

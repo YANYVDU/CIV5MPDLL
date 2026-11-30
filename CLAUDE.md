@@ -182,6 +182,26 @@ For unit member variables, use sync archive:
 m_iValue("CvUnit::m_iValue", m_syncArchive)
 ```
 
+## Release Forms and Bit-Width Lines
+
+Two separate width lines build this repository; both have debug and release configurations, and both
+feed the two distribution forms (A: mods loaded from MODS; B: pseudo-DLC built with MultiPlayer
+ModsPack Maker-SP, merged database + manual InGame Lua mounting).
+
+- 32-bit is built from the `V11dev` branch only (`build-mpdll.cmd`, Release|Win32; Debug|Win32 for
+  the debug build).
+- 64-bit is built from `V11dev-x64` only (`build_x64.cmd release|debug`) and needs the **64-bit
+  plugin**: the 32-bit proxy `CvGameCore_Expansion2.dll`, `vpproxy.ini`, `shell_composite.*` and
+  `VP64\{server.exe, CvGameCore_Expansion2_x64.dll, CvGameDatabase_x64.dll, CvLocalization_x64.dll,
+  lua51_x64.dll, purity.tsv}`. Plugin and x64 DLL must use the same configuration (dbg with dbg, rel
+  with rel); `purity.tsv` must be regenerated for each new x64 DLL (a mismatch only drops the
+  pure-getter fast path, it does not crash).
+- The 32-bit build cannot work on `V11dev-x64` (FunctionsRef.h uses `std::index_sequence`, absent from
+  VS2013, and the link hits LNK2005 against CvGameCoreDLLUtilWin32.lib). That is expected, not a
+  regression: do not "fix" the branch for it.
+- "VP64" is only the plugin's internal name, not a distribution form and not tied to one deployment.
+- Details: `_review_tmp/vp64-sp-remote-handoff.md` section 1.1.
+
 ## Build Instructions
 
 ```bash

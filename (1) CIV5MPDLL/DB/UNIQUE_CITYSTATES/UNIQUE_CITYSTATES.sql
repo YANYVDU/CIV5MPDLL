@@ -221,6 +221,11 @@ CREATE TABLE CityStateUAEffects (
     -- Yerevan: global happiness per worked holy-site improvement (IMPROVEMENT_HOLY_SITE), accumulated in GetHappinessFromMinorCivs
     -- (basis points, 100 = +1 global happiness per worked holy site; no local-population cap). Ally = 300.
     HolySiteHappiness integer DEFAULT 0,
+    -- Ife: minimum remaining spread charges a great prophet needs to still construct a Holy Site.
+    -- 0 = vanilla (only a prophet that has never spread may build); 2 = the ally may spend up to two
+    -- spread charges and still plant the Holy Site (the unit panel shows the remaining count, so 2
+    -- means "left > 1"). Consumed by CvUnit::canBuild, for the BUILD_HOLY_SITE build only.
+    HolySiteMinSpreadsLeft integer DEFAULT 0,
     -- Kiev: +X% great-person rate per national wonder the ally/friend has completed (plain percent).
     -- The palace counts as a national wonder, so every player always has at least one.
     GreatPersonRateModifierPerNationalWonder integer DEFAULT 0,
@@ -241,6 +246,10 @@ CREATE TABLE CityStateUAEffects (
     -- (plain percent, -50 = -50%). Merged into the same pool as Policies.BuildingGoldMaintenanceMod in
     -- CvTreasury::GetBuildingGoldMaintenance; the final maintenance is floored at 0.
     GoldenAgeBuildingMaintenanceMod integer DEFAULT 0,
+    -- Monaco: the gold-gift wager also grants economic aid points with this city-state:
+    -- points = gifted gold / this divisor (integer division; 0 = off, 500 = 1 point per 500 gold).
+    -- Consumed in CvMinorCivAI::DoGoldGift next to the wager roll, through the granted effect entry.
+    GoldDonationAidPointDivisor integer DEFAULT 0,
     -- Optional note appended to this city-state's gold-gift tooltip while the effect is active (e.g. a
     -- first-gift wager or refund). A Language text key; NULL/empty = no note. Keyed to the effect (hence
     -- the city-state), so the UI shows it only on the panel of a city-state that actually grants one.

@@ -13811,6 +13811,12 @@ void CvMinorCivAI::DoGoldGiftFromMajor(PlayerTypes ePlayer, int iGold)
 				m_aiGoldGambleLastMultiplier[ePlayer] = iMultiplier;
 				if (iMultiplier > 0)
 					GET_PLAYER(ePlayer).GetTreasury()->ChangeGold((iGold * iMultiplier) / 100);
+
+				// Monaco: the wager also earns economic aid points with this city-state, whatever the roll
+				// (points = gifted gold / divisor; e.g. 500 gold of wager = 1 aid point).
+				const int iAidPointDivisor = pEffect->GetGoldDonationAidPointDivisor();
+				if (iAidPointDivisor > 0 && iGold > 0)
+					ChangeEconomicAidPoints(ePlayer, iGold / iAidPointDivisor);
 			}
 		}
 #endif
