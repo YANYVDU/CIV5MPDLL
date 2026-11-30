@@ -263,7 +263,7 @@ if ($Pack) {
     Say ('打包到 ' + $ModsDir)
     & $builder --from $proj --to $ModsDir
     if ($LASTEXITCODE -ne 0) { Die ('civ5-mod-builder 退出码 ' + $LASTEXITCODE) }
-    $version = ([xml](Get-Content -LiteralPath $proj)).Project.PropertyGroup.ModVersion
+    $version = (([xml](Get-Content -LiteralPath $proj)).Project.PropertyGroup.ModVersion).Trim()
     $packed = Join-Path $ModsDir ('(1) CIV5MPDLL (v ' + $version + ')')
     if ($Stamp -and (Test-Path -LiteralPath $packed)) {
         $stamped = $packed + '-' + $hash
