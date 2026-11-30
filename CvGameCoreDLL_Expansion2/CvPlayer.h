@@ -1936,6 +1936,8 @@ public:
 	int GetCSAWoundedFixedDamage() const;
 	// Vatican CS UA: spread speed of the founder's religion (ally +50% / friend +20%)
 	int GetCSUAReligionSpreadSpeedModifier() const;
+	// Ife CS UA: minimum remaining spread charges a great prophet still needs to construct a Holy Site
+	int GetCSUAHolySiteMinSpreadsLeft() const;
 	// Vatican CS UA: Papal Recognition league delegate votes granted to each following civilization (mainstream votes)
 	int GetCSUAPapalRecognitionVotes() const;
 	// Vatican CS UA: Papal Recognition league delegate votes granted to the ally per following civilization (including itself)

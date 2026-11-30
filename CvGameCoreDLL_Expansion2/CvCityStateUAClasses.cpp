@@ -373,6 +373,7 @@ CvCityStateUAEffectEntry::CvCityStateUAEffectEntry(void)
 	, m_piBuildingClassHappiness(nullptr)
 	, m_iLocalHappinessCapModifier(0)
 	, m_iGoldenAgeBuildingMaintenanceMod(0)
+	, m_iGoldDonationAidPointDivisor(0)
 	, m_piTradeRouteGoldPerSurplusResource(nullptr)
 	, m_bHasBuildingClassYieldModifiers(false)
 	, m_bHasResourceYieldModifiers(false)
@@ -405,6 +406,7 @@ CvCityStateUAEffectEntry::CvCityStateUAEffectEntry(void)
 	, m_piFaithGPClassCostModifier(nullptr)
 	, m_piGoldenAgeYieldModifiers(nullptr)
 	, m_iHolySiteHappiness(0)
+	, m_iHolySiteMinSpreadsLeft(0)
 	, m_iGreatPersonRateModifierPerNationalWonder(0)
 	, m_iLeagueVotesPerDoF(0)
 	, m_iWorldWonderHappiness(0)
@@ -564,6 +566,8 @@ bool CvCityStateUAEffectEntry::CacheResults(Database::Results& kResults, CvDatab
 	m_iLocalHappinessCapModifier						= kResults.GetInt("LocalHappinessCapModifier");
 	//Monaco: golden-age building maintenance modifier for the ally
 	m_iGoldenAgeBuildingMaintenanceMod				= kResults.GetInt("GoldenAgeBuildingMaintenanceMod");
+	// Monaco: divisor for the economic aid points earned by the gold-gift wager (0 = off)
+	m_iGoldDonationAidPointDivisor				= kResults.GetInt("GoldDonationAidPointDivisor");
 	m_iFoodKeptModifierPerLuxury						= kResults.GetInt("FoodKeptModifierPerLuxury");
 	m_iTradeRouteGoldModifierPerLuxuryType			= kResults.GetInt("TradeRouteGoldModifierPerLuxuryType");
 	m_iTradeRouteGoldModifierPerDistance				= kResults.GetInt("TradeRouteGoldModifierPerDistance");
@@ -939,6 +943,8 @@ bool CvCityStateUAEffectEntry::CacheResults(Database::Results& kResults, CvDatab
 	kUtility.PopulateArrayByValue(m_piHappinessYieldModifierCaps, "Yields", "CityStateUAEffect_HappinessYieldModifiers", "YieldType", "EffectType", GetType(), "Cap");
 	//Yerevan: global happiness per worked holy-site improvement (basis points, 100 = +1 global happiness per worked holy site)
 	m_iHolySiteHappiness = kResults.GetInt("HolySiteHappiness");
+	//Ife: minimum remaining spread charges a great prophet needs to still construct a Holy Site
+	m_iHolySiteMinSpreadsLeft = kResults.GetInt("HolySiteMinSpreadsLeft");
 	//Yerevan: literacy rate (owned techs / total techs x 100) grants a yield % modifier per YieldType (YieldMod = basis per literacy point)
 	{
 		m_vLiteracyYieldModifiers.clear();
@@ -1425,6 +1431,7 @@ int CvCityStateUAEffectEntry::GetGoldenAgeThresholdPerPopulation() const { retur
 int CvCityStateUAEffectEntry::GetLuxuryHappinessModifier() const { return m_iLuxuryHappinessModifier; }
 int CvCityStateUAEffectEntry::GetLocalHappinessCapModifier() const { return m_iLocalHappinessCapModifier; }
 int CvCityStateUAEffectEntry::GetGoldenAgeBuildingMaintenanceMod() const { return m_iGoldenAgeBuildingMaintenanceMod; }
+int CvCityStateUAEffectEntry::GetGoldDonationAidPointDivisor() const { return m_iGoldDonationAidPointDivisor; }
 int CvCityStateUAEffectEntry::GetFoodKeptModifierPerLuxury() const { return m_iFoodKeptModifierPerLuxury; }
 int CvCityStateUAEffectEntry::GetTradeRouteGoldModifierPerLuxuryType() const { return m_iTradeRouteGoldModifierPerLuxuryType; }
 int CvCityStateUAEffectEntry::GetTradeRouteGoldModifierPerDistance() const { return m_iTradeRouteGoldModifierPerDistance; }
@@ -1544,6 +1551,7 @@ int CvCityStateUAEffectEntry::GetImmigrantYieldModifier(int i) const { CvAssertM
 bool CvCityStateUAEffectEntry::HasImmigrantYieldModifiers() const { return m_piImmigrantYieldModifiers != NULL; }
 int CvCityStateUAEffectEntry::GetCoastalCityHappiness() const { return m_iCoastalCityHappiness; }
 int CvCityStateUAEffectEntry::GetHolySiteHappiness() const { return m_iHolySiteHappiness; }
+int CvCityStateUAEffectEntry::GetHolySiteMinSpreadsLeft() const { return m_iHolySiteMinSpreadsLeft; }
 int CvCityStateUAEffectEntry::GetHappinessYieldModifier(int i) const { CvAssertMsg(i < NUM_YIELD_TYPES, "Index out of bounds"); CvAssertMsg(i > -1, "Index out of bounds"); return m_piHappinessYieldModifiers ? m_piHappinessYieldModifiers[i] : 0; }
 int CvCityStateUAEffectEntry::GetHappinessYieldModifierCap(int i) const { CvAssertMsg(i < NUM_YIELD_TYPES, "Index out of bounds"); CvAssertMsg(i > -1, "Index out of bounds"); return m_piHappinessYieldModifierCaps ? m_piHappinessYieldModifierCaps[i] : 0; }
 int CvCityStateUAEffectEntry::GetImmigrantCashPercent() const { return m_iImmigrantCashPercent; }
@@ -1869,6 +1877,7 @@ CvPlayerCityStateUA::CvPlayerCityStateUA()
 	, m_iImmigrantCashCapBase(0)
 	, m_iCoastalCityHappiness(0)
 	, m_iHolySiteHappiness(0)
+	, m_iHolySiteMinSpreadsLeft(0)
 	, m_iCachedLiteracyPercent(0)
 	, m_iCachedWorkedHolySites(0)
 	, m_iCachedHappyLuxuryCount(0)
@@ -2016,6 +2025,7 @@ void CvPlayerCityStateUA::Reset()
 	m_aiGoldenAgeYieldModifiers.assign(NUM_YIELD_TYPES, 0);
 	m_aiCachedGreatWorkCount.clear();
 	m_iHolySiteHappiness = 0;
+	m_iHolySiteMinSpreadsLeft = 0;
 	m_vLiteracyYieldModifiers.clear();
 	m_vBornGreatPersonYieldModifiers.clear();
 	m_vAdjacentImprovementYieldChanges.clear();
@@ -2591,6 +2601,7 @@ void CvPlayerCityStateUA::ApplyEffect(int iEffectID, int iChange)
 	}
 	// Yerevan: global happiness per worked holy site + literacy / born-great-person / adjacent-improvement sub-tables
 	m_iHolySiteHappiness += pEffect->GetHolySiteHappiness() * iChange;
+	m_iHolySiteMinSpreadsLeft += pEffect->GetHolySiteMinSpreadsLeft() * iChange;
 	{
 		const std::vector<LiteracyYieldModifierEntry>& vEntries = pEffect->GetLiteracyYieldModifiers();
 		for (size_t i = 0; i < vEntries.size(); i++)
@@ -3079,6 +3090,7 @@ void CvPlayerCityStateUA::CacheGreatWorkCounts()
 	}
 }
 int CvPlayerCityStateUA::GetHolySiteHappiness() const { return m_iHolySiteHappiness; }
+int CvPlayerCityStateUA::GetHolySiteMinSpreadsLeft() const { return m_iHolySiteMinSpreadsLeft; }
 bool CvPlayerCityStateUA::HasLiteracyYieldModifiers() const { return !m_vLiteracyYieldModifiers.empty(); }
 bool CvPlayerCityStateUA::HasBornGreatPersonYieldModifiers() const { return !m_vBornGreatPersonYieldModifiers.empty(); }
 bool CvPlayerCityStateUA::HasAdjacentImprovementYieldChanges() const { return !m_vAdjacentImprovementYieldChanges.empty(); }

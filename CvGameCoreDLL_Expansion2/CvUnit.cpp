@@ -13459,7 +13459,19 @@ bool CvUnit::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestVisible,
 	{
 		if (GetReligionData()->GetReligion() != NO_RELIGION && GetReligionData()->GetSpreadsLeft() < m_pUnitInfo->GetReligionSpreads())
 		{
-			return false;
+			// City-state UA (Ife): the ally's great prophet may still construct a Holy Site while it keeps
+			// at least N spread charges. 0 (the default) keeps the vanilla rule, where only a prophet that
+			// has never spread religion may build. Only the Holy Site is relaxed, not the other builds.
+			bool bAllowed = false;
+			const int iMinSpreadsLeft = GET_PLAYER(getOwner()).GetCSUAHolySiteMinSpreadsLeft();
+			if (iMinSpreadsLeft > 0 && pkBuildInfo->getImprovement() == GC.getInfoTypeForString("IMPROVEMENT_HOLY_SITE"))
+			{
+				bAllowed = (GetReligionData()->GetSpreadsLeft() >= iMinSpreadsLeft);
+			}
+			if (!bAllowed)
+			{
+				return false;
+			}
 		}
 	}
 

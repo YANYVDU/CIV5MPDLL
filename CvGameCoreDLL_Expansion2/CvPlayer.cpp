@@ -11137,7 +11137,13 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 	}
 
 	CvBuildInfo* pkCanBuildInfo = GC.getBuildInfo(eBuild);
-	if(pkCanBuildInfo != NULL && pkCanBuildInfo->getTechPrereq() != NO_TECH)
+	if (pkCanBuildInfo == NULL)
+	{
+		// A mod can delete a Builds row, which leaves an id hole in the table: the AI still iterates
+		// every id up to GetNumBuildInfos(), so a missing entry must be rejected, never dereferenced.
+		return false;
+	}
+	if(pkCanBuildInfo->getTechPrereq() != NO_TECH)
 	{
 		const TechTypes ePrereqTech = (TechTypes) pkCanBuildInfo->getTechPrereq();
 
@@ -11154,9 +11160,9 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 
 
 #if defined(MOD_ROG_CORE)
-	if (MOD_ROG_CORE && GC.getBuildInfo(eBuild)->getTechObsolete() != NO_TECH)
+	if (MOD_ROG_CORE && pkCanBuildInfo->getTechObsolete() != NO_TECH)
 	{
-		if ((GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes)GC.getBuildInfo(eBuild)->getTechObsolete())))
+		if ((GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes)pkCanBuildInfo->getTechObsolete())))
 		{
 			return false;
 		}
@@ -11164,7 +11170,7 @@ bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, b
 #endif
 
 	// Is this an improvement that is only useable by a specific civ?
-	ImprovementTypes eImprovement = (ImprovementTypes)GC.getBuildInfo(eBuild)->getImprovement();
+	ImprovementTypes eImprovement = (ImprovementTypes)pkCanBuildInfo->getImprovement();
 	if(eImprovement != NO_IMPROVEMENT)
 	{
 		CvImprovementEntry* pkEntry = GC.getImprovementInfo(eImprovement);
@@ -33832,6 +33838,13 @@ int CvPlayer::GetCSUACapitalYieldModifierPerFollowingCity(YieldTypes eYield) con
 	int CvPlayer::GetCSUAReligionSpreadSpeedModifier() const
 	{
 		return m_pCityStateUA ? m_pCityStateUA->GetReligionSpreadSpeedModifier() : 0;
+	}
+
+	//	------------------------------------------------------------------------
+	// Ife CS UA: minimum remaining spread charges a great prophet still needs to construct a Holy Site
+	int CvPlayer::GetCSUAHolySiteMinSpreadsLeft() const
+	{
+		return m_pCityStateUA ? m_pCityStateUA->GetHolySiteMinSpreadsLeft() : 0;
 	}
 
 	//	------------------------------------------------------------------------
