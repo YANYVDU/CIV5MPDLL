@@ -1,0 +1,188 @@
+# build32_clang.py - build the 32-bit CvGameCore_Expansion2.dll with clang-cl -m32 against the VC9 (VS2008)
+# headers and libraries, without MSBuild and without VS2013's cl 18.00.
+#
+#   python build32_clang.py --src D:\Git\CIV5\dyy\CIV5MPDLL_32 --out %TEMP%\mpdll32-clang [--jobs 12]
+#                           [--no-fireworks-lib] [--extra-lib <path.lib>] [--keep-going]
+#
+# The flags, defines and the compiler environment are the ones proxy/gen/toolchain.py uses for the proxy (proven
+# by the shipped x86 proxy): clang-cl -m32 inside VS2008's vsvars32, the 6.0A SDK headers, /MD (msvcr90),
+# /EHsc, /Zc:wchar_t, -msse3. The source list and the include directories come from the 32-bit project file
+# (CvGameCoreDLL_Expansion2.vs2010.vcxproj), so this build always matches what MSBuild would compile.
+#
+# Phase 1 of the no-closed-libs plan: --no-fireworks-lib drops FirePlace\lib\FireWorksWin32.lib from the link
+# and compiles the open replacements in <toolchain>\64bit\tools\x64-dll\closedlib-stubs\FireWorks instead
+# (--stubs names that folder).
+import argparse
+import os
+import re
+import subprocess
+import sys
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+CLANG = r'D:\Tools\LLVM\bin\clang-cl.exe'
+LLD = r'D:\Tools\LLVM\bin\lld-link.exe'
+VS2008_BAT = r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
+SDK6_INCLUDE = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Include'
+SDK6_LIB = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Lib'
+LINK_EXE = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.29.30133\bin\HostX64\x86\link.exe'
+
+INCLUDES = ['CvGameCoreDLL_Expansion2', 'CvGameCoreDLL_Expansion2\\Lua', 'CvWorldBuilderMap\\include',
+            'CvGameCoreDLLUtil\\include', 'CvLocalization\\include', 'CvGameDatabase\\include', 'FirePlace\\include',
+            'FirePlace\\include\\FireWorks', 'ThirdPartyLibs\\Lua51\\include', 'ThirdPartyLibs\\protobuf25\\include']
+# VP32_CLANG: the 32-bit clang build links the closed CvGameCoreDLLUtilWin32.lib (which has the
+# PlayerVoteTypes stream operators), so CvGameCoreEnumSerialization.cpp must not define them again.
+DEFINES = ['VP32_CLANG', '_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS', '_SECURE_SCL=0', '_HAS_ITERATOR_DEBUGGING=0', 'FXS_IS_DLL', 'FINAL_RELEASE', 'WIN32', 'NDEBUG', '_WINDOWS',
+           '_USRDLL', 'CVGAMECOREDLL_EXPORTS', '_CRT_SECURE_NO_WARNINGS', 'EXTERNAL_PAUSING', '_WINDLL',
+           'STRONG_ASSUMPTIONS', 'VPRELEASE_ERRORMSG']
+# the project's own AdditionalDependencies, in its order
+PROJECT_LIBS = ['CvWorldBuilderMapWin32.lib', 'CvGameCoreDLLUtilWin32.lib', 'CvLocalizationWin32.lib',
+                'CvGameDatabaseWin32.lib', 'FireWorksWin32.lib', 'FLuaWin32.lib', 'lua51_Win32.lib', 'winmm.lib',
+                'libprotobuf-lite.lib']
+# where each of those lives (relative to the source tree); libprotobuf-lite is in Debug/ in the project
+LIB_DIRS = ['CvWorldBuilderMap\\lib', 'CvGameCoreDLLUtil\\lib', 'CvLocalization\\lib', 'CvGameDatabase\\lib',
+            'FirePlace\\lib', 'ThirdPartyLibs\\Lua51\\lib', 'ThirdPartyLibs\\protobuf25\\lib\\Debug']
+
+
+def compiler_env():
+    """The VS2008 vsvars32 environment plus the 6.0A SDK headers (as proxy/gen/toolchain.py does)."""
+    # one string: cmd parses the outer quotes itself (a list would double-quote them)
+    cmd = 'cmd /d /c ""%s" >nul && set"' % VS2008_BAT
+    out = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
+    if out.returncode != 0:
+        sys.exit('vsvars32.bat failed: %s' % out.stderr)
+    env = {}
+    for line in out.stdout.splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            env[k] = v
+    base = dict(env)
+    base['INCLUDE'] = SDK6_INCLUDE + ';' + env.get('INCLUDE', '')
+    base['LIB'] = SDK6_LIB + ';' + env.get('LIB', '')
+    base['VSCMD_SKIP_SENDTELEMETRY'] = '1'
+    return base
+
+
+def sources_of(src):
+    proj = src / 'CvGameCoreDLL_Expansion2' / 'CvGameCoreDLL_Expansion2.vs2010.vcxproj'
+    text = proj.read_text(encoding='utf-8', errors='replace')
+    rel = re.findall(r'<ClCompile Include="([^"]+)"', text)
+    return [src / 'CvGameCoreDLL_Expansion2' / r for r in rel if r.lower().endswith('.cpp')]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--src', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--jobs', type=int, default=12)
+    ap.add_argument('--stubs', default=r'C:\Users\123\AppData\Local\Temp\vp64src1\64bit\tools\x64-dll\closedlib-stubs')
+    ap.add_argument('--no-fireworks-lib', action='store_true')
+    ap.add_argument('--extra-src', action='append', default=[])
+    ap.add_argument('--extra-lib', action='append', default=[])
+    ap.add_argument('--extra-include', action='append', default=[])
+    ap.add_argument('--exclude', action='append', default=[])
+    ap.add_argument('--linker', choices=['lld', 'link'], default='lld')
+    ap.add_argument('--drop-lib', action='append', default=[])
+    ap.add_argument('--keep-going', action='store_true')
+    a = ap.parse_args()
+    src = Path(a.src).resolve()
+    out = Path(a.out).resolve()
+    obj = out / 'obj'
+    obj.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+
+    env = compiler_env()
+    print('clang-cl env: INCLUDE starts with 6.0A, LIB entries %d' % len(env.get('LIB', '').split(';')))
+
+    inc = ['/I' + str(src / i) for i in INCLUDES] + ['/I' + x for x in a.extra_include]
+    flags = ['-m32', '/c', '/MD', '/EHsc', '/Zc:wchar_t', '-msse3', '-Wno-everything', '/D_USE_DECLSPECS_FOR_SAL=1',
+             '/FI' + str(HERE / 'vp32_prelude.h'), '/FI' + 'CvGameCoreDLLPCH.h', '/Fo' + str(obj) + '\\']
+    flags += ['/D' + d for d in DEFINES] + inc
+    if a.no_fireworks_lib:
+        # FireWorksWin32.lib is dropped: the DLL must free FString buffers the way the game EXE
+        # allocates them (the EXE's own memory hooks / small-object allocator), see
+        # FirePlace/include/FireWorks/FStringA.inl. The closed build keeps plain delete[].
+        flags.append('/DVP32_STRING_BLOCK_HOOK')
+
+    srcs = [s for s in sources_of(src) if not any(re.search(x, s.name) for x in a.exclude)]
+    print('sources: %d' % len(srcs))
+    if a.no_fireworks_lib:
+        stubs = list((Path(a.stubs) / 'FireWorks').glob('*.cpp')) + list((Path(a.stubs) / 'common').glob('*.cpp'))
+        print('open FireWorks stubs: %d file(s)' % len(stubs))
+    else:
+        stubs = []
+    for extra in a.extra_src:
+        stubs.append(Path(extra))
+    objs = []
+
+    def build(one):
+        o = obj / (one.stem + '.obj')
+        f = [x for x in flags if not ('closedlib-stubs' in str(one) and x.startswith('/FI'))]
+        argv = [CLANG] + f + [str(one)]
+        r = subprocess.run(argv, capture_output=True, text=True, errors='replace', env=env)
+        return one, o, r
+
+    failed = []
+
+    def log_fail(one, r):
+        errs = [l for l in (r.stdout + r.stderr).splitlines() if 'error' in l.lower()]
+        print('FAILED %s' % one.name)
+        for l in errs[:12]:
+            print('   ' + l)
+        failed.append(one)
+
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        for one, o, r in ex.map(build, srcs + stubs):
+            if r.returncode == 0:
+                objs.append(o)
+            else:
+                log_fail(one, r)
+                if not a.keep_going:
+                    break
+    if failed:
+        sys.exit('compile failed for %d file(s); %d object(s) made in %.0f s' % (len(failed), len(objs), time.time() - t0))
+
+    # link
+    libs = []
+    for lib in PROJECT_LIBS:
+        if any(lib.lower() == d.lower() for d in a.drop_lib):
+            print('dropped lib: %s' % lib)
+            continue
+        if a.no_fireworks_lib and lib.lower() == 'fireworkswin32.lib':
+            continue
+        found = None
+        for d in LIB_DIRS:
+            p = src / d / lib
+            if p.exists():
+                found = p
+                break
+        if found is None:
+            print('WARNING: %s not found in the tree; letting the linker search the environment' % lib)
+            libs.append(lib)
+        else:
+            libs.append(str(found))
+    for extra in a.extra_lib:
+        libs.append(extra)
+
+    dll = out / 'CvGameCore_Expansion2.dll'
+    argv = [LINK_EXE if a.linker == 'link' else LLD, '/DLL', '/OUT:' + str(dll), '/DEF:' + str(src / 'CvGameCoreDLL_Expansion2' / 'CvGameCoreDLL.def'),
+            '/DEBUG', '/OPT:REF', '/OPT:ICF', '/NOLOGO', '/LTCG', '/ERRORLIMIT:50'] + [str(o) for o in objs] + libs + \
+           ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
+            'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib']
+    r = subprocess.run(argv, capture_output=True, text=True, errors='replace', env=env)
+    if r.returncode != 0:
+        print((r.stdout + r.stderr)[-6000:])
+        sys.exit('link failed')
+    print('OK in %.0f s: %s (%d bytes)' % (time.time() - t0, dll, dll.stat().st_size))
+
+
+if __name__ == '__main__':
+    main()
