@@ -145,10 +145,17 @@ if (-not $SkipX86) {
 # ---------------------------------------------------------------- 4. 插件文件
 if (-not $SkipPlugin) {
     if (-not $PluginSource) {
-        $cand = Get-ChildItem -LiteralPath $ModsDir -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like '(1) CIV5MPDLL*' } | Sort-Object LastWriteTime -Descending
-        if ($cand.Count -eq 0) { Die ('在 ' + $ModsDir + ' 里找不到 (1) CIV5MPDLL* 部署目录，用 -PluginSource 指定') }
-        $PluginSource = Join-Path $cand[0].FullName 'DLL'
+        # 优先用独立的插件暂存区（不依赖现网部署），其次才是 MODS 里最新的部署目录
+        $stash = Join-Path (Split-Path $repo -Parent) '_review_tmp\vp64-plugin'
+        if (Test-Path -LiteralPath (Join-Path $stash 'CvGameCore_Expansion2.dll')) {
+            $PluginSource = $stash
+        }
+        else {
+            $cand = Get-ChildItem -LiteralPath $ModsDir -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -like '(1) CIV5MPDLL*' } | Sort-Object LastWriteTime -Descending
+            if ($cand.Count -eq 0) { Die ('没有插件来源：先建 _review_tmp\vp64-plugin，或用 -PluginSource 指定') }
+            $PluginSource = Join-Path $cand[0].FullName 'DLL'
+        }
     }
     if (-not (Test-Path -LiteralPath $PluginSource)) { Die ('插件来源不存在: ' + $PluginSource) }
     Say ('插件来源: ' + $PluginSource)
@@ -263,7 +270,9 @@ if ($Pack) {
     Say ('打包到 ' + $ModsDir)
     & $builder --from $proj --to $ModsDir
     if ($LASTEXITCODE -ne 0) { Die ('civ5-mod-builder 退出码 ' + $LASTEXITCODE) }
-    $version = (([xml](Get-Content -LiteralPath $proj)).Project.PropertyGroup.ModVersion).Trim()
+    $xml = [xml](Get-Content -LiteralPath $proj -Raw)
+    # 工程文件带默认命名空间，XPath 里要带前缀才行：直接用元素名取
+    $version = ($xml.GetElementsByTagName('ModVersion')[0].InnerText).Trim()
     $packed = Join-Path $ModsDir ('(1) CIV5MPDLL (v ' + $version + ')')
     if ($Stamp -and (Test-Path -LiteralPath $packed)) {
         $stamped = $packed + '-' + $hash
