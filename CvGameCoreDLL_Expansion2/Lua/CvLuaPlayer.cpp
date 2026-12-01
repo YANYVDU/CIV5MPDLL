@@ -48,6 +48,7 @@
 
 // CvLuaIsMajorCivIndex for the Player bindings (defined with it below)
 static bool IsLuaMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szFunction);
+static bool IsLuaCivPlayerIndex(lua_State* L, PlayerTypes ePlayer, const char* szFunction);
 
 bool CvLuaIsMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szClass, const char* szFunction)
 {
@@ -72,6 +73,25 @@ bool CvLuaIsMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szClass,
 static bool IsLuaMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szFunction)
 {
 	return CvLuaIsMajorCivIndex(L, eMajor, "Player", szFunction);
+}
+// The sibling of CvLuaIsMajorCivIndex for functions whose check is ePlayer < MAX_CIV_PLAYERS: city states pass, the
+// barbarians (MAX_CIV_PLAYERS) and NO_PLAYER do not. Same refusal log, first 20 calls.
+static bool IsLuaCivPlayerIndex(lua_State* L, PlayerTypes ePlayer, const char* szFunction)
+{
+	if (ePlayer >= 0 && ePlayer < MAX_CIV_PLAYERS)
+		return true;
+
+	static int s_iNumLogged = 0;
+	if (s_iNumLogged < 20)
+	{
+		s_iNumLogged++;
+		luaL_where(L, 2);
+		const char* szWhere = lua_tostring(L, -1);
+		CUSTOMLOG("Player.%s: %d is not a civ player index (0 to %d); call refused, called from %s", szFunction, (int)ePlayer,
+			MAX_CIV_PLAYERS - 1, (szWhere && *szWhere) ? szWhere : "(unknown)");
+		lua_pop(L, 1);
+	}
+	return false;
 }
 
 void CvLuaPlayer::RegistStaticFunctions() {
@@ -9894,6 +9914,11 @@ int CvLuaPlayer::lGetNumWarsFought(lua_State* L)
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
 
+	if (!IsLuaCivPlayerIndex(L, eWithPlayer, "GetNumWarsFought"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 	const int iNum = pkPlayer->GetDiplomacyAI()->GetNumWarsFought(eWithPlayer);
 
 	lua_pushinteger(L, iNum);
@@ -9906,6 +9931,11 @@ int CvLuaPlayer::lGetLandDisputeLevel(lua_State* L)
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
 
+	if (!IsLuaCivPlayerIndex(L, eOtherPlayer, "GetLandDisputeLevel"))
+	{
+		lua_pushinteger(L, DISPUTE_LEVEL_NONE);
+		return 1;
+	}
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetLandDisputeLevel(eOtherPlayer);
 
 	lua_pushinteger(L, iValue);
