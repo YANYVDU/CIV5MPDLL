@@ -16,6 +16,7 @@
 #include "CvLuaSupport.h"
 #include "CvLuaCity.h"
 #include "CvLuaPlayer.h"
+#include "CvLuaMajorCivIndex.h"
 #include "CvLuaPlot.h"
 #include "CvLuaUnit.h"
 #include "CvLuaDeal.h"
@@ -44,6 +45,34 @@
 #define Method(Name)			\
 	lua_pushcclosure(L, l##Name, 0);	\
 	lua_setfield(L, t, #Name);
+
+// CvLuaIsMajorCivIndex for the Player bindings (defined with it below)
+static bool IsLuaMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szFunction);
+
+bool CvLuaIsMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szClass, const char* szFunction)
+{
+	if (eMajor >= 0 && eMajor < MAX_MAJOR_CIVS)
+		return true;
+
+	static int s_iNumLogged = 0;
+	const int iMaxLogged = 20;
+	if (s_iNumLogged < iMaxLogged)
+	{
+		s_iNumLogged++;
+		// Level 2: the binding's C wrapper was called from the script that made the call.
+		luaL_where(L, 2);
+		const char* szWhere = lua_tostring(L, -1);
+		CUSTOMLOG("%s.%s: %d is not a major civ index (0 to %d); call refused, called from %s%s", szClass, szFunction, (int)eMajor, MAX_MAJOR_CIVS - 1,
+			(szWhere && *szWhere) ? szWhere : "(unknown)", (s_iNumLogged == iMaxLogged) ? " (later refusals are not logged)" : "");
+		lua_pop(L, 1);
+	}
+	return false;
+}
+
+static bool IsLuaMajorCivIndex(lua_State* L, PlayerTypes eMajor, const char* szFunction)
+{
+	return CvLuaIsMajorCivIndex(L, eMajor, "Player", szFunction);
+}
 
 void CvLuaPlayer::RegistStaticFunctions() {
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAcquireCity);
@@ -1886,6 +1915,11 @@ int CvLuaPlayer::lGetNumWondersBeatenTo(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumWondersBeatenTo"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 	int iWondersBeatenTo = pkPlayer->GetDiplomacyAI()->GetNumWondersBeatenTo(eOtherPlayer);
 
 	lua_pushinteger(L, iWondersBeatenTo);
@@ -1897,6 +1931,10 @@ int CvLuaPlayer::lSetNumWondersBeatenTo(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "SetNumWondersBeatenTo"))
+	{
+		return 1;
+	}
 	const int iValue = lua_tointeger(L, 3);
 
 	if(iValue > 0)
@@ -2973,6 +3011,11 @@ int CvLuaPlayer::lGetInfluenceOn(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "GetInfluenceOn"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 	const int iResult = pkPlayer->GetCulture()->GetInfluenceOn(ePlayer);
 	lua_pushinteger(L, iResult);
 	return 1;
@@ -2983,6 +3026,11 @@ int CvLuaPlayer::lGetLastTurnInfluenceOn(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "GetLastTurnInfluenceOn"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 	const int iResult = pkPlayer->GetCulture()->GetLastTurnInfluenceOn(ePlayer);
 	lua_pushinteger(L, iResult);
 	return 1;
@@ -3003,6 +3051,11 @@ int CvLuaPlayer::lGetInfluenceLevel(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "GetInfluenceLevel"))
+	{
+		lua_pushinteger(L, NO_INFLUENCE_LEVEL);
+		return 1;
+	}
 	InfluenceLevelTypes eResult = pkPlayer->GetCulture()->GetInfluenceLevel(ePlayer);
 	lua_pushinteger(L, (int)eResult);
 	return 1;
@@ -3013,6 +3066,11 @@ int CvLuaPlayer::lGetInfluenceTrend(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "GetInfluenceTrend"))
+	{
+		lua_pushinteger(L, INFLUENCE_TREND_STATIC);
+		return 1;
+	}
 	InfluenceLevelTrend eResult = pkPlayer->GetCulture()->GetInfluenceTrend(ePlayer);
 	lua_pushinteger(L, (int)eResult);
 	return 1;
@@ -3023,6 +3081,11 @@ int CvLuaPlayer::lGetTurnsToInfluential(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "GetTurnsToInfluential"))
+	{
+		lua_pushinteger(L, 999);
+		return 1;
+	}
 	const int iResult = pkPlayer->GetCulture()->GetTurnsToInfluential(ePlayer);
 	lua_pushinteger(L, iResult);
 	return 1;
@@ -3071,6 +3134,11 @@ int CvLuaPlayer::lGetInfluenceMajorCivSpyRankBonus(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetInfluenceMajorCivSpyRankBonus"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 	const int iResult = pkPlayer->GetCulture()->GetInfluenceMajorCivSpyRankBonus(eOtherPlayer);
 	lua_pushinteger(L, iResult);
 	return 1;
@@ -3083,6 +3151,11 @@ int CvLuaPlayer::lGetInfluenceSpyRankTooltip(lua_State* L)
 	CvString szSpyName = lua_tostring(L, 2);
 	CvString szRank = lua_tostring(L, 3);
 	PlayerTypes eOtherPlayer = (PlayerTypes)lua_tointeger(L, 4);
+	if (eOtherPlayer != NO_PLAYER && !(eOtherPlayer >= MAX_MAJOR_CIVS && eOtherPlayer < MAX_CIV_PLAYERS && GET_PLAYER(eOtherPlayer).isMinorCiv())
+		&& !IsLuaMajorCivIndex(L, eOtherPlayer, "GetInfluenceSpyRankTooltip"))
+	{
+		eOtherPlayer = NO_PLAYER;
+	}
 	const CvString szResult = pkPlayer->GetCulture()->GetInfluenceSpyRankTooltip(szSpyName, szRank, eOtherPlayer);
 	lua_pushstring(L, szResult);
 	return 1;
@@ -3181,6 +3254,10 @@ int CvLuaPlayer::lChangeInfluenceOnPlayer(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "ChangeInfluenceOnPlayer"))
+	{
+		return 0;
+	}
 	int iBaseInfluence = lua_tointeger(L, 3);
 	bool bApplyModifiers = luaL_optbool(L, 4, true);
 	bool bModifyForGameSpeed = luaL_optbool(L, 5, false);
@@ -9502,6 +9579,11 @@ int CvLuaPlayer::lIsWillAcceptPeaceWithPlayer(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "IsWillAcceptPeaceWithPlayer"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bWantsPeace = pkPlayer->GetDiplomacyAI()->IsWantsPeaceWithPlayer(ePlayer);
 
@@ -9551,6 +9633,11 @@ int CvLuaPlayer::lIsAskedToStopConverting(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "IsAskedToStopConverting"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bAsked = pkPlayer->GetDiplomacyAI()->IsPlayerAskedNotToConvert(eWithPlayer);
 
@@ -9564,6 +9651,11 @@ int CvLuaPlayer::lIsAskedToStopDigging(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "IsAskedToStopDigging"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bAsked = pkPlayer->GetDiplomacyAI()->IsPlayerAskedNotToDig(eWithPlayer);
 
@@ -9577,6 +9669,11 @@ int CvLuaPlayer::lIsDoFMessageTooSoon(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "IsDoFMessageTooSoon"))
+	{
+		lua_pushboolean(L, true);
+		return 1;
+	}
 
 	const bool bTooSoon = pkPlayer->GetDiplomacyAI()->IsDoFMessageTooSoon(eWithPlayer);
 
@@ -9589,6 +9686,11 @@ int CvLuaPlayer::lIsDoF(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "IsDoF"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bTooSoon = pkPlayer->GetDiplomacyAI()->IsDoFAccepted(eWithPlayer);
 
@@ -9623,6 +9725,11 @@ int CvLuaPlayer::lGetDoFCounter(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "GetDoFCounter"))
+	{
+		lua_pushinteger(L, -1);
+		return 1;
+	}
 
 	const int iTurnsLeft = pkPlayer->GetDiplomacyAI()->GetDoFCounter(eWithPlayer);
 
@@ -9698,6 +9805,11 @@ int CvLuaPlayer::lIsFriendDenouncedUs(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "IsFriendDenouncedUs"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsFriendDenouncedUs(ePlayer);
 
@@ -9719,6 +9831,11 @@ int CvLuaPlayer::lIsFriendDeclaredWarOnUs(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes ePlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, ePlayer, "IsFriendDeclaredWarOnUs"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsFriendDeclaredWarOnUs(ePlayer);
 
@@ -9754,7 +9871,17 @@ int CvLuaPlayer::lGetCoopWarAcceptedState(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "GetCoopWarAcceptedState"))
+	{
+		lua_pushinteger(L, NO_COOP_WAR_STATE);
+		return 1;
+	}
 	PlayerTypes eAgainstPlayer = (PlayerTypes) lua_tointeger(L, 3);
+	if (!IsLuaMajorCivIndex(L, eAgainstPlayer, "GetCoopWarAcceptedState"))
+	{
+		lua_pushinteger(L, NO_COOP_WAR_STATE);
+		return 1;
+	}
 
 	const int iState = pkPlayer->GetDiplomacyAI()->GetCoopWarAcceptedState(eWithPlayer, eAgainstPlayer);
 
@@ -9789,6 +9916,11 @@ int CvLuaPlayer::lGetVictoryDisputeLevel(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetVictoryDisputeLevel"))
+	{
+		lua_pushinteger(L, DISPUTE_LEVEL_NONE);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetVictoryDisputeLevel(eOtherPlayer);
 
@@ -9800,6 +9932,11 @@ int CvLuaPlayer::lGetWonderDisputeLevel(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetWonderDisputeLevel"))
+	{
+		lua_pushinteger(L, DISPUTE_LEVEL_NONE);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetWonderDisputeLevel(eOtherPlayer);
 
@@ -9811,6 +9948,11 @@ int CvLuaPlayer::lGetMinorCivDisputeLevel(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetMinorCivDisputeLevel"))
+	{
+		lua_pushinteger(L, DISPUTE_LEVEL_NONE);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetMinorCivDisputeLevel(eOtherPlayer);
 
@@ -9822,6 +9964,11 @@ int CvLuaPlayer::lGetWarmongerThreat(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetWarmongerThreat"))
+	{
+		lua_pushinteger(L, THREAT_NONE);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetWarmongerThreat(eOtherPlayer);
 
@@ -9854,6 +10001,11 @@ int CvLuaPlayer::lIsDemandEverMade(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsDemandEverMade"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsDemandEverMade(eOtherPlayer);
 
@@ -9865,6 +10017,11 @@ int CvLuaPlayer::lGetNumCiviliansReturnedToMe(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumCiviliansReturnedToMe"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNumCiviliansReturnedToMe(eOtherPlayer);
 
@@ -9876,6 +10033,11 @@ int CvLuaPlayer::lGetNumLandmarksBuiltForMe(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumLandmarksBuiltForMe"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNumLandmarksBuiltForMe(eOtherPlayer);
 
@@ -9887,6 +10049,11 @@ int CvLuaPlayer::lGetNumTimesCultureBombed(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumTimesCultureBombed"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNumTimesCultureBombed(eOtherPlayer);
 
@@ -9898,6 +10065,11 @@ int CvLuaPlayer::lGetNegativeReligiousConversionPoints(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNegativeReligiousConversionPoints"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNegativeReligiousConversionPoints(eOtherPlayer);
 
@@ -9909,6 +10081,11 @@ int CvLuaPlayer::lGetNegativeArchaeologyPoints(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNegativeArchaeologyPoints"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNegativeArchaeologyPoints(eOtherPlayer);
 
@@ -9931,6 +10108,11 @@ int CvLuaPlayer::lIsPlayerBrokenMilitaryPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenMilitaryPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenMilitaryPromise(eOtherPlayer);
 
@@ -9942,6 +10124,11 @@ int CvLuaPlayer::lIsPlayerIgnoredMilitaryPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredMilitaryPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredMilitaryPromise(eOtherPlayer);
 
@@ -9953,6 +10140,11 @@ int CvLuaPlayer::lIsPlayerBrokenExpansionPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenExpansionPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenExpansionPromise(eOtherPlayer);
 
@@ -9964,6 +10156,11 @@ int CvLuaPlayer::lIsPlayerIgnoredExpansionPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredExpansionPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredExpansionPromise(eOtherPlayer);
 
@@ -9975,6 +10172,11 @@ int CvLuaPlayer::lIsPlayerBrokenBorderPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenBorderPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenBorderPromise(eOtherPlayer);
 
@@ -9986,6 +10188,11 @@ int CvLuaPlayer::lIsPlayerIgnoredBorderPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredBorderPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredBorderPromise(eOtherPlayer);
 
@@ -9997,6 +10204,11 @@ int CvLuaPlayer::lIsPlayerBrokenAttackCityStatePromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenAttackCityStatePromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenAttackCityStatePromise(eOtherPlayer);
 
@@ -10008,6 +10220,11 @@ int CvLuaPlayer::lIsPlayerIgnoredAttackCityStatePromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredAttackCityStatePromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredAttackCityStatePromise(eOtherPlayer);
 
@@ -10019,6 +10236,11 @@ int CvLuaPlayer::lIsPlayerBrokenBullyCityStatePromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenBullyCityStatePromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenBullyCityStatePromise(eOtherPlayer);
 
@@ -10030,6 +10252,11 @@ int CvLuaPlayer::lIsPlayerIgnoredBullyCityStatePromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredBullyCityStatePromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredBullyCityStatePromise(eOtherPlayer);
 
@@ -10041,6 +10268,11 @@ int CvLuaPlayer::lIsPlayerBrokenSpyPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenSpyPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenSpyPromise(eOtherPlayer);
 
@@ -10052,6 +10284,11 @@ int CvLuaPlayer::lIsPlayerIgnoredSpyPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredSpyPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredSpyPromise(eOtherPlayer);
 
@@ -10063,6 +10300,11 @@ int CvLuaPlayer::lIsPlayerForgivenForSpying(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerForgivenForSpying"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerForgaveForSpying(eOtherPlayer);
 
@@ -10074,6 +10316,11 @@ int CvLuaPlayer::lIsPlayerBrokenNoConvertPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenNoConvertPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenNoConvertPromise(eOtherPlayer);
 
@@ -10085,6 +10332,11 @@ int CvLuaPlayer::lIsPlayerIgnoredNoConvertPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredNoConvertPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredNoConvertPromise(eOtherPlayer);
 
@@ -10096,6 +10348,11 @@ int CvLuaPlayer::lIsPlayerBrokenNoDiggingPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenNoDiggingPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenNoDiggingPromise(eOtherPlayer);
 
@@ -10107,6 +10364,11 @@ int CvLuaPlayer::lIsPlayerIgnoredNoDiggingPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerIgnoredNoDiggingPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerIgnoredNoDiggingPromise(eOtherPlayer);
 
@@ -10118,6 +10380,11 @@ int CvLuaPlayer::lIsPlayerBrokenCoopWarPromise(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerBrokenCoopWarPromise"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerBrokenCoopWarPromise(eOtherPlayer);
 
@@ -10129,6 +10396,11 @@ int CvLuaPlayer::lGetOtherPlayerNumProtectedMinorsKilled(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetOtherPlayerNumProtectedMinorsKilled"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetOtherPlayerNumProtectedMinorsKilled(eOtherPlayer);
 
@@ -10140,6 +10412,11 @@ int CvLuaPlayer::lGetOtherPlayerNumProtectedMinorsAttacked(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetOtherPlayerNumProtectedMinorsAttacked"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetOtherPlayerNumProtectedMinorsAttacked(eOtherPlayer);
 
@@ -10176,6 +10453,11 @@ int CvLuaPlayer::lIsDenouncedPlayer(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsDenouncedPlayer"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsDenouncedPlayer(eOtherPlayer);
 
@@ -10195,6 +10477,11 @@ int CvLuaPlayer::lGetDenouncedPlayerCounter(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetDenouncedPlayerCounter"))
+	{
+		lua_pushinteger(L, -1);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetDenouncedPlayerCounter(eOtherPlayer);
 
@@ -10206,6 +10493,11 @@ int CvLuaPlayer::lIsDenouncingPlayer(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsDenouncingPlayer"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsDenouncingPlayer(eOtherPlayer);
 
@@ -10217,6 +10509,11 @@ int CvLuaPlayer::lIsPlayerRecklessExpander(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsPlayerRecklessExpander"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsPlayerRecklessExpander(eOtherPlayer);
 
@@ -10228,6 +10525,11 @@ int CvLuaPlayer::lGetRecentTradeValue(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetRecentTradeValue"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetRecentTradeValue(eOtherPlayer);
 
@@ -10239,6 +10541,11 @@ int CvLuaPlayer::lGetCommonFoeValue(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetCommonFoeValue"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetCommonFoeValue(eOtherPlayer);
 
@@ -10250,6 +10557,11 @@ int CvLuaPlayer::lGetRecentAssistValue(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetRecentAssistValue"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetRecentAssistValue(eOtherPlayer);
 
@@ -10271,6 +10583,11 @@ int CvLuaPlayer::lIsGaveAssistanceTo(lua_State* L)
 int CvLuaPlayer::lIsHasPaidTributeTo(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
+	if (!IsLuaMajorCivIndex(L, pkPlayer->GetID(), "IsHasPaidTributeTo"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsHasPaidTributeTo(eOtherPlayer);
@@ -10283,6 +10600,11 @@ int CvLuaPlayer::lIsNukedBy(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsNukedBy"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsNukedBy(eOtherPlayer);
 
@@ -10338,6 +10660,11 @@ int CvLuaPlayer::lIsAngryAboutSidedWithTheirProtectedMinor(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "IsAngryAboutSidedWithTheirProtectedMinor"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bValue = pkPlayer->GetDiplomacyAI()->IsAngryAboutSidedWithTheirProtectedMinor(eOtherPlayer);
 
@@ -10349,6 +10676,11 @@ int CvLuaPlayer::lGetNumTimesRobbedBy(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumTimesRobbedBy"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNumTimesRobbedBy(eOtherPlayer);
 
@@ -10360,6 +10692,11 @@ int CvLuaPlayer::lGetNumTimesIntrigueSharedBy(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "GetNumTimesIntrigueSharedBy"))
+	{
+		lua_pushinteger(L, 0);
+		return 1;
+	}
 
 	const int iValue = pkPlayer->GetDiplomacyAI()->GetNumTimesIntrigueSharedBy(eOtherPlayer);
 
@@ -10370,7 +10707,15 @@ int CvLuaPlayer::lGetNumTimesIntrigueSharedBy(lua_State* L)
 int CvLuaPlayer::lDoForceDoF(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
+	if (!IsLuaMajorCivIndex(L, pkPlayer->GetID(), "DoForceDoF"))
+	{
+		return 1;
+	}
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "DoForceDoF"))
+	{
+		return 1;
+	}
 
 	pkPlayer->GetDiplomacyAI()->SetDoFCounter(eOtherPlayer, 0);
 	pkPlayer->GetDiplomacyAI()->SetDoFAccepted(eOtherPlayer, true);
@@ -10384,6 +10729,10 @@ int CvLuaPlayer::lDoForceDenounce(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eOtherPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eOtherPlayer, "DoForceDenounce"))
+	{
+		return 1;
+	}
 
 	pkPlayer->GetDiplomacyAI()->DoDenouncePlayer(eOtherPlayer);
 
@@ -11786,6 +12135,11 @@ int CvLuaPlayer::lWasResurrectedBy(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "WasResurrectedBy"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bResurrected = pkPlayer->GetDiplomacyAI()->WasResurrectedBy(eWithPlayer);
 
@@ -11798,6 +12152,11 @@ int CvLuaPlayer::lWasResurrectedThisTurnBy(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes) lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "WasResurrectedThisTurnBy"))
+	{
+		lua_pushboolean(L, false);
+		return 1;
+	}
 
 	const bool bResurrected = pkPlayer->GetDiplomacyAI()->WasResurrectedThisTurnBy(eWithPlayer);
 
@@ -11825,6 +12184,11 @@ int CvLuaPlayer::lGetOpinionTable(lua_State* L)
 {
 	CvPlayerAI* pkPlayer = GetInstance(L);
 	PlayerTypes eWithPlayer = (PlayerTypes)lua_tointeger(L, 2);
+	if (!IsLuaMajorCivIndex(L, eWithPlayer, "GetOpinionTable"))
+	{
+		lua_createtable(L, 0, 0);
+		return 1;
+	}
 	CvDiplomacyAI* pDiploAI = pkPlayer->GetDiplomacyAI();
 
 
