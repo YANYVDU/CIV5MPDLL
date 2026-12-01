@@ -36,6 +36,7 @@ public:
 protected:
 
 	static int lCanHandleAction(lua_State* L);
+	static int lCanHandleActions(lua_State* L);
 	static int lHandleAction(lua_State* L);
 #ifdef MOD_API_MP_PLOT_SIGNAL
 	static int lHandleMultiplayerTeamSignal(lua_State* L);

@@ -409,6 +409,7 @@
     <ClInclude Include="Lua\CvLuaLeague.h" />
     <ClInclude Include="Lua\CvLuaMap.h" />
     <ClInclude Include="Lua\CvLuaPlayer.h" />
+    <ClInclude Include="Lua\CvLuaMajorCivIndex.h" />
     <ClInclude Include="Lua\CvLuaPlot.h" />
     <ClInclude Include="Lua\CvLuaScopedIndirectInstance.h" />
     <ClInclude Include="Lua\CvLuaScopedInstance.h" />
