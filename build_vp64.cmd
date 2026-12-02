@@ -28,6 +28,7 @@ rem ---- toolchain paths: VP64_LLVM_BIN / VP64_VS_CMAKE override; the two common
 if defined VP64_LLVM_BIN set "LLVM_BIN=%VP64_LLVM_BIN%"
 if not defined LLVM_BIN set "LLVM_BIN=D:\Tools\LLVM\bin"
 if not exist "%LLVM_BIN%\clang-cl.exe" set "LLVM_BIN=C:\Program Files\LLVM\bin"
+if not exist "%LLVM_BIN%\clang-cl.exe" for %%i in (clang-cl.exe) do set "LLVM_BIN=%%~dp$PATH:i"
 if exist "%LLVM_BIN%\clang-cl.exe" set "PATH=%LLVM_BIN%;%PATH%"
 set "VS_CMAKE="
 if defined VP64_VS_CMAKE set "VS_CMAKE=%VP64_VS_CMAKE%"
@@ -55,6 +56,7 @@ where tar >nul 2>&1
 python -c "import sys; sys.exit(1 if any(ord(c) > 127 for c in sys.argv[1]) else 0)" "%REPO%" >nul 2>&1
 if errorlevel 1 goto :non_ascii
 if errorlevel 1 goto :no_tar
+echo [build_vp64] LLVM: %LLVM_BIN%
 echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
 

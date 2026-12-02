@@ -2,9 +2,14 @@
 # (MSVC 14.4x STL, Windows 10 SDK) - the same toolchain as server/ (decision D15). A copy of
 # ipc/cmake/clang-cl-x64.cmake so that render/ stays a standalone project with no dependency on ipc/.
 set(CMAKE_SYSTEM_NAME Windows)
-set(C5_LLVM_BIN "D:/Tools/LLVM/bin")
 if(DEFINED ENV{VP_LLVM_BIN})
     file(TO_CMAKE_PATH "$ENV{VP_LLVM_BIN}" C5_LLVM_BIN)
+elseif(EXISTS "C:/Program Files/LLVM/bin/clang-cl.exe")
+    set(C5_LLVM_BIN "C:/Program Files/LLVM/bin")
+elseif(EXISTS "D:/Tools/LLVM/bin/clang-cl.exe")
+    set(C5_LLVM_BIN "D:/Tools/LLVM/bin")
+else()
+    message(FATAL_ERROR "clang-cl.exe not found: install LLVM 19.1.7 in C:/Program Files/LLVM or D:/Tools/LLVM, or set the VP_LLVM_BIN environment variable to its bin folder")
 endif()
 set(CMAKE_CXX_COMPILER "${C5_LLVM_BIN}/clang-cl.exe")
 set(CMAKE_LINKER "${C5_LLVM_BIN}/lld-link.exe" CACHE FILEPATH "")
