@@ -39,6 +39,8 @@ if defined VS_CMAKE if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
 python --version >nul 2>&1
 if errorlevel 1 goto :no_python
 where tar >nul 2>&1
+python -c "import sys; sys.exit(1 if any(ord(c) > 127 for c in sys.argv[1]) else 0)" "%REPO%" >nul 2>&1
+if errorlevel 1 goto :non_ascii
 if errorlevel 1 goto :no_tar
 echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
@@ -121,6 +123,14 @@ goto :fail
 
 :no_tables
 echo [build_vp64] FAILED: exe-tables\26577625\table.json is missing; this clone predates the vendored tables or is incomplete (run: git pull)
+exit /b 1
+
+:non_ascii
+echo [build_vp64] FAILED: the checkout path contains non-ASCII characters:
+echo   %REPO%
+echo   CMake crashes with a non-ASCII working folder. Move this clone to an ASCII path
+echo   (for example D:\Git\CIV5\CIV5MPDLL) and run build_vp64.cmd again.
+if not defined VP64_NO_PAUSE pause
 exit /b 1
 
 :no_python
