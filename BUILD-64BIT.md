@@ -8,6 +8,8 @@
    这个分支自带 `64bit/` 工具链源码、`exe-tables/` 地址表和 `deps/vp64build-rel.tar.gz`
    （闭源库桩 + x64 的 lua/数据库/本地化库 + smoke host，94 MB，首次构建时自动解压）。
 
+   **路径要求：克隆必须放在纯 ASCII 路径下**（例如 `D:\Git\CIV5\CIV5MPDLL`）。CMake 在非 ASCII 工作目录下会崩溃（0xC0000409，中文 `新建文件夹` 这类路径必现）；build_vp64.cmd 会先检查并直接报错提醒。
+
 2. **工具链（一次性）**
    - VS2022（含 C++、CMake、Ninja，默认 Community 路径；Professional/Enterprise 也会自动找）
    - LLVM clang-cl 19（`D:\Tools\LLVM\bin` 或 `C:\Program Files\LLVM\bin`；也可用 `VP64_LLVM_BIN` 指定）
