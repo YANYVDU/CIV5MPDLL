@@ -10,6 +10,8 @@ rem Requires: VS2022 with MSVC and CMake/Ninja, Windows SDK 6.0A (mt.exe),
 rem           LLVM clang-cl 19, Python 3.12, and the Steam game (DX11) for release/pack.
 rem Everything it reads is in this checkout: 64bit\, exe-tables\, deps\.
 setlocal
+cd /d "%~dp0"
+chcp 65001 >nul 2>&1
 set "PYTHONIOENCODING=utf-8"
 set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
@@ -34,6 +36,10 @@ if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\
 if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
 if defined VS_CMAKE if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
 
+python --version >nul 2>&1
+if errorlevel 1 goto :no_python
+where tar >nul 2>&1
+if errorlevel 1 goto :no_tar
 echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
 
@@ -114,10 +120,21 @@ popd
 goto :fail
 
 :no_tables
-echo [build_vp64] FAILED: exe-tables\26577625\table.json is missing
+echo [build_vp64] FAILED: exe-tables\26577625\table.json is missing; this clone predates the vendored tables or is incomplete (run: git pull)
+exit /b 1
+
+:no_python
+echo [build_vp64] FAILED: python is not on PATH (install Python 3.11+ and tick "Add to PATH")
+if not defined VP64_NO_PAUSE pause
+exit /b 1
+
+:no_tar
+echo [build_vp64] FAILED: tar is not on PATH (Windows 10/11 ships it in System32)
+if not defined VP64_NO_PAUSE pause
 exit /b 1
 
 :fail
 echo [build_vp64] FAILED
+if not defined VP64_NO_PAUSE pause
 exit /b 1
 
