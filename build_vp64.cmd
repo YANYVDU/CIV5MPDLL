@@ -57,6 +57,7 @@ python -c "import sys; sys.exit(1 if any(ord(c) > 127 for c in sys.argv[1]) else
 if errorlevel 1 goto :non_ascii
 if errorlevel 1 goto :no_tar
 echo [build_vp64] LLVM: %LLVM_BIN%
+for %%t in (clang-cl.exe lld-link.exe llvm-mt.exe llvm-lib.exe llvm-readobj.exe llvm-nm.exe) do if not exist "%LLVM_BIN%\%%t" echo [build_vp64] WARNING: %LLVM_BIN%\%%t is missing: install the full LLVM 19.1.7
 echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
 
