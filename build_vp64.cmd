@@ -40,6 +40,7 @@ goto :fail
 :untar_deps
 echo [build_vp64] deps: extracting %DEPS_TGZ% ...
 if exist "%DEPS%" rmdir /s /q "%DEPS%"
+if not exist "%REPO%BuildTemp" mkdir "%REPO%BuildTemp"
 tar -xzf "%DEPS_TGZ%" -C "%REPO%BuildTemp"
 if errorlevel 1 goto :fail
 goto :deps_ready
