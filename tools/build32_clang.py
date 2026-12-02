@@ -48,7 +48,7 @@ _LLVM_DIR = _pick_llvm_dir()
 CLANG = os.path.join(_LLVM_DIR, 'clang-cl.exe')
 LLD = os.path.join(_LLVM_DIR, 'lld-link.exe')
 VS2008_BAT = os.environ.get('VP64_VCVARS32') or r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
-SDK6_INCLUDE = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Include'
+SDK6_INCLUDE = os.path.join(os.environ.get('VP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A', 'Include')
 SDK6_LIB = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Lib'
 LINK_EXE = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.29.30133\bin\HostX64\x86\link.exe'
 

@@ -513,6 +513,11 @@ def main():
         [f'/DELAYLOAD:{d}' for d in RENDER_DELAYLOAD] + x64build.REPRO_LINK
     # SP64: version info resource, so Task Manager's name/description reads "SP64 server"
     rc_exe = Path(r'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\rc.exe')
+    if not rc_exe.is_file():   # a machine may carry another SDK version (10.0.22621.0 and so on)
+        for _v in sorted((Path(r'C:\Program Files (x86)\Windows Kits\10\bin').glob('*')), reverse=True):
+            if (_v / 'x64' / 'rc.exe').is_file():
+                rc_exe = _v / 'x64' / 'rc.exe'
+                break
     rc_src = Path(__file__).resolve().parent / 'server.rc'
     rc_res = sdir / 'server.res'
     if rc_exe.is_file() and rc_src.is_file():
