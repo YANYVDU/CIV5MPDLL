@@ -58,10 +58,6 @@ enum Kind
 	                               // Reveal map / Cover map, the '~' debug panel's Reveal All), posted by the fog install
 	                               // (ConfigureFog) at once: a[0] = fowType (0 unexplored, 1 seen, 2 visible), a[1] = 1, a[2],
 	                               // a[3] = the hex's x, y when it is a table (else 0)
-	kKindSelectedUnit = 11,        // this fork: the head selected unit (UI.GetHeadSelectedUnit), one record when it changes:
-	                               // a[0] = owner, a[1] = unit id, a[2], a[3] = its plot x, y; a[0] = -1 when nothing is
-	                               // selected. Posted by the drain (every 4th frame); read by the server's SPHeadHalo
-	                               // extra
 	kKindFowPlot = 10,             // ticket 0865: after a whole-map event, the FIRST per-plot HexFOWStateChanged of each plot in
 	                               // the EXE's raise order (the EXE raises its fog events from a queue, after the DLL's calls
 	                               // were served: fog-of-war.md 13.6): a[0] = fowType, a[1] = 0, a[2], a[3] = the hex (x, y;

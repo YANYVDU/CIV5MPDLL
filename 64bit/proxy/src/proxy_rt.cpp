@@ -24,6 +24,7 @@
 #include "proxy_session.h"  // issue 3521 (D119, D124): the masks for the report, the popup helper
 #include "proxy_report.h"   // issue 3521 (D119, D120, D122): the local error report
 #include "proxy_crash_filter.h"  // ticket 0419: the chained exception filter (exe-crash.txt)
+#include "proxy_civ5save.h"   // vp64 patch (2026-11-30): the save-body prefetch (Civ5Split/Civ5Inflate)
 #include "proxy_queue_guard.h"   // ticket 0492: the UI queue guard's counters in the end lines and the report
 #include "proxy_luaexec.h"       // ticket 0805: the Lua values of this image made inert at the orderly shutdown
 #include "proxy_thread_stop.h"   // ticket 0820: the vpipc monitor's stop under the loader lock
@@ -427,12 +428,10 @@ const char* RtName(uint32_t method)
 	case vpw::kRtE_LuaRaise: return "rtE:LuaRaise";  // ticket 4804
 	case vpw::kRt_CoreLockYield: return "rt:CoreLockYield";
 	case vpw::kRt_StreamOpenPull: return "rt:StreamOpenPull";
-	case vpw::kRt_StreamBody: return "rt:StreamBody";
 	case vpw::kRtE_StreamRead: return "rtE:StreamRead";
 	case vpw::kRt_CoreLockResume: return "rt:CoreLockResume";
 	case vpw::kRt_Canon: return "rt:Canon";
 	case vpw::kRt_LockSync: return "rt:LockSync";
-	case vpw::kRt_PlotBatch: return "rt:PlotBatch";
 	default: return NULL;
 	}
 }
@@ -631,7 +630,6 @@ struct StageFrame
 	uint32_t method;
 	bool impure;  // issue 2700: ProxyLocal::CallStart's verdict, closed in End
 	bool genChange;  // issue 2801: ProxyLocal::BeforeCall's verdict (a generation change in flight), closed in End
-	bool plotGen;    // ticket 0951: ProxyLocal::PlotGenBefore's verdict, closed in End
 	LARGE_INTEGER t0;
 	uint8_t buf[1024];
 };
@@ -804,9 +802,6 @@ struct Session
 	uint32_t start, total, consumed, id;
 	bool unknown;  // issue 2500: the engine stream reported no real size (GetSizeLeft 0x7FFFFFFF): matched by position
 	uint32_t ahead;  // vp64 patch: read-ahead the server may pull (0 = exact pulls, the stream cannot be put back)
-	// vp64 patch (2026-12-01): the server serves this stream from its own save body: StreamInRet advances the engine
-	// stream by what the DLL consumed (the pulls stop; the proxy keeps no body).
-	bool bodyServed;
 };
 std::vector<Session> g_sessions;
 std::vector<FDataStream*> g_pullStreams;  // issue 2500: engine streams of pull sessions; token = index + 1
@@ -1080,24 +1075,107 @@ static void ProbeRecord(FDataStream* s, const uint8_t* data, uint32_t give)
 	}
 }
 
-// vp64 patch (2026-12-01): the save-body prefetch moved to the server (server/src/remote/srv_rt.cpp PullStream): the
-// 32-bit proxy keeps no body (40-90 MB off the EXE's address space). The proxy serves the engine stream in order until
-// the server says the stream is served from its own body (kRt_StreamBody); then StreamInRet advances the engine stream
-// by what the DLL consumed, so the engine's own reads of it stay in step.
+// ---- save-body prefetch (vp64 patch, 2026-11-30) -------------------------------------------------------------------
+// A save load pulls the engine stream a few bytes at a time (measured: 3.1 million pulls, 20 s, for one load) and the
+// stream cannot be put back, so ServeStreamRead reads exactly what is asked (the 256 KB read-ahead crossed the stream's
+// end and lost bytes, 2026-11-28). The whole stream is however the inflated body of the save file the game opened (a
+// probe on 2026-11-30 found the stream's first 4096 bytes equal to the file's body). When the body begins with the first
+// bytes the stream gives, this map holds it: the pulls are served from memory and the session may read ahead
+// (kSaveAheadBytes), which the server's pull stream turns into block pulls (server/src/remote/srv_rt.cpp PullStream).
+// The engine stream is still advanced by exactly what the DLL consumed at the end of each session (StreamInRet), so the
+// engine's own reads of it stay in step. A miss (no save, a body that does not match) leaves the exact path.
+static const uint32_t kSaveAheadBytes = 256u << 10;
+// vp64 patch (2026-11-30, position awareness): `advanced` is how far the engine stream itself has been moved (by
+// reading and discarding; it cannot be positioned), `served` the furthest byte of the body handed out. Reads are
+// served at the absolute position the server names, so no cursor is needed and nested calls stay exact.
+struct SaveBody { std::string body; uint64_t advanced; uint64_t served; SaveBody() : advanced(0), served(0) {} };
+static std::map<FDataStream*, SaveBody> g_saveBody;
+static std::map<FDataStream*, int> g_saveBodyTried;
 // The DLL's position in a stream as the proxy knows it: its session's start plus what the last completed calls
 // consumed. The EXE's stream reports GetPosition() 0 on a save load, so this is the only place the position comes
 // from; it is passed to the server as the fallback start of a new pull session.
 static std::map<FDataStream*, uint64_t> g_streamLogical;
-// vp64 patch (2026-12-01): how far the engine stream itself has been moved for a stream (by the pulls served, then by
-// the discarding reads after the server's body took over).
-static std::map<FDataStream*, uint64_t> g_streamAdvanced;
-// vp64 patch (2026-12-01): one token per engine stream (the server caches its save body by token, so a second session
-// over the same stream shares it) and the tokens the server serves from its own body.
-static std::map<FDataStream*, uint32_t> g_pullToken;
-static std::map<uint32_t, bool> g_bodyServed;
 
-// vp64 patch (2026-12-01): a save load begins at ICvGame1::Read(FDataStream &) -- the reset itself and its hook are at
+// vp64 patch (2026-11-30, position awareness): one line per buffered save body at unload: what was served from memory
+// and how far the engine stream itself was moved (it must end where the DLL's last read ended).
+static void SaveBodySummary()
+{
+	for (std::map<FDataStream*, SaveBody>::const_iterator it = g_saveBody.begin(); it != g_saveBody.end(); ++it)
+		Log("save body: stream %p: %u bytes in memory, served up to abs %llu, the engine stream advanced to %llu%s",
+		    (void*)it->first, (unsigned)it->second.body.size(), (unsigned long long)it->second.served,
+		    (unsigned long long)it->second.advanced,
+		    it->second.served >= it->second.body.size() ? " (the whole body was read)" : "");
+}
+
+// vp64 patch (2026-11-30): a save load begins at ICvGame1::Read(FDataStream &) -- the reset itself and its hook are at
 // the end of this file (the hook must have external linkage, so it cannot sit in the anonymous namespace above).
+
+// the prefetch's switch: ON unless VPPROXY_SAVE_BODY=0 (vp64 patch 2026-11-30: with the position-aware protocol
+// (vp_wire.h kRtE_StreamRead absPos) a body served by absolute position is exact even when the DLL's reads nest; the
+// 2026-11-30 nesting fault was the old sequential cursor, which is gone)
+static bool SaveBodyWanted()
+{
+	static int v = -1;
+	if (v < 0)
+	{
+		char b[16] = {};
+		const DWORD n = GetEnvironmentVariableA("VPPROXY_SAVE_BODY", b, sizeof(b));
+		const bool off = (n > 0 && n < sizeof(b) && (b[0] == '0' || b[0] == 'n' || b[0] == 'N'));
+		v = off ? 0 : 1;
+		Log("SaveBody: the save-body prefetch is %s (VPPROXY_SAVE_BODY=0 turns it off)", v ? "ON" : "OFF");
+	}
+	return v == 1;
+}
+
+// <user> of <user>\Logs\VP64\run\<stamp>\vpproxy.log
+static std::string SaveBodyUserDir()
+{
+	std::string d = DirOf(g_logPathUsed);
+	for (int i = 0; i < 4; ++i)
+		d = DirOf(d);
+	return d;
+}
+
+// The stream's first bytes are its body's: find the save file, inflate its body and serve from it from now on.
+static bool SaveBodyAttach(FDataStream* s, std::string& why)
+{
+	uint8_t pre[64];
+	uint32_t got = 0;
+	try { got = s->ReadIt(sizeof(pre), pre); }
+	catch (...) { got = 0; }
+	// the read moved the stream: the exact path must serve these bytes first (when no body matches), or the body
+	// serves them from its start (they are its first bytes; b.advanced below records the stream's position)
+	{
+		StreamAhead& a = g_streamAhead[s];
+		a.data.assign(pre, pre + got);
+		a.pos = 0;
+	}
+	if (got < 16)
+	{
+		why = "the stream is shorter than 16 bytes";
+		return false;
+	}
+	const std::string prefix((const char*)pre, got);
+	std::string path, body, w;
+	if (!Civ5FindSaveBody(SaveBodyUserDir(), prefix, path, body, w))
+	{
+		why = w;
+		return false;
+	}
+	if (g_saveBody.size() >= 2)   // memory: one body is 38 MB; two of them are the cap
+	{
+		why = "two save bodies are already buffered";
+		return false;
+	}
+	SaveBody& b = g_saveBody[s];
+	b.body.swap(body);
+	b.served = 0;
+	b.advanced = got;            // the prefix read moved the engine stream
+	Log("SaveBody: stream %p: save %s, body %u bytes: the pulls are served from memory at the position the server "
+	    "names (read-ahead %u; the prefix took %u bytes)", (void*)s, path.c_str(), (unsigned)b.body.size(),
+	    (unsigned)kSaveAheadBytes, got);
+	return true;
+}
 
 bool ServeStreamRead(vpipc::Reader& args, vpipc::Writer& ret, vpipc::Channel& ch)
 {
@@ -1115,8 +1193,44 @@ bool ServeStreamRead(vpipc::Reader& args, vpipc::Writer& ret, vpipc::Channel& ch
 	if (!args.ok() || !s || wantReq > (64u << 20))
 		return ProxyRt::DispatchFail(ch, ret, vpw::kStatusBadArguments, "kRtE_StreamRead: bad arguments or token");
 
-	// vp64 patch (2026-12-01): the body is the server's now; the proxy serves the engine stream in order (the block
-	// read-ahead below). The server answers from its own body and never pulls again, so this buffer is used once.
+	// vp64 patch (2026-11-30): a save load's body is in memory: serve the bytes at the absolute position the server
+	// names (the engine stream is not read here; StreamInRet advances it by what the DLL consumed). No cursor: nested
+	// calls and new sessions over the same stream all land at the right place.
+	{
+		std::map<FDataStream*, SaveBody>::iterator sb = g_saveBody.find(s);
+		if (sb != g_saveBody.end())
+		{
+			SaveBody& b = sb->second;
+			const uint32_t avail = absPos < b.body.size() ? (uint32_t)(b.body.size() - absPos) : 0;
+			const uint32_t give = wantReq < avail ? wantReq : avail;
+			// vp64 patch (2026-11-30, position awareness): the server appends at the end of what was already served,
+			// so a request that does not land exactly there means the DLL's reads jumped (a seek, or a wrong start).
+			// One line per deviation makes the nesting visible on the first load.
+			static int s_iJumps = 0;
+			if (b.served && absPos != b.served && s_iJumps < 16)
+			{
+				++s_iJumps;
+				Log("StreamRead: stream %p: abs %u does not continue at %llu (%s, body %u)", &*s, absPos,
+				    (unsigned long long)b.served,
+				    absPos > b.served ? "the DLL skipped forward" : "the DLL went back",
+				    (unsigned)b.body.size());
+			}
+			static int s_iBodyLogs = 0;
+			if (s_iBodyLogs < 8)
+			{
+				++s_iBodyLogs;
+				Log("StreamRead: stream %p: abs %u, needs %u, wants %u, body has %u (of %u): giving %u (from memory)",
+				    &*s, absPos, n, wantReq, avail, (unsigned)b.body.size(), give);
+			}
+			const uint8_t* p = give ? (const uint8_t*)b.body.data() + absPos : NULL;
+			ProbeRecord(s, p, give);
+			ret.bytes(p, give);
+			if ((uint64_t)absPos + give > b.served)
+				b.served = (uint64_t)absPos + give;
+			return true;
+		}
+	}
+
 	// vp64 patch (2026-11-28): a save load reads this stream a few bytes at a time and the stream cannot be positioned,
 	// so read a block here and serve the pulls from it. The bytes cross in the same order the exact pulls gave them.
 	// vp64 patch (2026-11-30): without a body the server's `want` is what the pull must answer (its read-ahead), so
@@ -1158,13 +1272,7 @@ bool ServeStreamRead(vpipc::Reader& args, vpipc::Writer& ret, vpipc::Channel& ch
 			a.eof = true;
 		++a.blocks;
 		if (got)
-		{
 			a.data.insert(a.data.end(), block.begin(), block.begin() + got);
-			// vp64 patch (2026-12-01): the engine stream itself moved by what was read here (the pulls served, before
-			// the server's body takes over; StreamInRet then reads and discards up to what the DLL consumed).
-			Lock l(g_lock);
-			g_streamAdvanced[s] += got;
-		}
 	}
 	const uint32_t avail = (uint32_t)(a.data.size() - a.pos);
 	const uint32_t give = n < avail ? n : avail;
@@ -1179,29 +1287,6 @@ bool ServeStreamRead(vpipc::Reader& args, vpipc::Writer& ret, vpipc::Channel& ch
 	ProbeRecord(s, p, give);
 	ret.bytes(p, give);
 	a.pos += give;
-	return true;
-}
-// vp64 patch (2026-12-01): the server says the pull stream `token` is served from its own save body: the proxy stops
-// expecting pulls and advances the engine stream by what the DLL consumes (StreamInRet). args: u32 token. ret: nothing.
-bool ServeStreamBody(vpipc::Reader& args, vpipc::Writer& ret, vpipc::Channel& ch)
-{
-	const uint32_t token = args.u32();
-	FDataStream* s = NULL;
-	{
-		Lock l(g_lock);
-		if (token >= 1 && token <= g_pullStreams.size()) s = g_pullStreams[token - 1];
-	}
-	if (!args.ok() || !s)
-		return ProxyRt::DispatchFail(ch, ret, vpw::kStatusBadArguments, "kRt_StreamBody: bad arguments or token");
-	{
-		Lock l(g_lock);
-		g_bodyServed[token] = true;
-		for (size_t i = 0; i < g_sessions.size(); ++i)
-			if (g_sessions[i].s == s)
-				g_sessions[i].bodyServed = true;
-	}
-	Log("StreamBody: pull stream token %u (engine stream %p): the server serves it from its save body; the engine "
-	    "stream is advanced by what the DLL consumes", token, (void*)s);
 	return true;
 }
 void OnCall(void*, vpipc::Channel& ch, uint32_t method, vpipc::Reader& args, vpipc::Writer& ret)
@@ -1238,8 +1323,6 @@ void OnCall(void*, vpipc::Channel& ch, uint32_t method, vpipc::Reader& args, vpi
 		{
 			if (method == vpw::kRtE_StreamRead)
 				handled = ServeStreamRead(args, ret, ch);
-			else if (method == vpw::kRt_StreamBody)
-				handled = ServeStreamBody(args, ret, ch);
 			else if ((method >> 16) == vpw::kRtTypeServerToProxy)
 				handled = LuaServe(method, args, ret, ch);
 			else
@@ -2242,6 +2325,7 @@ ICvGameContext1* Boot()
 	// Issue 2700: local answers (proxy_local.cpp); local_answers=0 = every call crosses.
 	ProxyLocal::Configure(g_cfg.localAnswers, g_cfg.localVerify,
 	                      g_cfg.localTest == "stale" ? 1 : (g_cfg.localTest == "frozen" ? 2 : 0));
+	ProxyLocal::SetPlotCacheMs(g_cfg.plotCache ? 300u : 0u);  // the camera-pan plot getter cache
 	// Issue 3504: the purity lists bound to the x64 DLL (proxy_purity.h; the file format is issue 3503's), before the
 	// tables; every mode=on boot loads (or tries to), so ProxyLocal::InitTables has no load of its own (3503's interim
 	// removed). pack=1: Load(the pack's purity file, held open and checked against the manifest, the manifest's x64
@@ -2733,7 +2817,6 @@ vpipc::Writer& Begin(vpipc::Channel&, uint32_t method)
 	f->method = method;
 	// issue 2700: Init/Uninit/database caching drop canonical handles; issue 2801: again at their end (End)
 	f->genChange = ProxyLocal::BeforeCall(method);
-	f->plotGen = ProxyLocal::PlotGenBefore(method);  // ticket 0951
 	ProxyLocal::CallStart(method, forcePure, f->impure);  // issue 2700: an impure call invalidates the mirror (start and end)
 	QueryPerformanceCounter(&f->t0);
 	f->w.reset(f->buf, sizeof(f->buf), true);
@@ -2759,17 +2842,15 @@ bool End(vpipc::Channel& chIn, uint32_t method, vpipc::Reader& r)
 	} afterUpdate = {ts->depth == 0 && !ts->inUpdateHook && g_ep && RoleOf(method) == ProxyLogic::kRoleUpdate};
 	struct EpochEnd  // issue 2700: the end of an impure call increments the epoch again, on every return path
 	{
-		bool impure, genChange, plotGen;
+		bool impure, genChange;
 		~EpochEnd()
 		{
-			ProxyLocal::PlotGenAfter(plotGen);  // ticket 0951
 			ProxyLocal::AfterCall(genChange);  // issue 2801: the generation changes again at the end
 			ProxyLocal::CallEnd(impure);
 		}
-	} epochEnd = {f->impure, f->genChange, f->plotGen};
+	} epochEnd = {f->impure, f->genChange};
 	f->impure = false;
 	f->genChange = false;
-	f->plotGen = false;
 	const LARGE_INTEGER t0 = f->t0;
 	if (CallsBlocked(method, ch, r)) return false;
 	if (f->w.overflowed())
@@ -3154,9 +3235,11 @@ void StreamInArg(vpipc::Writer& w, FDataStream& s)
 {
 	const uint32_t pos = s.GetPosition();
 	uint32_t left = s.GetSizeLeft();
+	bool bBody = false;
 	uint64_t logical = 0;
 	{
 		Lock l(g_lock);
+		bBody = g_saveBody.find(&s) != g_saveBody.end();
 		std::map<FDataStream*, uint64_t>::const_iterator it = g_streamLogical.find(&s);
 		if (it != g_streamLogical.end()) logical = it->second;
 	}
@@ -3166,10 +3249,10 @@ void StreamInArg(vpipc::Writer& w, FDataStream& s)
 		{
 			const Session& se = g_sessions[i];
 			if (se.s != &s || !se.id) continue;
-			// vp64 patch (2026-12-01): an unknown-size stream keeps one session for its life: the server's pull stream
-			// holds the position (StreamIn no longer moves it) and its body cache is keyed by the stream's token, so a
-			// session per call (the old flood) would re-pull (and re-find) what the server already has.
-			if (se.unknown)
+			// vp64 patch (2026-11-30, position awareness): a stream served from a buffered save body keeps one
+			// session for its life: the server's pull stream holds the position (StreamIn no longer moves it), so
+			// a new session per call (the old flood) is unnecessary and re-pulling would cost the read-ahead again.
+			if (bBody && se.unknown)
 			{
 				w.u32(se.id);
 				w.u32(se.consumed);
@@ -3218,46 +3301,43 @@ void StreamInArg(vpipc::Writer& w, FDataStream& s)
 			// First live try (2026-11-10 15:08) read it in 1 MB chunks until a short read: ReadIt never came up short,
 			// the buffer grew to the 512 MB cap and the EXE aborted (CRT "Runtime Error!", bad_alloc). So: a pull session.
 			unknown = true;
-			// vp64 patch (2026-11-30): a save load's stream is the inflated body of the save file: the server finds it
-			// (in its own 64-bit memory; the proxy keeps none) and serves the pulls from there. The first pull carries
-			// the stream's first bytes, which is what the search matches.
-			// vp64 patch (2026-11-28): a block read-ahead is safe only if this stream can be put back where the DLL
-			// left it: probe a seek; without it the server asks exactly what the DLL reads.
-			const uint32_t uBack = s.GetPosition();
-			s.SetPosition(16);
-			const bool bSeek = s.GetPosition() == 16;
-			s.SetPosition(uBack);
-			uAhead = bSeek ? (256u << 10) : 0u;
-			Log("StreamInArg: engine stream %p at %u reports no size left: seek %s, read-ahead %u", &s, pos,
-			    bSeek ? "works" : "does not take", uAhead);
-			// vp64 patch (2026-11-30, position awareness): where this session's byte 0 is. The EXE's save stream
-			// reports GetPosition() 0 on every open, so the DLL's position (what the last completed calls consumed)
-			// is the fallback; the server takes the outer pull stream's absolute position when the open is nested.
-			const uint32_t startAbs = logical ? (uint32_t)logical : pos;
+			// vp64 patch (2026-11-30): a save load's stream is the inflated body of the save file: when one of the
+			// user's saves begins with the stream's first bytes, buffer its body and let the session read ahead. The
+			// prefix read moves the stream by exactly the bytes the DLL is about to read (served from the body), and
+			// StreamInRet advances it by what the DLL consumed.
+			if (SaveBodyWanted() && g_saveBody.find(&s) == g_saveBody.end() && g_saveBodyTried.find(&s) == g_saveBodyTried.end() &&
+			    s.GetPosition() == 0)
+			{
+				g_saveBodyTried[&s] = 1;
+				std::string why;
+				if (!SaveBodyAttach(&s, why))
+					Log("SaveBody: stream %p: no prefetch (%s); exact pulls", &s, why.c_str());
+			}
+			if (g_saveBody.find(&s) != g_saveBody.end())
+				uAhead = kSaveAheadBytes;
+			else
+			{
+				// vp64 patch (2026-11-28): the DLL's many small reads each cost a round trip (15.1 million, 85 s). A
+				// block read-ahead is safe only if this stream can be put back where the DLL left it: probe a seek.
+				const uint32_t uBack = s.GetPosition();
+				s.SetPosition(16);
+				const bool bSeek = s.GetPosition() == 16;
+				s.SetPosition(uBack);
+				uAhead = bSeek ? (256u << 10) : 0u;
+				Log("StreamInArg: engine stream %p at %u reports no size left: seek %s, read-ahead %u", &s, pos,
+				    bSeek ? "works" : "does not take", uAhead);
+			}
+			// vp64 patch (2026-11-30, position awareness): where this session's byte 0 is. With a buffered save body
+			// the EXE stream's GetPosition() is 0 on every open and useless; the DLL's position is what the last
+			// completed calls consumed in this stream.
+			const bool bBodyNow = g_saveBody.find(&s) != g_saveBody.end();
+			const uint32_t startAbs = bBodyNow ? (uint32_t)logical : pos;
 			uSessionStart = startAbs;
-			// vp64 patch (2026-12-01): one token per engine stream: the server caches the save body by token, so a
-			// second session over the same stream (and a second load of the same save) finds it again.
 			uint32_t token;
 			{
 				Lock l(g_lock);
-				std::map<FDataStream*, uint32_t>::iterator it = g_pullToken.find(&s);
-				if (it != g_pullToken.end()) token = it->second;
-				else
-				{
-					try
-					{
-						g_pullStreams.push_back(&s);
-						token = (uint32_t)g_pullStreams.size();
-						g_pullToken[&s] = token;
-					}
-					catch (...)
-					{
-						// vp64 patch (2026-12-01, diag): no room for the token (the EXE's address space): the session opens
-						// with token 0 and the load fails loudly here instead of in the EXE's CRT.
-						token = 0;
-						LogErr("StreamInArg: stream %p: no pull token (allocation failed); token 0", &s);
-					}
-				}
+				g_pullStreams.push_back(&s);
+				token = (uint32_t)g_pullStreams.size();
 			}
 			vpipc::Writer& cw = ch.begin_call(vpw::kRt_StreamOpenPull);
 			cw.u32(token);
@@ -3266,7 +3346,8 @@ void StreamInArg(vpipc::Writer& w, FDataStream& s)
 			if (Finish(ch, vpw::kRt_StreamOpenPull, cw.size(), t0, r)) id = r.u32();
 			left = 0xFFFFFFFFu;
 			Log("StreamInArg: engine stream %p reports %u bytes left (no size): pull session (token %u, start abs %u, "
-			    "DLL position %llu)", &s, s.GetSizeLeft(), token, startAbs, (unsigned long long)logical);
+			    "DLL position %llu)%s", &s, s.GetSizeLeft(), token, startAbs, (unsigned long long)logical,
+			    bBodyNow ? ", served from the save body" : "");
 		}
 		else
 		{
@@ -3295,7 +3376,7 @@ void StreamInArg(vpipc::Writer& w, FDataStream& s)
 				break;
 			}
 		if (g_sessions.size() >= 16) g_sessions.erase(g_sessions.begin());
-		Session se = {&s, uSessionStart, left, 0, id, unknown, uAhead, false};
+		Session se = {&s, uSessionStart, left, 0, id, unknown, uAhead};
 		g_sessions.push_back(se);
 	}
 	w.u32(id);
@@ -3328,46 +3409,24 @@ void StreamInRet(vpipc::Reader& r, FDataStream& s)
 			}
 			if (se.unknown)
 			{
-				// vp64 patch (2026-12-01): the server serves this stream from its own save body: advance the engine
-				// stream by exactly what the DLL consumed (the stream cannot be positioned, so it is read and
-				// discarded), so the engine's own reads of it stay in step. The pulls before the body took over
-				// already moved it (g_streamAdvanced).
-				const std::map<FDataStream*, uint32_t>::const_iterator itok = g_pullToken.find(&s);
-				const std::map<uint32_t, bool>::const_iterator ib =
-				    itok == g_pullToken.end() ? g_bodyServed.end() : g_bodyServed.find(itok->second);
-				const bool bodyServed = se.bodyServed || (ib != g_bodyServed.end() && ib->second);
-				if (bodyServed)
+				// vp64 patch (2026-11-30): a save-body session served its pulls from memory: advance the engine stream
+				// by exactly what the DLL consumed (the stream cannot be positioned, so it is never put back).
+				std::map<FDataStream*, SaveBody>::iterator sb = g_saveBody.find(&s);
+				if (sb != g_saveBody.end())
 				{
+					SaveBody& b = sb->second;
 					const uint64_t target = (uint64_t)se.start + se.consumed;
-					std::map<FDataStream*, uint64_t>::iterator ia = g_streamAdvanced.find(&s);
-					if (ia == g_streamAdvanced.end())
-					{
-						// vp64 patch (2026-12-01, diag): this path is outside OnCall's catch; a failed insert must not
-						// reach the EXE's CRT. The engine stream keeps its position (the load's end may be off by a block).
-						try
-						{
-							ia = g_streamAdvanced.insert(
-							    std::map<FDataStream*, uint64_t>::value_type(&s, (uint64_t)0)).first;
-						}
-						catch (...)
-						{
-							LogErr("StreamInRet: stream %p: no room to track the engine stream's position; left as it is",
-							       &s);
-							return;
-						}
-					}
-					uint64_t& advanced = ia->second;
-					if (target > advanced)
+					if (target > b.advanced)
 					{
 						static uint8_t scratch[65536];
-						uint64_t left = target - advanced;
+						uint64_t left = target - b.advanced;
 						while (left)
 						{
 							const uint32_t chunk = (uint32_t)(left < sizeof(scratch) ? left : sizeof(scratch));
 							uint32_t got = 0;
 							try { got = s.ReadIt(chunk, scratch); } catch (...) { got = 0; }
 							if (!got) break;
-							advanced += got;
+							b.advanced += got;
 							left -= got;
 						}
 					}
@@ -3741,6 +3800,7 @@ static void MonitorStopLine(const char* line)  // ticket 0820: proxy_thread_stop
 void DetachOnUnload()
 {
 	StreamProbeSummary();   // probe (2026-11-30): the pull count of the load
+	SaveBodySummary();      // vp64 patch (2026-11-30): what the save-body serving did
 	if (g_offMode)
 	{
 		// Ticket 0635: mode=off writes no end lines (WriteStats), so the queue guard's counters are said here, before
@@ -3880,25 +3940,29 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 }
 
 // vp64 patch (2026-11-30): a save load begins at ICvGame1::Read(FDataStream &). A second load in one session reuses
-// the same engine stream object, and the previous load's state is then wrong for it: the session sits at the old
-// load's end (the server's pull stream keeps its position, by design). Run 20261130-205151 died there: the second
-// load's ScanSave read past the stream ("the body is shorter than its header"), the DLL threw and the server died.
-// Dropping the state makes the new load start at absolute 0. A first load finds nothing to drop (a no-op); a new game
-// never calls Read. vp64 patch (2026-12-01): the token stays (the server's body cache is keyed by it and re-checks the
-// prefix); the body-served marks are dropped, so the next load's pulls start the old way until the server says
-// otherwise.
+// the same engine stream object, and the previous load's state is then wrong for it: the body is the old save's, and
+// the session sits at the old load's end (the server's pull stream keeps its position, by design). Run
+// 20261130-205151 died there: the second load's ScanSave read past the stream ("the body is shorter than its header"),
+// the DLL threw and the server died. Dropping the state makes the new load start at absolute 0 with its own body.
+// A first load finds nothing to drop (a no-op); a new game never calls Read.
 namespace ProxyRt
 {
 void SaveLoadBegin(FDataStream& s)
 {
-	Log("save load: stream %p: ICvGame2::Read begins (the state reset follows)", (void*)&s);
+	unsigned bodyBytes = 0;
 	bool dropped = false;
 	{
 		Lock l(g_lock);
+		std::map<FDataStream*, SaveBody>::iterator sb = g_saveBody.find(&s);
+		if (sb != g_saveBody.end())
+		{
+			bodyBytes = (unsigned)sb->second.body.size();
+			g_saveBody.erase(sb);
+			dropped = true;
+		}
+		if (g_saveBodyTried.erase(&s)) dropped = true;
 		if (g_streamLogical.erase(&s)) dropped = true;
 		if (g_streamAhead.erase(&s)) dropped = true;
-		if (g_streamAdvanced.erase(&s)) dropped = true;
-		g_bodyServed.clear();
 		for (size_t i = 0; i < g_sessions.size(); ++i)
 			if (g_sessions[i].s == &s)
 			{
@@ -3908,8 +3972,8 @@ void SaveLoadBegin(FDataStream& s)
 			}
 	}
 	if (dropped)
-		Log("save load: stream %p: a save load begins: its session and positions are dropped; this load starts at "
-		    "absolute 0 (the server re-checks its body cache)", (void*)&s);
+		Log("SaveBody: stream %p: a save load begins: the previous load's body (%u bytes), its session and the "
+		    "positions are dropped; this load starts at absolute 0", (void*)&s, bodyBytes);
 }
 }  // namespace ProxyRt
 
@@ -3917,19 +3981,6 @@ void SaveLoadBegin(FDataStream& s)
 // dropped before the call's stream argument is encoded, so this load gets a new session at 0 and finds its own body.
 void ProxyHook_ICvGame2_Read(Proxy_ICvGame2& self, FDataStream& kStream)
 {
-	// vp64 patch (2026-12-01, diag): this path is outside OnCall's catch (issue 9036), so a throw here would reach the
-	// EXE's CRT as "Runtime Error!" with no record. Log the entry and keep the reset's failure from ending the game.
-	try
-	{
-		ProxyRt::SaveLoadBegin(kStream);
-	}
-	catch (const std::exception& e)
-	{
-		LogErr("save load: stream %p: SaveLoadBegin threw %s; the previous state stays", (void*)&kStream, e.what());
-	}
-	catch (...)
-	{
-		LogErr("save load: stream %p: SaveLoadBegin threw (unknown type); the previous state stays", (void*)&kStream);
-	}
+	ProxyRt::SaveLoadBegin(kStream);
 	ProxyFwd_ICvGame2_Read(self, kStream);
 }

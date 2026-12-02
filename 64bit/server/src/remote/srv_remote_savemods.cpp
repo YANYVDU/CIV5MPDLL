@@ -416,46 +416,6 @@ std::string FileName(const char* sz)
 }
 }  // namespace
 
-// vp64 patch (2026-12-01): the same scan as FindSaveByBody, but the matched save's body is inflated whole and returned
-// (the server's pull stream serves it from memory; the 32-bit proxy keeps none). The first piece inflates once to match
-// the prefix, then the whole body.
-bool FindSaveBodyForStream(const std::string& prefix, std::wstring& found, std::string& body, std::string& why)
-{
-	const std::wstring civ = CivUserDir();
-	if(civ.empty())
-		return why = "no Documents folder", false;
-	std::vector<SaveFile> files;
-	ListSaves(civ + L"\\ModdedSaves", files, 0);
-	ListSaves(civ + L"\\Saves", files, 0);
-	std::sort(files.begin(), files.end(), [](const SaveFile& a, const SaveFile& b) {
-		return CompareFileTime(&a.mtime, &b.mtime) > 0;
-	});
-	const double t0 = SrvNow();
-	size_t n = 0;
-	for(; n < files.size() && n < 400 && SrvNow() - t0 < 6.0; ++n)
-	{
-		std::string data, w, head, whole;
-		if(!Civ5ReadFile(Utf8(files[n].path).c_str(), data))
-			continue;
-		Civ5SaveParts parts;
-		if(!Civ5Split(data, parts, w) || parts.pieces.empty())
-			continue;
-		Civ5SaveParts first = parts;
-		first.pieces.resize(1);
-		if(!Civ5Inflate(data, first, head, w) || head.size() < prefix.size() || head.compare(0, prefix.size(), prefix) != 0)
-			continue;
-		if(!Civ5Inflate(data, parts, whole, w))
-			continue;
-		found = files[n].path;
-		body.swap(whole);
-		return true;
-	}
-	char sz[160];
-	snprintf(sz, sizeof(sz), "no save under ModdedSaves or Saves begins with the loaded body (%zu of %zu files read, %.1f s)",
-	         n, files.size(), SrvNow() - t0);
-	return why = sz, false;
-}
-
 void BeginLoad(const char* szSaveFile, const unsigned char* pHash16, const std::string& version,
                const std::string& bodyPrefix)
 {

@@ -35,6 +35,17 @@ void InitTables();
 // After the endpoint exists: the lock-want shared memory (Local\VPProxyLock_<pid>). false: local lock answers off.
 bool InitShared();
 bool On();
+
+// Plot getters kept for a short while (the camera-pan cache; proxy_local.cpp PlotGet). 0 = off.
+void SetPlotCacheMs(unsigned ms);
+void NotePlotCoord(const void* pWrapper, int32_t x, int32_t y);  // Map.GetPlot -> the cache above (by wrapper object)
+// The game turn seen by the last GetGameTurn: a change drops every kept plot read (the per-turn floor).
+void NoteGameTurn(int32_t turn);
+// Static database getters (terrain/feature info): kept until a generation change, the values never change in a game.
+bool DbGet(uint32_t method, vpipc::Handle h, int32_t& value);
+void DbPut(uint32_t method, vpipc::Handle h, int32_t value);
+bool PlotGet(uint32_t method, const void* pWrapper, int32_t arg, int32_t& value);
+void PlotPut(uint32_t method, const void* pWrapper, int32_t arg, int32_t value);
 bool Verify();
 
 // ---- epoch (ProxyRt::Begin / End call these for every call the proxy makes) -----------------------------------
@@ -83,18 +94,6 @@ void ForcePureNext();
 void VerifyResult(uint32_t method, int32_t local, int32_t server);
 // The canonical game handle (fetching it if needed); false if unavailable.
 bool GameHandle(vpipc::Handle& h);
-
-// ---- the plot block (ticket 0951; proxy-design 16.1) --------------------------------------------------------------
-// The EXE's per-plot reads of the soundscape (GetPlot and the render getters), answered from one kRt_PlotBatch per run
-// of plots under the epoch rule (proxy_local.cpp, the section of that ticket). Off with local_answers=0.
-enum { kPlotTerrain = 0, kPlotFeature, kPlotImprovement, kPlotFog, kPlotRiver, kPlotRevealed };
-// The plot generation: the calls that can free or reallocate the map's plot array (ProxyRt::Begin / End).
-bool PlotGenBefore(uint32_t method);  // true: pass to PlotGenAfter
-void PlotGenAfter(bool changed);
-// ICvMap1::GetPlot(x, y) on the canonical map: a new wrapper over the plot's permanent object, or kCross.
-void* PlotAnswer(uint32_t method, vpipc::Handle mapH, int x, int y);
-// A plot getter's value (field: kPlot*; arg: IsRevealed's team * 2 + debug, else 0) from the block; false: cross.
-bool PlotRead(uint32_t method, vpipc::Handle h, int field, int32_t arg, int32_t& value);
 
 // ---- the UI-Lua mirror (issue 2805; proxy-design 17) ----------------------------------------------------------------
 // kRt_LuaCall of a DLL Lua function that is `pure` in proxy/model/lua-pure-bindings.tsv, with scalar or instance

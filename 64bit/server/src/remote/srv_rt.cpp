@@ -4,18 +4,14 @@
 // Design: research/03-dll-engine-boundary/proxy-design.md 11.2-11.4, 11.6, 11.9. Wire values: proxy/include/vp_wire.h.
 #include "srv_remote.h"
 #include "srv_remote_feed.h"  // issue 3303: the renderer's feed takes its plot snapshot in LeaveUpdate
-#include "srv_remote_savemods.h"  // vp64 patch (2026-12-01): FindSaveBodyForStream (the save-body prefetch on this side)
 #include "srv_budget.h"       // ticket 4652: the turn budget (VP64_TURN_BUDGET=1; off: one bool test per hook)
 #include "vp_ids.gen.h"
 #include "server_hooks.gen.h"
 #include <FireWorks/FMemoryStream.h>
 #include <stdio.h>
-#include <string.h>
 #include <map>
-#include <memory>
 #include <unordered_map>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace
@@ -84,7 +80,6 @@ namespace
 		case vpw::kRt_CoreLockResume: return "kRt_CoreLockResume";
 		case vpw::kRt_Canon: return "kRt_Canon";
 		case vpw::kRt_LockSync: return "kRt_LockSync";
-		case vpw::kRt_PlotBatch: return "kRt_PlotBatch";
 		case vpw::kRtE_DbOps: return "kRtE_DbOps";
 		case vpw::kRtE_DbFingerprint: return "kRtE_DbFingerprint";
 		case vpw::kRtE_LuaRunChunk: return "kRtE_LuaRunChunk";
@@ -324,11 +319,6 @@ namespace
 			RpReport("a million samples");
 	}
 	// ---- stream sessions (kRt_StreamOpen) ----
-	// vp64 patch (2026-12-01): the save bodies the server serves from memory (the 32-bit proxy keeps none: 40-90 MB off
-	// the EXE's address space). One per proxy stream token, two at most (a body is 40-90 MB); a new one drops the
-	// smallest token's (the oldest stream).
-	CRITICAL_SECTION s_csStreams;
-	std::map<uint32_t, std::shared_ptr<std::string> > s_bodies;
 	// Issue 2500 (live): a pull session's stream fetches exactly the bytes the DLL reads from the engine stream
 	// (kRtE_StreamRead), keeping everything pulled so SetPosition inside it works; never reads ahead.
 	// vp64 patch (2026-11-30, position awareness): every pull names the absolute position the bytes belong to
@@ -361,8 +351,6 @@ namespace
 		uint64_t StartAbs() const { return m_startAbs; }
 		// where the DLL's next read lands in the proxy's stream
 		uint64_t AbsPosition() const { return m_startAbs + GetPosition(); }
-		// vp64 patch (2026-12-01): a nested session shares the outer load's body (absolute positions, so safe).
-		void AttachBody(const std::shared_ptr<std::string>& b) { m_body = b; }
 
 	private:
 		// vp64 patch (2026-11-28): a save load read the engine stream a few bytes at a time (15.1 million
@@ -377,33 +365,12 @@ namespace
 				const uint64_t have = m_startAbs + m_buf.size();
 				if(absPos + n <= have)
 					return;
-				// vp64 patch (2026-12-01): the save's body is here (the server found and inflated it): serve the
-				// window from memory. The proxy was told (NotifyBody) to advance its engine stream by what the DLL
-				// consumes, so no pull is made.
-				if(m_body)
-				{
-					const uint64_t end = (uint64_t)m_body->size();
-					const uint64_t wantEnd = absPos + n < end ? absPos + n : end;
-					if(wantEnd > have)
-					{
-						m_buf.append(m_body->data() + (size_t)have, (size_t)(wantEnd - have));
-						m_bytes = (uint64_t)m_buf.size();
-						const unsigned int pos = GetPosition();
-						FMemoryStream::Init((int)m_buf.size(), m_buf.data(), false);
-						FMemoryStream::SetPosition(pos);
-					}
-					return;
-				}
 				// vp64 patch (2026-11-30, position awareness): append at the window's end, so m_buf stays one
 				// contiguous range; the request names that end's absolute position.
 				const uint32_t need = (uint32_t)(absPos + n - have);
 				uint32_t want = need;
 				if(!m_atEnd && want < m_ahead)
 					want = m_ahead;
-				// vp64 patch (2026-12-01): the first pull of a stream that starts at 0 also asks for the 64-byte
-				// prefix even when the proxy allows no read-ahead: it is what the save-body search matches.
-				if(m_buf.empty() && m_startAbs == 0 && want < 64)
-					want = 64;
 				vpipc::Channel& ch = SrvRt::Chan();
 				vpipc::Writer& w = SrvRt::Begin(ch, vpw::kRtE_StreamRead);
 				w.u32(m_token);
@@ -424,13 +391,6 @@ namespace
 					FMemoryStream::SetPosition(pos);
 					if(got < want)
 						m_atEnd = true;	// the stream had less than asked: this is its end
-					// vp64 patch (2026-12-01): the first bytes of a stream that starts at 0: is one of the saves
-					// their body? Then the whole body is buffered here and serves every later read.
-					if(!m_bodyTried && m_startAbs == 0 && m_buf.size() >= 64)
-					{
-						m_bodyTried = true;
-						TryBody();
-					}
 					return;
 				}
 				// the pull threw: the EXE's stream threw on a read past its end, so read exactly from now on
@@ -439,73 +399,6 @@ namespace
 					return;
 			}
 		}
-
-		// vp64 patch (2026-12-01): the body of the save whose first 64 bytes were just pulled. A cached body for this
-		// token whose prefix matches is reused (a second load of the same save costs no inflation); otherwise the
-		// server searches the user's saves and inflates the match. On success the proxy is told (NotifyBody) that the
-		// stream is served from memory.
-		void TryBody()
-		{
-			const std::string prefix = m_buf.substr(0, 64);
-			{
-				EnterCriticalSection(&s_csStreams);
-				std::map<uint32_t, std::shared_ptr<std::string> >::iterator it = s_bodies.find(m_token);
-				if(it != s_bodies.end() && it->second->size() >= 64 &&
-				   memcmp(it->second->data(), prefix.data(), 64) == 0)
-					m_body = it->second;
-				LeaveCriticalSection(&s_csStreams);
-			}
-			if(m_body)
-			{
-				if(!NotifyBody("the body is cached"))
-				{
-					m_body.reset();
-					SrvLog("remote: save body: token %u: the proxy did not take the body; exact pulls", m_token);
-				}
-				return;
-			}
-			std::wstring path;
-			std::string body, why;
-			const double t0 = Now();
-			if(SrvSaveMods::FindSaveBodyForStream(prefix, path, body, why))
-			{
-				if(body.size() >= m_buf.size() && memcmp(body.data(), m_buf.data(), m_buf.size()) == 0)
-				{
-					m_body = std::make_shared<std::string>(std::move(body));
-					{
-						EnterCriticalSection(&s_csStreams);
-						s_bodies[m_token] = m_body;
-						while(s_bodies.size() > 2)
-							s_bodies.erase(s_bodies.begin());
-						LeaveCriticalSection(&s_csStreams);
-					}
-					if(!NotifyBody("found and inflated here"))
-					{
-						m_body.reset();
-						SrvLog("remote: save body: token %u: the proxy did not take the body; exact pulls", m_token);
-					}
-					else
-						SrvLog("remote: save body: token %u: body %zu bytes in the server's memory (found in %.2f s): the "
-						       "pull stream is served from it (the proxy keeps none)", m_token, (size_t)m_body->size(), Now() - t0);
-				}
-				else
-					SrvLog("remote: save body: token %u: the body does not match the bytes pulled so far; exact pulls",
-					       m_token);
-			}
-			else
-				SrvLog("remote: save body: token %u: no prefetch (%s); exact pulls", m_token, why.c_str());
-		}
-		bool NotifyBody(const char* why)
-		{
-			vpipc::Channel& ch = SrvRt::Chan();
-			vpipc::Writer& w = SrvRt::Begin(ch, vpw::kRt_StreamBody);
-			w.u32(m_token);
-			vpipc::Reader r;
-			const bool ok = SrvRt::End(ch, vpw::kRt_StreamBody, r);
-			SrvLog("remote: save body: token %u: the proxy is told (%s): its engine stream is advanced by what the DLL "
-			       "consumes, not by pulls%s", m_token, why, ok ? "" : " (the call FAILED: exact pulls)");
-			return ok;
-		}
 		uint32_t m_token;
 		// vp64 patch (2026-11-28): the DLL reads the save a few bytes at a time (15.1 million pulls, 85 s for one
 		// load). The proxy allows read-ahead when its stream takes a seek; then pull in blocks.
@@ -513,10 +406,6 @@ namespace
 		// vp64 patch (2026-11-30): the proxy's absolute position of this session's first byte.
 		uint64_t m_startAbs = 0;
 		bool m_atEnd = false;
-		// vp64 patch (2026-12-01): the save's body in this server's memory (NULL until found); a nested session gets
-		// the outer load's through AttachBody.
-		std::shared_ptr<std::string> m_body;
-		bool m_bodyTried = false;
 		std::string m_buf;
 		uint64_t m_pulls = 0;
 		uint64_t m_bytes = 0;
@@ -543,6 +432,7 @@ namespace
 			delete pull;
 		}
 	};
+	CRITICAL_SECTION s_csStreams;
 	std::map<uint32_t, Session*> s_sessions;
 	uint32_t s_uNextSession = 1;
 	const size_t kKeepSessions = 4;		// a load reads one session; older ones are freed
@@ -738,14 +628,6 @@ uint32_t StreamOpenPull(uint32_t token, uint32_t ahead, uint32_t startAbsFallbac
 	Session* s = new Session();
 	s->pull = new PullStream(token, ahead, startAbs);
 	EnterCriticalSection(&s_csStreams);
-	// vp64 patch (2026-12-01): a nested open over a stream whose body is already buffered shares it; a fresh open
-	// (start 0) re-checks the prefix itself (Ensure/TryBody), so a second load of another save replaces the body.
-	if(startAbs > 0)
-	{
-		std::map<uint32_t, std::shared_ptr<std::string> >::iterator itb = s_bodies.find(token);
-		if(itb != s_bodies.end())
-			s->pull->AttachBody(itb->second);
-	}
 	const uint32_t id = s_uNextSession++;
 	QueryPerformanceCounter(&s->t0);
 	s_sessions[id] = s;

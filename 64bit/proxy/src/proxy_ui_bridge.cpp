@@ -118,21 +118,6 @@ bool g_arrowsTried = false;           // the current generation's install was as
 UiBridge::ArrowStats g_astats;
 uint32_t g_arrowCalls = 0;            // main thread: the first calls log their arguments (as F6)
 
-// This fork: the InGame context's UI table, a registry reference taken at the install (the drain may be called on
-// another thread, where the LUA_ENVIRONINDEX is not the InGame context's).
-int g_uiRef = LUA_NOREF;
-const char* TypeName(int t)
-{
-	switch (t)
-	{
-	case LUA_TNIL: return "nil";
-	case LUA_TTABLE: return "table";
-	case LUA_TUSERDATA: return "userdata";
-	case LUA_TFUNCTION: return "function";
-	default: return "other";
-	}
-}
-
 // ---- ticket 0300 part 2: the move-order path (main thread only, except the switches) ---------------------------------
 volatile LONG g_path = 0;             // ConfigurePath(true)
 const char* const kPathEvent = "UIPathFinderUpdate";        // (path): { {x, y, turn}, ... }
@@ -243,7 +228,6 @@ const char* KindName(int k)
 	case kKindPathNode: return "path-node";
 	case kKindFowWhole: return "fow-whole";
 	case kKindFowPlot: return "fow-plot";
-	case kKindSelectedUnit: return "selected-unit";
 	default: return "?";
 	}
 }
@@ -964,99 +948,6 @@ void RunRaise(lua_State* L, int eventsIdx, const Raise& q)
 	InterlockedIncrement((volatile LONG*)(run.result == 0 ? &g_stats.raisesDone : &g_stats.raisesFailed));
 }
 
-// This fork: the head selected unit and its plot, one kKindSelectedUnit record when it changes. Every call is
-// protected (an error leaves the last record standing); read every 4th drain, which is fast enough for a selection
-// and keeps the EXE's frame cheap.
-void PostSelectedUnit(lua_State* L)
-{
-	static int s_calls = 0;
-	if (++s_calls == 1)
-		Logf("ui bridge: selected-unit read (first call)");
-	static int32_t s_owner = -2, s_id = -2, s_x = 0, s_y = 0;   // -2: nothing posted yet
-	static bool s_logged = false;
-	const int top = lua_gettop(L);
-	int32_t owner = -1, id = -1, x = 0, y = 0;
-	if (g_uiRef == LUA_NOREF)
-	{
-		if (!s_logged)
-		{
-			s_logged = true;
-			Logf("ui bridge: selected-unit: no UI reference (the install saw no UI table)");
-		}
-		return;
-	}
-	lua_rawgeti(L, LUA_REGISTRYINDEX, g_uiRef);
-	if (!s_logged)
-	{
-		s_logged = true;
-		lua_getfield(L, -1, "GetHeadSelectedUnit");
-		Logf("ui bridge: selected-unit: UI %s, GetHeadSelectedUnit %s", TypeName(lua_type(L, -2)),
-		     TypeName(lua_type(L, -1)));
-		lua_pop(L, 1);
-	}
-	if (lua_istable(L, -1) || lua_isuserdata(L, -1))
-	{
-		lua_getfield(L, -1, "GetHeadSelectedUnit");
-		if (lua_isfunction(L, -1))
-		{
-			if (lua_pcall(L, 0, 1, 0) == 0)
-			{
-				const int unit = lua_gettop(L);
-				if (lua_istable(L, unit) || lua_isuserdata(L, unit))
-				{
-					bool ok = true;
-					const char* const names[4] = {"GetOwner", "GetID", "GetX", "GetY"};
-					int32_t vals[4] = {-1, -1, 0, 0};
-					for (int k = 0; k < 4; ++k)
-					{
-						lua_getfield(L, unit, names[k]);
-						if (lua_isfunction(L, -1))
-						{
-							lua_pushvalue(L, unit);   // the method's self
-							if (lua_pcall(L, 1, 1, 0) == 0 && lua_type(L, -1) == LUA_TNUMBER)
-								vals[k] = (int32_t)lua_tointeger(L, -1);
-							else if (k < 2)   // owner and id are required; the plot is optional
-								ok = false;
-							lua_pop(L, 1);
-						}
-						else
-						{
-							lua_pop(L, 1);
-							if (k < 2)
-								ok = false;
-						}
-					}
-					if (ok)
-					{
-						owner = vals[0];
-						id = vals[1];
-						x = vals[2];
-						y = vals[3];
-					}
-				}
-			}
-			else
-				lua_pop(L, 1);   // the error object
-		}
-	}
-	lua_settop(L, top);
-	if (owner == s_owner && id == s_id && x == s_x && y == s_y)
-		return;
-	Logf("ui bridge: selected-unit record: owner=%d id=%d plot (%d,%d)", owner, id, x, y);
-	s_owner = owner;
-	s_id = id;
-	s_x = x;
-	s_y = y;
-	Record r;
-	memset(&r, 0, sizeof(r));
-	r.kind = kKindSelectedUnit;
-	r.a[0] = owner;
-	r.a[1] = id;
-	r.a[2] = x;
-	r.a[3] = y;
-	Emit(r);
-}
-
 // The per-frame drain: a listener of Events.LocalMachineAppUpdate (main thread). Upvalue 1 = generation, upvalue 2 =
 // the Events table of the context it was installed into (a Lua reference, so the raise does not depend on which thread
 // or environment the EXE calls the listener with).
@@ -1071,10 +962,6 @@ int Drain(lua_State* L)
 	InterlockedIncrement(&g_drainTick);
 	InterlockedIncrement((volatile LONG*)&g_stats.drains);
 	FlushPositions(g_stats.drains, false);   // issue 4754: this frame's positions, after their mark
-	if ((g_stats.drains & 3) == 0)            // this fork: the head selected unit, every 4th frame
-		PostSelectedUnit(L);
-	if (g_stats.drains == 1)
-		Logf("ui bridge: drain first call (selected-unit records from here)");
 	// At most the queue's capacity per frame, so a raise that queues another raise cannot loop forever.
 	Raise q;
 	for (int k = 0; k < kQueueCap && PopRaise(q); ++k)
@@ -1295,17 +1182,6 @@ int InstallBody(lua_State* L)
 	lua_settop(L, 0);
 	lua_getglobal(L, "Events");
 	c.haveEvents = lua_istable(L, 1) || lua_isuserdata(L, 1);
-	// This fork: the InGame UI table, kept in the registry for the drain (another thread may call it).
-	if (g_uiRef != LUA_NOREF)
-	{
-		luaL_unref(L, LUA_REGISTRYINDEX, g_uiRef);
-		g_uiRef = LUA_NOREF;
-	}
-	lua_getglobal(L, "UI");
-	if (lua_istable(L, -1) || lua_isuserdata(L, -1))
-		g_uiRef = luaL_ref(L, LUA_REGISTRYINDEX);
-	else
-		lua_pop(L, 1);
 	if (c.haveEvents)
 	{
 		for (int i = 0; c.full && i < kListenCount; ++i)

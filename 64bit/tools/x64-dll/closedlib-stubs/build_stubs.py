@@ -4,9 +4,8 @@ Every folder `closedlib-stubs/<group>/` that holds *.cpp files is a group (disco
 only add a folder). Each group's *.cpp plus `common/*.cpp` (the stub logger) are compiled and archived into
 `<out>/<group>.lib`. The `common` folder and folders starting with `_` or `.` are not groups.
 
-The group `lua51` is special: it is always a group, with or without a folder. Since ticket 0933 (clean-room sources,
-D332) it has no *.cpp of its own (the FLua members are in `FLua/`), so `<out>/lua51.lib` holds only the stub logger
-(`--lua static` adds the Lua core to it). The real Lua 5.1.4 core and standard libraries are compiled as C from the official lua.org tarball
+The group `lua51` is special. Its own *.cpp (the FLua members, which are not Lua API) go into `<out>/lua51.lib`
+like any group. The real Lua 5.1.4 core and standard libraries are compiled as C from the official lua.org tarball
 (the tarball of `deps/third-party.lock`, found offline-first and SHA-256-checked by `tools/x64-dll/thirdparty.py`
 through `tools/x64-dll/lua51/fetch.py`, never committed; `--lua-tarball PATH` names it explicitly, otherwise the
 cache root $CV64_DEPS_CACHE is used, and a download happens only if it is missing there and $CV64_OFFLINE is not 1), with one change to luaconf.h for
@@ -65,8 +64,8 @@ DEFAULT_SRC = x64build.DEFAULT_SRC  # used only if at the commit of deps/dll.loc
 
 # Same as tools/x64-dll/build.py (issue 1001).
 INCLUDE_DIRS = [
-    r'ThirdPartyLibs\protobuf25\include',
-    r'CvGameCoreDLL_Expansion2',
+	r'ThirdPartyLibs\\protobuf25\\include',
+	r'CvGameCoreDLL_Expansion2',
     r'CvWorldBuilderMap\include',
     r'CvGameCoreDLLUtil\include',
     r'CvLocalization\include',
@@ -134,7 +133,7 @@ def fail(msg):
 
 def vcvars_env():
     # VSCMD_SKIP_SENDTELEMETRY: vcvars otherwise starts a background PowerShell for its telemetry (bug 0108; 0147)
-    out = subprocess.run(f'"{VCVARS64}" >NUL && set', shell=True, capture_output=True, encoding='mbcs', errors='replace',
+    out = subprocess.run(f'"{VCVARS64}" >NUL && set', shell=True, capture_output=True, text=True, errors='replace',
                          env=dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1'))
     if out.returncode != 0:
         fail(f'vcvars64.bat failed (rc={out.returncode}): {out.stderr.strip()[:200]}')
@@ -148,10 +147,8 @@ def vcvars_env():
 
 def discover_groups(only=None, exclude=()):
     groups = []
-    # `lua51` is a group even without a folder (git keeps no empty folder; ticket 0933 left it without sources).
-    names = {d.name for d in HERE.glob('*/')} | {'lua51'}
-    for name in sorted(names):
-        d = HERE / name
+    for d in sorted(HERE.glob('*/')):
+        name = d.name
         if name == 'common' or name.startswith(('_', '.')):
             continue
         if not list(d.glob('*.cpp')) and name != 'lua51':
@@ -231,7 +228,7 @@ def write_imp_pointers(env, objdir, objs):
     names = set()
     for o in objs:
         r = subprocess.run([str(LLVM_BIN / 'llvm-nm.exe'), '-g', '--defined-only', str(o)], env=env,
-                           capture_output=True, encoding='mbcs', errors='replace')
+                           capture_output=True, text=True, errors='replace')
         if r.returncode != 0:
             fail(f'llvm-nm {o} failed: {r.stderr.strip()[:200]}')
         for line in r.stdout.splitlines():
@@ -264,13 +261,13 @@ def link_lua_dll(env, out, dll, objs, config, log):
            f'/pdb:{lp(dll.with_suffix(".pdb"))}', f'/map:{lp(dll.with_suffix(".map"))}', '/DEBUG', '/DYNAMICBASE',
            '/NXCOMPAT', '/ERRORLIMIT:0'] + x64build.REPRO_LINK + (['/OPT:REF', '/OPT:ICF'] if config == 'release' else [])
     cmd += [lp(o) for o in objs] + ['msvcrt.lib', 'vcruntime.lib', 'ucrt.lib', 'kernel32.lib']
-    r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=str(out))
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True, errors='replace', cwd=str(out))
     if (r.stdout + r.stderr).strip():
         log((r.stdout + r.stderr).strip())
     if r.returncode != 0:
         fail(f'linking {dll} failed (rc={r.returncode})')
     exports = subprocess.run([str(LLVM_BIN / 'llvm-readobj.exe'), '--coff-exports', str(dll)], capture_output=True,
-                             encoding='mbcs', errors='replace').stdout.count('Name: ')
+                             text=True, errors='replace').stdout.count('Name: ')
     log(f'{dll}: {len(objs)} objects, {exports} exports, import library {dll.with_suffix(".lib").name}')
 
 
@@ -292,7 +289,7 @@ def _repro_compile(args, source, obj):
 def compile_one(env, args, source, obj):
     tail, cwd = _repro_compile(args, source, obj)
     cmd = [str(CLANG_CL)] + tail
-    r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=cwd)
+    r = subprocess.run(cmd, env=env, capture_output=True, text=True, errors='replace', cwd=cwd)
     return source, r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -324,7 +321,7 @@ def build(a, log, out):
 
     env = x64build.repro_env(vcvars_env())   # issue 0115
     REPRO.update(out=out, src=Path(src))
-    ver = subprocess.run([str(CLANG_CL), '--version'], capture_output=True, encoding='mbcs', errors='replace').stdout.splitlines()[0]
+    ver = subprocess.run([str(CLANG_CL), '--version'], capture_output=True, text=True, errors='replace').stdout.splitlines()[0]
     log(f'clang-cl: {ver}; MSVC {env.get("VCToolsVersion", "?")}; SDK {env.get("WindowsSDKVersion", "?").strip(chr(92))}')
 
     jobs = []  # (group, args, source, obj)
@@ -399,7 +396,7 @@ def build(a, log, out):
         lib = out / f'{g}.lib'
         cmd = [str(LLD_LINK), '/lib', '/nologo', '/machine:x64', f'/out:{x64build.link_path(lib, out)}'] + \
             [x64build.link_path(m, out) for m in members[g]]   # issue 0115: member names relative
-        r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=str(out))
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True, errors='replace', cwd=str(out))
         if r.returncode != 0:
             log((r.stdout + r.stderr).strip())
             fail(f'archiving {lib} failed (rc={r.returncode})')

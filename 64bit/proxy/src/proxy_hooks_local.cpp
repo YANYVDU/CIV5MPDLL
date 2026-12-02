@@ -63,6 +63,64 @@ ICvPlayer1* ProxyHook_ICvGame2_GetPlayer(Proxy_ICvGame2& self, const PlayerTypes
 	return ProxyFwd_ICvGame2_GetPlayer(self, ePlayer);
 }
 
+// Map.GetPlot: record the plot's coordinates for the getter cache (proxy_local.h PlotGet). Only the mapping; the
+// call itself still crosses. The WRAPPER OBJECT is the key (not its handle: the handle id is reused for other plots,
+// and a getter the renderer reads once per change event would then be answered for the wrong plot -- the ancient
+// ruin that kept its model, 2026-11-29).
+ICvPlot1* ProxyHook_ICvMap1_GetPlot(const Proxy_ICvMap1& self, int iX, int iY)
+{
+	ICvPlot1* p = ProxyFwd_ICvMap1_GetPlot(self, iX, iY);
+	if (p) ProxyLocal::NotePlotCoord(static_cast<const void*>(static_cast<Proxy_ICvPlot1*>(p)), iX, iY);
+	return p;
+}
+
+// ---------------------------------------------------------------------------------------------- plot getters
+// The camera-pan cache (proxy_local.h PlotGet): a plot's map-state getters are kept for a short while, because the
+// engine re-reads the same plots many times in a frame after the camera moved. Only true by-value reads are listed.
+#define VP_PLOT_GET(RET, CALL)                                                                                        \
+	int32_t v_ = 0;                                                                                                  \
+	if (ProxyLocal::PlotGet(kM_##CALL, static_cast<const void*>(&self), 0, v_)) return static_cast<RET>(v_);          \
+	const RET r_ = ProxyFwd_##CALL(self);                                                                             \
+	ProxyLocal::PlotPut(kM_##CALL, static_cast<const void*>(&self), 0, (int32_t)r_);                                  \
+	return r_;
+
+// Only values that do not change during a game are kept: plot type, terrain, hills, river, continent.
+// NOT cached (2026-11-29 01:06 run): GetFeatureType / GetImprovementType -- features and improvements change when
+// the engine removes them and the renderer asks ONCE per change event, so a stale answer leaves the model standing
+// (an ancient ruin kept its model after being taken); IsRevealed / GetActiveFogOfWarMode -- every unit move changes
+// them and the fog drives the render decisions.
+// NOT cached (2026-11-29, second pass): GetPlotIndex -- it is the key of the renderer's per-plot tables, so a wrong
+// answer routes a change to another plot's model and the real plot is never updated again; it costs 4 us per call
+// and is read ~1,000 times a session (it stays a crossing).
+bool ProxyHook_ICvPlot1_IsRiver(const Proxy_ICvPlot1& self) { VP_PLOT_GET(bool, ICvPlot1_IsRiver) }
+PlotTypes ProxyHook_ICvPlot1_GetPlotType(const Proxy_ICvPlot1& self) { VP_PLOT_GET(PlotTypes, ICvPlot1_GetPlotType) }
+bool ProxyHook_ICvPlot1_IsHills(const Proxy_ICvPlot1& self) { VP_PLOT_GET(bool, ICvPlot1_IsHills) }
+TerrainTypes ProxyHook_ICvPlot1_GetTerrainType(const Proxy_ICvPlot1& self)
+{
+	VP_PLOT_GET(TerrainTypes, ICvPlot1_GetTerrainType)
+}
+char ProxyHook_ICvPlot1_GetContinentType(const Proxy_ICvPlot1& self) { VP_PLOT_GET(char, ICvPlot1_GetContinentType) }
+
+
+// ---------------------------------------------------------------------------------------------- static db getters
+// Database columns read through the info objects: one value per type for the whole game, so the short keep of
+// PlotGet is not needed (proxy_local.h DbGet keeps them until the next generation change).
+#define VP_DB_GET(RET, CALL)                                                                                          \
+	int32_t v_ = 0;                                                                                                 \
+	if (ProxyLocal::DbGet(kM_##CALL, self.ProxyHandle(), v_)) return static_cast<RET>(v_);                            \
+	const RET r_ = ProxyFwd_##CALL(self);                                                                             \
+	ProxyLocal::DbPut(kM_##CALL, self.ProxyHandle(), (int32_t)r_);                                                   \
+	return r_;
+
+int ProxyHook_ICvTerrainInfo1_GetWorldSoundscapeScriptId(Proxy_ICvTerrainInfo1& self)
+{
+	VP_DB_GET(int, ICvTerrainInfo1_GetWorldSoundscapeScriptId);
+}
+int ProxyHook_ICvFeatureInfo1_GetWorldSoundscapeScriptId(Proxy_ICvFeatureInfo1& self)
+{
+	VP_DB_GET(int, ICvFeatureInfo1_GetWorldSoundscapeScriptId);
+}
+
 // ---------------------------------------------------------------------------------------------- mirrored getters
 // Answered from the epoch mirror while nothing impure ran since the value was read (proxy_local.h item 3). Only
 // values read on canonical handles (and the pinned context) are kept.
@@ -93,7 +151,9 @@ int ProxyHook_ICvGame2_GetGameTurn(const Proxy_ICvGame2& self)
 		const Proxy_ICvGame2& s;
 		int operator()() const { return ProxyFwd_ICvGame2_GetGameTurn(s); }
 	} f = {self};
-	return VpMirrored<int>(kM_ICvGame2_GetGameTurn, self.ProxyHandle(), 0, f);
+	const int r = VpMirrored<int>(kM_ICvGame2_GetGameTurn, self.ProxyHandle(), 0, f);
+	ProxyLocal::NoteGameTurn(r);  // the per-turn floor of the plot getter cache
+	return r;
 }
 
 int ProxyHook_ICvGame2_CountNumHumanGameTurnActive(Proxy_ICvGame2& self)
@@ -361,141 +421,3 @@ bool ProxyHook_ICvPlayer3_HasTurnTimerExpired(Proxy_ICvPlayer3& self)
 	}
 	return ProxyFwd_ICvPlayer3_HasTurnTimerExpired(self);
 }
-
-// ---------------------------------------------------------------------------------------------- the plot block
-// Ticket 0951 (proxy-design 16.1, "the plot block"): the EXE's world soundscape reads the plots around the view once a
-// second. GetPlot answers a new wrapper over the plot's permanent object once a run of plots was fetched by one
-// kRt_PlotBatch; the render getters answer from the same block while the epoch is the one they were read in, else from
-// the epoch mirror, else they cross as before. Every answer is what the DLL gives (the D30 rule; local_verify=1 asks
-// the server as well and compares).
-ICvPlot1* ProxyHook_ICvMap1_GetPlot(const Proxy_ICvMap1& self, int iX, int iY)
-{
-	void* p_ = ProxyLocal::PlotAnswer(kM_ICvMap1_GetPlot, self.ProxyHandle(), iX, iY);
-	if (p_ != ProxyLocal::kCross) return static_cast<ICvPlot1*>(p_);
-	return ProxyFwd_ICvMap1_GetPlot(self, iX, iY);
-}
-
-TerrainTypes ProxyHook_ICvPlot1_GetTerrainType(const Proxy_ICvPlot1& self)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		TerrainTypes operator()() const { return ProxyFwd_ICvPlot1_GetTerrainType(s); }
-	} f = {self};
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_GetTerrainType, self.ProxyHandle(), ProxyLocal::kPlotTerrain, 0, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_GetTerrainType, v, (int32_t)f());
-		return (TerrainTypes)v;
-	}
-	return VpMirrored<TerrainTypes>(kM_ICvPlot1_GetTerrainType, self.ProxyHandle(), 0, f);
-}
-
-FeatureTypes ProxyHook_ICvPlot1_GetFeatureType(const Proxy_ICvPlot1& self)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		FeatureTypes operator()() const { return ProxyFwd_ICvPlot1_GetFeatureType(s); }
-	} f = {self};
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_GetFeatureType, self.ProxyHandle(), ProxyLocal::kPlotFeature, 0, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_GetFeatureType, v, (int32_t)f());
-		return (FeatureTypes)v;
-	}
-	return VpMirrored<FeatureTypes>(kM_ICvPlot1_GetFeatureType, self.ProxyHandle(), 0, f);
-}
-
-ImprovementTypes ProxyHook_ICvPlot1_GetImprovementType(const Proxy_ICvPlot1& self)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		ImprovementTypes operator()() const { return ProxyFwd_ICvPlot1_GetImprovementType(s); }
-	} f = {self};
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_GetImprovementType, self.ProxyHandle(), ProxyLocal::kPlotImprovement, 0, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_GetImprovementType, v, (int32_t)f());
-		return (ImprovementTypes)v;
-	}
-	return VpMirrored<ImprovementTypes>(kM_ICvPlot1_GetImprovementType, self.ProxyHandle(), 0, f);
-}
-
-FogOfWarModeTypes ProxyHook_ICvPlot1_GetActiveFogOfWarMode(const Proxy_ICvPlot1& self)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		FogOfWarModeTypes operator()() const { return ProxyFwd_ICvPlot1_GetActiveFogOfWarMode(s); }
-	} f = {self};
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_GetActiveFogOfWarMode, self.ProxyHandle(), ProxyLocal::kPlotFog, 0, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_GetActiveFogOfWarMode, v, (int32_t)f());
-		return (FogOfWarModeTypes)v;
-	}
-	return VpMirrored<FogOfWarModeTypes>(kM_ICvPlot1_GetActiveFogOfWarMode, self.ProxyHandle(), 0, f);
-}
-
-bool ProxyHook_ICvPlot1_IsRiver(const Proxy_ICvPlot1& self)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		bool operator()() const { return ProxyFwd_ICvPlot1_IsRiver(s); }
-	} f = {self};
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_IsRiver, self.ProxyHandle(), ProxyLocal::kPlotRiver, 0, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_IsRiver, v, (int32_t)f());
-		return (bool)v;
-	}
-	return VpMirrored<bool>(kM_ICvPlot1_IsRiver, self.ProxyHandle(), 0, f);
-}
-
-bool ProxyHook_ICvPlot1_IsRevealed(const Proxy_ICvPlot1& self, TeamTypes eTeam, bool bDebug)
-{
-	struct F
-	{
-		const Proxy_ICvPlot1& s;
-		TeamTypes t;
-		bool d;
-		bool operator()() const { return ProxyFwd_ICvPlot1_IsRevealed(s, t, d); }
-	} f = {self, eTeam, bDebug};
-	const int32_t arg = (int32_t)eTeam * 2 + (bDebug ? 1 : 0);
-	int32_t v = 0;
-	if (ProxyLocal::PlotRead(kM_ICvPlot1_IsRevealed, self.ProxyHandle(), ProxyLocal::kPlotRevealed, arg, v))
-	{
-		if (ProxyLocal::Verify()) ProxyLocal::VerifyResult(kM_ICvPlot1_IsRevealed, v, f() ? 1 : 0);
-		return v != 0;
-	}
-	return VpMirrored<bool>(kM_ICvPlot1_IsRevealed, self.ProxyHandle(), arg, f);
-}
-
-// The info getters the soundscape asks per plot: the canonical info objects' values, from the epoch mirror.
-int ProxyHook_ICvTerrainInfo1_GetWorldSoundscapeScriptId(Proxy_ICvTerrainInfo1& self)
-{
-	struct F
-	{
-		Proxy_ICvTerrainInfo1& s;
-		int operator()() const { return ProxyFwd_ICvTerrainInfo1_GetWorldSoundscapeScriptId(s); }
-	} f = {self};
-	return VpMirrored<int>(kM_ICvTerrainInfo1_GetWorldSoundscapeScriptId, self.ProxyHandle(), 0, f);
-}
-
-int ProxyHook_ICvFeatureInfo1_GetWorldSoundscapeScriptId(Proxy_ICvFeatureInfo1& self)
-{
-	struct F
-	{
-		Proxy_ICvFeatureInfo1& s;
-		int operator()() const { return ProxyFwd_ICvFeatureInfo1_GetWorldSoundscapeScriptId(s); }
-	} f = {self};
-	return VpMirrored<int>(kM_ICvFeatureInfo1_GetWorldSoundscapeScriptId, self.ProxyHandle(), 0, f);
-}
-// The generated interfaces still ask for hand-written hooks on these three plot getters; the new plot mirror
-// keeps blocks only for terrain, feature, improvement, river and fog, so these three cross as before.
-PlotTypes ProxyHook_ICvPlot1_GetPlotType(const Proxy_ICvPlot1& self) { return ProxyFwd_ICvPlot1_GetPlotType(self); }
-bool ProxyHook_ICvPlot1_IsHills(const Proxy_ICvPlot1& self) { return ProxyFwd_ICvPlot1_IsHills(self); }
-char ProxyHook_ICvPlot1_GetContinentType(const Proxy_ICvPlot1& self) { return ProxyFwd_ICvPlot1_GetContinentType(self); }

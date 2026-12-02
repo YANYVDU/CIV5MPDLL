@@ -81,9 +81,4 @@ void SetEndHook(EndFn pfn);
 const int kMismatchExitCode = 6;   // the exit code of that end (FatalWords' engine-exception, overridden to save-mod-mismatch)
 // Armed: the DLL reported a game data mismatch in this session. *pDetail: the logged detail line.
 bool Armed(std::string* pDetail);
-// vp64 patch (2026-12-01): the save whose inflated body begins with `prefix` (up to 64 bytes), returned whole from the
-// server's memory (the pull stream serves it at absolute positions; the 32-bit proxy keeps no body). The same scan as
-// the mismatch finder: newest first, at most 400 files and 6 s; the matched file's body is inflated fully (0.1-0.5 s
-// for 40-90 MB). `path` is the save's path; read-only.
-bool FindSaveBodyForStream(const std::string& prefix, std::wstring& path, std::string& body, std::string& why);
 }  // namespace SrvSaveMods
