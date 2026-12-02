@@ -61,6 +61,22 @@ def _pick_vcvars64() -> Path:
 
 LLVM_BIN = _pick_llvm_bin()
 CLANG_CL = LLVM_BIN / 'clang-cl.exe'
+
+
+def _pick_msvc_cl(env):
+    """cl.exe of the MSVC toolset vcvars announced (VCToolsInstallDir), else the newest one installed."""
+    import glob as _glob
+    vct = env.get('VCToolsInstallDir')
+    if vct:
+        p = Path(vct) / 'bin' / 'HostX64' / 'x64' / 'cl.exe'
+        if p.is_file():
+            return p
+    for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
+        for ed in ('Community', 'Professional', 'Enterprise', 'BuildTools'):
+            found = sorted(_glob.glob(str(Path(base) / ed / 'VC' / 'Tools' / 'MSVC' / '*' / 'bin' / 'HostX64' / 'x64' / 'cl.exe')), reverse=True)
+            if found:
+                return Path(found[0])
+    return None
 LLD_LINK = LLVM_BIN / 'lld-link.exe'
 VCVARS64 = _pick_vcvars64()
 HERE = Path(__file__).resolve().parent
@@ -821,7 +837,10 @@ def compile_one(env, base, src: Path, out: Path, cpp: str, pch_mode: str):
         flags = [a for a in base if a.startswith('/D') or a.startswith('/I')]
         msvc = ['/c', '/MD', '/O2', '/GS', '/EHsc', '/std:c++14', '/Zi', '/FS', '/Y-' ,
                 '/D_CRT_SECURE_NO_WARNINGS', '/D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS', '/D_ITERATOR_DEBUG_LEVEL=0', '/D_HAS_ITERATOR_DEBUGGING=0', '/D_CONTAINER_DEBUG_LEVEL=0'] + flags
-        cmd = [r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\bin\HostX64\x64\cl.exe'] + msvc + objname_args(obj, out) + [cpp, f'/Fo{obj}']
+        cl = _pick_msvc_cl(env)
+        if cl is None:
+            return cpp, 1, 'MSVC cl.exe not found (no VCToolsInstallDir in the vcvars environment and no VS 2022 toolset installed)', 0.0, []
+        cmd = [str(cl)] + msvc + objname_args(obj, out) + [cpp, f'/Fo{obj}']
         t0 = time.perf_counter()
         cp = subprocess.run(cmd, capture_output=True, text=True, errors='replace', env=env, cwd=str(src))
         return cpp, cp.returncode, cp.stdout + cp.stderr, time.perf_counter() - t0, cmd
