@@ -22,10 +22,17 @@ set "SHELL=%REPO%BuildTemp\vp64shell"
 set "JOBS=%NUMBER_OF_PROCESSORS%"
 
 rem ---- toolchain paths (change these two on a machine that differs) ----
-set "LLVM_BIN=D:\Tools\LLVM\bin"
-set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+rem ---- toolchain paths: VP64_LLVM_BIN / VP64_VS_CMAKE override; the two common folders are tried ----
+if defined VP64_LLVM_BIN set "LLVM_BIN=%VP64_LLVM_BIN%"
+if not defined LLVM_BIN set "LLVM_BIN=D:\Tools\LLVM\bin"
+if not exist "%LLVM_BIN%\clang-cl.exe" set "LLVM_BIN=C:\Program Files\LLVM\bin"
 if exist "%LLVM_BIN%\clang-cl.exe" set "PATH=%LLVM_BIN%;%PATH%"
-if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
+set "VS_CMAKE="
+if defined VP64_VS_CMAKE set "VS_CMAKE=%VP64_VS_CMAKE%"
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+if defined VS_CMAKE if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
 
 echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
@@ -54,6 +61,7 @@ echo [build_vp64] server.exe...
 python 64bit\server\build_server.py --src "%DLLSRC%" --out "%SRV%" --config release --offline --unlocked --deps "%DEPS%" --no-proxy
 if errorlevel 1 goto :fail
 
+if not exist "%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC\bin\cl.exe" echo [build_vp64] WARNING: Visual C++ 2008 (VC9) is not at its default folder; the 32-bit proxy step needs it
 echo [build_vp64] 32-bit proxy...
 python 64bit\proxy\build_proxy.py --src "%DLLSRC%" --gen "%SRV%\gen" --out "%PRX%" --config release --unlocked --jobs %JOBS% --no-purity-test
 if errorlevel 1 goto :fail
@@ -72,11 +80,32 @@ call build_x64.cmd release
 if errorlevel 1 goto :fail
 
 echo.
+echo [build_vp64] plugin kit...
+set "KIT=%REPO%BuildTemp\vp64-kit"
+if exist "%KIT%" rmdir /s /q "%KIT%"
+mkdir "%KIT%\VP64"
+copy /y "%PRX%\bin\CvGameCore_Expansion2.dll" "%KIT%\" >nul
+copy /y "%PRX%\bin\vp64helper.exe" "%KIT%\" >nul
+copy /y "%SHELL%\bin\shell_composite.dll" "%KIT%\" >nul
+copy /y "%SHELL%\bin\shell_composite.ini" "%KIT%\" >nul
+if exist "%REPO%(1) CIV5MPDLL\DLL\vpproxy.ini" copy /y "%REPO%(1) CIV5MPDLL\DLL\vpproxy.ini" "%KIT%\" >nul
+copy /y "%SRV%\bin\server.exe" "%KIT%\VP64\" >nul
+copy /y "%SRV%\bin\CvGameDatabase_x64.dll" "%KIT%\VP64\" >nul
+copy /y "%SRV%\bin\CvLocalization_x64.dll" "%KIT%\VP64\" >nul
+copy /y "%SRV%\bin\lua51_x64.dll" "%KIT%\VP64\" >nul
+copy /y "%REPO%BuildOutput\VS2022_Releasex64\CvGameCore_Expansion2.dll" "%KIT%\VP64\CvGameCore_Expansion2_x64.dll" >nul
+python 64bit\proxy\tools\derive_purity.py --src "%DLLSRC%" --dll "%KIT%\VP64\CvGameCore_Expansion2_x64.dll" --out "%KIT%\VP64"
+if errorlevel 1 goto :fail
+if exist "%KIT%\VP64\report.tsv" del "%KIT%\VP64\report.tsv"
+python 64bit\proxy\tools\shell_manifest.py write --proxy "%KIT%\CvGameCore_Expansion2.dll" --composite "%KIT%\shell_composite.dll" --out "%KIT%\shell_composite.sha256"
+if errorlevel 1 goto :fail
+
 echo [build_vp64] done. Artifacts:
 echo   x64 game core : BuildOutput\VS2022_Releasex64\CvGameCore_Expansion2.dll
 echo   server        : %SRV%\bin
 echo   proxy         : %PRX%\bin
 echo   shell         : %SHELL%\bin
+echo   plugin kit    : %KIT%
 exit /b 0
 
 :fail_shell
