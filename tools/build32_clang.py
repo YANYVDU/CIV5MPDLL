@@ -50,7 +50,23 @@ LLD = os.path.join(_LLVM_DIR, 'lld-link.exe')
 VS2008_BAT = os.environ.get('VP64_VCVARS32') or r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
 SDK6_INCLUDE = os.path.join(os.environ.get('VP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A', 'Include')
 SDK6_LIB = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Lib'
-LINK_EXE = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.29.30133\bin\HostX64\x86\link.exe'
+def _pick_msvc_link():
+    import glob
+    env = os.environ.get('VP64_MSVC_LINK')
+    if env and os.path.isfile(env):
+        return env
+    cands = []
+    for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
+        for ed in ('Community', 'Professional', 'Enterprise', 'BuildTools'):
+            cands += glob.glob(os.path.join(base, ed, 'VC', 'Tools', 'MSVC', '*', 'bin', 'HostX64', 'x86', 'link.exe'))
+    cands.sort(reverse=True)
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    return r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.29.30133\bin\HostX64\x86\link.exe'
+
+
+LINK_EXE = _pick_msvc_link()
 
 INCLUDES = ['CvGameCoreDLL_Expansion2', 'CvGameCoreDLL_Expansion2\\Lua', 'CvWorldBuilderMap\\include',
             'CvGameCoreDLLUtil\\include', 'CvLocalization\\include', 'CvGameDatabase\\include', 'FirePlace\\include',
