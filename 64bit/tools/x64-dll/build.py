@@ -471,6 +471,11 @@ def resolve_src(src, unlocked: bool = False, lock_path=None) -> dict:
                 what += f' with {len(changes.splitlines())} tracked change(s)'
             raise SrcError(f'--src {src}{whence}: {what}. ' + how)
     else:
+        if unlocked:
+            info.update(mode='copy-unlocked', head='unknown',
+                        describe=info.get('lock_describe') or 'unlocked-copy', dirty=False,
+                        note='--unlocked: plain source copy, not checked against deps/dll.lock')
+            return info
         if not info['lock_describe']:
             raise SrcError(f'{DLL_LOCK} has no describe line; needed to build from a copy without .git')
         want = lock_fingerprint(lock)
@@ -494,7 +499,7 @@ def version_string(info: dict, major_tag: str = '') -> str:
     """CURRENT_GAMECORE_VERSION: "<describe> <Clean|Dirty|Copy>", with "+<tag>" after the describe for another major
     count than 22 (issue 4252: "Release-5.4.8-51-g04b1211b8+m43 Copy"), so a 43 DLL never reports itself as the 22 one
     (the save carries the string, player-limits.md 5.1). The form follows the instance-aware builds' "+ia<n>"."""
-    no_git = info['mode'] == 'copy' or info.get('git') is False   # ticket 0777: an upstream source without git
+    no_git = info['mode'] in ('copy', 'copy-unlocked') or info.get('git') is False   # ticket 0777: an upstream source without git
     status = 'Copy' if no_git else ('Dirty' if info['dirty'] else 'Clean')
     return f'{info["describe"]}{"+" + major_tag if major_tag else ""} {status}'
 

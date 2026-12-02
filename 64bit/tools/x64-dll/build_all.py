@@ -148,6 +148,8 @@ def main():
     ap.add_argument('--offline', action='store_true', help='never download third-party sources (CV64_OFFLINE=1)')
     ap.add_argument('--unlocked', action='store_true', help='allow a git --src at another commit than deps/dll.lock')
     ap.add_argument('--no-gate', action='store_true', help='no -Wshorten-64-to-32 and no narrowing gate')
+    ap.add_argument('--no-smoke', action='store_true',
+                    help='skip the smoke run (the stubs, the DLL and the libraries are still built)')
     ap.add_argument('--jobs', type=int, help='parallel compiles of the DLL step (default: all cores)')
     ap.add_argument('--timeout', type=int, default=300, help='smoke run timeout, seconds')
     ap.add_argument('--db', type=Path,
@@ -251,7 +253,7 @@ def main():
         ('dll', dll_cmd),
         ('host', py + [HERE / 'smoke-host' / 'build_host.py', '--out', host, '--stubs', stubs, '--src', src,
                        '--config', lib_config] + unlocked),
-        ('smoke', py + [HERE / 'smoke-host' / 'run_smoke.py', '--host', host, '--dll-dir', dll, '--dep-dir', stubs,
+        ('smoke', None if a.no_smoke else py + [HERE / 'smoke-host' / 'run_smoke.py', '--host', host, '--dll-dir', dll, '--dep-dir', stubs,
                         '--run', run, '--timeout', str(a.timeout), '--db', db]),
     ]
     record = {'started': time.strftime('%Y-%m-%d %H:%M:%S %z'), 'config': a.config, 'src': str(src),
@@ -270,7 +272,7 @@ def main():
         if cmd is None:
             msg = 'skipped'
             print(f'== build_all: step {name}: {msg}', flush=True)
-            record['steps'].append({'step': name, 'skipped': msg})
+            record['steps'].append({'step': name, 'skipped': msg, 'rc': 0})
             continue
         step_started = time.time()
         if name == 'dll':

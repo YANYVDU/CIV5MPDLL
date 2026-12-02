@@ -34671,8 +34671,7 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn) // R: bDoTurn default
 				DLLUI->PublishActivePlayerTurnEnd();
 			}
 
-			/*
-			if (!isHuman() || (isHuman() && !isAlive()) || (isHuman() && gDLL->HasReceivedTurnAllComplete(GetID())) || kGame.getAIAutoPlay())
+						if (!isHuman() || (isHuman() && !isAlive()) || (isHuman() && gDLL->HasReceivedTurnAllComplete(GetID())) || kGame.getAIAutoPlay())
 			{
 				std::ostringstream infoStream;
 				infoStream << "setTurnActive(false) for player ";
@@ -34683,7 +34682,7 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn) // R: bDoTurn default
 				if (isMajorCiv() || isBarbarian())
 					OutputDebugString(infoStream.str().c_str());
 			}
-			*/
+			
 
 			if (MOD_EVENTS_RED_TURN)
 			{

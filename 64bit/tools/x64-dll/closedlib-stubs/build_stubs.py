@@ -54,14 +54,19 @@ _spec.loader.exec_module(x64build)  # resolve_src: the deps/dll.lock check
 sys.path.insert(0, str(HERE.parent))
 import thirdparty  # noqa: E402  tools/x64-dll/thirdparty.py
 
-LLVM_BIN = Path(r'C:\Program Files\LLVM\bin')
+LLVM_BIN = Path(os.environ.get('VP64_LLVM_BIN') or
+                (r'D:\Tools\LLVM\bin' if Path(r'D:\Tools\LLVM\bin\clang-cl.exe').exists()
+                 else r'C:\Program Files\LLVM\bin'))
 CLANG_CL = LLVM_BIN / 'clang-cl.exe'
 LLD_LINK = LLVM_BIN / 'lld-link.exe'
-VCVARS64 = Path(r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat')
+VCVARS64 = Path(os.environ.get('VP64_VCVARS64') or
+               r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat')
 DEFAULT_SRC = x64build.DEFAULT_SRC  # used only if at the commit of deps/dll.lock
 
 # Same as tools/x64-dll/build.py (issue 1001).
 INCLUDE_DIRS = [
+    r'ThirdPartyLibs\protobuf25\include',
+    r'CvGameCoreDLL_Expansion2',
     r'CvWorldBuilderMap\include',
     r'CvGameCoreDLLUtil\include',
     r'CvLocalization\include',
@@ -129,7 +134,7 @@ def fail(msg):
 
 def vcvars_env():
     # VSCMD_SKIP_SENDTELEMETRY: vcvars otherwise starts a background PowerShell for its telemetry (bug 0108; 0147)
-    out = subprocess.run(f'"{VCVARS64}" >NUL && set', shell=True, capture_output=True, text=True,
+    out = subprocess.run(f'"{VCVARS64}" >NUL && set', shell=True, capture_output=True, encoding='mbcs', errors='replace',
                          env=dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1'))
     if out.returncode != 0:
         fail(f'vcvars64.bat failed (rc={out.returncode}): {out.stderr.strip()[:200]}')
@@ -226,7 +231,7 @@ def write_imp_pointers(env, objdir, objs):
     names = set()
     for o in objs:
         r = subprocess.run([str(LLVM_BIN / 'llvm-nm.exe'), '-g', '--defined-only', str(o)], env=env,
-                           capture_output=True, text=True)
+                           capture_output=True, encoding='mbcs', errors='replace')
         if r.returncode != 0:
             fail(f'llvm-nm {o} failed: {r.stderr.strip()[:200]}')
         for line in r.stdout.splitlines():
@@ -259,13 +264,13 @@ def link_lua_dll(env, out, dll, objs, config, log):
            f'/pdb:{lp(dll.with_suffix(".pdb"))}', f'/map:{lp(dll.with_suffix(".map"))}', '/DEBUG', '/DYNAMICBASE',
            '/NXCOMPAT', '/ERRORLIMIT:0'] + x64build.REPRO_LINK + (['/OPT:REF', '/OPT:ICF'] if config == 'release' else [])
     cmd += [lp(o) for o in objs] + ['msvcrt.lib', 'vcruntime.lib', 'ucrt.lib', 'kernel32.lib']
-    r = subprocess.run(cmd, env=env, capture_output=True, text=True, cwd=str(out))
+    r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=str(out))
     if (r.stdout + r.stderr).strip():
         log((r.stdout + r.stderr).strip())
     if r.returncode != 0:
         fail(f'linking {dll} failed (rc={r.returncode})')
     exports = subprocess.run([str(LLVM_BIN / 'llvm-readobj.exe'), '--coff-exports', str(dll)], capture_output=True,
-                             text=True).stdout.count('Name: ')
+                             encoding='mbcs', errors='replace').stdout.count('Name: ')
     log(f'{dll}: {len(objs)} objects, {exports} exports, import library {dll.with_suffix(".lib").name}')
 
 
@@ -287,7 +292,7 @@ def _repro_compile(args, source, obj):
 def compile_one(env, args, source, obj):
     tail, cwd = _repro_compile(args, source, obj)
     cmd = [str(CLANG_CL)] + tail
-    r = subprocess.run(cmd, env=env, capture_output=True, text=True, cwd=cwd)
+    r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=cwd)
     return source, r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -319,7 +324,7 @@ def build(a, log, out):
 
     env = x64build.repro_env(vcvars_env())   # issue 0115
     REPRO.update(out=out, src=Path(src))
-    ver = subprocess.run([str(CLANG_CL), '--version'], capture_output=True, text=True).stdout.splitlines()[0]
+    ver = subprocess.run([str(CLANG_CL), '--version'], capture_output=True, encoding='mbcs', errors='replace').stdout.splitlines()[0]
     log(f'clang-cl: {ver}; MSVC {env.get("VCToolsVersion", "?")}; SDK {env.get("WindowsSDKVersion", "?").strip(chr(92))}')
 
     jobs = []  # (group, args, source, obj)
@@ -394,7 +399,7 @@ def build(a, log, out):
         lib = out / f'{g}.lib'
         cmd = [str(LLD_LINK), '/lib', '/nologo', '/machine:x64', f'/out:{x64build.link_path(lib, out)}'] + \
             [x64build.link_path(m, out) for m in members[g]]   # issue 0115: member names relative
-        r = subprocess.run(cmd, env=env, capture_output=True, text=True, cwd=str(out))
+        r = subprocess.run(cmd, env=env, capture_output=True, encoding='mbcs', errors='replace', cwd=str(out))
         if r.returncode != 0:
             log((r.stdout + r.stderr).strip())
             fail(f'archiving {lib} failed (rc={r.returncode})')

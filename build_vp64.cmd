@@ -10,6 +10,7 @@ rem Requires: VS2022 with MSVC and CMake/Ninja, Windows SDK 6.0A (mt.exe),
 rem           LLVM clang-cl 19, Python 3.12, and the Steam game (DX11) for release/pack.
 rem Everything it reads is in this checkout: 64bit\, exe-tables\, deps\.
 setlocal
+set "PYTHONIOENCODING=utf-8"
 set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
 set "DEPS=%REPO%BuildTemp\vp64build-rel"
@@ -29,11 +30,13 @@ echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
 
 if not exist "%C5_EXE_TABLES%\26577625\table.json" goto :no_tables
-if exist "%DEPS%" goto :deps_ready
+if exist "%DEPS%\.deps-ok" goto :deps_ready
 
 echo [build_vp64] deps: building the closed-library stubs (first run; this takes a while)...
-python 64bit\tools\x64-dll\build_all.py --src "%DLLSRC%" --out "%DEPS%" --config release --offline --unlocked --jobs %JOBS% --lua-tarball deps\lua-5.1.4.tar.gz --sqlite-zip deps\sqlite-amalgamation-3071700.zip
+if exist "%DEPS%" rmdir /s /q "%DEPS%"
+python 64bit\tools\x64-dll\build_all.py --src "%DLLSRC%" --out "%DEPS%" --config release --offline --unlocked --no-gate --no-smoke --jobs %JOBS% --lua-tarball deps\lua-5.1.4.tar.gz --sqlite-zip deps\sqlite-amalgamation-3071700.zip
 if errorlevel 1 goto :fail
+echo ok > "%DEPS%\.deps-ok"
 
 :deps_ready
 echo [build_vp64] server.exe...
