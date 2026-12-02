@@ -81,6 +81,8 @@ set "DEPS=%VP64_DEPS%"
 :deps_ready
 
 :deps_ready
+rem A CMake cache from an earlier configure keeps the old CMAKE_MT/CMAKE_* values (a partial LLVM): start fresh.
+if exist "%SRV%\render\CMakeCache.txt" rmdir /s /q "%SRV%\render" >nul 2>&1
 echo [build_vp64] server.exe...
 python 64bit\server\build_server.py --src "%DLLSRC%" --out "%SRV%" --config release --offline --unlocked --deps "%DEPS%" --no-proxy --zlib-tarball "%REPO%deps\zlib-1.2.3.tar.gz"
 if errorlevel 1 goto :fail
