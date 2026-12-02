@@ -14,6 +14,7 @@ set "PYTHONIOENCODING=utf-8"
 set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
 set "DEPS=%REPO%BuildTemp\vp64build-rel"
+set "DEPS_TGZ=%REPO%deps\vp64build-rel.tar.gz"
 set "DLLSRC=%REPO%vp64\dll-src"
 set "SRV=%REPO%BuildTemp\vp64server"
 set "PRX=%REPO%BuildTemp\vp64proxy"
@@ -30,13 +31,22 @@ echo [build_vp64] repo: %REPO%
 echo [build_vp64] exe tables: %C5_EXE_TABLES%
 
 if not exist "%C5_EXE_TABLES%\26577625\table.json" goto :no_tables
-if exist "%DEPS%\.deps-ok" goto :deps_ready
+if exist "%DEPS%\stubs" goto :deps_ready
+if exist "%DEPS_TGZ%" goto :untar_deps
+if defined VP64_DEPS goto :use_env_deps
+echo [build_vp64] deps missing: put vp64build-rel.tar.gz into deps\, or set VP64_DEPS to an unzipped vp64build-rel
+goto :fail
 
-echo [build_vp64] deps: building the closed-library stubs (first run; this takes a while)...
+:untar_deps
+echo [build_vp64] deps: extracting %DEPS_TGZ% ...
 if exist "%DEPS%" rmdir /s /q "%DEPS%"
-python 64bit\tools\x64-dll\build_all.py --src "%DLLSRC%" --out "%DEPS%" --config release --offline --unlocked --no-gate --no-smoke --jobs %JOBS% --lua-tarball deps\lua-5.1.4.tar.gz --sqlite-zip deps\sqlite-amalgamation-3071700.zip
+tar -xzf "%DEPS_TGZ%" -C "%REPO%BuildTemp"
 if errorlevel 1 goto :fail
-echo ok > "%DEPS%\.deps-ok"
+goto :deps_ready
+
+:use_env_deps
+set "DEPS=%VP64_DEPS%"
+:deps_ready
 
 :deps_ready
 echo [build_vp64] server.exe...
