@@ -17,3 +17,6 @@ release-kit/
 
 # the prebuilt stubs archive (a release attachment, not tracked)
 deps/vp64build-rel.tar.gz
+
+__pycache__/
+*.pyc
