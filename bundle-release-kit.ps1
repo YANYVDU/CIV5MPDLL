@@ -22,6 +22,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
+if ($Source -ne '' -and -not [System.IO.Path]::IsPathRooted($Source)) {
+    $Source = Join-Path $repo $Source
+}
 $modRoot = Join-Path $repo '(1) CIV5MPDLL'
 $proj = Join-Path $modRoot '(1) CIV5MPDLL.civ5proj'
 $userMods = Join-Path $env:USERPROFILE "Documents\My Games\Sid Meier's Civilization 5\MODS"
@@ -49,6 +52,11 @@ $kitFiles = @(
     'VP64\purity.tsv')
 
 # ---------------------------------------------------------------- 找来源
+# A source-built run leaves the plugin folder here: use it before the deployed MODS copy.
+if (-not $Source) {
+    $built = Join-Path $repo 'BuildTemp\vp64-kit'
+    if (Test-Path -LiteralPath $built) { $Source = $built }
+}
 if (-not $Source) {
     $cand = Get-ChildItem -LiteralPath $userMods -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like '(1) CIV5MPDLL*' } | Sort-Object LastWriteTime -Descending
@@ -58,7 +66,7 @@ if (-not $Source) {
         if (Test-Path -LiteralPath $stash) { $Source = $stash }
     }
 }
-if (-not $Source) { Die '找不到插件来源：用 -Source 指定一个含 CvGameCore_Expansion2.dll 的插件目录' }
+if (-not $Source) { Die '找不到插件来源：先跑 build_vp64.cmd（产物在 BuildTemp\vp64-kit），或用 -Source 指定一个含 CvGameCore_Expansion2.dll 的插件目录' }
 if (-not (Test-Path -LiteralPath $Source)) { Die ('来源不存在: ' + $Source) }
 Say ('来源: ' + $Source)
 
