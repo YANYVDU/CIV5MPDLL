@@ -28,9 +28,26 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-CLANG = r'D:\Tools\LLVM\bin\clang-cl.exe'
-LLD = r'D:\Tools\LLVM\bin\lld-link.exe'
-VS2008_BAT = r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
+def _pick_llvm_dir():
+    import shutil
+    cands = []
+    env = os.environ.get('VP64_LLVM_BIN') or os.environ.get('VP_LLVM_BIN')
+    if env:
+        cands.append(env)
+    cands += [r'D:\Tools\LLVM\bin', r'C:\Program Files\LLVM\bin']
+    found = shutil.which('clang-cl.exe') or shutil.which('clang-cl')
+    if found:
+        cands.append(os.path.dirname(found))
+    for c in cands:
+        if os.path.isfile(os.path.join(c, 'clang-cl.exe')):
+            return c
+    return r'C:\Program Files\LLVM\bin'
+
+
+_LLVM_DIR = _pick_llvm_dir()
+CLANG = os.path.join(_LLVM_DIR, 'clang-cl.exe')
+LLD = os.path.join(_LLVM_DIR, 'lld-link.exe')
+VS2008_BAT = os.environ.get('VP64_VCVARS32') or r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
 SDK6_INCLUDE = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Include'
 SDK6_LIB = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Lib'
 LINK_EXE = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.29.30133\bin\HostX64\x86\link.exe'
