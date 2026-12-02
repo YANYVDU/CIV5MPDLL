@@ -45,8 +45,37 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
-LLVM = pathlib.Path(os.environ.get("VP_LLVM_BIN", r"D:\Tools\LLVM\bin"))
-VS2022 = pathlib.Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community")
+def _pick_llvm() -> pathlib.Path:
+    cands = []
+    env = os.environ.get('VP_LLVM_BIN') or os.environ.get('VP64_LLVM_BIN')
+    if env:
+        cands.append(pathlib.Path(env))
+    cands += [pathlib.Path(r'D:\Tools\LLVM\bin'), pathlib.Path(r'C:\Program Files\LLVM\bin')]
+    import shutil
+    found = shutil.which('clang-cl.exe') or shutil.which('clang-cl')
+    if found:
+        cands.append(pathlib.Path(found).parent)
+    for c in cands:
+        if (c / 'clang-cl.exe').is_file():
+            return c
+    return pathlib.Path(r'C:\Program Files\LLVM\bin')
+
+
+LLVM = _pick_llvm()
+
+def _pick_vs() -> pathlib.Path:
+    env = os.environ.get("VP64_VS_ROOT")
+    if env and (pathlib.Path(env) / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat").is_file():
+        return pathlib.Path(env)
+    for base in (r"C:\Program Files\Microsoft Visual Studio\2022", r"C:\Program Files (x86)\Microsoft Visual Studio\2022"):
+        for ed in ("Community", "Professional", "Enterprise", "BuildTools"):
+            root = pathlib.Path(base) / ed
+            if (root / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat").is_file():
+                return root
+    return pathlib.Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community")
+
+
+VS2022 = _pick_vs()
 VCVARSALL = VS2022 / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat"
 CMAKE_DIRS = [pathlib.Path(r"C:\Program Files\CMake\bin"),
               VS2022 / r"Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"]

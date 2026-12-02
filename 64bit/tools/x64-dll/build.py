@@ -30,10 +30,39 @@ import sys
 import time
 from pathlib import Path
 
-LLVM_BIN = Path(r'D:\Tools\LLVM\bin')
+# The toolchain folders are probed, not fixed: VP64_LLVM_BIN / VP64_VCVARS64 win, then the two common LLVM
+# folders and every VS 2022 edition, then clang-cl on PATH (a machine may keep either elsewhere).
+def _pick_llvm_bin() -> Path:
+    cands = []
+    env = os.environ.get('VP64_LLVM_BIN')
+    if env:
+        cands.append(Path(env))
+    cands += [Path(r'D:\Tools\LLVM\bin'), Path(r'C:\Program Files\LLVM\bin')]
+    found = shutil.which('clang-cl.exe') or shutil.which('clang-cl')
+    if found:
+        cands.append(Path(found).parent)
+    for c in cands:
+        if (c / 'clang-cl.exe').is_file():
+            return c
+    return Path(r'C:\Program Files\LLVM\bin')
+
+
+def _pick_vcvars64() -> Path:
+    env = os.environ.get('VP64_VCVARS64')
+    if env and Path(env).is_file():
+        return Path(env)
+    for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
+        for ed in ('Community', 'Professional', 'Enterprise', 'BuildTools'):
+            p = Path(base) / ed / 'VC' / 'Auxiliary' / 'Build' / 'vcvars64.bat'
+            if p.is_file():
+                return p
+    return Path(r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat')
+
+
+LLVM_BIN = _pick_llvm_bin()
 CLANG_CL = LLVM_BIN / 'clang-cl.exe'
 LLD_LINK = LLVM_BIN / 'lld-link.exe'
-VCVARS64 = Path(r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat')
+VCVARS64 = _pick_vcvars64()
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 

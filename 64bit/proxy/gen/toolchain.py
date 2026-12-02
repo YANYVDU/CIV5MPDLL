@@ -138,11 +138,44 @@ def use_source(info, work=None):
         BUILD_ROOT = os.path.abspath(work)
         os.environ['VP_PROXY_GEN_WORK'] = BUILD_ROOT
 
-CLANG = r'D:\Tools\LLVM\bin\clang-cl.exe'
-LLD_LINK = r'D:\Tools\LLVM\bin\lld-link.exe'
+def _pick_llvm_dir():
+    import shutil
+    cands = []
+    env = os.environ.get('VP64_LLVM_BIN') or os.environ.get('VP_LLVM_BIN')
+    if env:
+        cands.append(env)
+    cands += [r'D:\Tools\LLVM\bin', r'C:\Program Files\LLVM\bin']
+    found = shutil.which('clang-cl.exe') or shutil.which('clang-cl')
+    if found:
+        cands.append(os.path.dirname(found))
+    for c in cands:
+        if os.path.isfile(os.path.join(c, 'clang-cl.exe')):
+            return c
+    return r'C:\Program Files\LLVM\bin'
+
+
+_LLVM_DIR = _pick_llvm_dir()
+CLANG = os.path.join(_LLVM_DIR, 'clang-cl.exe')
+LLD_LINK = os.path.join(_LLVM_DIR, 'lld-link.exe')
+
+
+def _pick_vcvars(arch):
+    env = os.environ.get('VP64_VCVARS64' if arch == 'x64' else 'VP64_VCVARS32')
+    if env and os.path.isfile(env):
+        return env
+    if arch == 'x86':
+        return r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
+    for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
+        for ed in ('Community', 'Professional', 'Enterprise', 'BuildTools'):
+            p = os.path.join(base, ed, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat')
+            if os.path.isfile(p):
+                return p
+    return r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat'
+
+
 ENV_BAT = {
-    'x86': r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat',
-    'x64': r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat',
+    'x86': _pick_vcvars('x86'),
+    'x64': _pick_vcvars('x64'),
 }
 INCLUDES = ['CvGameCoreDLL_Expansion2', r'CvWorldBuilderMap\include', r'CvGameCoreDLLUtil\include',
     r'ThirdPartyLibs\protobuf25\include',

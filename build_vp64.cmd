@@ -31,10 +31,23 @@ if not exist "%LLVM_BIN%\clang-cl.exe" set "LLVM_BIN=C:\Program Files\LLVM\bin"
 if exist "%LLVM_BIN%\clang-cl.exe" set "PATH=%LLVM_BIN%;%PATH%"
 set "VS_CMAKE="
 if defined VP64_VS_CMAKE set "VS_CMAKE=%VP64_VS_CMAKE%"
-if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
-if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
-if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" (
+  set "VS_ROOT=C:\Program Files\Microsoft Visual Studio\2022\Community"
+  set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+)
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" (
+  set "VS_ROOT=C:\Program Files\Microsoft Visual Studio\2022\Professional"
+  set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+)
+if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" (
+  set "VS_ROOT=C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
+  set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+)
 if defined VS_CMAKE if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
+if defined LLVM_BIN if exist "%LLVM_BIN%\clang-cl.exe" set "VP64_LLVM_BIN=%LLVM_BIN%"
+if defined LLVM_BIN if exist "%LLVM_BIN%\clang-cl.exe" set "VP_LLVM_BIN=%LLVM_BIN%"
+if defined VS_ROOT if exist "%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat" set "VP64_VCVARS64=%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat"
+if defined VS_ROOT set "VP64_VS_ROOT=%VS_ROOT%"
 
 python --version >nul 2>&1
 if errorlevel 1 goto :no_python
@@ -147,4 +160,3 @@ exit /b 1
 echo [build_vp64] FAILED
 if not defined VP64_NO_PAUSE pause
 exit /b 1
-
