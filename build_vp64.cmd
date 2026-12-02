@@ -66,7 +66,7 @@ set "DEPS=%VP64_DEPS%"
 
 :deps_ready
 echo [build_vp64] server.exe...
-python 64bit\server\build_server.py --src "%DLLSRC%" --out "%SRV%" --config release --offline --unlocked --deps "%DEPS%" --no-proxy
+python 64bit\server\build_server.py --src "%DLLSRC%" --out "%SRV%" --config release --offline --unlocked --deps "%DEPS%" --no-proxy --zlib-tarball "%REPO%deps\zlib-1.2.3.tar.gz"
 if errorlevel 1 goto :fail
 
 if not exist "%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC\bin\cl.exe" echo [build_vp64] WARNING: Visual C++ 2008 (VC9) is not at its default folder; the 32-bit proxy step needs it
