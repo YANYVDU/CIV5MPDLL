@@ -133,6 +133,7 @@ echo   server        : %SRV%\bin
 echo   proxy         : %PRX%\bin
 echo   shell         : %SHELL%\bin
 echo   plugin kit    : %KIT%
+if not defined VP64_NO_PAUSE pause
 exit /b 0
 
 :fail_shell

@@ -4,4 +4,6 @@ setlocal
 set "PS=powershell"
 where pwsh >nul 2>&1 && set "PS=pwsh"
 "%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0bundle-release-kit.ps1" %*
-exit /b %ERRORLEVEL%
+set "RC=%ERRORLEVEL%"
+if not defined VP64_NO_PAUSE pause
+exit /b %RC%
