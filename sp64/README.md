@@ -25,6 +25,13 @@
 - `vp64/dll-src` 暂时仍是 server/proxy 的接口模型源，构建脚本不变；阶段 2 改为 MPDLL 根源码并删除 `vp64/`。
 - 旧的 `64bit/` 保留到 sp64 构建验证通过。
 
+## 阶段 2 实验（2026-12-04）
+
+- 把 `build_sp64.cmd` 的 `DLLSRC` 从 `vp64/dll-src` 切到根目录 MPDLL 源码：server 编译失败，根 `CvGameCoreDLLUtil` 头依赖闭源 FireWorks 的定义：
+  - `CvStructs.h`：`IDInfo` 用 `FFreeList::INVALID_INDEX`；
+  - `ICvDLLUtility.h`：`FFastList` 模板未声明。
+- VP64 fork 的头做了 x64 适配（`IDInfo` 用 `-1` 等）。替换接口模型源前，先把这批头修复移植进本树（或建一层 `sp64/headers` 覆盖）。
+
 ## 构建
 
 ```cmd
