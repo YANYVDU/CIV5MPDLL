@@ -18,10 +18,10 @@
 | `tools/` | 构建工具：`x64-dll`（闭源库桩与 x64 DLL 构建）、`exebuild`、`d10`、`harness`、`export` |
 | `deps/` | 锁文件（`dll.lock` 等，阶段 2 换成 SP 自己的） |
 
-## 当前阶段（阶段 2：模型源已切到本仓库）
+## 当前阶段（模型源暂时回退到 VP fork）
 
 - 本目录是 `64bit/` 的复制，没有带过来的是 `research/`、`docs/`、`.github/`、`CONTRIBUTING*`；`tools/release/` 因 `settings.py`、`descriptor.py` 被构建引用而暂时保留。
-- server/proxy 的接口模型与 DLL 头现在都来自本仓库根目录的 MPDLL 源码；`vp64/dll-src` 与旧 `build_vp64.cmd` 已删除。
+- server/proxy 的接口模型暂时来自 `vp64/dll-src`（VP fork，已恢复）；用本仓库根源码生成模型的版本在加载模组时会崩，见下方“2026-12-04 回归”。`build_sp64.cmd` 的 `DLLSRC` 已指回 `vp64/dll-src`。
 - 根目录入口是 `build_sp64.cmd`；`build_x64.cmd` 优先使用本目录的 `tools/x64-dll`。
 - 旧的 `64bit/` 保留到运行时验证通过。
 
@@ -35,6 +35,10 @@
 4. `sp64/server/src/srv_common.h`：在 `CvGameCoreDLLUtil.h` 前 include `FireWorks/FFreeListArrayBase.h` 与 `FFastList.h`。
 
 构建已通过（server、proxy、shell、x64 DLL、kit）。**purity 白名单从 169 降到 51**：`derive_purity` 的审计基线仍按 VP 源码文本，需要给 MPDLL 源码重做一次 `--make-baseline`。
+
+## 2026-12-04 回归（根源码模型源）
+
+用本仓库根目录的 DLL 头生成接口模型后，proxy/server 在加载模组（`INSERT INTO Defines` 之后）时 server 侧出现约 19k 个坏句柄，proxy 的 boot 线程随即栈溢出 `0xC00000FD`，游戏以 `0xC0000005` 退出。回退到 `vp64/dll-src` 后恢复正常（改名版 proxy/helper/ini 已验证可玩）。头适配不止 `Destroy`/`GetSeed` 两处：`CvGameCoreDLLUtil/include` 与 VP fork 还有 18 个文件差异，需要逐项核对接口签名后再切回。
 
 headless 运行时验证（2026-12-04）：`server/run_server.py` 加载 `t1.Civ5Save` 跑 3 回合，exit 0；turn 2/3 用时 0.598 / 0.113 s；59 个 unserved 方法全部在 `unserved-allowlist.txt` 内。
 
