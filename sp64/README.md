@@ -36,6 +36,8 @@
 
 构建已通过（server、proxy、shell、x64 DLL、kit）。**purity 白名单从 169 降到 51**：`derive_purity` 的审计基线仍按 VP 源码文本，需要给 MPDLL 源码重做一次 `--make-baseline`。
 
+headless 运行时验证（2026-12-04）：`server/run_server.py` 加载 `t1.Civ5Save` 跑 3 回合，exit 0；turn 2/3 用时 0.598 / 0.113 s；59 个 unserved 方法全部在 `unserved-allowlist.txt` 内。
+
 ## 构建
 
 ```cmd
