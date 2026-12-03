@@ -132,7 +132,7 @@
 #include "c5r/gamefs/gamefiles.h"
 #include "c5r/shaders/shadersection.h"
 #include "tilegen_block.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include "VSFullscreen.h"
 #include "PSServer.h"
 #include "VSGrid.h"

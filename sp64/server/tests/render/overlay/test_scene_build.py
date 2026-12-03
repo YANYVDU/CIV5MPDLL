@@ -4,7 +4,7 @@
         python -I server/tests/render/overlay/test_scene_build.py --out DIR [--asan] [--c5render DIR]
 
 test_scene_overlay.exe = every server/src/render/*.cpp (the render units server.exe compiles), shell/frame/ring_sink.cpp,
-server/src/feed/srv_feed.cpp, options/src/vp64_options.cpp (as build_render_tests.py's render_host_test) +
+server/src/feed/srv_feed.cpp, options/src/sp64_options.cpp (as build_render_tests.py's render_host_test) +
 server/tests/render/overlay/test_scene_overlay.cpp, linked with c5render (--c5render DIR holding c5render.lib, else
 render/build.py --target c5render into DIR/c5render[-asan]) and the D3D libraries.
 Normal: clang-cl x64 /std:c++14 /W3 /WX /O2 /MD (the server's toolchain, tools/x64-dll/build.py). --asan: MSVC cl
@@ -23,7 +23,7 @@ REPO = HERE.parents[3]
 NOWIN = 0x08000000
 SRC = sorted((REPO / 'server' / 'src' / 'render').glob('*.cpp')) + [
     REPO / 'shell' / 'frame' / 'ring_sink.cpp', REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp',
-    REPO / 'options' / 'src' / 'vp64_options.cpp', HERE / 'test_scene_overlay.cpp']
+    REPO / 'options' / 'src' / 'sp64_options.cpp', HERE / 'test_scene_overlay.cpp']
 INCLUDES = [REPO / 'server' / 'src' / 'render', REPO / 'server' / 'src', REPO / 'shell' / 'common', REPO / 'shell' / 'frame',
             REPO / 'render' / 'include', REPO / 'options' / 'include', REPO / 'models' / 'include']
 # ticket 0536 (2026-11-18): models/include and c5r_models.lib since ticket 0300 (srv_render_scene.h includes

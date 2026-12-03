@@ -1,6 +1,6 @@
 // srv_options.cpp - the server reads the patch's options file (one-off 9042, decisions D89 and D88). Hand-written.
 // SPDX-License-Identifier: GPL-3.0-or-later
-// See srv_options.h. The loader itself is options/src/vp64_options.cpp, the same code the proxy uses.
+// See srv_options.h. The loader itself is options/src/sp64_options.cpp, the same code the proxy uses.
 #include "srv_options.h"
 #include "srv_common.h"
 

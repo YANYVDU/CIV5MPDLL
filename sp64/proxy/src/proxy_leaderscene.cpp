@@ -11,7 +11,7 @@
 #include "proxy_ifaces.gen.h"   // EngHook_/EngFwd_ of GameplayDiplomacyAILeaderMessage (generated declarations)
 #include "proxy_rt_logic.h"
 #include "proxy_local.h"        // ProxyIniSettings (proxy_update.cpp)
-#include "vp64_options.h"       // ticket 0745: [Proxy] LeaderScenes (ProxyRtInt::ProxyOptions)
+#include "sp64_options.h"       // ticket 0745: [Proxy] LeaderScenes (ProxyRtInt::ProxyOptions)
 #endif
 #include "proxy_leaderscene.h"
 #include "proxy_u8.h"   // ticket 0920
@@ -524,7 +524,7 @@ void DecideOnce()
 	if (!envValue && ProxyLeaderScene::IniValue(haveIni ? ini.c_str() : NULL, raw) == -2)
 	{
 		// ticket 0745 (D255 G4): neither test switch is set: [Proxy] LeaderScenes of VP64Options.ini decides (0 = off,
-		// the default, as before the key; its range 0..2 is the table's, vp64_options.cpp)
+		// the default, as before the key; its range 0..2 is the table's, sp64_options.cpp)
 		const Vp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 		mode = o.LeaderScenes();
 		char b[160];

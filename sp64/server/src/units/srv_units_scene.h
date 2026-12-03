@@ -30,7 +30,7 @@ namespace c5r { namespace heightfield { struct HeightGrid; } }
 namespace c5r { namespace units { class PlacementSource; } }   // render/include/c5r/units/units.h (issue 4983 (d))
 namespace srvrender { struct FeedSource; }   // srv_scene_sources.h (issue 4457 / 4456: the recording port)
 namespace srvrender { class FrameJobOwner; struct FrameJobResult; }   // srv_frame_jobs.h (ticket 0711, J1)
-namespace Vp64Opt { struct Options; }        // options/include/vp64_options.h (issue 4981: the unit extras' states)
+namespace Vp64Opt { struct Options; }        // options/include/sp64_options.h (issue 4981: the unit extras' states)
 
 namespace srvunits {
 

@@ -127,7 +127,7 @@ call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul || exit /b 1
 rem issue 3407: the options loader (options\src, compiled in as the server does); the residency and the bakers are in c5render
 cl /nologo /O2 %CRT64% %SAN% %SAN64DEF% /W3 /EHsc /Zi %EXEINC% /DUNICODE /D_UNICODE /DNOMINMAX /I "%GEN%" /I "%ROOT%common" /I "%ROOT%..\render\include" ^
    /I "%ROOT%..\options\include" ^
-   "%ROOT%server\shell_server.cpp" "%ROOT%..\options\src\vp64_options.cpp" ^
+   "%ROOT%server\shell_server.cpp" "%ROOT%..\options\src\sp64_options.cpp" ^
    /Fo"%OBJ64%\\" /Fd"%OBJ64%\\" /Fe"%BIN%\shell_server.exe" ^
    /link /DEBUG /OPT:REF "%RBUILD%\c5render.lib" d3d11.lib dxgi.lib dxguid.lib d3dcompiler.lib windowscodecs.lib ole32.lib || exit /b 1
 rem issue 3304: lockstep_server.exe, the stand-in version-3 server of shell\tests\test_lockstep.py (test program only)

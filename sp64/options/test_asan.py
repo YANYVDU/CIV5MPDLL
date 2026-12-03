@@ -4,7 +4,7 @@ MSVC /fsanitize=address).
     python -I perf/quietlock/quietlock.py run --who <id> --what "options ASan" -- python options/test_asan.py [--out DIR]
 
 MSVC cl (vcvarsall x64; LLVM 19's clang-cl ASan runtime crashes at start-up on this machine, render/README.md) compiles
-options/src/vp64_options.cpp and options/tests/test_options.cpp with /fsanitize=address /Zi /Oy- /W4 /WX into
+options/src/sp64_options.cpp and options/tests/test_options.cpp with /fsanitize=address /Zi /Oy- /W4 /WX into
 <out>/test_options_asan.exe, and a canary (one byte written past a heap block) into <out>/asan_canary.exe. The canary must
 produce a heap-buffer-overflow report, else the run fails ("ASan not active"); then the tests run with the same
 arguments as ctest's. Both run under shell/tools/memcap.py (job memory cap, default 2048 MB). Default --out:
@@ -58,7 +58,7 @@ def main():
     (out / 'asan_canary.cpp').write_text(CANARY, encoding='ascii')
     builds = [
         ('asan_canary.exe', [out / 'asan_canary.cpp'], ['/nologo', '/Zi', '/Od', '/fsanitize=address']),
-        ('test_options_asan.exe', [ROOT / 'options' / 'src' / 'vp64_options.cpp',
+        ('test_options_asan.exe', [ROOT / 'options' / 'src' / 'sp64_options.cpp',
                                    ROOT / 'options' / 'tests' / 'test_options.cpp'], flags),
     ]
     # CreateProcess searches the caller's PATH, not env's: find cl in the vcvars PATH

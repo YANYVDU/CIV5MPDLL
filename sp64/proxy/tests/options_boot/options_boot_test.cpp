@@ -8,7 +8,7 @@
 //                                                                    0624, the reproduction: prints what it gives)
 // Ends with "options_boot_test: N/M checks passed"; exit 0 when all pass.
 #include "proxy_options.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>

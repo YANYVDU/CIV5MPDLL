@@ -9,7 +9,7 @@ folders, libraries and compiler flags are read from server/tests/render/scenebun
 not copied), so a unit added there is in the player too.
 1. c5render (render/build.py --target c5render, its own gate) into DIR/c5render[-asan], unless --c5render names a folder
    holding a c5render.lib of the same variant.
-2. The common objects (every server/src/render/*.cpp, ring_sink, srv_feed, vp64_options, and since issue 0440 the unit
+2. The common objects (every server/src/render/*.cpp, ring_sink, srv_feed, sp64_options, and since issue 0440 the unit
    scene server/src/units/*.cpp with c5r_models.lib) into DIR/obj[-asan]/common,
    unless --common-objs names a folder that already holds them (a scenebundle build's obj[-asan]/common, same variant).
 3. DIR/bin[-asan]/sceneshot.exe = server/tools/sceneshot/sceneshot.cpp + the common objects + c5render + the libraries.

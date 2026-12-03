@@ -1,9 +1,9 @@
 // srv_write_options.cpp - server.exe --write-options / --write-options-schema (one-off 9081). Hand-written.
 // Interface and formats: srv_write_options.h. Self-contained on purpose (no srv_common.h, no DLL header): the
-// hermetic installer tests link it with options/src/vp64_options.cpp alone.
+// hermetic installer tests link it with options/src/sp64_options.cpp alone.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "srv_write_options.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>

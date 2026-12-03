@@ -1,8 +1,8 @@
 # options/ - the options file of the 64-bit patch (one-off 9042, D89). Built in both trees by `python ipc/build.py`:
 # x86 (VC9 headers, msvcr90: the proxy's toolchain) and x64 (MSVC 14.4x: the server's). The proxy and the server compile
-# src/vp64_options.cpp themselves (proxy/build_proxy.py, server/build_server.py); this file builds the unit tests.
-add_library(vp64options STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/vp64_options.cpp
-                               ${CMAKE_CURRENT_SOURCE_DIR}/include/vp64_options.h)
+# src/sp64_options.cpp themselves (proxy/build_proxy.py, server/build_server.py); this file builds the unit tests.
+add_library(vp64options STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/sp64_options.cpp
+                               ${CMAKE_CURRENT_SOURCE_DIR}/include/sp64_options.h)
 target_include_directories(vp64options PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_definitions(vp64options PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601 _CRT_SECURE_NO_WARNINGS)
 if(MSVC)

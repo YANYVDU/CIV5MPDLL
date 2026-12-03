@@ -17,7 +17,7 @@
 // Exit codes: 0 written; 1 a file could not be written (one line on stderr; a half-written file is deleted); 2 usage
 // (one line on stderr). Nothing else happens: no log, no window, no DLL is loaded, no other file is touched.
 // SrvWriteOptionsVerb is called first thing in main() (server/src/srv_main.cpp), before the window guard. The hermetic
-// installer tests link this file and options/src/vp64_options.cpp into a stand-in server.exe
+// installer tests link this file and options/src/sp64_options.cpp into a stand-in server.exe
 // (tools/installer/tests/standin_server.cpp).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later

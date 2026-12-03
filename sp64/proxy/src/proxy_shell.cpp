@@ -35,7 +35,7 @@
 #include "proxy_queue_guard.h"  // ticket 0492
 #include "proxy_kbhook.h"       // ticket 0720
 #include "proxy_thread_stop.h"  // ticket 0812
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include "proxy_exe.h"  // ticket 4963: the build table (the view mask's and the white mask's addresses and patterns)
 #include <windows.h>
 #include <stdarg.h>

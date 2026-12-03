@@ -7,7 +7,7 @@ contribution guide's worked example; research/05-graphics-composition/extras.md 
 Every program is built into DIR (emptied first):
   1. test_extras.exe (clang-cl x64 /std:c++14 /W4 /WX, the server's toolchain): server/tests/extras/test_extras.cpp with
      server/src/extras/*.cpp, render/src/heightfield/heightfield.cpp, render/src/common/status.cpp and
-     options/src/vp64_options.cpp. Its GPU parts draw on a WARP device (no adapter, no window).
+     options/src/sp64_options.cpp. Its GPU parts draw on a WARP device (no adapter, no window).
   2. The runner's own negative: the test built with -DEXTRAS_TEST_INJECT_FAIL must exit 1.
   --asan: the same test under MSVC cl /fsanitize=address, after a canary that must be caught; it must pass with no
      AddressSanitizer report. Runs under shell/tools/memcap.py (2048 MB).
@@ -34,7 +34,7 @@ ROADS_SRC = [
 MODULE_SRC = sorted((REPO / 'server' / 'src' / 'extras').glob('*.cpp')) + [
     REPO / 'render' / 'src' / 'heightfield' / 'heightfield.cpp',
     REPO / 'render' / 'src' / 'common' / 'status.cpp',
-    REPO / 'options' / 'src' / 'vp64_options.cpp',
+    REPO / 'options' / 'src' / 'sp64_options.cpp',
 ] + ROADS_SRC
 SRC = MODULE_SRC + [HERE / 'test_extras.cpp']
 # ticket 4934 (MC #7609): the road producer's own test, beside the farm producer's in server/tests/render/

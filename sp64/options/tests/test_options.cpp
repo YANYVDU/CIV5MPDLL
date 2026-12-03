@@ -7,7 +7,7 @@
 // under <scratch folder> (created, emptied of what this test wrote at the end). Nothing reads or writes the real
 // Documents folder: DefaultPath is checked for its shape only. Exit 0 when every check passes, 1 otherwise, 2 on usage.
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>

@@ -6,7 +6,7 @@ Model: server/tests/render/fow/test_fow_build.py.
 
 test_forest_scene.exe = every server/src/render/*.cpp (the render units server.exe compiles), every
 server/src/forest/*.cpp (the forest scene, outside the render glob: see srv_forest_scene.h SceneForest),
-shell/frame/ring_sink.cpp, server/src/feed/srv_feed.cpp, options/src/vp64_options.cpp +
+shell/frame/ring_sink.cpp, server/src/feed/srv_feed.cpp, options/src/sp64_options.cpp +
 server/tests/render/forest/test_forest_scene.cpp, linked with c5render and c5r_models (--c5render DIR holding c5render.lib
 and src/units/c5r_models.lib, else render/build.py --target c5render into DIR/c5render[-asan], which builds both) and the
 D3D libraries. c5r_models: c5r::forest::Renderer reads the `_2` .gr2 cards with it.
@@ -26,7 +26,7 @@ REPO = HERE.parents[3]
 NOWIN = 0x08000000
 SRC = sorted((REPO / 'server' / 'src' / 'render').glob('*.cpp')) + sorted((REPO / 'server' / 'src' / 'forest').glob('*.cpp')) + [
     REPO / 'shell' / 'frame' / 'ring_sink.cpp', REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp',
-    REPO / 'options' / 'src' / 'vp64_options.cpp', HERE / 'test_forest_scene.cpp']
+    REPO / 'options' / 'src' / 'sp64_options.cpp', HERE / 'test_forest_scene.cpp']
 INCLUDES = [REPO / 'server' / 'src' / 'render', REPO / 'server' / 'src', REPO / 'shell' / 'common', REPO / 'shell' / 'frame',
             REPO / 'render' / 'include', REPO / 'options' / 'include', REPO / 'models' / 'include']
 # ticket 0536 (2026-11-18): models/include since ticket 0300 (srv_render_scene.h includes c5r/pathmodels/pathmodels.h,

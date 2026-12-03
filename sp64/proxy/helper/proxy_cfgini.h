@@ -106,7 +106,7 @@ State RendererStatus(const std::wstring& optionsIni, Result* detail);
 
 // The scanner behind these three takes the key and section as parameters since ticket 4931 (SetOptionLine below); the
 // ServerRenderer functions call it with [Renderer] ServerRenderer, so their behaviour is unchanged.
-// The value of [Renderer] ServerRenderer that the options parser (options/src/vp64_options.cpp Parse) takes from the
+// The value of [Renderer] ServerRenderer that the options parser (options/src/sp64_options.cpp Parse) takes from the
 // text: the last line of the key decides; no line, an empty, invalid or out-of-range value give the default 0.
 // deciding (may be null): set when a line of the key exists.
 int RendererValue(const std::string& text, bool* deciding);
@@ -127,14 +127,14 @@ int OptionValue(const std::string& text, const char* key, int minV, int maxV, in
 Result SetOptionLine(const std::wstring& optionsIni, const char* section, const char* key, int value);
 
 // [Extras] EnableVisualAdditions (ticket 4931): the one line the installer writes (vp64helper visual-additions on|off).
-// A copy of options/src/vp64_options.cpp's row (the helper does not link the loader); cfgini_unit.cpp checks the copy.
+// A copy of options/src/sp64_options.cpp's row (the helper does not link the loader); cfgini_unit.cpp checks the copy.
 const char* const kExtrasSection = "Extras";
 const char* const kVisualAdditionsKey = "EnableVisualAdditions";
 const int kVisualAdditionsDefault = 0;
 const int kVisualAdditionsMin = 0;
 const int kVisualAdditionsMax = 1;
 
-// The options file for a config.ini path: VP64_OPTIONS=<path> when set (as the proxy, options/src/vp64_options.cpp
+// The options file for a config.ini path: VP64_OPTIONS=<path> when set (as the proxy, options/src/sp64_options.cpp
 // DefaultPath), else VP64Options.ini beside config.ini (the proxy's Documents folder is config.ini's).
 std::wstring OptionsIniPath(const std::wstring& configIni);
 

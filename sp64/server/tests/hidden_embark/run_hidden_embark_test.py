@@ -3,7 +3,7 @@
   python -I perf/quietlock/quietlock.py run -- python -I server/tests/hidden_embark/run_hidden_embark_test.py [--asan] [--out DIR]
 
 Compiles server/tests/hidden_embark/test_hidden_embark.cpp with server/src/srv_hidden_embark.cpp and the options library
-(options/src/vp64_options.cpp); SrvOptions() and SrvExeCrash::ReportServerFailure are stubs in the test:
+(options/src/sp64_options.cpp); SrvOptions() and SrvExeCrash::ReportServerFailure are stubs in the test:
   default  clang-cl x64, the server's toolchain (tools/x64-dll/build.py), /W3 /WX /O2
   --asan   in addition MSVC cl x64 with /fsanitize=address, after a canary (one byte written past a heap block) that
            must be reported, else the run fails ("ASan not active"); COMMON rule 9.
@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 INCLUDES = [REPO / 'server' / 'src', REPO / 'server' / 'src' / 'remote', REPO / 'options' / 'include']
 SOURCES = [HERE / 'test_hidden_embark.cpp', REPO / 'server' / 'src' / 'srv_hidden_embark.cpp',
-           REPO / 'options' / 'src' / 'vp64_options.cpp']
+           REPO / 'options' / 'src' / 'sp64_options.cpp']
 
 
 def load(name, path):

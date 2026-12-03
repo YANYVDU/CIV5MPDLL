@@ -5,7 +5,7 @@
 // Documents folder (the EXE's, redirected per test instance by the harness's shim), finds VP64Options.ini, creates it
 // with the commented defaults when it is missing, reads it, logs every warning and every value in vpproxy.log, and
 // hands the file's path to the server as the server.cfg line options_file=<UTF-8 path>. The server reads the same
-// file with the same code (server/src/srv_options.cpp). Loader and rules: options/include/vp64_options.h; design:
+// file with the same code (server/src/srv_options.cpp). Loader and rules: options/include/sp64_options.h; design:
 // research/07-architecture-decisions/options-file.md. Toolchain: clang-cl -m32, VC9 headers (proxy_rt_internal.h).
 //
 // Ticket 0624: in a D33 session (config.ini in the patch's configuration) a missing file is created with the release's
@@ -13,7 +13,7 @@
 // or unusable; and OptionsGuard, called once by Boot (proxy_rt.cpp) right after OptionsBoot, refuses a D33 boot whose
 // options say ServerRenderer = 0 (proxy_options.h). Offline test: proxy/tests/options_boot/.
 #include "proxy_options.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include "proxy_u8.h"  // ticket 0920: the release set's path is UTF-8
 #include <windows.h>
 #include <string.h>

@@ -15,7 +15,7 @@
 #include "proxy_report.h"
 #include "proxy_session.h"
 #include "proxy_u8.h"  // ticket 0920
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <string>
 #include <vector>
 #endif

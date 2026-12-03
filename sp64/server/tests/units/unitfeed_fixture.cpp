@@ -43,7 +43,7 @@
 #include <string>
 #include <vector>
 
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 // server.exe's SrvOptions() for the render units this program links (every option at its default)
 static Vp64Opt::Options g_fixtureOptions;

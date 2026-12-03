@@ -7,7 +7,7 @@
 #include "c5r/gamefs/gamefiles.h"
 #include "c5r/shaders/shadersection.h"   // issue 4308: the ice's programs
 #include "srv_options.h"                 // ticket 4938: SrvOptions() for the extras' effective state
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include "vp_pacing.h"                   // ticket 0688: the pass's stage marks (shell/common)
 #include <algorithm>
 #include <cmath>

@@ -1,8 +1,8 @@
-// vp64_options.cpp - the options file of the 64-bit patch (one-off 9042, decisions D89 and D88). Hand-written.
+// sp64_options.cpp - the options file of the 64-bit patch (one-off 9042, decisions D89 and D88). Hand-written.
 // Built into the x86 proxy (proxy/build_proxy.py), the x64 server (server/build_server.py) and the unit tests of both
 // trees (options/CMakeLists.txt, run by `python ipc/build.py --test`). No STL, no C++11 library header, no exceptions.
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -425,7 +425,7 @@ const Def kDefs[kCount] = {
 #pragma clang diagnostic pop
 #endif
 
-// Ticket 0680: the text options (vp64_options.h, TextId). Their sections come after the whole-number ones and before
+// Ticket 0680: the text options (sp64_options.h, TextId). Their sections come after the whole-number ones and before
 // [Extras] in the default file.
 const TextDef kTextDefs[kTextCount] = {
 	{"Shell", "WindowTitlePrefix", "[VP64] ",

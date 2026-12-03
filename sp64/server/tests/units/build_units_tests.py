@@ -5,7 +5,7 @@
         python -I server/tests/units/build_units_tests.py --out DIR [--asan] [--c5render DIR]
 
 test_scene_units.exe = every server/src/render/*.cpp and server/src/units/*.cpp (the render units server.exe compiles,
-build_server.render_sources), server/src/feed/srv_feed.cpp, options/src/vp64_options.cpp + server/tests/units/
+build_server.render_sources), server/src/feed/srv_feed.cpp, options/src/sp64_options.cpp + server/tests/units/
 test_scene_units.cpp, linked with c5render.lib and c5r_models.lib (--c5render DIR holding both as render/build.py lays them
 out: DIR/c5render.lib, DIR/src/units/c5r_models.lib; else render/build.py --target c5render into DIR/c5render[-asan]) and
 the D3D libraries. Test doubles (server/tests/units/, never server/src/): seed_double.cpp while
@@ -43,7 +43,7 @@ def sources():
     src = sorted((REPO / 'server' / 'src' / 'render').glob('*.cpp')) + [REPO / 'shell' / 'frame' / 'ring_sink.cpp']
     src += sorted((REPO / 'server' / 'src' / 'units').glob('*.cpp'))
     src += sorted((REPO / 'server' / 'src' / 'effects').glob('*.cpp'))   # ticket 4722: srv_units_anim.cpp calls the trigger tap
-    src += [REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp', REPO / 'options' / 'src' / 'vp64_options.cpp']
+    src += [REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp', REPO / 'options' / 'src' / 'sp64_options.cpp']
     doubles = []
     if not (REPO / 'server' / 'src' / 'units' / 'srv_units_seed.cpp').exists():
         doubles.append(HERE / 'seed_double.cpp')

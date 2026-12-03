@@ -28,7 +28,7 @@
 #include "proxy_queue_guard.h"   // ticket 0492: the UI queue guard's counters in the end lines and the report
 #include "proxy_luaexec.h"       // ticket 0805: the Lua values of this image made inert at the orderly shutdown
 #include "proxy_thread_stop.h"   // ticket 0820: the vpipc monitor's stop under the loader lock
-#include "vp64_options.h"   // the options file's path for the report
+#include "sp64_options.h"   // the options file's path for the report
 #include "proxy_u8.h"       // ticket 0920: every path here is UTF-8 and opened with the wide call
 #include <tlhelp32.h>
 #include <stdio.h>

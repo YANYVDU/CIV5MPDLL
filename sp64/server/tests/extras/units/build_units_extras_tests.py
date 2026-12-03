@@ -6,7 +6,7 @@
 
 test_units_extras.exe = the sources test_scene_units.exe compiles (server/tests/units/build_units_tests.py: every
 server/src/render/*.cpp, shell/frame/ring_sink.cpp, every server/src/units/*.cpp, server/src/feed/srv_feed.cpp,
-options/src/vp64_options.cpp) + every server/src/extras/units/*.cpp + server/tests/extras/units/test_units_extras.cpp,
+options/src/sp64_options.cpp) + every server/src/extras/units/*.cpp + server/tests/extras/units/test_units_extras.cpp,
 linked with RDIR/c5render.lib and RDIR/src/units/c5r_models.lib (render/build.py --target c5render) and the D3D libraries.
 clang-cl x64 /std:c++14 /W3 /WX /O2 /MD, as build_units_tests.py. Run: DIR/bin/test_units_extras.exe (no install needed).
 Exit 0 built, 1 a step failed (last line `build_units_extras_tests: FAILED: <why>`), 3 the launch gate refused.

@@ -1,4 +1,4 @@
-// vp64_options.h - the options file of the 64-bit patch (one-off 9042, decisions D89 and D88).
+// sp64_options.h - the options file of the 64-bit patch (one-off 9042, decisions D89 and D88).
 //
 // One plain INI file, VP64Options.ini, read by every part of the patch that has user-facing options. The same code is
 // built into the x86 proxy (clang-cl -m32, VC9 headers, msvcr90) and the x64 server (MSVC 14.4x STL), so the API uses
@@ -20,7 +20,7 @@
 namespace Vp64Opt
 {
 // ================================================================================================ the options
-// One entry per option. Adding one: append an id before kCount, add its row to the table in vp64_options.cpp, describe
+// One entry per option. Adding one: append an id before kCount, add its row to the table in sp64_options.cpp, describe
 // it in docs/OPTIONS.md (a unit test checks that the document names every key and its default).
 enum Id
 {

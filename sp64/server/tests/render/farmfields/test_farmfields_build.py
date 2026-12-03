@@ -5,7 +5,7 @@ Model: server/tests/render/forest/test_forest_build.py.
         python -I server/tests/render/farmfields/test_farmfields_build.py --out DIR [--asan] [--c5render DIR]
 
 test_farmfields_producer.exe = every server/src/render/*.cpp (the render units server.exe compiles),
-shell/frame/ring_sink.cpp, server/src/feed/srv_feed.cpp, options/src/vp64_options.cpp +
+shell/frame/ring_sink.cpp, server/src/feed/srv_feed.cpp, options/src/sp64_options.cpp +
 server/tests/render/farmfields/test_farmfields_producer.cpp, linked with c5render and c5r_models (--c5render DIR holding
 c5render.lib and src/units/c5r_models.lib, else render/build.py --target c5render into DIR/c5render[-asan], which builds
 both) and the D3D libraries. The include path carries models/include as server/build_server.py's does: the render units'
@@ -27,7 +27,7 @@ REPO = HERE.parents[3]
 NOWIN = 0x08000000
 SRC = sorted((REPO / 'server' / 'src' / 'render').glob('*.cpp')) + [
     REPO / 'shell' / 'frame' / 'ring_sink.cpp', REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp',
-    REPO / 'options' / 'src' / 'vp64_options.cpp', HERE / 'test_farmfields_producer.cpp']
+    REPO / 'options' / 'src' / 'sp64_options.cpp', HERE / 'test_farmfields_producer.cpp']
 INCLUDES = [REPO / 'server' / 'src' / 'render', REPO / 'server' / 'src', REPO / 'shell' / 'common', REPO / 'shell' / 'frame',
             REPO / 'render' / 'include', REPO / 'options' / 'include', REPO / 'models' / 'include']
 LIBS = ['d3d11.lib', 'dxgi.lib', 'dxguid.lib', 'd3dcompiler.lib', 'windowscodecs.lib', 'ole32.lib', 'psapi.lib', 'user32.lib',

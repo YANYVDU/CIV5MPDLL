@@ -20,7 +20,7 @@
 // (.rdata) and the heap object's vptr are read, and only the vptr is written (D165, D83: written from the knowledge
 // base's description of the EXE's behaviour).
 //
-// On by default since ticket 0566 (D191, 2026-11-19): an absent key gives AiUpdateTickMs = 0 (options/src/vp64_options.cpp;
+// On by default since ticket 0566 (D191, 2026-11-19): an absent key gives AiUpdateTickMs = 0 (options/src/sp64_options.cpp;
 // it was -1 before). Off only with an explicit AiUpdateTickMs = -1: then nothing is read or written (one log line), the
 // player's own file decides. With the default on, the checks below run for every player who has not set -1, so on an
 // EXE other than the one this was written for they fail loud by default (wanted: MC #7259, D118/D125). Fail loud (MC #3503):

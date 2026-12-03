@@ -34,7 +34,7 @@ import toolchain as tc  # noqa: E402
 
 SRC = REPO / 'proxy' / 'src'
 OPT_INC = REPO / 'options' / 'include'
-OPT_SRC = REPO / 'options' / 'src' / 'vp64_options.cpp'
+OPT_SRC = REPO / 'options' / 'src' / 'sp64_options.cpp'
 TEST_CPP = HERE / 'options_boot_test.cpp'
 VCVARSALL = Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat")
 OLD_INCLUDE = '#include "proxy_rt_internal.h"'

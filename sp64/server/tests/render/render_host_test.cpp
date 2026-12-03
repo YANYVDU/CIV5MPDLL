@@ -28,7 +28,7 @@
 #include <string.h>
 #include <map>
 #include <string>
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 // ticket 0496: HostStop waits 5 s for the render thread and then leaves it running (srv_render_host.cpp, product code);
 // the thread's teardown (ReleaseDevice) writes the totals line at its end. Under ASan beside other heavy jobs that took
@@ -46,7 +46,7 @@ static void PrintLine(const char* line)
 }
 
 // issue 3308: server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units, here read from --options-file
-// with the same loader (options/src/vp64_options.cpp); without the switch every option is at its default.
+// with the same loader (options/src/sp64_options.cpp); without the switch every option is at its default.
 static Vp64Opt::Options g_options;
 const Vp64Opt::Options& SrvOptions() { return g_options; }
 static void OptWarn(void*, const char* line) { printf("options: %s\n", line); }

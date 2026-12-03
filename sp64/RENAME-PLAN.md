@@ -31,14 +31,14 @@
 
 ### 第 1 批：纯内部标识符（低风险）
 
-- `vp64_options.h/.cpp` 改名，`#include` 与构建脚本同步；
+- `vp64_options.h/.cpp` → `sp64_options.h/.cpp`；✅ 2026-12-04 已完成（82 处引用同步，构建 + headless 通过）；
 - `vp64helper.cpp` 改名（输出 exe 名暂不改，避免断快捷方式）；
 - 注释、CMake 变量名、构建脚本内部变量 `VP64_*` → `SP64_*`（同时接受旧名）。
 - 验证：`build_sp64.cmd` 通过即可。
 
 ### 第 2 批：构建期文件名
 
-- `vp64helper.exe` → `sp64helper.exe`：要同步 `build_proxy.py`、`release.ps1`、`bundle-kit` 的清单和 `vpproxy.ini` 外的快捷方式/文档；
+- `vp64helper.exe` → `sp64helper.exe`：要同步 `build_proxy.py`、`release.ps1`、`bundle-kit` 的清单和快捷方式/文档；
 - `vpproxy.ini` → `sp64proxy.ini`：代理先找新名，找不到再读旧名（兼容旧部署）。
 - 验证：构建 + headless；部署目录里新旧文件并存时不重复加载。
 

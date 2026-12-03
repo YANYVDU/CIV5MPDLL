@@ -12,7 +12,7 @@
 #include "extras/srv_extra_visible_outline.h"
 #include "extras/srv_extras.h"
 #include "feed/srv_feed.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 #pragma comment(lib, "d3d11.lib")
 

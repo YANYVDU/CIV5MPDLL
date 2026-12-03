@@ -69,7 +69,7 @@ namespace Test
 long Noted();
 }
 }
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 const ProxyLogic::Settings& ProxyIniSettings();  // proxy_update.cpp
 void ProxyBuildIdText(HMODULE self, char* out, size_t outSize);  // proxy_buildid.cpp

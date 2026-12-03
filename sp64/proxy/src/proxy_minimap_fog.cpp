@@ -10,7 +10,7 @@
 // /fsanitize=address, x86) with VP_MINIMAP_FOG_OFFLINE defined (no proxy runtime glue).
 #ifndef VP_MINIMAP_FOG_OFFLINE
 #include "proxy_rt_internal.h"  // first: the fork's headers set up <windows.h> their way
-#include "vp64_options.h"
+#include "sp64_options.h"
 #endif
 #include "proxy_minimap_fog.h"
 #if !defined(VP_MINIMAP_FOG_OFFLINE) || defined(VP_MINIMAP_FOG_BINDING)

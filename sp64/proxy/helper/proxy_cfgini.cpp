@@ -700,7 +700,7 @@ State Status(const std::wstring& configIni, Result* detail)
 }
 
 // ---- VP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling, 2026-11-16) ---------------
-// The contract is in proxy_cfgini.h. The reading rules mirror options/src/vp64_options.cpp Parse (LF, CRLF or CR line
+// The contract is in proxy_cfgini.h. The reading rules mirror options/src/sp64_options.cpp Parse (LF, CRLF or CR line
 // ends; a UTF-8 byte-order mark skipped; ; and # comments; keys without regard to case; an inline comment after a space;
 // one pair of quotes; the last line of a key decides; an empty, invalid or out-of-range value gives the default 0);
 // proxy/tools/rt_tests/cfgini_unit.cpp compares RendererValue with that parser on a set of texts.

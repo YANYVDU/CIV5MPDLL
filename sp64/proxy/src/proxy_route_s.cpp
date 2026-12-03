@@ -13,7 +13,7 @@
 #include "proxy_combat_hold.h"
 #include "proxy_sound_exec.h"
 #include "proxy_effect_player.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 #include <string>
 #include <vector>
 #endif

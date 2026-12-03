@@ -5,7 +5,7 @@
 #include "feed/srv_feed.h"
 #include "srv_extra_roads.h"
 #include "srv_extra_visible_outline.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 namespace srvextras {
 

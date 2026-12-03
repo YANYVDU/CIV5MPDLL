@@ -28,7 +28,7 @@ NOWIN = 0x08000000  # CREATE_NO_WINDOW
 RENDER_SRC = sorted((REPO / 'server' / 'src' / 'render').glob('*.cpp'))
 HOST_SRC = RENDER_SRC + [REPO / 'shell' / 'frame' / 'ring_sink.cpp', REPO / 'server' / 'src' / 'feed' / 'srv_feed.cpp',
                          HERE / 'render_host_test.cpp', HERE / 'bakefake.cpp',
-                         REPO / 'options' / 'src' / 'vp64_options.cpp']   # issue 3308: SrvOptions() of the test host
+                         REPO / 'options' / 'src' / 'sp64_options.cpp']   # issue 3308: SrvOptions() of the test host
 INCLUDES = [REPO / 'server' / 'src' / 'render', REPO / 'server' / 'src', REPO / 'shell' / 'common', REPO / 'shell' / 'frame',
             REPO / 'render' / 'include', REPO / 'options' / 'include', REPO / 'models' / 'include']
 # 2026-11-18 (MC, after ticket 0300): srv_render_scene.h includes c5r/pathmodels/pathmodels.h, which includes

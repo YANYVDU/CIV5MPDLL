@@ -27,7 +27,7 @@
 #include "srv_scene_recorder.h"   // issue 4308: the shadow and ice members' file sources
 #include "units/srv_units_core.h"       // issue 0440: the server's unit scene (MakeSceneUnitsWith, UnitsHostProbe)
 #include "units/srv_units_feedport.h"   // issue 0440: its table copies from the file feed
-#include "vp64_options.h"
+#include "sp64_options.h"
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

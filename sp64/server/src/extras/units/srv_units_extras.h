@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "units/srv_units_scene.h"
-#include "vp64_options.h"
+#include "sp64_options.h"
 
 namespace srvextras {
 

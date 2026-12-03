@@ -1030,7 +1030,7 @@ def test_recovered_device_loss_calls_nothing(rig):
 
 def test_bad_options_file_is_no_renderer_failure(rig, tmp_path):
     """'A bad options file' (VP64Options.ini) is not a renderer failure: the loader warns and takes the default
-    (options/src/vp64_options.cpp), the renderer reaches READY and nothing calls the route."""
+    (options/src/sp64_options.cpp), the renderer reaches READY and nothing calls the route."""
     opt = tmp_path / "VP64Options.ini"
     opt.write_text("[Renderer]\nBakedTileCameraRadius = banana\nthis line is not ini\n\x00\xff garbage\n", encoding="latin-1")
     stop, extra = rig.stop_event()
