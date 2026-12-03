@@ -18,19 +18,23 @@
 | `tools/` | 构建工具：`x64-dll`（闭源库桩与 x64 DLL 构建）、`exebuild`、`d10`、`harness`、`export` |
 | `deps/` | 锁文件（`dll.lock` 等，阶段 2 换成 SP 自己的） |
 
-## 当前阶段（物理分离）
+## 当前阶段（阶段 2：模型源已切到本仓库）
 
-- 本目录是 `64bit/` 的复制，没有带过来的是 `research/`、`docs/`、`.github/`、`CONTRIBUTING*`；`tools/release/` 因 `settings.py`、`descriptor.py` 被构建引用而暂时保留，阶段 2 再拆分。
-- 根目录新增 `build_sp64.cmd`；`build_x64.cmd` 优先使用本目录的 `tools/x64-dll`。
-- `vp64/dll-src` 暂时仍是 server/proxy 的接口模型源，构建脚本不变；阶段 2 改为 MPDLL 根源码并删除 `vp64/`。
-- 旧的 `64bit/` 保留到 sp64 构建验证通过。
+- 本目录是 `64bit/` 的复制，没有带过来的是 `research/`、`docs/`、`.github/`、`CONTRIBUTING*`；`tools/release/` 因 `settings.py`、`descriptor.py` 被构建引用而暂时保留。
+- server/proxy 的接口模型与 DLL 头现在都来自本仓库根目录的 MPDLL 源码；`vp64/dll-src` 与旧 `build_vp64.cmd` 已删除。
+- 根目录入口是 `build_sp64.cmd`；`build_x64.cmd` 优先使用本目录的 `tools/x64-dll`。
+- 旧的 `64bit/` 保留到运行时验证通过。
 
-## 阶段 2 实验（2026-12-04）
+## 阶段 2 头适配（2026-12-04）
 
-- 把 `build_sp64.cmd` 的 `DLLSRC` 从 `vp64/dll-src` 切到根目录 MPDLL 源码：server 编译失败，根 `CvGameCoreDLLUtil` 头依赖闭源 FireWorks 的定义：
-  - `CvStructs.h`：`IDInfo` 用 `FFreeList::INVALID_INDEX`；
-  - `ICvDLLUtility.h`：`FFastList` 模板未声明。
-- VP64 fork 的头做了 x64 适配（`IDInfo` 用 `-1` 等）。替换接口模型源前，先把这批头修复移植进本树（或建一层 `sp64/headers` 覆盖）。
+从 VP64 fork 收回、现在放在本仓库源码里的四处（都是 x64 接口需要，不改 32 位行为）：
+
+1. `CvGameCoreDLLUtil/include/CvDllInterfaces.h`：`ICvUnknown::Destroy` 由 protected 改 public；`ICvRandom::GetSeed` 返回 `unsigned long long`。
+2. `CvGameCoreDLL_Expansion2/CvDllRandom.h/.cpp`：`GetSeed` 同步为 `unsigned long long`。
+3. `CvGameCoreDLL_Expansion2/CvGlobals.h`：`(std::min)` 防 windef 的 `min` 宏。
+4. `sp64/server/src/srv_common.h`：在 `CvGameCoreDLLUtil.h` 前 include `FireWorks/FFreeListArrayBase.h` 与 `FFastList.h`。
+
+构建已通过（server、proxy、shell、x64 DLL、kit）。**purity 白名单从 169 降到 51**：`derive_purity` 的审计基线仍按 VP 源码文本，需要给 MPDLL 源码重做一次 `--make-baseline`。
 
 ## 构建
 
@@ -42,6 +46,7 @@ build_sp64.cmd
 
 ## 待办
 
-1. 接口模型源切到根目录 MPDLL 源码，去掉 `vp64/dll-src`。
-2. 源码里的 `VP64`/`vp64` 命名与 VP 设置项逐项替换或去掉。
-3. 删旧 `64bit/` 与 `vp64/`，更新文档。
+1. 给 MPDLL 源码重做 purity 基线，恢复 169 条审计（当前 51/169）。
+2. 源码里的 `VP64`/`vp64` 命名与 VP 设置项逐项替换或去掉（212 个文件、`Vp64Opt` 556 处等）。
+3. 删旧 `64bit/`，更新文档。
+4. 拆分 `tools/release` 中构建必需的部分与 VP 发布流程。

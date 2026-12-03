@@ -56,7 +56,7 @@ if not exist "%BUILD_PY%" (
   exit /b 2
 )
 if not exist "%VP64_STUBS%" (
-  echo build_x64.cmd: no stubs at "%VP64_STUBS%": run build_vp64.cmd first to extract the deps, or set VP64_STUBS
+  echo build_x64.cmd: no stubs at "%VP64_STUBS%": run build_sp64.cmd first to extract the deps, or set VP64_STUBS
   if not defined VP64_NO_PAUSE pause
   exit /b 2
 )
