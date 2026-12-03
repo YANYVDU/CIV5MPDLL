@@ -20,7 +20,7 @@
 
 ## 当前阶段（物理分离）
 
-- 本目录是 `64bit/` 的复制，**VP 专属内容没有带过来**：`research/`、`docs/`、`.github/`、`tools/release/`、`CONTRIBUTING*`。
+- 本目录是 `64bit/` 的复制，没有带过来的是 `research/`、`docs/`、`.github/`、`CONTRIBUTING*`；`tools/release/` 因 `settings.py`、`descriptor.py` 被构建引用而暂时保留，阶段 2 再拆分。
 - 根目录新增 `build_sp64.cmd`；`build_x64.cmd` 优先使用本目录的 `tools/x64-dll`。
 - `vp64/dll-src` 暂时仍是 server/proxy 的接口模型源，构建脚本不变；阶段 2 改为 MPDLL 根源码并删除 `vp64/`。
 - 旧的 `64bit/` 保留到 sp64 构建验证通过。
