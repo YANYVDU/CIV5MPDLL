@@ -1,4 +1,4 @@
-// Included once, at the end of CvGameCoreDLL.cpp, only when the build defines VP64_RENDER_EVENTS (VP64RenderEvents.h).
+// Included once, at the end of CvGameCoreDLL.cpp, only when the build defines SP64_RENDER_EVENTS (VP64RenderEvents.h).
 #include "VP64RenderEvents.h"
 
 VP64RenderEventFn g_pfnVP64RenderEvent = NULL;
@@ -23,5 +23,5 @@ VP64RenderEventsResolve s_kVP64RenderEventsResolve;
 // here rather than in CvGameCoreDLL.def, which the 32-bit build shares.
 extern "C" __declspec(dllexport) unsigned int DllGetRenderEventsVersion()
 {
-	return VP64_RENDER_EVENTS_VERSION;
+	return SP64_RENDER_EVENTS_VERSION;
 }

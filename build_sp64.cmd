@@ -17,9 +17,10 @@ set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
 set "DEPS=%REPO%BuildTemp\vp64build-rel"
 set "DEPS_TGZ=%REPO%deps\vp64build-rel.tar.gz"
-rem Stage 2: the model source is this repository's own DLL source. srv_common.h pulls the
-rem FireWorks headers CvGameCoreDLLUtil needs (FFreeList, FFastList) before it.
-set "DLLSRC=%REPO:~0,-1%"
+rem 2026-12-04: 用本仓库根源码生成接口模型的 proxy/server 在加载模组时崩溃（约 1.9 万个
+rem bad handle 后栈溢出）；暂时退回 VP fork 源码作为已知可用的模型源。
+rem 切回本仓库源码前，先比对 CvGameCoreDLLUtil 头的接口差异（Destroy/GetSeed 之外还有）。
+set "DLLSRC=%REPO%vp64\dll-src"
 set "SRV=%REPO%BuildTemp\vp64server"
 set "PRX=%REPO%BuildTemp\vp64proxy"
 set "SHELL=%REPO%BuildTemp\vp64shell"
