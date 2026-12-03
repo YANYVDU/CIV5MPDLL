@@ -40,7 +40,7 @@
 
 用本仓库根目录的 DLL 头生成接口模型后，proxy/server 在加载模组（`INSERT INTO Defines` 之后）时 server 侧出现约 19k 个坏句柄，proxy 的 boot 线程随即栈溢出 `0xC00000FD`，游戏以 `0xC0000005` 退出。回退到 `vp64/dll-src` 后恢复正常（改名版 proxy/helper/ini 已验证可玩）。
 
-补充排查（2026-12-04）：用 `extract_model.py` 对根目录源码重新提取接口模型成功——75 个接口、1615 个虚函数、vtable 槽位与 VP 模型一致，只有 `AddMessage` 的参数写法差异。因此**模型层不是根因**，问题在根目录 `CvGameCoreDLLUtil` 头编译出的 runtime（`CvEnums.h` 等差 999 行，枚举值/实现可能与 VP fork 不同）。要切回根源码，下一步是对比 `CvEnums.h`、`CvWeightedVector.h`、`CvEnumSerialization.h` 的枚举值与序列化。
+补充排查（2026-12-04）：用 `extract_model.py` 对根目录源码重新提取接口模型成功——75 个接口、1615 个虚函数、vtable 槽位与 VP 模型一致，只有 `AddMessage` 的参数写法差异。因此**模型层不是根因**。头文件对比：`CvEnums.h` 只有 2 个同名常量值不同（`AI_HOMELAND_MOVE_NONE`、`NO_GREAT_WORK_ARTIFACT_CLASS`）；`CvEnumSerialization.h` 的差异是空格格式；`CvWeightedVector.h` 是模板实现差异。接口语义一致，根因暂未定位（可能在 server 与 x64 DLL 共用的模板头/编译宏），因此当前保留 VP 源模型作为可用配置。
 
 headless 运行时验证（2026-12-04）：`server/run_server.py` 加载 `t1.Civ5Save` 跑 3 回合，exit 0；turn 2/3 用时 0.598 / 0.113 s；59 个 unserved 方法全部在 `unserved-allowlist.txt` 内。
 
