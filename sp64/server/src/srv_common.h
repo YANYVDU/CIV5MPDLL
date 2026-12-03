@@ -54,6 +54,8 @@ extern "C" {
 #include <FireWorks/FILogFile.h>
 #include <FireWorks/FDataStream.h>
 #include <FireWorks/FIFile.h>
+#include <FireWorks/FFreeListArrayBase.h>
+#include <FireWorks/FFastList.h>
 #include "CvGameDatabase.h"
 #include "CvGameCoreDLLUtil.h"
 #include "ICvDLLUtility.h"

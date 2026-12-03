@@ -17,10 +17,9 @@ set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
 set "DEPS=%REPO%BuildTemp\vp64build-rel"
 set "DEPS_TGZ=%REPO%deps\vp64build-rel.tar.gz"
-rem Stage 2 TODO: switch the model source to this repository's own DLL headers. A direct
-rem switch fails: the server build needs the x64 header fixes the VP64 fork carries
-rem (IDInfo/FFreeList, ICvDLLUtility/FFastList); port those to this tree first.
-set "DLLSRC=%REPO%vp64\dll-src"
+rem Stage 2: the model source is this repository's own DLL source. srv_common.h pulls the
+rem FireWorks headers CvGameCoreDLLUtil needs (FFreeList, FFastList) before it.
+set "DLLSRC=%REPO:~0,-1%"
 set "SRV=%REPO%BuildTemp\vp64server"
 set "PRX=%REPO%BuildTemp\vp64proxy"
 set "SHELL=%REPO%BuildTemp\vp64shell"
