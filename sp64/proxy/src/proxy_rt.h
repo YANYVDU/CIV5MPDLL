@@ -113,7 +113,7 @@ bool DispatchFail(vpipc::Channel& ch, vpipc::Writer& ret, uint32_t status, const
 
 // ---- loud stubs ----------------------------------------------------------------------------------------------
 // A generated default for a hook nobody wrote (proxy side): logs the first call, counts every call; with strict=1 in
-// vpproxy.ini the process ends with exit code 4 (fail on unexpected).
+// sp64proxy.ini the process ends with exit code 4 (fail on unexpected).
 void Unimplemented(uint32_t method, const char* key);
 }  // namespace ProxyRt
 

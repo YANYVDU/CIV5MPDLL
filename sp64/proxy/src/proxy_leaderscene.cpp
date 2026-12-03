@@ -196,7 +196,7 @@ const char* ModeName(int m)
 	return m == kModeDemand ? "1 (on demand)" : m == kModeAll ? "2 (all at load)" : "0 (off)";
 }
 
-// vpproxy.ini's leader_scenes: -2 when no line that is not a comment sets it, -1 for a value other than 0, 1, 2 (raw = the
+// sp64proxy.ini's leader_scenes: -2 when no line that is not a comment sets it, -1 for a value other than 0, 1, 2 (raw = the
 // value as written), else the mode. The last occurrence wins, as in ParseSettings. Ticket 0745: DecideOnce asks it to
 // know whether the ini's test switch is there before it takes [Proxy] LeaderScenes of VP64Options.ini.
 int IniValue(const char* iniText, std::string& raw)
@@ -239,15 +239,15 @@ int DecideMode(const char* envValue, const char* iniText, std::string& why)
 	const int found = IniValue(iniText, raw);
 	if (found == -2)
 	{
-		why = "vpproxy.ini has no leader_scenes key: 0 (off, the default)";
+		why = "sp64proxy.ini has no leader_scenes key: 0 (off, the default)";
 		return kModeOff;
 	}
 	if (found < 0)
 	{
-		why = "vpproxy.ini leader_scenes='" + Trim(raw) + "' is not 0, 1 or 2: off";
+		why = "sp64proxy.ini leader_scenes='" + Trim(raw) + "' is not 0, 1 or 2: off";
 		return kModeOff;
 	}
-	why = std::string("vpproxy.ini leader_scenes = ") + ModeName(found);
+	why = std::string("sp64proxy.ini leader_scenes = ") + ModeName(found);
 	return found;
 }
 
@@ -528,7 +528,7 @@ void DecideOnce()
 		const Vp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 		mode = o.LeaderScenes();
 		char b[160];
-		_snprintf_s(b, sizeof(b), _TRUNCATE, "[Proxy] LeaderScenes = %d (%s; vpproxy.ini has no leader_scenes key)", mode,
+		_snprintf_s(b, sizeof(b), _TRUNCATE, "[Proxy] LeaderScenes = %d (%s; sp64proxy.ini has no leader_scenes key)", mode,
 		            o.fromFile[Vp64Opt::kLeaderScenes] ? "from the file" : "default");
 		why = b;
 		if (mode != ProxyLeaderScene::kModeDemand && mode != ProxyLeaderScene::kModeAll) mode = ProxyLeaderScene::kModeOff;

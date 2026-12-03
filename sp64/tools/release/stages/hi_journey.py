@@ -4,8 +4,8 @@ candidate and on stock, and their report in the release folder.
 The journeys are committed traces of tools/hi (tools/hi/journeys/<name>.jsonl, contract tools/hi/CONTRACT.md 8.1),
 listed with their start saves in tools/hi/journeys/journeys.json. Each is replayed by `tools/hi/hi.py replay` on one
 claimed Goldberg instance, first on the product route (the release laid onto the instance as the `instance` stage lays
-it: the build's instance-aware 32-bit DLL, the proxy and the x64 files, a test pack with pack=1; vpproxy.ini mode=on),
-then on the stock route (the same instance with vpproxy.ini mode=off: the proxy loads the 32-bit DLL, no server). The
+it: the build's instance-aware 32-bit DLL, the proxy and the x64 files, a test pack with pack=1; sp64proxy.ini mode=on),
+then on the stock route (the same instance with sp64proxy.ini mode=off: the proxy loads the 32-bit DLL, no server). The
 two replays of a journey are compared with tools/hi/stockctl.py (contract 8.3).
 
 **D162 (the owner, 2026-11-16 15:44; ticket 0436, 2026-11-16): it gates a take for the owner.** [reworded for privacy] No build is handed to the
@@ -35,11 +35,11 @@ Steps:
 1. Claim an instance (tools/harness/pool.py claim --length short --ticket T [--address A]; C5_RELEASE_HI_INSTANCE, else
    C5_RELEASE_INSTANCE, names one or a comma list; waits up to C5_RELEASE_HI_WAIT minutes, default 90).
 2. Lay the release (stages/instance.py's helpers: the modinfo fix of 0310, set-dll, a test pack, set-proxy), the pack
-   files into VP64\\, vpproxy.ini pack=1; the instance's settings for the journeys: GraphicsSettingsDX11.ini
+   files into VP64\\, sp64proxy.ini pack=1; the instance's settings for the journeys: GraphicsSettingsDX11.ini
    WindowResX/Y from the journey index (1920 x 1080, D158), UserSettings.ini SinglePlayerAutoEndTurnEnabled = 0
    (research human-input-testing.md 7.6) and AutoUnitCycle = 1 (the recordings' value; 0530,
    release-large-instance-difference.md); every changed file backed up by SHA-256 and restored by hash.
-3. Per journey and route: vpproxy.ini mode; frontend.py prepare --mods (activates the mods, loads nothing); the
+3. Per journey and route: sp64proxy.ini mode; frontend.py prepare --mods (activates the mods, loads nothing); the
    start save copied under its index name (checked by SHA-256) and made the newest file of ModdedSaves/single (the
    journeys pick the top entry of Load Game), the saves a journey makes removed first; the harness's launch, guard check
    and the wait for mod activation; `hi.py replay`; the journey's own end (`ends: exit`: the game's EXIT and Yes are its
@@ -53,7 +53,7 @@ Steps:
    else `crash.py collect` here), the journey is failed (a product finding, not a harness stop), the next replays are
    played, and step 4 restores and releases as after a normal end. LeftRunning stays for a box, a popup, a game still
    running or processes left (D29, D155).
-4. Restore, always: the made saves and the start save copies removed, vpproxy.ini and the settings back by hash, the
+4. Restore, always: the made saves and the start save copies removed, sp64proxy.ini and the settings back by hash, the
    pack files removed, set-proxy --original, set-dll back, the modinfo files, frontend.py restore (the three front-end
    files checked), provision.py verify --quick, the claim released. **Ticket 0634:** when the replays were cut short
    (the take's STOP file, a gate's refusal, an exception or a failed result after a launch) a game this stage launched
@@ -105,8 +105,8 @@ for the judges, and leaves config.ini in the D33 form (a red map; ticket 0626's 
 removal: the tier stage does it in that order (its installed_env(), the same rule), by hand C5_RELEASE_HI_ROUTES=stock
 without C5_RELEASE_HI_INSTALLED. So a pass on the installed layout alone is never a D162 yes (the stock route is not
 played; D162's rule is unchanged). The settings
-files, vpproxy.ini (its mode= flips) and the saves are backed up and restored by hash as on the default path. The
-restore's provision.py verify is replaced by the same layout check again plus vpproxy.ini by hash (an installed
+files, sp64proxy.ini (its mode= flips) and the saves are backed up and restored by hash as on the default path. The
+restore's provision.py verify is replaced by the same layout check again plus sp64proxy.ini by hash (an installed
 instance is not what its provisioning manifest lists; it is verified after the installer's removal). Only the mods
 form is played: the journeys are recorded with ModdedSaves and the MODS menu. The outputs carry `layout`
 {kind: installer-installed, ...}, and the report, the journey headings and the D162 line name it, so that a pass on
@@ -291,7 +291,7 @@ def installed_routes(name: str, routes: list) -> list:
     if list(routes) != ['product']:
         raise InstalledStockRefused(
             f'routes {",".join(routes)!r} on the {INSTALLED} layout of {name}: only the product route is played there; '
-            'the stock route cannot be judged on it (vpproxy.ini mode=off loads the player\'s own VP 32-bit DLL, '
+            'the stock route cannot be judged on it (sp64proxy.ini mode=off loads the player\'s own VP 32-bit DLL, '
             'which has no Lua channel for the judges, and leaves config.ini in the D33 form: a red map) and is played '
             'on the stage-laid layout with the instance-aware DLL (MC rulings #9064/#9065)')
     return ['product']
@@ -396,13 +396,13 @@ def installed_layout(b: dict, user: Path) -> dict:
         got = res['composite_sha256']
         res['why'].append(f'{COMPOSITE} (the compositor) is {got[:16] + "..." if got else "missing"}, the build\'s is '
                           f'{wc[:16]}... (ticket 0837: no product route without the build\'s compositor)')
-    fb, ini = cp / 'CvGameCore_Expansion2_x86.dll', cp / 'vpproxy.ini'
+    fb, ini = cp / 'CvGameCore_Expansion2_x86.dll', cp / 'sp64proxy.ini'
     res['fallback_sha256'] = sha256_file(fb).lower() if fb.is_file() else None
     res['ini_sha256'] = sha256_file(ini).lower() if ini.is_file() else None
     if res['fallback_sha256'] is None:
         res['why'].append('CvGameCore_Expansion2_x86.dll (the fallback the stock route loads) is missing')
     if res['ini_sha256'] is None:
-        res['why'].append('vpproxy.ini is missing')
+        res['why'].append('sp64proxy.ini is missing')
     res['ok'] = not res['why']
     return res
 
@@ -1305,7 +1305,7 @@ def write_report(ctx, out: dict) -> dict:
               f'- found: {json.dumps(ly.get("sha256"))}; the build: {json.dumps(ly.get("want"))}',
               f'- fallback (mode=off; the stock route is not played on this layout, 0640) '
               f'`CvGameCore_Expansion2_x86.dll` {ly.get("fallback_sha256")}; '
-              f'vpproxy.ini {ly.get("ini_sha256")}',
+              f'sp64proxy.ini {ly.get("ini_sha256")}',
               '- never run: provision.py set-dll, set-proxy; no test pack' +
               (f'; refused: {"; ".join(ly["why"])}' if ly.get('why') else ''), '']
     if out.get('not_played'):
@@ -1747,7 +1747,7 @@ def _restore(ctx, name, undo, installed_out=None) -> dict:
     if installed_out is not None:
         # 2604: an installer-installed instance is not what its provisioning manifest lists, so provision.py verify
         # would name the installer's files; the layout is checked again instead (its three binaries, the fallback and
-        # vpproxy.ini by SHA-256 as found before the run). The instance's verify follows the installer's removal.
+        # sp64proxy.ini by SHA-256 as found before the run). The instance's verify follows the installer's removal.
         lay = installed_out.get('layout') or {}
         if lay.get('user'):
             again_ = installed_layout(ctx.outputs('build'), Path(lay['user']))
@@ -1788,7 +1788,7 @@ def _frontend_restore(ctx, name):
 
 
 def _lay(ctx, b, name, inst, out, undo):
-    """The release onto the instance (the instance stage's way). Returns (user folder, vpproxy.ini) or a StageResult."""
+    """The release onto the instance (the instance stage's way). Returns (user folder, sp64proxy.ini) or a StageResult."""
     m = I.manifest(inst)
     user = inst / (m.get('user_dir') or USER_DEFAULT).replace('\\', '/')
     missing = I.mods_check(ctx, user)
@@ -1830,8 +1830,8 @@ def _lay(ctx, b, name, inst, out, undo):
         'kind': 'provision', 'name': 'set-proxy-original',
         'args': ['set-proxy', name, '--original', '--runs-to', str(new_dir(ctx, 'vp64-runs'))]})))
     cp = user / 'MODS' / '(1) Community Patch'
-    ini = cp / 'vpproxy.ini'
-    keep(ctx, ini, 'vpproxy.ini', undo)          # back by hash before set-proxy --original compares it
+    ini = cp / 'sp64proxy.ini'
+    keep(ctx, ini, 'sp64proxy.ini', undo)          # back by hash before set-proxy --original compares it
     if pack:
         for f in ('manifest.json', 'purity.tsv'):
             if (pack / f).is_file():
@@ -1905,7 +1905,7 @@ def settings_files(ctx, user, js, out, undo):
 
 def _lay_installed(ctx, b, name, inst, out, undo):
     """2604: the installer-installed layout checked, nothing laid (no set-dll, no set-proxy, no test pack). Returns
-    (user folder, vpproxy.ini) or a StageResult (failed: not the build's layout; skipped: the modpack form)."""
+    (user folder, sp64proxy.ini) or a StageResult (failed: not the build's layout; skipped: the modpack form)."""
     m = I.manifest(inst)
     user = inst / (m.get('user_dir') or USER_DEFAULT).replace('\\', '/')
     lay = installed_layout(b, user)
@@ -1923,8 +1923,8 @@ def _lay_installed(ctx, b, name, inst, out, undo):
     undo.append(('frontend restore', _frontend_restore(ctx, name)))
     I.fix_modinfo(ctx, user, out, undo)
     cp = Path(lay['cpdir'])
-    ini = cp / 'vpproxy.ini'
-    keep(ctx, ini, 'vpproxy.ini', undo)          # the routes flip mode=; back by hash at the end
+    ini = cp / 'sp64proxy.ini'
+    keep(ctx, ini, 'sp64proxy.ini', undo)          # the routes flip mode=; back by hash at the end
     out['dll_sha256'] = lay['fallback_sha256']
     out['pack'] = f'the installed pack ({cp / "VP64"})'
     ctx.say(f'hi_journey: playing on the {INSTALLED} layout of {name} (record {lay["record"]}, release '

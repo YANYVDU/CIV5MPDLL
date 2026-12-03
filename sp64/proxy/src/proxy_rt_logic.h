@@ -1,5 +1,5 @@
 // proxy_rt_logic.h - the parts of the x86 proxy runtime that do not need the engine, vpipc or the generated code
-// (issue 2502): vpproxy.ini settings and the D28 layout, per-boot run folders, the strict allow-list, the thread
+// (issue 2502): sp64proxy.ini settings and the D28 layout, per-boot run folders, the strict allow-list, the thread
 // binding rule and its checks, method roles, the frame tracker and the traffic counters with their snapshot format.
 // Hand-written. proxy_rt.cpp uses them; proxy/tools/test_proxy_rt.py compiles this file alone into a unit test
 // (proxy/tools/test_proxy_rt.cpp) with the proxy's toolchain (clang-cl -m32, VC9 headers, C++11 language at most).
@@ -32,12 +32,12 @@ std::string DirOf(const std::string& p);
 std::string ResolvePath(const std::string& base, const std::string& p);
 
 // ================================================================================================ settings
-// vpproxy.ini (next to the proxy DLL, or the file VPPROXY_INI names). One key=value per line, '#' or ';' comments.
+// sp64proxy.ini (next to the proxy DLL, or the file VPPROXY_INI names). One key=value per line, '#' or ';' comments.
 // Relative paths are resolved against the proxy DLL's own folder (never the EXE's working directory). Defaults give the
 // D28 layout (decision D28, research/06-tooling-and-workflows/installer-notes.md section 5):
 //   <proxy dir>/CvGameCore_Expansion2.dll        the proxy (x86)
 //   <proxy dir>/CvGameCore_Expansion2_x86.dll    the original 32-bit DLL (mode=off loads it)
-//   <proxy dir>/vpproxy.ini
+//   <proxy dir>/sp64proxy.ini
 //   <proxy dir>/VP64/                            server.exe, CvGameCore_Expansion2_x64.dll (the x64 DLL; see
 //                                                X64DllName), lua51_x64.dll, CvGameDatabase_x64.dll,
 //                                                CvLocalization_x64.dll
@@ -178,7 +178,7 @@ bool IsRunFolderName(const std::string& name);
 // names that are not run folder names are never returned).
 std::vector<std::string> RunFoldersToPrune(const std::vector<std::string>& existing, uint32_t keep);
 // Ticket 0747 (D255 G5): the number of run folders (and of the compositor's kept logs) to keep. [Logs] KeepRuns when the
-// options file sets it (optFromFile; optValue 1..100 by the options table), else vpproxy.ini keep_runs when the ini names
+// options file sets it (optFromFile; optValue 1..100 by the options table), else sp64proxy.ini keep_runs when the ini names
 // it (iniSet; a test switch, never in the shipped ini), else optValue (the table's default, 10). Always at least 1 and at
 // most 100. *why (may be NULL): where the number came from, for the boot log.
 uint32_t EffectiveKeepRuns(bool optFromFile, int optValue, bool iniSet, uint32_t iniValue, std::string* why);

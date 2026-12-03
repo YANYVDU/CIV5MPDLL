@@ -45,7 +45,7 @@ namespace ProxyShell
 // boot on, "render_texture=<texture base>\n" (issue 3308); and, with [Renderer] ServerUnits = 1,
 // "render_units=1\nrender_units_passes=1\nrender_units_positions=exe\n" together with a request for the Lua bridge's
 // positions-only install (issue 4759, epic 0040); or "" when the composite is not going to be loaded).
-// writesServerCfg = false when vpproxy.ini server_config= names the server's config (nothing is added; logged). Logs
+// writesServerCfg = false when sp64proxy.ini server_config= names the server's config (nothing is added; logged). Logs
 // one line, two with ServerUnits = 1.
 std::string Configure(bool writesServerCfg);
 // Ticket 0624: after Configure, why the product composite was refused ("composite <path> REFUSED: <reason>"), or ""

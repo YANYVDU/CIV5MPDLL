@@ -425,15 +425,15 @@ std::wstring ProxyDir(std::string* how)
 	return DirOf(ServerDir());
 }
 
-// vpproxy.ini: VPPROXY_INI (the proxy's own override, inherited from the EXE), else <proxy dir>\vpproxy.ini.
+// sp64proxy.ini: VPPROXY_INI (the proxy's own override, inherited from the EXE), else <proxy dir>\sp64proxy.ini.
 std::wstring ProxyIni(const std::wstring& proxyDir)
 {
 	const std::wstring env = EnvW(L"VPPROXY_INI");
-	return env.empty() ? proxyDir + L"\\vpproxy.ini" : env;
+	return env.empty() ? proxyDir + L"\\sp64proxy.ini" : env;
 }
 
 // A key's value in an ini text (key=value, '#'/';' comments, quotes stripped; the last line wins, as the proxy reads
-// the server.cfg it appends to, and the first for vpproxy.ini does not matter: the proxy keeps the last too).
+// the server.cfg it appends to, and the first for sp64proxy.ini does not matter: the proxy keeps the last too).
 bool IniValue(const std::string& text, const char* key, std::string* value)
 {
 	bool found = false;
@@ -736,7 +736,7 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 			SrvLog("%s: report: %s could not be written (error %lu)", tag, U8(nm).c_str(), err);
 	}
 
-	// small text files copied whole: vpproxy.ini, the pack's manifest, the options file, server.cfg, and the proxy's
+	// small text files copied whole: sp64proxy.ini, the pack's manifest, the options file, server.cfg, and the proxy's
 	// crash record of ticket 0419 (<run>\exe-crash.txt) when the proxy wrote one
 	std::vector<std::wstring> copies;
 	copies.push_back(c.proxyIni);
@@ -919,7 +919,7 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 	return true;
 }
 
-// sp64helper.exe popup --report "<dir>" --options "<vpproxy.ini>", detached, out of a job when the job allows it (as
+// sp64helper.exe popup --report "<dir>" --options "<sp64proxy.ini>", detached, out of a job when the job allows it (as
 // proxy_session.cpp StartHelper).
 bool StartHelper(const Crash& c, const std::wstring& reportDir)
 {
@@ -976,7 +976,7 @@ bool StartHelper(const Crash& c, const std::wstring& reportDir)
 	return true;
 }
 
-// exe_crash_report: auto (vpproxy.ini pack=1) | 0 | 1. *why: one clause.
+// exe_crash_report: auto (sp64proxy.ini pack=1) | 0 | 1. *why: one clause.
 bool ReportEnabled(const std::wstring& proxyIni, std::string* why)
 {
 	const std::string v = SrvCfgStr("exe_crash_report", "auto");

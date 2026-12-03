@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // What this file adds to the proxy:
-//   - the switches: vpproxy.ini ui_bridge=0|1 (default 0) and ui_bridge_test=0|1 (proxy_rt_logic.h);
+//   - the switches: sp64proxy.ini ui_bridge=0|1 (default 0) and ui_bridge_test=0|1 (proxy_rt_logic.h);
 //   - the main thread: the thread bound to the ui channel (the EXE's boot thread, which runs the UI's Lua);
 //   - the post hook: a record made on the main thread goes on the ui channel as a vpipc POST (vp_wire.h kRt_UiRecord),
 //     flushed at once. A full ring makes end_post wait for the server to drain it (ipc/PROTOCOL.md section 4), so no

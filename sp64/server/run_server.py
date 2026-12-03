@@ -25,7 +25,7 @@ loc_dll, loc_db, game_dir, dll_logs, fail_on_unexpected (--fail-on-unexpected: t
 first DLL call that reaches a method without remote treatment that the allow-list does not name), unexpected_allow
 (--remote-allow FILE, issue 9008: "Class::method reason" per line, '*' = prefix, the signature optional) and
 connect_timeout_ms; render (--render 0|1) and render_* keys (--render-opt render_KEY=VALUE, issue 3301). SPEC / --load are optional
-there (the engine decides the game); the game database comes from the proxy (vpproxy.ini db=, SetGameDatabase).
+there (the engine decides the game); the game database comes from the proxy (sp64proxy.ini db=, SetGameDatabase).
 """
 import argparse
 import hashlib

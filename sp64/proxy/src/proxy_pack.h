@@ -1,7 +1,7 @@
 // proxy_pack.h - the DLL pack and the run-time match (epic 3500, issue 3504; contract tools/release/README.md
 // section 5). Hand-written. SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The pack is the x64 folder of the D28 layout (vpproxy.ini x64_dir=, default <proxy dir>\VP64): beside server.exe and
+// The pack is the x64 folder of the D28 layout (sp64proxy.ini x64_dir=, default <proxy dir>\VP64): beside server.exe and
 // the x64 DLL that the server loads it holds
 //   manifest.json   {"format": 1, "release": "...",
 //                    "x86_dlls": [{"sha256": "<64 hex>", "origin": "..."}, ...],
@@ -11,7 +11,7 @@
 //   purity.tsv      the purity lists bound to the x64 DLL (issue 3503, README section 4)
 // x86_dlls lists every 32-bit DLL the pack fits (MC ruling 2026-11-13 22:20, thread #203: the release tag's committed
 // DLL and the DLL of the release's published installer or modpack), each with where it was read; the player's Vox
-// Populi DLL is kept beside the proxy as fallback_dll and must have one of these hashes. With vpproxy.ini pack=1 the boot (proxy_rt.cpp) checks the pack before the server starts; any
+// Populi DLL is kept beside the proxy as fallback_dll and must have one of these hashes. With sp64proxy.ini pack=1 the boot (proxy_rt.cpp) checks the pack before the server starts; any
 // failure boots that 32-bit DLL instead (the mode=off path) and says so once (one log line, the window-title notice).
 // No engine, no vpipc: proxy/tools/test_proxy_pack.py unit-tests this file alone (rt_tests/pack_unit.cpp).
 // Plain C++ for the VC9 headers (C++11 at most), like the rest of the proxy. bcrypt and user32 are loaded by name:

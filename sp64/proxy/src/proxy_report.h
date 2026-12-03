@@ -12,7 +12,7 @@
 //                          config and view masks, the EXE's build stamp, the activated mods with versions, Windows
 //                          version, GPU and driver, memory, display mode, and the list of the attachments
 //     <log>.tail.txt       the last kTailBytes of each log (vpproxy.log, the server's logs)
-//     <file>               small text files copied whole (manifest.json, vpproxy.ini, VP64Options.ini)
+//     <file>               small text files copied whole (manifest.json, sp64proxy.ini, VP64Options.ini)
 // The folder's root is the folder of the game's config.ini (ProxySession::ConfigIniPath, which honours
 // VPPROXY_TEST_CONFIG_INI; config.ini itself is neither read nor written here) + \VP64\reports.
 // Left out (D83 and privacy): the Steam id, the computer name and the user name (every text is scrubbed: the profile
@@ -62,7 +62,7 @@ struct Input
 	std::string packRelease;          // the manifest's release ("" when no manifest was read)
 	std::vector<Hashed> hashes;
 	std::vector<std::string> tails;   // log files (ANSI paths)
-	std::vector<std::string> copies;  // small text files copied whole (ANSI paths; manifest.json, vpproxy.ini)
+	std::vector<std::string> copies;  // small text files copied whole (ANSI paths; manifest.json, sp64proxy.ini)
 	std::vector<std::wstring> copiesW;  // the same for wide paths (the options file)
 	std::string runDir;               // the boot's run folder: *.dmp in it are named in report.txt, never copied ("" none)
 	std::vector<std::string> session; // the session lines (masks, rule bits, the kind)

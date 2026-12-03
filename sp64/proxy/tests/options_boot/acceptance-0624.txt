@@ -36,7 +36,7 @@ Research: research/07-architecture-decisions/options-file.md section 7 (7.1-7.5)
       (iv b) of another version -> NO PLAY, report composite-refused, installer advice in the popup: PASS.
     MODPACK form (i)-(iii): after 0626 releases c5h-new-mpk (Sat 12:27), post-merge (MC #8839 (4)).
 (5) 43-civ variant and modpack form: same set, same place (VP64 beside the proxy, no x64_dir in the shipped
-    vpproxy.ini) [C from build_installer.py/install.iss]; the 43 variant stays [C] (no LTO build; MC #8839 (5) adds
+    sp64proxy.ini) [C from build_installer.py/install.iss]; the 43 variant stays [C] (no LTO build; MC #8839 (5) adds
     it to 0601's acceptance); the modpack form live: post-merge, see (4).
 (5 new, MC #8762) The composite guard: a D33 session with ServerRenderer = 1 whose composite is REFUSED fails the boot
     right after ProxyShell::Configure (Boot, proxy_rt.cpp; ProxyShell::RefusedComposite keeps the refusal's text,

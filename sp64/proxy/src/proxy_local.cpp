@@ -398,7 +398,7 @@ void InitTables()
 			if (strcmp(key, "ICvGame1::Update()") == 0 && g_nUpdate < 8) g_updateMethods[g_nUpdate++] = (k << 16) | i;
 		}
 	}
-	// Issue 2805: the UI-Lua mirror's keys come from the same vpproxy.ini (proxy_update.cpp ProxyIniSettings).
+	// Issue 2805: the UI-Lua mirror's keys come from the same sp64proxy.ini (proxy_update.cpp ProxyIniSettings).
 	{
 		const ProxyLogic::Settings& st = ProxyIniSettings();
 		g_luaMode = g_on ? (st.luaMirror ? 2 : 1) : 0;

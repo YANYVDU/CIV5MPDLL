@@ -358,12 +358,12 @@ std::string ServerConfigText(const Settings& s, const std::string& runDir)
 	t += "lua_dll=" + s.x64Dir + "\\lua51_x64.dll\n";
 	t += "db_dll=" + s.x64Dir + "\\CvGameDatabase_x64.dll\n";
 	t += "loc_dll=" + s.x64Dir + "\\CvLocalization_x64.dll\n";
-	// bug 0123: without loc_db in vpproxy.ini the server got none and ran unlocalized; the default is now the game's own
+	// bug 0123: without loc_db in sp64proxy.ini the server got none and ran unlocalized; the default is now the game's own
 	// cache database beside its config.ini (Documents\My Games\Sid Meier's Civilization 5\cache, the instance's own folder
 	// under a test shim), which the EXE builds for the player's language and active mods before the DLL loads
 	std::string locDb = s.locDb;
 	if (s.locDbSet)
-		t += std::string("# loc_db from vpproxy.ini") + (locDb.empty() ? " (none: no server localization)" : "") + "\n";
+		t += std::string("# loc_db from sp64proxy.ini") + (locDb.empty() ? " (none: no server localization)" : "") + "\n";
 	else
 	{
 		const size_t slash = cfgPath.find_last_of("\\/");
@@ -381,7 +381,7 @@ std::string ServerConfigText(const Settings& s, const std::string& runDir)
 	}
 	t += "loc_db=" + locDb + "\n";
 	t += "game_dir=" + s.gameDir + "\n";
-	// dll_logs: vpproxy.ini dll_logs=1 (test switch) or the player's LoggingEnabled = 1, as the stock game logs
+	// dll_logs: sp64proxy.ini dll_logs=1 (test switch) or the player's LoggingEnabled = 1, as the stock game logs
 	t += std::string("dll_logs=") + ((s.dllLogs || logging == 1) ? "1" : "0") + "\n";
 	t += std::string("fail_on_unexpected=") + (s.strict ? "1" : "0") + "\n";
 	if (!s.serverAllow.empty()) t += "unexpected_allow=" + s.serverAllow + "\n";
@@ -509,12 +509,12 @@ uint32_t EffectiveKeepRuns(bool optFromFile, int optValue, bool iniSet, uint32_t
 	{
 		n = optValue < 1 ? 1u : (uint32_t)optValue;
 		_snprintf_s(b, sizeof(b), _TRUNCATE, "[Logs] KeepRuns = %d from the options file%s", optValue,
-		            iniSet ? " (it wins over vpproxy.ini keep_runs)" : "");
+		            iniSet ? " (it wins over sp64proxy.ini keep_runs)" : "");
 	}
 	else if (iniSet)
 	{
 		n = iniValue < 1 ? 1u : iniValue;
-		_snprintf_s(b, sizeof(b), _TRUNCATE, "vpproxy.ini keep_runs=%u (a test switch; [Logs] KeepRuns is not set in the "
+		_snprintf_s(b, sizeof(b), _TRUNCATE, "sp64proxy.ini keep_runs=%u (a test switch; [Logs] KeepRuns is not set in the "
 		            "options file)", iniValue);
 	}
 	else

@@ -462,7 +462,7 @@ std::string OptionsGuard(bool d33, const std::string& sessionWhy, bool writesSer
 	if (why.empty() && d33 && g_options.ServerRenderer() == 0)
 		Log("options: LOUD: TEST HOOK: the renderer guard was skipped (ServerRenderer = 0 in a D33 session): %s (ticket "
 		    "0624)",
-		    !writesServerCfg ? "vpproxy.ini server_config= names the server's config (a test's)"
+		    !writesServerCfg ? "sp64proxy.ini server_config= names the server's config (a test's)"
 		                     : "the test switch crashlogs\\shell.helper is present");
 	return why;
 }
@@ -475,7 +475,7 @@ std::string CompositeGuard(bool d33, const std::string& sessionWhy, bool writesS
 	                                                        g_options.ServerRenderer(), r);
 	if (why.empty() && d33 && g_options.ServerRenderer() == 1 && !r.empty())
 		Log("options: LOUD: TEST HOOK: the composite guard was skipped (%s in a D33 session): %s (ticket 0624)", r.c_str(),
-		    !writesServerCfg ? "vpproxy.ini server_config= names the server's config (a test's)"
+		    !writesServerCfg ? "sp64proxy.ini server_config= names the server's config (a test's)"
 		                     : "the test switch crashlogs\\shell.helper is present");
 	return why;
 }

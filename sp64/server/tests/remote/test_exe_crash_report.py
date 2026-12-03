@@ -4,7 +4,7 @@
 
 Part 1, the unit (always): server/tests/remote/exe_crash_unit.cpp + srv_exe_crash.cpp (clang-cl x64, /W3 /WX as the
 server's own code) play the server and a stand-in EXE that ends itself with an exit code. Each case has its own layout
-under DIR: <case>/proxy (vpproxy.ini, a FAKE sp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
+under DIR: <case>/proxy (sp64proxy.ini, a FAKE sp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
 command line in helper-calls.txt and shows nothing; the test program in proxy/VP64/ as server.exe sits in the D28
 layout), <case>/player (Logs/Lua.log, the reports root VP64/reports) and the run folder <player>/Logs/VP64/run/boot-1
 (server.cfg, server.log, vpproxy.log, render.log). Every run removes VPPROXY_TEST_CONFIG_INI and C5_DOCUMENTS from its
@@ -13,8 +13,8 @@ Documents folder. The logs carry %USERPROFILE%, the user name and a SteamID64 to
   crash         0xC0000005 with a save load: one report folder under <player>/VP64/reports (player folder found from the
                 run folder), report.txt [failure] stage exe-crash, the code and its name, the times, server.log's last
                 FAILED/LOUD line = the exe-crash line; the tails of server.log, vpproxy.log, render.log and Lua.log;
-                vpproxy.ini and server.cfg copied; popup-summary.txt; nothing unscrubbed; the helper started once as
-                `popup --report "<folder>" --options "<proxy>\\vpproxy.ini"`; the three "service threads" all return the
+                sp64proxy.ini and server.cfg copied; popup-summary.txt; nothing unscrubbed; the helper started once as
+                `popup --report "<folder>" --options "<proxy>\\sp64proxy.ini"`; the three "service threads" all return the
                 clause; exit 3
   twice         a second crash into the same reports root: a second, distinct folder
   normal-*      exit codes 0, 3 (the proxy's own exit after a server death), 0xC000013A, 0x77: no report, no helper,
@@ -23,11 +23,11 @@ Documents folder. The logs carry %USERPROFILE%, the user name and a SteamID64 to
                 and the proxy's crash record <run>/exe-crash.txt (ticket 0419): the report under that folder, the record
                 copied and quoted
   options       the player folder from server.cfg options_file (run folder outside the pattern, no env)
-  pack-off / no-ini / forced-off: no report and no helper, the LOUD line says why; forced-on (no vpproxy.ini,
+  pack-off / no-ini / forced-off: no report and no helper, the LOUD line says why; forced-on (no sp64proxy.ini,
                 exe_crash_report=1): a report, the helper without --options
   no-helper     the report is written, the helper "does not exist: not started"
   bad-root      report_root under a file: "report: FAILED", no folder; the helper is still started (with the root)
-  proxy-dir     server.cfg proxy_dir names another folder (its vpproxy.ini pack=1, its helper); the D28 one says pack=0
+  proxy-dir     server.cfg proxy_dir names another folder (its sp64proxy.ini pack=1, its helper); the D28 one says pack=0
   still-running the EXE has not ended when its channel fails: after 5 s "still running", no report
   kill-*        test_exe_kill=attach:200 (default code), boot:100:C0000409: the EXE is ended by the server with that code,
                 LOUD TEST ONLY lines, a report; a malformed value is LOUD "not understood" and kills nothing
@@ -153,7 +153,7 @@ class Case:
         if Path(unit_exe).with_suffix('.pdb').exists():
             shutil.copy2(Path(unit_exe).with_suffix('.pdb'), self.exe.with_suffix('.pdb'))
         if ini:
-            (self.proxy / 'vpproxy.ini').write_text('# 0418 test layout\nmode=on\npack=%s\nhandin=test hand-in line\n' % pack,
+            (self.proxy / 'sp64proxy.ini').write_text('# 0418 test layout\nmode=on\npack=%s\nhandin=test hand-in line\n' % pack,
                                                    encoding='ascii')
         if helper:
             shutil.copy2(helper_exe, self.proxy / 'sp64helper.exe')
@@ -251,7 +251,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
           len(dirs) == 1, str(dirs))
     crash_folder = dirs[0] if dirs else None
     if crash_folder:
-        r = check_report(tag, 'crash', crash_folder, '0xC0000005 ' + AV, ('vpproxy.ini', 'server.cfg', 'popup-summary.txt'))
+        r = check_report(tag, 'crash', crash_folder, '0xC0000005 ' + AV, ('sp64proxy.ini', 'server.cfg', 'popup-summary.txt'))
         rn = r.replace('\r\n', '\n')
         check('%s crash: the times (the EXE ran, the save load, kRt_Boot, the attach)' % tag,
               re.search(r'the EXE started .* ran \d+\.\d s\n', rn) and
@@ -266,7 +266,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
               'exit code: 0xC0000005 (%s)' % AV in rn and '\nEXE: ' in rn and '\nserver.exe: ' in rn and
               '\nwindows: ' in rn, '')
         hc = c.helper_calls(want=1)
-        want = 'popup --report "%s" --options "%s"' % (crash_folder, c.proxy / 'vpproxy.ini')
+        want = 'popup --report "%s" --options "%s"' % (crash_folder, c.proxy / 'sp64proxy.ini')
         check('%s crash: the helper started once: %s' % (tag, want), len(hc) == 1 and hc[0].endswith(want), str(hc))
     log = c.server_log()
     check('%s crash: server.log: the exit code line, the LOUD line, "report: written", "helper: started"' % tag,
@@ -341,7 +341,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     rc, out = peer(c, [], E())
     dirs = c.report_dirs()
     hc = c.helper_calls(want=1)
-    check('%s forced-on: a report without vpproxy.ini; the helper without --options' % tag,
+    check('%s forced-on: a report without sp64proxy.ini; the helper without --options' % tag,
           rc == 3 and len(dirs) == 1 and len(hc) == 1 and '--options' not in hc[0] and 'popup --report' in hc[0],
           '%s %s' % (dirs, hc))
 
@@ -363,7 +363,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     c = Case(root, 'proxy-dir', unit, fake, pack='0')
     other = c.d / 'otherproxy'
     other.mkdir()
-    (other / 'vpproxy.ini').write_text('pack = "1"\n', encoding='ascii')
+    (other / 'sp64proxy.ini').write_text('pack = "1"\n', encoding='ascii')
     shutil.copy2(fake, other / 'sp64helper.exe')
     c.cfg['proxy_dir'] = str(other)
     rc, out = peer(c, [], E())
@@ -486,7 +486,7 @@ def record_cases(root, unit, fake, tag, E):
                                                                                                              out[-600:]))
     check('%s rec-255: one report folder' % tag, len(dirs) == 1, str(dirs))
     if dirs:
-        r = check_report(tag, 'rec-255', dirs[0], '0xC0000005 ' + AV, ('exe-crash.txt', 'vpproxy.ini', 'server.cfg'))
+        r = check_report(tag, 'rec-255', dirs[0], '0xC0000005 ' + AV, ('exe-crash.txt', 'sp64proxy.ini', 'server.cfg'))
         rn = r.replace('\r\n', '\n')
         check('%s rec-255: [failure] says the exit code 255 and the record\'s proof (process %s, after the EXE started)'
               % (tag, pid),
@@ -500,7 +500,7 @@ def record_cases(root, unit, fake, tag, E):
               '\nexit code: 0x000000FF (255; not an exception code: the crash is proven by the proxy\'s crash record' in rn,
               rn[:2500])
         hc = c.helper_calls(want=1)
-        want = 'popup --report "%s" --options "%s"' % (dirs[0], c.proxy / 'vpproxy.ini')
+        want = 'popup --report "%s" --options "%s"' % (dirs[0], c.proxy / 'sp64proxy.ini')
         check('%s rec-255: the helper started once: %s' % (tag, want), len(hc) == 1 and hc[0].endswith(want), str(hc))
     log = c.server_log()
     check('%s rec-255: server.log: "not a crash code, but the proxy\'s crash record proves a crash", the LOUD line, '
@@ -653,7 +653,7 @@ def e2e(s, b, fake, standin):
                   re.match(r'result: FAILED: the engine is gone: channel \d serve\(\) returned \w+; the EXE ended with '
                            r'exception code 0xC0000005 \(EXCEPTION_ACCESS_VIOLATION\)', res) is not None, res)
             if dirs:
-                check_report('e2e', 'crash', dirs[0], '0xC0000005 EXCEPTION_ACCESS_VIOLATION', ('server.cfg', 'vpproxy.ini'),
+                check_report('e2e', 'crash', dirs[0], '0xC0000005 EXCEPTION_ACCESS_VIOLATION', ('server.cfg', 'sp64proxy.ini'),
                              want_tails=('server.log', 'Lua.log'))
                 out['crash_folder'] = dirs[0]
         elif name == 'exit0':
@@ -688,7 +688,7 @@ def e2e(s, b, fake, standin):
                   '%s %s %s %s %s' % (src, scode, res, dirs, slog[-1200:]))
             if dirs:
                 r = check_report('e2e', 'rec255', dirs[0], '0xC0000005 EXCEPTION_ACCESS_VIOLATION',
-                                 ('server.cfg', 'vpproxy.ini', 'exe-crash.txt'), want_tails=('server.log', 'Lua.log'))
+                                 ('server.cfg', 'sp64proxy.ini', 'exe-crash.txt'), want_tails=('server.log', 'Lua.log'))
                 check('e2e rec255: [failure] names the exit code 255 and the record of this pid as the proof',
                       'exit code: the EXE ended with 0x000000FF (255), not an exception code' in r and
                       'proof of the crash: the proxy\'s crash record: exe-crash.txt names this EXE (process' in r, r[:1500])

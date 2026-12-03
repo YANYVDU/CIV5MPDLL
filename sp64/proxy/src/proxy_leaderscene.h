@@ -12,7 +12,7 @@
 //     scene cache. Nothing of the EXE is written; its scene cache (a std::map player -> scene in .data, VA 0xDA27A4) is
 //     only read, to know which scenes are loaded and when a new game session has emptied it.
 // The mode (MC's return of 0381, 2026-11-16: each scene costs the 32-bit EXE about 32 MB of address space, research 7.8):
-//   vpproxy.ini leader_scenes = 0 (the default: off, the stock behaviour)
+//   sp64proxy.ini leader_scenes = 0 (the default: off, the stock behaviour)
 //                             | 1 (on demand: the proxy's hook on the DLL's GameplayDiplomacyAILeaderMessage asks the EXE
 //                                  for that one player's scene just before it forwards the message, when the player is
 //                                  22..MAX_CIV_PLAYERS-1 and has no scene in the cache; the EXE's own message checks
@@ -46,7 +46,7 @@ enum Mode
 	kModeDemand = 1,
 	kModeAll = 2,
 };
-// The mode from the environment variable's value (NULL when unset) and vpproxy.ini's text (NULL when there is none);
+// The mode from the environment variable's value (NULL when unset) and sp64proxy.ini's text (NULL when there is none);
 // why receives one sentence for the log. A value other than 0, 1, 2 is off, and why says so.
 int DecideMode(const char* envValue, const char* iniText, std::string& why);
 // Mode 1: true when the proxy should ask the EXE for player's scene before forwarding its leader message. readResult and

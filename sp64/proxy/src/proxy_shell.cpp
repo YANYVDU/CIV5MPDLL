@@ -1799,7 +1799,7 @@ std::string UnitLines(bool writesServerCfg, bool renderLines)
 	if (g_cfg.option == 0)
 		why = "[Renderer] ServerRenderer = 0 (the server draws the units only with its renderer on)";
 	else if (!writesServerCfg)
-		why = "vpproxy.ini server_config= names the server's config (that config decides)";
+		why = "sp64proxy.ini server_config= names the server's config (that config decides)";
 	else if (!renderLines)
 		why = "the server's renderer is off for this boot (the composite was refused: the shell: line above)";
 	if (why)
@@ -1861,7 +1861,7 @@ std::string ArcLines(bool writesServerCfg, bool renderLines)
 	if (g_cfg.option == 0)
 		why = "[Renderer] ServerRenderer = 0 (the server draws the arc only with its renderer on)";
 	else if (!writesServerCfg)
-		why = "vpproxy.ini server_config= names the server's config (that config decides)";
+		why = "sp64proxy.ini server_config= names the server's config (that config decides)";
 	else if (!renderLines)
 		why = "the server's renderer is off for this boot (the composite was refused: the shell: line above)";
 	if (why)
@@ -1912,7 +1912,7 @@ std::string PathLines(bool writesServerCfg, bool renderLines)
 	if (g_cfg.option == 0)
 		why = "[Renderer] ServerRenderer = 0 (the server draws the path's markers only with its renderer on)";
 	else if (!writesServerCfg)
-		why = "vpproxy.ini server_config= names the server's config (that config decides)";
+		why = "sp64proxy.ini server_config= names the server's config (that config decides)";
 	else if (!renderLines)
 		why = "the server's renderer is off for this boot (the composite was refused: the shell: line above)";
 	if (why)
@@ -1948,7 +1948,7 @@ std::string FarmLines(bool writesServerCfg, bool renderLines)
 	if (g_cfg.option == 0)
 		why = "[Renderer] ServerRenderer = 0 (the server draws the farm fields only with its renderer on)";
 	else if (!writesServerCfg)
-		why = "vpproxy.ini server_config= names the server's config (that config decides)";
+		why = "sp64proxy.ini server_config= names the server's config (that config decides)";
 	else if (!renderLines)
 		why = "the server's renderer is off for this boot (the composite was refused: the shell: line above)";
 	if (why)
@@ -1983,7 +1983,7 @@ std::string OneModelLine(int value, const char* option, const char* key, const c
 	if (g_cfg.option == 0)
 		why = "[Renderer] ServerRenderer = 0 (the server draws models only with its renderer on)";
 	else if (!writesServerCfg)
-		why = "vpproxy.ini server_config= names the server's config (that config decides)";
+		why = "sp64proxy.ini server_config= names the server's config (that config decides)";
 	else if (!renderLines)
 		why = "the server's renderer is off for this boot (the composite was refused: the shell: line above)";
 	if (why)
@@ -2065,7 +2065,7 @@ static std::string ConfigureRender(bool writesServerCfg)
 		                g_cfg.texture);
 	if (!writesServerCfg)
 	{
-		ProxyRtInt::Log("shell: vpproxy.ini server_config= names the server's config: render=1 and render_section=%s are "
+		ProxyRtInt::Log("shell: sp64proxy.ini server_config= names the server's config: render=1 and render_section=%s are "
 		                "NOT added (that config decides)",
 		                g_cfg.base);
 		return std::string();

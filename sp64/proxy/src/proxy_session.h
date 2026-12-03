@@ -2,14 +2,14 @@
 // (decisions D119, D124: research/07-architecture-decisions/architect-2026-11-14-failure-popup-and-report.md and
 // architect-2026-11-14-always-boot-stock.md). Hand-written. SPDX-License-Identifier: GPL-3.0-or-later
 //
-// With vpproxy.ini pack=1 (the shipped layout), every failure of the 64-bit path (the pack check, the server's start,
+// With sp64proxy.ini pack=1 (the shipped layout), every failure of the 64-bit path (the pack check, the server's start,
 // the handshake or schema hash, a server that dies in a game) writes the local report (proxy_report.h) and starts
 // sp64helper.exe from the proxy's folder (issue 3520's helper). Then (D125, issue 3523; replaces D124's "always the
 // 32-bit continuation", 3521):
 //   - a D33 session (config.ini in the A'' form: a rule bit of the config mask clear) never plays: sp64helper failed
 //     --pid <EXE pid>, then the game ends as on_server_death=exit ends it (exit code 3);
 //   - a stock session: sp64helper popup, then at the boot the 32-bit DLL with 3504's notice, in a game on_server_death.
-// vpproxy.ini failed=1 (the helper writes it after a D33 failure) makes the boot behave as mode=off.
+// sp64proxy.ini failed=1 (the helper writes it after a D33 failure) makes the boot behave as mode=off.
 // No engine, no vpipc: proxy/tools/test_proxy_session.py unit-tests this file (rt_tests/session_unit.cpp).
 #pragma once
 // The STL layout must match the other proxy TUs (see proxy_rt_logic.h).
@@ -137,10 +137,10 @@ bool ConfigIniPath(std::wstring* out);
 
 // ================================================================================================ the helper
 #define VP64HELPER_FILE L"sp64helper.exe"
-// "\"<helper>\" <verb> --report \"<dir>\" --options \"<vpproxy.ini>\"" (the helper's interface, issue 3520:
+// "\"<helper>\" <verb> --report \"<dir>\" --options \"<sp64proxy.ini>\"" (the helper's interface, issue 3520:
 // sp64helper popup --report <dir> [--options <ini>] (a stock session) and sp64helper failed --pid <EXE pid> --report <dir>
 // --options <ini> (a D33 session, D125: it waits for the EXE to end, restores config.ini, sets failed=1, shows the
-// popup); --options names vpproxy.ini, whose handin= replaces the default hand-in line, D122). verb = L"popup" or
+// popup); --options names sp64proxy.ini, whose handin= replaces the default hand-in line, D122). verb = L"popup" or
 // L"failed --pid <pid>" (VerbFor). No --options when optionsIni is empty.
 std::wstring HelperCommandLine(const std::wstring& helper, const std::wstring& verb, const std::wstring& reportDir,
                                const std::wstring& optionsIni);

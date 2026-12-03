@@ -118,8 +118,8 @@ copy /y "%PRX%\bin\sp64helper.exe" "%KIT%\" >nul
 copy /y "%PRX%\bin\CvGameCore_Expansion2.pdb" "%KIT%\" >nul
 copy /y "%SHELL%\bin\shell_composite.dll" "%KIT%\" >nul
 copy /y "%SHELL%\bin\shell_composite.ini" "%KIT%\" >nul
-copy /y "%REPO%sp64\vpproxy.ini" "%KIT%\" >nul
-if exist "%REPO%(1) CIV5MPDLL\DLL\vpproxy.ini" copy /y "%REPO%(1) CIV5MPDLL\DLL\vpproxy.ini" "%KIT%\" >nul
+copy /y "%REPO%sp64\sp64proxy.ini" "%KIT%\" >nul
+if exist "%REPO%(1) CIV5MPDLL\DLL\sp64proxy.ini" copy /y "%REPO%(1) CIV5MPDLL\DLL\sp64proxy.ini" "%KIT%\" >nul
 copy /y "%SRV%\bin\server.exe" "%KIT%\VP64\" >nul
 copy /y "%SRV%\bin\CvGameDatabase_x64.dll" "%KIT%\VP64\" >nul
 copy /y "%SRV%\bin\CvLocalization_x64.dll" "%KIT%\VP64\" >nul

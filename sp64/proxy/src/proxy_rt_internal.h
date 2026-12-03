@@ -31,7 +31,7 @@ void SetEngineUtility(ICvEngineUtility1* p);
 ICvEngineUtility1* EngineUtility();  // issue 2502: what SetEngineUtility stored (for VpProxy_EngineUtility, 2505)
 // The engine's script system, from the engine utility's GetScriptSystem(); NULL when unknown.
 ICvEngineScriptSystem1* EngineScriptSystem();
-// vpproxy.ini db= ("" when not set).
+// sp64proxy.ini db= ("" when not set).
 const char* DbPath();
 // After SetDLLIFace(NULL) was forwarded: kRt_Shutdown, wait for the server, close, write the counters.
 void Shutdown();

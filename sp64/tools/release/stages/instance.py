@@ -24,7 +24,7 @@ live proxy route in verify mode.
    copied into VP64\\ before the game starts and removed after it has stopped (the MC's conditions, thread #263), and
    the arms run with pack=1. Without a pack stage output the live check runs without a pack and the report says so.
 3. Two arms (proxy/tools/live/arm.py, the harness's launch, guard and start-up watch, gated): 10 AI turns on a Tiny
-   save and on the refsave stage's huge save, vpproxy.ini mode=on local_answers=1 local_verify=1; copies of both saves
+   save and on the refsave stage's huge save, sp64proxy.ini mode=on local_answers=1 local_verify=1; copies of both saves
    go into the instance's ModdedSaves under the names REL-<tag>-TINY / REL-<tag>-HUGE and are removed afterwards.
    Pass per arm = arm.py exit 0, the proxy's report line present with verified > 0, MISMATCHES 0, LOCK ERRORS 0, no
    VERIFY MISMATCH line, no boot FALLBACK line. No picture is taken (2026-11-14, D114: arm.py's end shot came after

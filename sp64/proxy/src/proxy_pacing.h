@@ -167,7 +167,7 @@ struct SkipConfig
 {
 	ULONG_PTR base;  // the EXE's image base
 	int on;          // [Performance] AiSkipVisualDrain: 0 = off, 1 = on, 2 = on, big AI gaps to the EXE's gate (ticket 0571)
-	bool headless;   // vpproxy.ini host=headless: no EXE frame to pace (off with one line, never a failure)
+	bool headless;   // sp64proxy.ini host=headless: no EXE frame to pace (off with one line, never a failure)
 	int drain;       // [Performance] AiDrainUnordered (option 4, ticket 4675): 0 = off, 1 = on (only with on = 1)
 	bool drainAnyMovement;  // TEST only (the environment variable VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1): option 4's
 	                        // Quick Movement guard is not applied, for the DIAGNOSTIC pictures of MC #4203 (a)

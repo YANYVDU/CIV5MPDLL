@@ -55,8 +55,8 @@ void Poll()
 #pragma comment(linker, "/alternatename:?Poll@ProxyLuaExec@@YAXXZ=?Poll@ProxyUpdateDefault@@YAXXZ")
 
 // ================================================================================================ ini settings
-// Issue 2805: the vpproxy.ini settings as this process reads them, read once (proxy_rt.cpp's own copy is private to it;
-// the same file: VPPROXY_INI, else <proxy dir>\\vpproxy.ini). First called at the boot (ProxyLocal::InitTables).
+// Issue 2805: the sp64proxy.ini settings as this process reads them, read once (proxy_rt.cpp's own copy is private to it;
+// the same file: VPPROXY_INI, else <proxy dir>\\sp64proxy.ini). First called at the boot (ProxyLocal::InitTables).
 namespace
 {
 bool ReadFileText(const std::string& path, std::string& out)
@@ -86,7 +86,7 @@ const ProxyLogic::Settings& ProxyIniSettings()
 	const std::string proxyDir = ProxyLogic::DirOf(ModuleFile(self));
 	const std::string exePath = ModuleFile(NULL);
 	std::string iniPath;
-	if (!U8::Env("VPPROXY_INI", iniPath)) iniPath = proxyDir + "\\vpproxy.ini";
+	if (!U8::Env("VPPROXY_INI", iniPath)) iniPath = proxyDir + "\\sp64proxy.ini";
 	std::string text;
 	const bool found = ReadFileText(iniPath, text);
 	if (found && !U8::IsUtf8(text)) text = U8::FromAcp(text);  // ticket 0920: as proxy_rt.cpp's ReadConfig
@@ -97,7 +97,7 @@ const ProxyLogic::Settings& ProxyIniSettings()
 // ================================================================================================ test slot poll
 // Issue 2805 (finding 6 of the epic-2700 verification): the 32-bit headless host has no slot poll, so a headless verify
 // run (local_answers=1 local_verify=1 strict=1) checked only 47 mirror answers, while the real EXE asks the 24 mirrored
-// getters about 575 times per frame. vpproxy.ini test_slot_poll=N makes the proxy itself play the EXE's slot poll N
+// getters about 575 times per frame. sp64proxy.ini test_slot_poll=N makes the proxy itself play the EXE's slot poll N
 // times at the top of every ICvGame1::Update (before the Update is staged, where the Lua channel polls): it asks the
 // context for the game, pregame and game-asynch wrappers and, for every player slot, the player wrapper, and calls the
 // mirrored getters on them as virtual calls, so each call takes exactly the path of the EXE's calls (generated proxy
@@ -107,7 +107,7 @@ const ProxyLogic::Settings& ProxyIniSettings()
 // Never in a live game: the key is honoured only with host=headless (the 32-bit headless host; the real EXE needs
 // host=exe for its thread binding) AND when the process's EXE image name does not start with "CivilizationV" (every
 // game EXE: CivilizationV.exe, CivilizationV_DX11.exe, CivilizationV_Tablet.exe). Otherwise the key is logged as refused
-// and ignored. The proxy reads the key from the same vpproxy.ini as proxy_rt.cpp (its settings object is private there).
+// and ignored. The proxy reads the key from the same sp64proxy.ini as proxy_rt.cpp (its settings object is private there).
 namespace
 {
 uint32_t g_pollPasses = 0;  // test_slot_poll= when honoured, else 0

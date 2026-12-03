@@ -375,7 +375,7 @@ void ReportAndExit(int code, const char* szWhy)
 	else
 		Report("exit: %s", szWhy);
 	srvrender::HostAbandon();   // issue 3301: the frame section says STOPPED (the process ends without joining the thread)
-	// Ticket 0641: on the shipped layout (vpproxy.ini pack=1, SrvExeCrash::ShippedLayout) a deliberate end exits at once
+	// Ticket 0641: on the shipped layout (sp64proxy.ini pack=1, SrvExeCrash::ShippedLayout) a deliberate end exits at once
 	// after server.log's result line: server-report.txt and the call tables are six files, 2-8 s each on a slow disk (26 s
 	// on F: in 0641's live arm B), while the EXE shows a world without the server's picture and still takes input. The
 	// player's report attaches server.log, not those files. Development layouts (pack=0) keep the full report.
@@ -587,7 +587,7 @@ bool HandleRt(uint32_t method, vpipc::Reader& args, vpipc::Writer& ret, vpipc::C
 
 // =====================================================================================================================
 // ICvGameContext1::SetGameDatabase (contract D; issue 2504): the proxy names the engine's database file (its own file,
-// a BinaryIO snapshot of an in-memory database, or vpproxy.ini db=) and sends the fingerprint of the engine's database
+// a BinaryIO snapshot of an in-memory database, or sp64proxy.ini db=) and sends the fingerprint of the engine's database
 // (proxy_db.cpp). The file is copied into the run folder, opened with CvGameDatabase_x64 and fingerprinted; a
 // difference from the engine's fingerprint fails the run (exit 4 under fail_on_unexpected). The DLL's later writes
 // are replayed on the engine's database (srv_remote_db.cpp). No database: SetGameDatabase(NULL), the copy is closed.
@@ -670,7 +670,7 @@ bool ServerHook_ICvGameContext3_SetGameDatabase(ICvGameContext3* self, vpipc::Re
 				SrvRemote::Report("database: LOUD: %s", lines[i].c_str());
 			if(!bFp)
 				SrvRemote::Report("database: LOUD: the proxy sent no fingerprint");
-			// Issue 2802: no loc_db in server.cfg (the shipped vpproxy.ini has none) and the engine has its localization
+			// Issue 2802: no loc_db in server.cfg (the shipped sp64proxy.ini has none) and the engine has its localization
 			// database attached: the dictionary is initialised from that file now. The EXE calls SetDLLIFace,
 			// SetGameDatabase, then Init (live vpproxy.log, 2026-11-10), so this is still before the DLL's Init.
 			if(!LocActive() && !engineLoc.empty())

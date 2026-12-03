@@ -8,7 +8,7 @@
                                     [--pdb] [--major-civs N] [--shell-config thin|i2]
 
 It writes the pack into <dir>/vp64pack/ (the driver's `pack` stage: tools/release/README.md section 2a). The pack
-is what goes into the x64 folder of the D28 layout (`VP64\\` beside the proxy, vpproxy.ini `x64_dir`): the
+is what goes into the x64 folder of the D28 layout (`VP64\\` beside the proxy, sp64proxy.ini `x64_dir`): the
 five x64 files the server needs, copied from <build>/bin (or <build> itself when it has no bin/), the x64 DLL renamed
 to CvGameCore_Expansion2_x64.dll (issue 2606, MC #3403: the EXE's DLC scan in the modpack form), a purity file and
 `manifest.json`:

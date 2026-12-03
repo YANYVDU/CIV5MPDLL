@@ -23,7 +23,7 @@
 
 namespace ProxyOptions
 {
-// The set's file name in the pack's folder (vpproxy.ini x64_dir; the payload's VP64\, ticket 0574).
+// The set's file name in the pack's folder (sp64proxy.ini x64_dir; the payload's VP64\, ticket 0574).
 #define VP64_RELEASE_SET_FILE "release-options.txt"
 enum { kMaxSetBytes = 64 * 1024 };
 
@@ -57,7 +57,7 @@ bool TextWithSet(const std::vector<SetRow>& rows, bool serverRendererOn, std::st
 int CreateWithText(const wchar_t* path, const std::string& text, unsigned long* error);
 
 // The guard's rule (ticket 0624): "" = the boot may go on; else one clause naming why it must not. A D33 session that
-// writes server.cfg (no vpproxy.ini server_config=, which is a test's own config) and has ServerRenderer = 0 would show a
+// writes server.cfg (no sp64proxy.ini server_config=, which is a test's own config) and has ServerRenderer = 0 would show a
 // degraded world (the game's fog of war, forests, decals and yield icons off, nothing of the server's), unless the test
 // switch crashlogs\shell.helper loads the composite.
 std::string GuardWhy(bool d33, const std::string& sessionWhy, bool writesServerCfg, bool helperMarker, int serverRenderer,

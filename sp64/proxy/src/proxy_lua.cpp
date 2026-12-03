@@ -1865,7 +1865,7 @@ void ProxyHook_ICvScriptSystemUtility1_RegisterScriptLibraries(Proxy_ICvScriptSy
 			InterlockedExchange(&g_exeUiThread, (LONG)GetCurrentThreadId());
 		ReplaceExeTable(L);
 	}
-	// Issue 0178: the Lua bridge reads its switches here and learns the main thread (vpproxy.ini ui_bridge=1; nothing
+	// Issue 0178: the Lua bridge reads its switches here and learns the main thread (sp64proxy.ini ui_bridge=1; nothing
 	// otherwise); it installs later, from FuncThunk, into the in-game context (proxy_ui_bridge.h).
 	ProxyUiBridgeRt::OnStateRegistered(L);
 }

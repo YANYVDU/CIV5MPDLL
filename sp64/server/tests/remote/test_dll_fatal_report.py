@@ -18,7 +18,7 @@ and a SteamID64 for the scrub). Cases:
              calls (the unit's texts), "still running" in [exe], server.log's last FAILED or LOUD line = the dll-fatal LOUD
              line, the tails, popup-summary.txt "The game stopped on an internal check in the game's DLL (dll-fatal: ...
              at dll_fatal_standin.cpp:<line>)", nothing unscrubbed; the helper once as popup --report "<folder>" --options
-             "<proxy>\\vpproxy.ini"; dll-fatal.txt names the folder; the fail hook ran
+             "<proxy>\\sp64proxy.ini"; dll-fatal.txt names the folder; the fail hook ran
   msg        StandinCheckMsg(-1): the same, message "improvement -1 is out of range"
   no-lua     unit_lua=0: "the Lua call that led there: none on this thread"
   twice      the check fails on two threads at once: one report, one helper, the filter sees the report
@@ -135,7 +135,7 @@ def unit_cases(s, unit, standin, fake, tag, env_base=None):
         check('%s %s: nothing unscrubbed (profile folder, user and computer names, SteamID64)' % (tag, name),
               not unscrubbed(folder), str(unscrubbed(folder)))
         hc = c.helper_calls(want=1)
-        want = 'popup --report "%s" --options "%s"' % (folder, c.proxy / 'vpproxy.ini')
+        want = 'popup --report "%s" --options "%s"' % (folder, c.proxy / 'sp64proxy.ini')
         check('%s %s: the helper started once: %s' % (tag, name, want), len(hc) == 1 and hc[0].endswith(want), str(hc))
         mk = text(c.run / 'dll-fatal.txt').replace('\r\n', '\n')
         check('%s %s: dll-fatal.txt for the proxy: its fixed first line, the report folder, the check' % (tag, name),

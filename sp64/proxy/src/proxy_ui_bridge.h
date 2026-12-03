@@ -1,7 +1,7 @@
 // proxy_ui_bridge.h - the Lua bridge of the proxy (issue 0178; the Architect's hand-over design 3.2,
 // research/07-architecture-decisions/architect-2026-11-14-hand-over-designs.md). Hand-written. Implementation:
 // proxy_ui_bridge.cpp (Lua side, no proxy runtime dependency, unit-tested in proxy/tests/ui_bridge/); the proxy glue
-// (vpproxy.ini switches, the post on the ui channel, the calls from the RegisterScriptLibraries hook and the Update hook)
+// (sp64proxy.ini switches, the post on the ui channel, the calls from the RegisterScriptLibraries hook and the Update hook)
 // is proxy_ui_bridge_rt.cpp. Findings and the premises B1-B4: research/03-dll-engine-boundary/proxy-design.md section 24.
 //
 // Three abilities, all Lua work on the EXE's MAIN thread (the thread that runs the UI's Lua):
@@ -121,7 +121,7 @@ struct Hooks
 void SetHooks(const Hooks& h);
 
 // ---- switches ------------------------------------------------------------------------------------------------------
-// enabled: the bridge installs itself (vpproxy.ini ui_bridge=1). test: also installs the test table VP64UiBridgeTest
+// enabled: the bridge installs itself (sp64proxy.ini ui_bridge=1). test: also installs the test table VP64UiBridgeTest
 // into the state's globals (QueueRaise, Stats; ui_bridge_test=1) and posts kKindUnitMovingCalled records.
 void Configure(bool enabled, bool test);
 bool Enabled();

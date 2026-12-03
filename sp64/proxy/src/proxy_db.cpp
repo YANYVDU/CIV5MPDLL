@@ -4,7 +4,7 @@
 // SetGameDatabase(Database::Connection*): the connection cannot cross (no virtual methods; the DLL calls the closed
 // library with it). The proxy asks the engine's connection itself, through the EXE's own database library
 // (CvGameDatabaseWin32Final Release.dll, linked like the real DLL), which database it is:
-//   1. vpproxy.ini db= set: that file (explicit override; the engine's database_list is still logged);
+//   1. sp64proxy.ini db= set: that file (explicit override; the engine's database_list is still logged);
 //   2. PRAGMA database_list names a readable file for "main": that file (the server copies it);
 //   3. otherwise (in memory, temporary, unreadable): Database::BinaryIO::Save of the connection into a temporary file
 //      (a page copy, vp_dbfp.h), which the server copies; the file is deleted after the server answered.
@@ -256,7 +256,7 @@ void ProxyHook_ICvGameContext3_SetGameDatabase(Proxy_ICvGameContext3& self, Data
 		if (ini && *ini)
 		{
 			path = ini;
-			how = "vpproxy.ini db= (explicit override)";
+			how = "sp64proxy.ini db= (explicit override)";
 		}
 		// ticket 0920: SQLite's database_list gives the file in UTF-8; GetFileAttributesA read it in the system code page,
 		// so a Documents folder with non-ASCII letters sent a temporary snapshot instead of the engine's file

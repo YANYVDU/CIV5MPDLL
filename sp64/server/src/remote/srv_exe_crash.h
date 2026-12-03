@@ -9,7 +9,7 @@
 // process has ended and a reused pid cannot mislead it. When the engine is gone (a service thread's serve() or a call the
 // DLL made returned PeerDied and kin), SrvRemote::ReportAndExit(3, ...) calls OnPeerGone first, inside the one exiting
 // thread (no other thread can end the process meanwhile): it waits up to kPeerEndWaitMs for the EXE to end,
-// reads its exit code and, for a crash code (IsCrashCode) on the shipped layout (vpproxy.ini pack=1 beside the server's
+// reads its exit code and, for a crash code (IsCrashCode) on the shipped layout (sp64proxy.ini pack=1 beside the server's
 // folder, or server.cfg exe_crash_report=1), writes the report folder and starts sp64helper.exe popup. A normal exit
 // (0, the proxy's own exit code 3 after a server death, a harness stop, STATUS_CONTROL_C_EXIT) writes nothing new.
 // Ticket 0519: an exit code that is not a crash code, other than 0, is still an EXE crash when the proxy's crash record
@@ -20,9 +20,9 @@
 // was not taken: research/03-dll-engine-boundary/server-host.md, the EXE-crash section, says why.
 //
 // server.cfg keys (all optional; the proxy writes none of them, so the shipped server uses the defaults; tests set
-// them directly or through vpproxy.ini server_cfg_extra=, issue 0307):
-//   exe_crash_report = auto | 0 | 1   auto (default): on when <proxy dir>\vpproxy.ini says pack=1
-//   proxy_dir = <dir>                 the folder of the proxy, vpproxy.ini and sp64helper.exe (default: the parent of
+// them directly or through sp64proxy.ini server_cfg_extra=, issue 0307):
+//   exe_crash_report = auto | 0 | 1   auto (default): on when <proxy dir>\sp64proxy.ini says pack=1
+//   proxy_dir = <dir>                 the folder of the proxy, sp64proxy.ini and sp64helper.exe (default: the parent of
 //                                     server.exe's folder, the D28 layout <proxy dir>\VP64\server.exe)
 //   report_root = <dir>               the reports folder (default <player folder>\VP64\reports, as the proxy's)
 //   exe_crash_helper_args = <text>    TEST ONLY: appended to the helper's command line (LOUD in server.log)
@@ -58,7 +58,7 @@ std::string OnPeerGone();
 
 // Ticket 0422: the same report folder and helper start for a failure the server sees in its own process while the EXE
 // still runs (stage dll-fatal: the DLL stopped on a failed check, srv_dll_fatal.h). Same switch (exe_crash_report: auto =
-// vpproxy.ini pack=1), same root, same scrub; report.txt's [failure] is stage, code, then `failure` (lines ending in
+// sp64proxy.ini pack=1), same root, same scrub; report.txt's [failure] is stage, code, then `failure` (lines ending in
 // '\n'), then the EXE, its start, the times since the last load, kRt_Boot and the attach, and server.log's last FAILED or
 // LOUD line. popup-summary.txt holds `summary`; report.txt's title names `title`, the paragraph under it is `intro`.
 struct ServerFailure
@@ -74,7 +74,7 @@ struct ServerFailure
 std::string ReportServerFailure(const ServerFailure& f, bool* pOn);
 // The report's privacy scrub (the profile folder, the user and computer names, SteamID64s), for other server texts.
 std::string ScrubText(const std::string& text);
-// Ticket 0641: the shipped layout, by the report switch's rule (exe_crash_report: auto = <proxy dir>\vpproxy.ini says
+// Ticket 0641: the shipped layout, by the report switch's rule (exe_crash_report: auto = <proxy dir>\sp64proxy.ini says
 // pack=1; 0 / 1 force it). SrvRemote::ReportAndExit then ends a deliberate end at once after server.log's result line
 // (no server-report.txt, no call tables: six files of 2-8 s each on a slow disk). *pWhy: one clause.
 bool ShippedLayout(std::string* pWhy);

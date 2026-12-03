@@ -2,14 +2,14 @@
 // D119, D120, D122, D125). Built by proxy/build_proxy.py step 5b (x86, static CRT, imports only kernel32, user32, gdi32,
 // shell32) and shipped beside the proxy DLL. No network code (D120).
 //
-//   sp64helper on     [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   sp64helper off    [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   sp64helper status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   sp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>]
+//   sp64helper on     [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper off    [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>]
 //                     [--vp64-options <VP64Options.ini>] [--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]
-//   sp64helper popup  --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]
+//   sp64helper popup  --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]
 //   sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]
-//   sp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]
+//   sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]
 //   sp64helper                 (no argument, no console: a double-click in Explorer) asks, then makes the report
 //
 // report  (ticket 0861) the diagnostic report on demand, for a problem that is not a failure (a wrong picture, a
@@ -18,7 +18,7 @@
 //         its own) and the same files in one stored zip beside it, <that folder>.zip. It holds report.txt (the switch's
 //         state as status reads it, the run folders, the system lines of proxy_report.cpp SystemText without the EXE's
 //         own process, what was attached and what not, the server's *.dmp named but never copied) and copies of
-//         vpproxy.ini, VP64Options.ini, GraphicsSettingsDX11.ini (beside config.ini), the pack's manifest.json (x64_dir=,
+//         sp64proxy.ini, VP64Options.ini, GraphicsSettingsDX11.ini (beside config.ini), the pack's manifest.json (x64_dir=,
 //         default VP64 beside the helper), shell_composite.log (<player>\Logs, the proxy's OutDirFor rule; also the newest
 //         shell_composite.*.log when it is newer, ticket 0385's refused-rename case), every *.log
 //         and *.txt of the newest run folder (run_root=, else <player>\Logs\VP64\run: the proxy's issue 0148 rule; the
@@ -35,15 +35,15 @@
 //         ok, 1 failed (nothing changed), 2 usage.
 //
 // --config defaults to cfgini::ConfigIniPath() (VPPROXY_TEST_CONFIG_INI, C5_DOCUMENTS, else Documents), --options to
-// vpproxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (VP64_OPTIONS, else VP64Options.ini beside
-// config.ini: the proxy's own path rule). vpproxy.ini is edited in place (one key's line; every other byte kept; temp +
+// sp64proxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (VP64_OPTIONS, else VP64Options.ini beside
+// config.ini: the proxy's own path rule). sp64proxy.ini is edited in place (one key's line; every other byte kept; temp +
 // rename).
 //
 // The one switch (issue 0030, the MC's ruling of 2026-11-16): on and off set the whole shell configuration, config.ini's
 // D33 keys and VP64Options.ini's [Renderer] ServerRenderer together (proxy_cfgini.h; installer-notes.md 9).
 //
 // on      (the installer) ServerRenderer = 1 in VP64Options.ini, config.ini's D33
-//         keys on in the A'' form (proxy_cfgini.cpp), then mode=on and no failed= line in vpproxy.ini. vpproxy.ini must
+//         keys on in the A'' form (proxy_cfgini.cpp), then mode=on and no failed= line in sp64proxy.ini. sp64proxy.ini must
 //         exist first: config.ini is never left in D33 while the proxy would boot the 32-bit DLL. Exit 0 ok, 1 refused
 //         (nothing changed).
 // off     (the off switch; the failed popup's "Remove 64bit patch", D240) config.ini back to the player's values, then
@@ -52,7 +52,7 @@
 //         VP64Options.ini that cannot be restored still gives mode=off, with exit 1. Exit 0 ok, 1 failed. Without a
 //         usable side file (on never ran, or the file was lost or damaged) the file is left as it is and the output
 //         line says so (issue 0378: a key at 1 may be the player's own; nothing is reset to 0).
-// status  prints config.ini's and VP64Options.ini's states and the keys that differ, and mode / failed from vpproxy.ini.
+// status  prints config.ini's and VP64Options.ini's states and the keys that differ, and mode / failed from sp64proxy.ini.
 //         Then (ticket 0872, K15's grey world) the game DLL lines: whether the CvGameCore_Expansion2.dll beside the
 //         helper is the proxy (shell_composite.sha256's proxy line; else the kept x86 DLL's bytes mean it is not), every
 //         other CvGameCore_Expansion2.dll under <folder of config.ini>\MODS (two levels), and, only while config.ini
@@ -65,7 +65,7 @@
 //         nothing is restored or set, the next start uses the 64-bit patch again, and Close keeps it so. The popup's
 //         opt-in button "Remove 64bit patch" runs off (config.ini and VP64Options.ini back, mode=off); its result is
 //         added to the popup and to helper.log. Two stages keep the switch-off of before D240 (off's config.ini and
-//         VP64Options.ini parts, then failed=1 in vpproxy.ini, which the proxy reads as mode=off), with no Remove button
+//         VP64Options.ini parts, then failed=1 in sp64proxy.ini, which the proxy reads as mode=off), with no Remove button
 //         (the patch is off already): off-switch (ticket 0635: the patch was switched off) and exe-build (ticket 0588:
 //         an EXE build this patch does not support, where every start would end with no play). Stage fallback-dll (ticket
 //         0721: the 32-bit DLL could not be loaded, so the proxy ended the game rather than hand the EXE no context; also
@@ -90,7 +90,7 @@
 // The popup: (ticket 0511) first the server's own reason when report.txt's [failure] names one ("server's reason: ",
 // proxy_report.cpp ServerReason), what happened, what the report holds (the first line of <report>\popup-summary.txt
 // when the proxy wrote one, after a server's reason as "Details: <that line>", else a fixed line), a line when the folder holds a *.dmp, the report's path, the hand-in line (handin= of
-// vpproxy.ini, else the repository's new-issue page, D122) and that issues there are public (D122). Buttons "Open
+// sp64proxy.ini, else the repository's new-issue page, D122) and that issues there are public (D122). Buttons "Open
 // folder", "Remove 64bit patch" (failed only, when the patch stayed on; D240) and "Close". --no-ui prints it as
 // "popup: ..." lines and opens no window: the only form tests use on the workstation (docs/briefs/COMMON.md rule 14);
 // --no-ui-choice says which button the printed popup "presses" (open prints the folder; remove runs off and prints
@@ -269,7 +269,7 @@ std::string Trim(const std::string& s)
 	return s.substr(b, e - b);
 }
 
-// ---- vpproxy.ini: flat key=value lines as proxy_rt_logic.cpp ParseSettings reads them (; and # comments, keys exact,
+// ---- sp64proxy.ini: flat key=value lines as proxy_rt_logic.cpp ParseSettings reads them (; and # comments, keys exact,
 // a value in double quotes loses them; the first line of a key counts) ---------------------------------------------
 bool IniGet(const std::wstring& ini, const char* key, std::string* value)
 {
@@ -492,7 +492,7 @@ struct Log
 // [Renderer] ServerRenderer together, so that no player reaches config.ini in D33 with ServerRenderer = 0 (a game with no
 // terrain). opt is the options file (cfgini::OptionsIniPath unless --vp64-options names it).
 //
-// on: vpproxy.ini must exist and be writable before anything changes. ServerRenderer = 1 is written first (alone it is
+// on: sp64proxy.ini must exist and be writable before anything changes. ServerRenderer = 1 is written first (alone it is
 // harmless: the server draws, the EXE draws too), then config.ini; if config.ini fails, ServerRenderer is put back; if
 // mode=on cannot be written afterwards, both are put back (Off) so that D33 never stays with a proxy that would boot the
 // 32-bit DLL.
@@ -1264,7 +1264,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 				                  L"is installed.");
 			if (offSwitch)
 				p.lines.push_back(L"To switch the patch back on, run sp64helper.exe on. To switch it off in future, run "
-				                  L"sp64helper.exe off instead of editing vpproxy.ini by hand; it puts config.ini back for you.");
+				                  L"sp64helper.exe off instead of editing sp64proxy.ini by hand; it puts config.ini back for you.");
 		}
 	}
 	ReportLines(p, reportArg, ini);
@@ -1764,7 +1764,7 @@ std::string CrlfA(const std::string& s)
 }
 
 // The report verb. cfg: config.ini (its folder holds GraphicsSettingsDX11.ini, VP64\reports, and in the modpack form
-// the Logs folder); ini: vpproxy.ini (x64_dir=, run_root=, log=, handin=); opt: VP64Options.ini. noUi: print the lines
+// the Logs folder); ini: sp64proxy.ini (x64_dir=, run_root=, log=, handin=); opt: VP64Options.ini. noUi: print the lines
 // only (the tests; COMMON rule 14); box: a message box at the end (started without a console: a double-click).
 int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt, bool noUi, bool box)
 {
@@ -1794,7 +1794,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		return 1;
 	}
 
-	// where the patch's files are, by the proxy's rules (vpproxy.ini beside the helper and the proxy)
+	// where the patch's files are, by the proxy's rules (sp64proxy.ini beside the helper and the proxy)
 	const std::wstring self = ExeDir();
 	std::string v;
 	const std::wstring x64Dir = ResolveW(self, IniGet(ini, "x64_dir", &v) && !v.empty() ? Widen(v) : std::wstring(L"VP64"));
@@ -1804,7 +1804,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	if (IniGet(ini, "run_root", &v) && !v.empty())
 	{
 		runRoot = ResolveW(self, Widen(v));
-		runRule = L"run_root= of vpproxy.ini";
+		runRule = L"run_root= of sp64proxy.ini";
 	}
 	else
 	{
@@ -1854,7 +1854,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		}
 	} add = {dir, &files, &attached, &notAttached};
 
-	add.Add(ini, L"vpproxy.ini", "the proxy's settings");
+	add.Add(ini, L"sp64proxy.ini", "the proxy's settings");
 	add.Add(opt, L"VP64Options.ini", "the patch's options");
 	add.Add(cfgDir + L"\\GraphicsSettingsDX11.ini", L"GraphicsSettingsDX11.ini", "the game's graphics settings");
 	add.Add(x64Dir + L"\\manifest.json", L"manifest.json", "the pack's manifest");
@@ -1944,7 +1944,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	if (!user.empty() && IsFileW(user + L"\\Logs\\VP64\\vpproxy.log"))
 		add.Add(user + L"\\Logs\\VP64\\vpproxy.log", L"vpproxy-outside-run.log", "the proxy's log of a boot without a run folder");
 	if (IniGet(ini, "log", &v) && !v.empty())
-		add.Add(ResolveW(self, Widen(v)), L"vpproxy-log-key.log", "the proxy's log named by log= of vpproxy.ini");
+		add.Add(ResolveW(self, Widen(v)), L"vpproxy-log-key.log", "the proxy's log named by log= of sp64proxy.ini");
 
 	// report.txt
 	std::string r;
@@ -1976,8 +1976,8 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		r += std::string("VP64Options.ini: ") + names[(int)ost] + ", ServerRenderer = " + FmtA("%d", ov) +
 		     (odec ? "" : " (default)") + "\n";
 		std::string mode, failed;
-		r += "vpproxy.ini mode: " + (IniGet(ini, "mode", &mode) ? mode : std::string("(not set)")) + "\n";
-		r += "vpproxy.ini failed: " + (IniGet(ini, "failed", &failed) ? failed : std::string("(not set)")) + "\n";
+		r += "sp64proxy.ini mode: " + (IniGet(ini, "mode", &mode) ? mode : std::string("(not set)")) + "\n";
+		r += "sp64proxy.ini failed: " + (IniGet(ini, "failed", &failed) ? failed : std::string("(not set)")) + "\n";
 		// ticket 0872: the DLL the game would load (K15's grey world)
 		const GameDll g = CheckGameDll(self, cfg, cst == cfgini::State::On || cst == cfgini::State::Partial);
 		r += "\n[game DLL] (ticket 0872: is the game's DLL the patch's?)\n";
@@ -2086,13 +2086,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 int Usage()
 {
-	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]");
-	Out(L"usage: sp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>] "
+	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]");
+	Out(L"usage: sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>] "
 	    L"[--vp64-options <VP64Options.ini>] "
 	    L"[--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]");
-	Out(L"usage: sp64helper popup --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]");
+	Out(L"usage: sp64helper popup --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]");
 	Out(L"usage: sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]");
-	Out(L"usage: sp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]");
+	Out(L"usage: sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]");
 	return 2;
 }
 
@@ -2143,7 +2143,7 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 			            L"Vox Populi 64-bit patch: diagnostic report", MB_OK | MB_ICONWARNING);
 			return 2;
 		}
-		return CmdReport(cfg, FullPath(ExeDir() + L"\\vpproxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)), false, true);
+		return CmdReport(cfg, FullPath(ExeDir() + L"\\sp64proxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)), false, true);
 	}
 	if (!argv || argc < 2) return Usage();
 	std::wstring verb = argv[1];
@@ -2181,7 +2181,11 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		else if (a == L"--deadline-s" && val && ParseUlong(argv[i + 1], &deadline)) ++i;
 		else return Usage();
 	}
-	if (options.empty()) options = ExeDir() + L"\\vpproxy.ini";
+	if (options.empty())
+	{
+		options = ExeDir() + L"\\sp64proxy.ini";
+		if (!IsFileW(options)) options = ExeDir() + L"\\vpproxy.ini";   // 旧部署只有 vpproxy.ini
+	}
 	options = FullPath(options);
 	bool cfgVerb = verb == L"on" || verb == L"off" || verb == L"status" || verb == L"failed" || verb == L"report";
 	if (cfgVerb && cfg.empty() && !cfgini::ConfigIniPath(&cfg))

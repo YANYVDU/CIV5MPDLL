@@ -106,13 +106,13 @@ if name == 'provision':
         print('refused: CivilizationV_DX11.exe is running on ' + n); sys.exit(1)
     if cmd == 'set-proxy' and '--original' not in args:
         (cp / 'VP64').mkdir(parents=True, exist_ok=True)
-        (cp / 'vpproxy.ini').write_bytes(b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n')
+        (cp / 'sp64proxy.ini').write_bytes(b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n')
     elif cmd == 'set-proxy':
-        if (cp / 'vpproxy.ini').read_bytes() != b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n':
-            print('vpproxy.ini changed: refused'); sys.exit(1)
+        if (cp / 'sp64proxy.ini').read_bytes() != b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n':
+            print('sp64proxy.ini changed: refused'); sys.exit(1)
         if any((cp / 'VP64').glob('*.json')):
             print('VP64 not as installed: refused'); sys.exit(1)
-        shutil.rmtree(cp / 'VP64'); (cp / 'vpproxy.ini').unlink()
+        shutil.rmtree(cp / 'VP64'); (cp / 'sp64proxy.ini').unlink()
     elif cmd == 'set-dll':
         shutil.copyfile(opt('--dll'), cp / 'CvGameCore_Expansion2.dll')
     elif cmd == 'verify':
@@ -153,7 +153,7 @@ if name == 'launch':
     RUN.write_text('1')
     if (FD / 'crashmarker').exists():      # the real launch moves an earlier game's marker aside (archive_stale_marker)
         (FD / 'crashmarker').unlink()
-    mode = (inst(args[0]) / USER / 'MODS' / '(1) Community Patch' / 'vpproxy.ini').read_text()
+    mode = (inst(args[0]) / USER / 'MODS' / '(1) Community Patch' / 'sp64proxy.ini').read_text()
     (FD / 'launches.txt').open('a').write(re.search(r'mode=(\w+)', mode).group(1) + '\n')
     print(json.dumps({'instance': args[0], 'pid': 4242}))
     sys.exit(0)
@@ -455,7 +455,7 @@ class Fixture(unittest.TestCase):
         cp = u / 'MODS' / '(1) Community Patch'
         self.assertEqual((u / 'GraphicsSettingsDX11.ini').read_bytes(), GRAPHICS)
         self.assertEqual((u / 'UserSettings.ini').read_bytes(), USERSET)
-        self.assertFalse((cp / 'vpproxy.ini').exists())
+        self.assertFalse((cp / 'sp64proxy.ini').exists())
         self.assertFalse((cp / 'VP64').exists())
         self.assertEqual((cp / 'CvGameCore_Expansion2.dll').read_bytes(), b'the instance dll')
         self.assertEqual(sorted(p.name for p in (u / 'ModdedSaves' / 'single').iterdir()), ['Other-T5.Civ5Save'])
@@ -511,7 +511,7 @@ class Journeys(Fixture):
         def spy(ctx, st, j, route, *a):
             u = self.user()
             seen[route] = ((u / 'GraphicsSettingsDX11.ini').read_bytes(), (u / 'UserSettings.ini').read_bytes(),
-                           (u / 'MODS' / '(1) Community Patch' / 'vpproxy.ini').read_bytes())
+                           (u / 'MODS' / '(1) Community Patch' / 'sp64proxy.ini').read_bytes())
             return real(ctx, st, j, route, *a)
         m.play = spy
         self.assertEqual(d.run(only='hi_journey'), tr.EXIT_OK, self.text())
@@ -1514,7 +1514,7 @@ class Installed(Fixture):
         (cp / 'VP64' / 'server.exe').write_bytes(b'server exe')
         (cp / 'VP64' / 'manifest.json').write_text(
             json.dumps({'x64_dll': {'file': manifest_name}}) if manifest_name else '{}')
-        (cp / 'vpproxy.ini').write_bytes(INSTALLED_INI)
+        (cp / 'sp64proxy.ini').write_bytes(INSTALLED_INI)
         if record:
             rd = u / 'VP64' / 'install'
             rd.mkdir(parents=True)
@@ -1553,11 +1553,11 @@ class Installed(Fixture):
         self.assertEqual(o['routes'], ['product'])
         self.assertEqual({j: sorted(r['routes']) for j, r in o['journeys'].items()},
                          {'release-basic': ['product'], 'release-large': ['product']})
-        # the instance is back byte for byte: the layout, vpproxy.ini (its mode= flips), settings, saves
+        # the instance is back byte for byte: the layout, sp64proxy.ini (its mode= flips), settings, saves
         after = self.tree()
         self.assertEqual(sorted(after), sorted(before))
         self.assertEqual([k for k in after if after[k] != before[k]], [])
-        self.assertEqual((cp / 'vpproxy.ini').read_bytes(), INSTALLED_INI)
+        self.assertEqual((cp / 'sp64proxy.ini').read_bytes(), INSTALLED_INI)
         self.assertTrue(o['restore']['ok'], o['restore'])
         self.assertIsNone(o['restore']['verify_rc'])
         self.assertTrue(any(c.startswith('release c5h-t') for c in self.called('pool')))
@@ -1699,7 +1699,7 @@ class Installed(Fixture):
                 self.assertFalse(self.called('hi'))
                 self.assertFalse((self.tmp / 'launches.txt').exists())
                 self.assertEqual(self.tree(), before)
-                self.assertEqual((cp / 'vpproxy.ini').read_bytes(), INSTALLED_INI)
+                self.assertEqual((cp / 'sp64proxy.ini').read_bytes(), INSTALLED_INI)
                 rep = self.report()
                 self.assertEqual(rep['verdict'], 'incomplete')
                 self.assertEqual(rep['refused_routes'], routes.split(','))

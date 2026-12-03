@@ -43,7 +43,7 @@ $kitFiles = @(
     'shell_composite.ini',
     'shell_composite.sha256',
     'sp64helper.exe',
-    'vpproxy.ini',
+    'sp64proxy.ini',
     'VP64\server.exe',
     'VP64\CvGameCore_Expansion2_x64.dll',
     'VP64\CvGameDatabase_x64.dll',

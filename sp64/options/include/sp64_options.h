@@ -154,7 +154,7 @@ enum Id
 	                             // (proxy/src/proxy_kbhook.cpp); 0 = neither: the EXE's own hook on its main thread, as stock
 	kLeaderScenes = 35,          // [Proxy] LeaderScenes (ticket 0381, gap G4): 3D leader scenes for majors 22-42 (the 43-civ
 	                             // variant): 0 = off (default, as stock), 1 = on demand, 2 = all at load
-	                             // (proxy/src/proxy_leaderscene.cpp; vpproxy.ini leader_scenes and VPPROXY_LEADER_SCENES,
+	                             // (proxy/src/proxy_leaderscene.cpp; sp64proxy.ini leader_scenes and VPPROXY_LEADER_SCENES,
 	                             // test switches, override it)
 	kRenderFrameJobs = 36,       // [Performance] RenderFrameJobs (ticket 0711's pool, gap G3): -1 = auto (default: 2 workers
 	                             // on more than 2 logical cores, else 0), 0 = no worker, 1..8 workers; the proxy writes
@@ -167,7 +167,7 @@ enum Id
 	kKeepRuns = 38,              // [Logs] KeepRuns (ticket 0747, D255 G5/G5b; research/07 options-file.md 10.4-10.5): 1..100,
 	                             // default 10: the run folders kept under <user>\Logs\VP64\run (this start's included) and the
 	                             // kept shell_composite.<stamp>.log files in <user>\Logs (proxy/src/proxy_rt.cpp hands it to
-	                             // the compositor as VPSHELL_KEEP_LOGS). Set in the file it wins over vpproxy.ini keep_runs
+	                             // the compositor as VPSHELL_KEEP_LOGS). Set in the file it wins over sp64proxy.ini keep_runs
 	                             // (a test switch, which wins over the default)
 	kHideTreadEffect = 39,       // [Renderer] HideTreadEffect (ticket 0784, D268, D255; research/02 farm-builder-guard.md 15):
 	                             // 1 = on (default): with ServerUnits = 1 the proxy's farm guard owner drops the EXE's two

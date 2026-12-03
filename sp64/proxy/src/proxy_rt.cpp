@@ -2,7 +2,7 @@
 // Implements proxy_rt.h (the API the generated proxy code calls), the boot in DllGetGameContext, thread binding,
 // the wrapper and engine-object tables, interning, stream sessions, the served-call handler, the failure policy,
 // counters and the log. Design: research/03-dll-engine-boundary/proxy-design.md section 11; configuration:
-// vpproxy.ini (team-2300 contract section F).
+// sp64proxy.ini (team-2300 contract section F).
 //
 // Calls are staged: Begin() returns a per-thread, per-depth staging writer, End() copies the staged arguments into
 // the channel (begin_call) and waits (end_call). Staging lets a codec make a call of its own between Begin and End
@@ -128,7 +128,7 @@ bool ReadTextFile(const std::string& path, std::string& out)
 std::string ModulePath(HMODULE h) { return U8::ModulePath(h); }
 
 // =============================================================================================== configuration
-// vpproxy.ini: keys, defaults and the D28 layout in proxy_rt_logic.h (Settings). Relative paths: the proxy's folder.
+// sp64proxy.ini: keys, defaults and the D28 layout in proxy_rt_logic.h (Settings). Relative paths: the proxy's folder.
 ProxyLogic::Settings g_cfg;
 std::string g_logFallbackDir;  // issue 0148: where vpproxy.log goes without a run folder ("" = beside the proxy)
 
@@ -136,7 +136,11 @@ void ReadConfig()
 {
 	const std::string proxyDir = DirOf(ModulePath(g_hModule));
 	std::string iniPath;
-	if (!U8::Env("VPPROXY_INI", iniPath)) iniPath = proxyDir + "\\vpproxy.ini";
+	if (!U8::Env("VPPROXY_INI", iniPath))
+	{
+		iniPath = proxyDir + "\\sp64proxy.ini";
+		if (!FileExists(iniPath)) iniPath = proxyDir + "\\vpproxy.ini";   // 旧部署只有 vpproxy.ini
+	}
 	std::string text;
 	const bool found = ReadTextFile(iniPath, text);
 	// Ticket 0920: the ini's paths are UTF-8 like every other path here; an ini saved in the system code page (Notepad's
@@ -147,7 +151,7 @@ void ReadConfig()
 	// a change notification on the whole tree and answers every change with a ~150-ms stall of its main thread on a huge
 	// VP game (research/05-graphics-composition/renderer-in-server-design.md section 4.14). The default run root,
 	// <x64 dir>\run, lies under MODS on the shipped layout (<user>\MODS\(1) Community Patch\VP64\run): it becomes
-	// <user>\Logs\VP64\run. A run_root= of vpproxy.ini is kept as written. Issue 2606: in the modpack form (VP under
+	// <user>\Logs\VP64\run. A run_root= of sp64proxy.ini is kept as written. Issue 2606: in the modpack form (VP under
 	// <game>\Assets\DLC) the user folder is config.ini's, as for the error report (ProxyLogic::UserLogsDir).
 	std::string cfgIni;
 	{
@@ -1783,7 +1787,7 @@ ICvGameContext1* BootOff(const char* fallbackWhy = NULL, const char* notice = NU
 		Log("boot: vpproxy (x86 proxy runtime, epics 2300/2500); proxy DLL %s; process %u; boot thread %u; mode=off",
 		    ModulePath(g_hModule).c_str(), (unsigned)GetCurrentProcessId(), (unsigned)GetCurrentThreadId());
 		if (!g_cfg.iniFound)
-			Log("boot: no vpproxy.ini at %s (env VPPROXY_INI %s): mode=off (a missing ini means off)", g_cfg.iniPath.c_str(),
+			Log("boot: no sp64proxy.ini at %s (env VPPROXY_INI %s): mode=off (a missing ini means off)", g_cfg.iniPath.c_str(),
 			    getenv("VPPROXY_INI") ? "set" : "not set");
 		else if (g_cfg.modeOn && g_cfg.failed)
 			Log("boot: ini %s: mode=on but failed=1 (sp64helper failed wrote it after a failure in a D33 session, issue "
@@ -1869,13 +1873,13 @@ void OffD33NoPlay(const std::string& sessionWhy)
 	    g_cfg.modeOn ? "mode=on with failed=1 (the off switch)" : "mode=off");
 	if (!g_cfg.problems.empty()) LogRaw(g_cfg.problems.c_str(), false);
 	const std::string why = std::string("the patch is switched off (") +
-	                        (g_cfg.modeOn ? "vpproxy.ini failed=1" : (g_cfg.iniFound ? "vpproxy.ini mode=off" : "no vpproxy.ini")) +
+	                        (g_cfg.modeOn ? "sp64proxy.ini failed=1" : (g_cfg.iniFound ? "sp64proxy.ini mode=off" : "no sp64proxy.ini")) +
 	                        "), but config.ini is in the patch's form: " + sessionWhy;
 	SetFail("off-switch", "config-d33", why);
 	// The popup's own two paragraphs for this stage are sp64helper.cpp's (CmdFailed, MC #9080); this line follows them
 	// as the details (and is popup-summary.txt).
 	g_failSummary = std::string("Details: the patch was switched off (") +
-	                (g_cfg.modeOn ? "vpproxy.ini failed=1" : "vpproxy.ini mode=off") +
+	                (g_cfg.modeOn ? "sp64proxy.ini failed=1" : "sp64proxy.ini mode=off") +
 	                ") while config.ini still switched off the game's own fog of war, forests and other map systems "
 	                "(off-switch: config-d33).";
 	LogErr("boot: NO PLAY: %s; a 32-bit game with these settings would draw a broken map (a degraded world, D118): the "
@@ -2122,7 +2126,7 @@ bool ReportFailure(ProxySession::Kind kind, const std::string& sessionWhy, bool 
 				in.session.push_back(line);
 			}
 		}
-		_snprintf_s(line, sizeof(line), _TRUNCATE, "vpproxy.ini: mode=%s%s pack=%d on_server_death=%s; this load of the "
+		_snprintf_s(line, sizeof(line), _TRUNCATE, "sp64proxy.ini: mode=%s%s pack=%d on_server_death=%s; this load of the "
 		            "proxy: %s", g_cfg.modeOn ? "on" : "off", g_cfg.failed ? " failed=1" : "", g_cfg.pack ? 1 : 0,
 		            g_cfg.onDeathExit ? "exit" : "continue",
 		            g_bootState == 1 ? "booted (a game may be running)" : "booting");
@@ -2296,7 +2300,7 @@ ICvGameContext1* Boot()
 			LogErr("boot FAILED: server_cfg_extra (TEST ONLY) %s; DllGetGameContext returns NULL", why.c_str());
 			return NULL;
 		}
-		LogErr("LOUD: TEST ONLY: vpproxy.ini server_cfg_extra=%s: %u line(s) appended to server.cfg (issue 0307; never "
+		LogErr("LOUD: TEST ONLY: sp64proxy.ini server_cfg_extra=%s: %u line(s) appended to server.cfg (issue 0307; never "
 		       "in a shipped ini)", g_cfg.serverCfgExtra.c_str(), (unsigned)extra.size());
 		for (size_t i = 0; i < extra.size(); ++i) LogErr("LOUD: TEST ONLY: server.cfg += %s", extra[i].c_str());
 	}
