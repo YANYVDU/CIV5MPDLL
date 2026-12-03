@@ -9,7 +9,7 @@ for the x64 DLL: its exports fail a check of the fork's PRECONDITION shape (a no
 formats the message, the "dialog" call with expr, file, line and message, ud2). The unit installs the vectored handler
 for the stand-in, then an unhandled-exception filter as the DLL's CustomFilter does (it records whether the report and
 dll-fatal.txt already exist, writes crashlogs\\crashes.log and returns EXCEPTION_EXECUTE_HANDLER). Layouts as
-test_exe_crash_report.py (the fake vp64helper.exe records its command line; the logs carry %USERPROFILE%, the user name
+test_exe_crash_report.py (the fake sp64helper.exe records its command line; the logs carry %USERPROFILE%, the user name
 and a SteamID64 for the scrub). Cases:
   check      StandinCheck(-1) on a second thread: the process ends with 0xC000001D after the DLL-like filter, which saw
              the report folder and dll-fatal.txt already written; one report folder: report.txt [failure] stage
@@ -26,7 +26,7 @@ and a SteamID64 for the scrub). Cases:
   (negative) ok: the check passes, no report; av: 0xC0000005 inside the stand-in, no report, no marker; own: a ud2
              outside the stand-in's image, no report; pack-off: no report, no marker, no helper, LOUD "no report and no
              popup", the fail hook still runs; no-helper: the report, "does not exist: not started"
-With --build-out B (a build_server.py --out tree): the REAL helper (B/proxy/bin/vp64helper.exe popup --no-ui) on the
+With --build-out B (a build_server.py --out tree): the REAL helper (B/proxy/bin/sp64helper.exe popup --no-ui) on the
 check report: its first line says the game stopped on an internal check in the game's DLL, the server's summary follows.
 --asan: the unit once more as an MSVC /fsanitize=address build (x64; the stand-in stays the clang build) with a canary
 that must be caught; no AddressSanitizer memory-error report in any run.
@@ -273,9 +273,9 @@ def main():
     shutil.rmtree(s, ignore_errors=True)
     s.mkdir(parents=True)
     try:
-        fake = s / 'fake' / 'vp64helper.exe'
+        fake = s / 'fake' / 'sp64helper.exe'
         ok, txt = ecr.build_clang(fake, [ecr.FAKE_HELPER])
-        check('build: the fake vp64helper.exe (proxy/tools/rt_tests/fake_helper.cpp, x64)', ok, txt[-1500:])
+        check('build: the fake sp64helper.exe (proxy/tools/rt_tests/fake_helper.cpp, x64)', ok, txt[-1500:])
         standin = s / 'standin' / 'dll_fatal_standin.dll'
         ok1, txt = ecr.build_clang(standin, [STANDIN], defines=['/LD'])
         check('build: dll_fatal_standin.dll (clang-cl x64 /O2, /W3 /WX)', ok1, txt[-2000:])
@@ -285,7 +285,7 @@ def main():
                                 ok2, txt[-2000:]):
             folder = unit_cases(s, unit, standin, fake, 'clang')
             if a.build_out:
-                helper = a.build_out.resolve() / 'proxy' / 'bin' / 'vp64helper.exe'
+                helper = a.build_out.resolve() / 'proxy' / 'bin' / 'sp64helper.exe'
                 if check('real helper: %s exists' % helper, helper.exists()) and folder:
                     real_helper(s, helper, folder)
             if a.asan:

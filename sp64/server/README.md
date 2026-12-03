@@ -169,7 +169,7 @@ PeerClosed in serve() or in a call: the server never outlives the engine), 4 `fa
 method without remote treatment that `unexpected_allow` does not name (after the report).
 Ticket 0418: before exit 3 the server reads the EXE's exit code (its process handle is kept from the attach); for an
 exception code (0xC0000005 and kin) on the pack=1 layout it writes the D119 error report (stage `exe-crash`) under the
-player's `VP64\reports` and starts `vp64helper.exe popup` (`src/remote/srv_exe_crash.h`; server.cfg keys
+player's `VP64\reports` and starts `sp64helper.exe popup` (`src/remote/srv_exe_crash.h`; server.cfg keys
 `exe_crash_report`, `proxy_dir`, `report_root`, TEST ONLY `test_exe_kill`, `exe_crash_helper_args`;
 `research/03-dll-engine-boundary/error-report-exe-crash.md`).
 

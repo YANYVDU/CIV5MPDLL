@@ -1,16 +1,16 @@
-// vp64helper.exe: the config.ini switch and the error popup of the Vox Populi 64-bit patch (issue 3520; decisions D118,
+// sp64helper.exe: the config.ini switch and the error popup of the Vox Populi 64-bit patch (issue 3520; decisions D118,
 // D119, D120, D122, D125). Built by proxy/build_proxy.py step 5b (x86, static CRT, imports only kernel32, user32, gdi32,
 // shell32) and shipped beside the proxy DLL. No network code (D120).
 //
-//   vp64helper on     [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   vp64helper off    [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   vp64helper status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
-//   vp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>]
+//   sp64helper on     [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper off    [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>]
 //                     [--vp64-options <VP64Options.ini>] [--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]
-//   vp64helper popup  --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]
-//   vp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]
-//   vp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]
-//   vp64helper                 (no argument, no console: a double-click in Explorer) asks, then makes the report
+//   sp64helper popup  --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]
+//   sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]
+//   sp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]
+//   sp64helper                 (no argument, no console: a double-click in Explorer) asks, then makes the report
 //
 // report  (ticket 0861) the diagnostic report on demand, for a problem that is not a failure (a wrong picture, a
 //         stutter): the error report's kind of folder, made by the player after the game. Written to
@@ -793,7 +793,7 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 	}
 	if (others.empty()) g.lines.push_back(L"game DLL also in MODS: none" + (mods.empty() ? L"" : L" (" + mods + L")"));
 	if (!patchOn) return g;
-	const std::wstring off = L" Or switch the patch off: close the game and run \"vp64helper.exe off\" in " + here +
+	const std::wstring off = L" Or switch the patch off: close the game and run \"sp64helper.exe off\" in " + here +
 	                         L" (it puts your own game settings back).";
 	if (notProxy)
 		g.warning = L"The game's DLL in " + here + L" is no longer the patch's: Vox Populi was probably installed "
@@ -991,10 +991,10 @@ std::wstring DoRemove(Popup& p, bool* ok)
 		       L"record of your own settings (vp64-config-side.ini) was missing or unreadable. " + ConfigByHandText();
 	if (*ok)
 		return std::wstring(kRemoveLabel) + L": done. The patch is switched off and your own settings are back: the next "
-		       L"start is the normal 32-bit game. To switch the patch on again, run vp64helper.exe on (beside the patch's "
+		       L"start is the normal 32-bit game. To switch the patch on again, run sp64helper.exe on (beside the patch's "
 		       L"DLL).";
 	return std::wstring(kRemoveLabel) + L" did not work: " + m + L". Close the game if it still runs, then run "
-	       L"vp64helper.exe off (beside the patch's DLL).";
+	       L"sp64helper.exe off (beside the patch's DLL).";
 }
 
 void Remove(HWND button)
@@ -1176,12 +1176,12 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 		else if (switchOff)
 			p.lines.push_back((offSwitch ? offHead + L" But the game did not close within "
 			                             : L"The 64-bit part of the patch failed, and the game did not close within ") +
-			                  Num(deadlineS) + L" seconds. Close the game, then run \"vp64helper off\" (beside the patch's DLL) "
+			                  Num(deadlineS) + L" seconds. Close the game, then run \"sp64helper off\" (beside the patch's DLL) "
 			                  L"so that the next start is the normal game; config.ini was not changed yet.");
 		else  // D240: no Remove button while the game may still run (the EXE writes config.ini at its start)
 			p.lines.push_back(L"The 64-bit part of the patch failed, and the game did not close within " + Num(deadlineS) +
 			                  L" seconds. The patch stays on: the next start uses the 64-bit patch again. To remove the "
-			                  L"patch instead, close the game, then run \"vp64helper off\" (beside the patch's DLL); the next "
+			                  L"patch instead, close the game, then run \"sp64helper off\" (beside the patch's DLL); the next "
 			                  L"start is then the normal game.");
 		code = 3;
 	}
@@ -1216,7 +1216,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 		                                   : std::wstring(L"The 64-bit part of the patch failed, so the game was ended. The "
 		                                                  L"patch stays on: the next start uses the 64-bit patch again. \"")) +
 		                  kRemoveLabel + L"\" switches the patch off and puts your own game settings back, so that the next "
-		                  L"start is the normal 32-bit game (vp64helper.exe on switches it on again later). \"Close\" keeps "
+		                  L"start is the normal 32-bit game (sp64helper.exe on switches it on again later). \"Close\" keeps "
 		                  L"the patch on.");
 		p.remove = true;
 	}
@@ -1231,7 +1231,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 			p.lines.push_back((offSwitch ? offHead + L" Your config.ini could NOT be put back ("
 			                             : L"The 64-bit part of the patch failed and the game was ended. Your config.ini could "
 			                               L"NOT be put back (") +
-			                  m + L"). Run \"vp64helper off\" (beside the patch's DLL) before the next start.");
+			                  m + L"). Run \"sp64helper off\" (beside the patch's DLL) before the next start.");
 			code = 4;
 		}
 		else
@@ -1254,17 +1254,17 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 			else if (untouched)  // issue 0378: no usable side file; config.ini was left as it is (stage exe-build)
 				p.lines.push_back(std::wstring(kExeBuildHead) + L" The patch is switched off: the next start is the normal game. "
 				                  L"Your config.ini was left as it is: the patch's record of your own settings "
-				                  L"(vp64-config-side.ini) was missing or unreadable, so it changed nothing. vp64helper.exe on "
+				                  L"(vp64-config-side.ini) was missing or unreadable, so it changed nothing. sp64helper.exe on "
 				                  L"(beside the patch's DLL) switches the patch on again once a version of the patch that "
 				                  L"supports this game build is installed.");
 			else  // stage exe-build
 				p.lines.push_back(std::wstring(kExeBuildHead) + L" Your config.ini is back to your own settings and the patch "
-				                  L"is switched off: the next start is the normal game. vp64helper.exe on (beside the patch's "
+				                  L"is switched off: the next start is the normal game. sp64helper.exe on (beside the patch's "
 				                  L"DLL) switches the patch on again once a version of the patch that supports this game build "
 				                  L"is installed.");
 			if (offSwitch)
-				p.lines.push_back(L"To switch the patch back on, run vp64helper.exe on. To switch it off in future, run "
-				                  L"vp64helper.exe off instead of editing vpproxy.ini by hand; it puts config.ini back for you.");
+				p.lines.push_back(L"To switch the patch back on, run sp64helper.exe on. To switch it off in future, run "
+				                  L"sp64helper.exe off instead of editing vpproxy.ini by hand; it puts config.ini back for you.");
 		}
 	}
 	ReportLines(p, reportArg, ini);
@@ -1443,7 +1443,7 @@ bool ReadForReport(const std::wstring& path, std::string* out, bool* cut, DWORD*
 			if (hn != std::string::npos) head.erase(hn + 1);
 			const size_t tn = tail.find('\n');
 			if (tn != std::string::npos) tail.erase(0, tn + 1);
-			*out = head + FmtA("[... vp64helper report: %I64u bytes of this file left out here; the first %u KB and the "
+			*out = head + FmtA("[... sp64helper report: %I64u bytes of this file left out here; the first %u KB and the "
 			                   "last %u KB are kept ...]\r\n",
 			                   (unsigned __int64)(sz.QuadPart - (LONGLONG)head.size() - (LONGLONG)tail.size()),
 			                   (unsigned)(kRepHead / 1024), (unsigned)(kRepTail / 1024)) +
@@ -1948,7 +1948,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 	// report.txt
 	std::string r;
-	r += "VP64 diagnostic report (Vox Populi 64-bit patch; made on request by vp64helper report, ticket 0861)\n";
+	r += "VP64 diagnostic report (Vox Populi 64-bit patch; made on request by sp64helper report, ticket 0861)\n";
 	r += FmtA("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	          t.wSecond);
 	r += "folder: " + ToUtf8(dir) + "\n";
@@ -1956,11 +1956,11 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	     "else to look at. It holds the same kinds of files as the patch's error report. Say in the issue what you saw\n"
 	     "and when (the turn, what was on screen), and attach the .zip file of the same name beside this folder.\n";
 	r += "\n[patch]\n";
-	r += "helper: " + ToUtf8(self) + "\\vp64helper.exe\n";
+	r += "helper: " + ToUtf8(self) + "\\sp64helper.exe\n";
 	r += "proxy (the newest run's vpproxy.log, first line): " +
 	     (proxyBuild.empty() ? std::string("(no run folder or no vpproxy.log in it)") : ToUtf8(proxyBuild)) + "\n";
 	r += "x64 folder: " + ToUtf8(x64Dir) + "\n";
-	r += "\n[switch] (as vp64helper status reads it)\n";
+	r += "\n[switch] (as sp64helper status reads it)\n";
 	std::wstring grey;  // ticket 0872: the grey-world warning, also said to the player first
 	{
 		const char* names[] = {"off", "on", "partial", "nofile"};
@@ -2086,13 +2086,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 int Usage()
 {
-	Out(L"usage: vp64helper on|off|status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]");
-	Out(L"usage: vp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>] "
+	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>]");
+	Out(L"usage: sp64helper failed --pid <EXE pid> --report <dir> [--options <vpproxy.ini>] [--config <config.ini>] "
 	    L"[--vp64-options <VP64Options.ini>] "
 	    L"[--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]");
-	Out(L"usage: vp64helper popup --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]");
-	Out(L"usage: vp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]");
-	Out(L"usage: vp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]");
+	Out(L"usage: sp64helper popup --report <dir> [--options <vpproxy.ini>] [--no-ui] [--no-ui-choice open|close]");
+	Out(L"usage: sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]");
+	Out(L"usage: sp64helper report [--config <config.ini>] [--options <vpproxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]");
 	return 2;
 }
 

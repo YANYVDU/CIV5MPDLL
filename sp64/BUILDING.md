@@ -9,7 +9,7 @@ One command builds the patch's release set from this folder and the DLL source b
 | `bin/server.exe` | the 64-bit server that runs the DLL and draws the world |
 | `bin/civ5save.exe` | the save container tool (not shipped to players) |
 | `proxy/bin/CvGameCore_Expansion2.dll` | the 32-bit proxy DLL the game loads in place of the DLL |
-| `proxy/bin/vp64helper.exe` | the 32-bit helper (config switch, failure popup) |
+| `proxy/bin/sp64helper.exe` | the 32-bit helper (config switch, failure popup) |
 | `proxy/bin/shell_composite.dll` | the compositor that puts the server's picture into the game's frame, with its `.sha256`, `.ini` and MinHook's licence |
 
 Each comes with its PDB; `SHA256.txt` lists the hash of every `.dll` and `.exe`.

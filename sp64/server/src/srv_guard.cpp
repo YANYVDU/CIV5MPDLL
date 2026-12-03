@@ -539,9 +539,9 @@ namespace
 	}
 
 	// =================================================================================================================
-	// Issue 0475: the guard follows the server's 32-bit children (vp64helper.exe, the patch's D118 popup)
+	// Issue 0475: the guard follows the server's 32-bit children (sp64helper.exe, the patch's D118 popup)
 	// =================================================================================================================
-	// The server starts vp64helper.exe itself for the EXE-crash and DLL-fatal reports (remote/srv_exe_crash.cpp
+	// The server starts sp64helper.exe itself for the EXE-crash and DLL-fatal reports (remote/srv_exe_crash.cpp
 	// StartHelper: CreateProcessW, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB). Its popup
 	// (class VP64HelperPopup, WS_EX_TOPMOST, ShowWindow(SW_SHOWNORMAL) + SetForegroundWindow) belongs to that process, so
 	// this guard never saw it. Issue 0473 gave the EXE's 32-bit guard a hook on kernelbase!CreateProcessInternalW; this

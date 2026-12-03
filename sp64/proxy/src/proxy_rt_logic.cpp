@@ -251,8 +251,8 @@ void ParseSettings(const std::string& text, bool found, const std::string& iniPa
 			else if (k == "leader_scenes") {}  // ticket 0381: read and checked by proxy_leaderscene.cpp (DecideMode)
 			else if (k == "failed")
 			{
-				// Issue 3523 (D119, D125): written by vp64helper failed after a D33-session failure; 1 = the boot behaves
-				// as mode=off until vp64helper on clears it (no automatic retry).
+				// Issue 3523 (D119, D125): written by sp64helper failed after a D33-session failure; 1 = the boot behaves
+				// as mode=off until sp64helper on clears it (no automatic retry).
 				if (ParseBool(v, b)) s.failed = b;
 				else s.problems += "ini: failed must be 0 or 1 (kept 0)\n";
 			}

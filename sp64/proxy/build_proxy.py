@@ -30,10 +30,10 @@ Steps (each logged to <out>/build-proxy.log; summary in <out>/build-proxy.json):
 5. link     lld-link /DLL with a .def exporting DllGetGameContext only: <out>/bin/CvGameCore_Expansion2.dll + .pdb;
             the msvcr90 side-by-side manifest is written by the linker to a file and embedded as resource id 2 with
             the SDK v6.0A mt.exe (llvm-mt cannot: research/03-dll-engine-boundary/ipc-design-and-measurements.md 7.3).
-5b. helper  proxy/helper/vp64helper.cpp + proxy_cfgini.cpp (issue 3520: config.ini on/off/status, the failure popup;
-            D119, D125) -> <out>/bin/vp64helper.exe: x86,
+5b. helper  proxy/helper/sp64helper.cpp + proxy_cfgini.cpp (issue 3520: config.ini on/off/status, the failure popup;
+            D119, D125) -> <out>/bin/sp64helper.exe: x86,
             static CRT, GUI subsystem, imports only kernel32, user32, gdi32 and shell32 (checked; no network, D120).
-            Shipped beside the DLL. Tests: proxy/tools/test_vp64helper.py.
+            Shipped beside the DLL. Tests: proxy/tools/test_sp64helper.py.
 6. check    imports (MSVCR90, MSVCP90, KERNEL32, lua51_Win32, CvGameDatabaseWin32Final Release (issue 2504) and
             system DLLs only), exports (DllGetGameContext only), the
             manifest resource (type 24, id 2).
@@ -99,7 +99,7 @@ FARM_GUARD_SRCS = [REPO / 'shell' / 'composite' / 'farm_guard.cpp']
 ZLIB_SRCS = [REPO / 'proxy' / 'third_party' / 'zlib' / (n + '.c') for n in ('adler32', 'crc32', 'deflate', 'trees', 'compress', 'inflate', 'inffast', 'inftrees', 'zutil')]
 
 # Ticket 0609: ONE setting of the VC9 STL's checking macros for every x86 translation unit this script compiles (the proxy
-# DLL with vpipc, the options file, the farm guard and the generated code; vp64helper.exe). They change the layout of
+# DLL with vpipc, the options file, the farm guard and the generated code; sp64helper.exe). They change the layout of
 # std::vector, map, list, set and their iterators, and a std:: member function keeps one mangled name in both forms: two
 # settings in one module let the linker pair a caller of one layout with a callee of the other (the 4798 spike's crashes,
 # research/06-tooling-and-workflows/proxy-build-settings.md). The value is the DLL's own (CvGameCoreDLLPCH.h): off.
@@ -460,13 +460,13 @@ def check_dll(dll):
     return ok_imp and ok_exp and ok_man, facts
 
 
-HELPER_SRCS = [HERE / 'helper' / 'vp64helper.cpp', HERE / 'helper' / 'proxy_cfgini.cpp']   # D125: the config.ini routine
-HELPER_NAME = 'vp64helper.exe'
+HELPER_SRCS = [HERE / 'helper' / 'sp64helper.cpp', HERE / 'helper' / 'proxy_cfgini.cpp']   # D125: the config.ini routine
+HELPER_NAME = 'sp64helper.exe'
 HELPER_IMPORTS = {'kernel32.dll', 'user32.dll', 'gdi32.dll', 'shell32.dll'}   # no network library (D120)
 
 
 def build_helper(env, obj, bin_, opt, repro, config):
-    """Step 5b (issue 3520): proxy/helper/vp64helper.cpp + proxy_cfgini.cpp -> <out>/bin/vp64helper.exe. x86, static CRT (VC9 libcmt: no
+    """Step 5b (issue 3520): proxy/helper/sp64helper.cpp + proxy_cfgini.cpp -> <out>/bin/sp64helper.exe. x86, static CRT (VC9 libcmt: no
     runtime the player must have), a GUI EXE without a console whose entry is main (the wide entries pull two CRT start-up
     objects with VC9 libcmt and lld). Checked: imports only HELPER_IMPORTS. Returns facts for build-proxy.json."""
     t = time.perf_counter()
@@ -474,7 +474,7 @@ def build_helper(env, obj, bin_, opt, repro, config):
     hobj.mkdir(parents=True, exist_ok=True)
     objs = [hobj / (src.stem + '.obj') for src in HELPER_SRCS]
     exe = bin_ / HELPER_NAME
-    for p in objs + [exe, bin_ / 'vp64helper.pdb']:
+    for p in objs + [exe, bin_ / 'sp64helper.pdb']:
         if p.exists():
             p.unlink()
     flags = tc.ARCH_ARGS['x86'] + ['/MT', '/EHsc', '/Zc:wchar_t', '-Wno-everything'] + opt + ['/Z7'] + repro +         ['/I' + str(HERE / 'helper'), '/I' + str(HERE / 'src')] +         stl_setting_args(obj)   # ticket 0609
@@ -485,7 +485,7 @@ def build_helper(env, obj, bin_, opt, repro, config):
             raise BuildError('helper compile %s: %s' % (src.name, out[-2000:]))
     stl = check_stl_objects(objs, HELPER_NAME)   # ticket 0609
     lp = lambda q: x64build.link_path(q, obj)
-    largs = [tc.LLD_LINK, '/nologo', '/MACHINE:X86', '/OUT:' + lp(exe), '/DEBUG', '/PDB:' + lp(bin_ / 'vp64helper.pdb'),
+    largs = [tc.LLD_LINK, '/nologo', '/MACHINE:X86', '/OUT:' + lp(exe), '/DEBUG', '/PDB:' + lp(bin_ / 'sp64helper.pdb'),
              '/DYNAMICBASE', '/NXCOMPAT', '/SUBSYSTEM:WINDOWS', '/ENTRY:mainCRTStartup', '/MANIFEST:NO'] + \
         x64build.REPRO_LINK + (['/OPT:REF', '/OPT:ICF'] if config == 'release' else []) + \
         [lp(o) for o in objs] + ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'shell32.lib']
@@ -677,7 +677,7 @@ def main():
         dep = re.search(r"name='Microsoft\.VC90\.CRT' version='([^']+)'", mtext)
         log('[manifest] embedded as resource id 2 with %s (Microsoft.VC90.CRT %s)' % (SDK_MT, dep.group(1) if dep else '?'))
 
-        # 5b. helper (issue 3520): the error popup vp64helper.exe, shipped beside the DLL
+        # 5b. helper (issue 3520): the error popup sp64helper.exe, shipped beside the DLL
         helper = build_helper(env, obj, bin_, opt, repro, a.config)
         summary['helper'] = helper
 

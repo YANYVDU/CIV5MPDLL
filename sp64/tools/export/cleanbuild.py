@@ -25,7 +25,7 @@ BUILDING.md (the repository root) lists the prerequisites. Steps, each logged to
                   nothing runs.
 3. server         server/build_server.py --config release --src <src> --out <out>/build: the x64 DLL and its three
                   libraries (tools/x64-dll/build_all.py), server.exe, civ5save.exe, the x86 proxy DLL and
-                  vp64helper.exe (proxy/build_proxy.py; the proxy compiles against the same DLL source's headers with
+                  sp64helper.exe (proxy/build_proxy.py; the proxy compiles against the same DLL source's headers with
                   the VC9 toolchain, so no second, 32-bit DLL source is needed).
                   The one whole-program (LTO) link place (perf/quietlock/linkplace.py, D121; tickets 0824, 0848):
                   tools/x64-dll/build.py takes it around the DLL's link alone, never this script. With perf/quietlock/
@@ -35,7 +35,7 @@ BUILDING.md (the repository root) lists the prerequisites. Steps, each logged to
                   and the shell build all run with the place free; never wrap the whole clean build in a held place.
 4. composite      shell/build.cmd with C5_SHELL_BUILD=<out>/shell: shell_composite.dll (--no-composite leaves it out).
 5. layout         <out>/release: bin/ (server.exe, civ5save.exe, the x64 DLL, lua51_x64.dll, CvGameDatabase_x64.dll,
-                  CvLocalization_x64.dll, their PDBs, build.json), proxy/bin/ (the proxy DLL, vp64helper.exe, PDBs,
+                  CvLocalization_x64.dll, their PDBs, build.json), proxy/bin/ (the proxy DLL, sp64helper.exe, PDBs,
                   shell_composite.dll with its .sha256, .ini and MinHook's licence), proxy/build-proxy.json, and
                   SHA256.txt over every .dll and .exe: the file set of the release layout
                   (tools/release/stages/build.py layout_x64).
@@ -66,7 +66,7 @@ ROOT = Path(__file__).resolve().parents[2]   # the folder that holds tools/: `64
 
 DLL = 'CvGameCore_Expansion2.dll'
 BIN_FILES = ('server.exe', 'civ5save.exe', DLL, 'lua51_x64.dll', 'CvGameDatabase_x64.dll', 'CvLocalization_x64.dll')
-PROXY_FILES = (DLL, 'vp64helper.exe')
+PROXY_FILES = (DLL, 'sp64helper.exe')
 COMPOSITE = 'shell_composite.dll'
 COMPOSITE_PDB = 'shell_composite.pdb'
 COMPOSITE_SHA = 'shell_composite.sha256'

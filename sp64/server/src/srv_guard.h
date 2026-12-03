@@ -8,7 +8,7 @@
 // the shared memory Local\CivBgGuard_<pid> with the layout of the EXE's focus guard, so the harness reads the server
 // like the EXE. Without CIVBG_GUARD=1 nothing is installed (the owner playing normally sees dialogs).
 // Issue 0475: with C5_CHILD_GUARD=<the 32-bit focus_guard.dll> as well (the harness sets it, issue 0473), the guard
-// follows the server's 32-bit children (vp64helper.exe of the EXE-crash and DLL-fatal reports): each one starts
+// follows the server's 32-bit children (sp64helper.exe of the EXE-crash and DLL-fatal reports): each one starts
 // suspended and runs only once that guard, loaded by bg_helper32.exe beside the DLL, reports guard_state 1; otherwise
 // it is terminated and CreateProcess fails with ERROR_DLL_INIT_FAILED (fail closed). A part that cannot be installed
 // fails the self-test (guard_missing bit 0x40, SRV_GUARD_SELFTEST_EXIT_CODE). See srv_guard.cpp.

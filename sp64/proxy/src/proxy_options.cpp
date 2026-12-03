@@ -141,7 +141,7 @@ bool ParseSet(const char* text, size_t len, std::vector<SetRow>* rows, std::stri
 		}
 		if (SameText("Renderer", f[0]) && SameText("ServerRenderer", f[1]))
 		{
-			*why = where + "[Renderer] ServerRenderer is in the set (vp64helper on sets it; install.iss refuses it too)";
+			*why = where + "[Renderer] ServerRenderer is in the set (sp64helper on sets it; install.iss refuses it too)";
 			return false;
 		}
 		const Vp64Opt::Id id = Vp64Opt::FindKey(f[1].c_str(), f[1].size());

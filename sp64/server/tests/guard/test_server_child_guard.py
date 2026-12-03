@@ -2,11 +2,11 @@
 
     python -I server/tests/guard/test_server_child_guard.py --out DIR [--bin NATIVE_BIN] [--asan] [-v]
 
-The server starts the patch's D118 popup helper itself (remote/srv_exe_crash.cpp StartHelper: vp64helper.exe for the
+The server starts the patch's D118 popup helper itself (remote/srv_exe_crash.cpp StartHelper: sp64helper.exe for the
 EXE-crash and DLL-fatal reports). child_guard_unit.cpp links the real srv_guard.cpp, installs the guard as srv_main.cpp
 does and starts a child exactly as StartHelper does. The child is tools/harness/native's stand_in.exe in its popup mode
 (`--popup-after`: class VP64HelperPopup, WS_EX_TOPMOST, ShowWindow(SW_SHOWNORMAL) + SetForegroundWindow, as
-vp64helper.exe; issue 0473), started late (the unit is already running). NATIVE_BIN (default tools/harness/native/bin,
+sp64helper.exe; issue 0473), started late (the unit is already running). NATIVE_BIN (default tools/harness/native/bin,
 built by build.bat) gives stand_in.exe, focus_guard.dll and bg_helper32.exe; they are copied into DIR first.
 Everything runs on a hidden desktop (COMMON rule 14); a poller attached to it lists every top-level window every 20 ms.
 

@@ -265,7 +265,7 @@ class TestPackShellConfig(unittest.TestCase):
 
     def test_bad_option_sets_refused_nothing_written(self):
         for i, (obj, text) in enumerate((
-                ({'Renderer': {'ServerRenderer': 1}}, 'vp64helper on'),
+                ({'Renderer': {'ServerRenderer': 1}}, 'sp64helper on'),
                 ({'Renderer': {'ServerUnits': '1'}}, 'integer'),
                 ({'Renderer': {'ServerUnits': True}}, 'integer'),
                 ([1], 'object'),

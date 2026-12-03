@@ -88,7 +88,7 @@ enum Id
 	kEnableBugfixes = 16,        // [Extras] EnableBugfixes: 1 = on (default): the fixes below that are on are used; 0 = every
 	                             // fix is off, whatever its own line says
 	kEnableVisualAdditions = 17, // [Extras] EnableVisualAdditions: 0 = off (default): no visual addition is used; 1 = the
-	                             // additions below that are on are used. The installer's prompt writes it (vp64helper
+	                             // additions below that are on are used. The installer's prompt writes it (sp64helper
 	                             // visual-additions on); nothing else writes it
 	kRoadLayout = 18,            // [Extras] RoadLayout (ticket 4940, D215; was FixRoadLayout 0-1 of ticket 4934, never shipped,
 	                             // renamed by MC #8258/#8261): a visual addition (needs EnableVisualAdditions; that switch

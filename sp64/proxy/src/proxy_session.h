@@ -4,11 +4,11 @@
 //
 // With vpproxy.ini pack=1 (the shipped layout), every failure of the 64-bit path (the pack check, the server's start,
 // the handshake or schema hash, a server that dies in a game) writes the local report (proxy_report.h) and starts
-// vp64helper.exe from the proxy's folder (issue 3520's helper). Then (D125, issue 3523; replaces D124's "always the
+// sp64helper.exe from the proxy's folder (issue 3520's helper). Then (D125, issue 3523; replaces D124's "always the
 // 32-bit continuation", 3521):
-//   - a D33 session (config.ini in the A'' form: a rule bit of the config mask clear) never plays: vp64helper failed
+//   - a D33 session (config.ini in the A'' form: a rule bit of the config mask clear) never plays: sp64helper failed
 //     --pid <EXE pid>, then the game ends as on_server_death=exit ends it (exit code 3);
-//   - a stock session: vp64helper popup, then at the boot the 32-bit DLL with 3504's notice, in a game on_server_death.
+//   - a stock session: sp64helper popup, then at the boot the 32-bit DLL with 3504's notice, in a game on_server_death.
 // vpproxy.ini failed=1 (the helper writes it after a D33 failure) makes the boot behave as mode=off.
 // No engine, no vpipc: proxy/tools/test_proxy_session.py unit-tests this file (rt_tests/session_unit.cpp).
 #pragma once
@@ -136,9 +136,9 @@ int ReadConfigIniMask(uint32_t* mask, std::string* why);
 bool ConfigIniPath(std::wstring* out);
 
 // ================================================================================================ the helper
-#define VP64HELPER_FILE L"vp64helper.exe"
+#define VP64HELPER_FILE L"sp64helper.exe"
 // "\"<helper>\" <verb> --report \"<dir>\" --options \"<vpproxy.ini>\"" (the helper's interface, issue 3520:
-// vp64helper popup --report <dir> [--options <ini>] (a stock session) and vp64helper failed --pid <EXE pid> --report <dir>
+// sp64helper popup --report <dir> [--options <ini>] (a stock session) and sp64helper failed --pid <EXE pid> --report <dir>
 // --options <ini> (a D33 session, D125: it waits for the EXE to end, restores config.ini, sets failed=1, shows the
 // popup); --options names vpproxy.ini, whose handin= replaces the default hand-in line, D122). verb = L"popup" or
 // L"failed --pid <pid>" (VerbFor). No --options when optionsIni is empty.
@@ -147,7 +147,7 @@ std::wstring HelperCommandLine(const std::wstring& helper, const std::wstring& v
 // The verb for a session: L"popup" (stock) or L"failed --pid <pid> [--config \"<config.ini>\"]" (D33: the config.ini the
 // proxy resolved inside the EXE, which the helper restores; 3520's final CLI, 2026-11-14 05:0x).
 std::wstring VerbFor(bool d33, unsigned long pid, const std::wstring& configIni = std::wstring());
-// Starts <proxyDir>\vp64helper.exe with that command line, detached (no inherited handles, a new process group, out of
+// Starts <proxyDir>\sp64helper.exe with that command line, detached (no inherited handles, a new process group, out of
 // the EXE's job when the job allows it); the game does not wait for it. *line = one log line (what was started, or why
 // not).
 bool StartHelper(const std::wstring& proxyDir, const std::wstring& verb, const std::wstring& reportDir,
@@ -155,8 +155,8 @@ bool StartHelper(const std::wstring& proxyDir, const std::wstring& verb, const s
 
 // ================================================================================================ the session rule
 // Decisions D119 and D125 (issue 3523; the Architect's section 1): a failure of the 64-bit path in a D33 session (any
-// rule bit clear in the config mask) never plays: report, vp64helper failed, the end of the game. A stock session (every
-// rule bit set) keeps the stock-session behaviour: report, vp64helper popup, the 32-bit fallback.
+// rule bit clear in the config mask) never plays: report, sp64helper failed, the end of the game. A stock session (every
+// rule bit set) keeps the stock-session behaviour: report, sp64helper popup, the 32-bit fallback.
 // "Our keys": proxy_session_keys.h VP64_D33_KEYS_A2. The rule bits: our keys minus the stock-off pair (OverlayDebug,
 // ColorKeyEdit), which the stock config.ini already has off.
 const std::vector<const char*>& OurKeys();
@@ -185,22 +185,22 @@ Kind SessionKind(const Masks& m, std::string* why);
 //   - a known and supported build: go, unchanged (supported: ExeBuildSupported, product ready and the table complete).
 //   - an unknown build, or a known one this binary has no table for: the server is NOT started, and
 //       config.ini in the A'' form (or unreadable): no play (D125: a 32-bit game would draw no terrain): the report, then
-//         vp64helper failed (it waits for the EXE's end, restores config.ini, writes failed=1, shows its popup), then the
+//         sp64helper failed (it waits for the EXE's end, restores config.ini, writes failed=1, shows its popup), then the
 //         end of the game (exit code 3); every time, whether a notice for the build was shown before or not;
 //       config.ini stock: the 32-bit DLL (an ordinary stock-drawn VP game), and the first time for this build (stamp and
-//         SizeOfImage) the report and vp64helper popup; later starts on the same build only the log line and the title
+//         SizeOfImage) the report and sp64helper popup; later starts on the same build only the log line and the title
 //         notice.
 // The summary line (popup-summary.txt, the popup's second paragraph) says that Civilization V was updated, the build found,
 // that the 64-bit patch is off until a version that supports it is installed, and where to look for one.
 // Ticket 0863 (fork issue #11): the DX9 or Touch EXE of a known build (ExeBuild.variant) is not a new build. The same
 // actions (A'' form: no play; stock: the 32-bit DLL, the popup once per EXE), but under its own report stage
-// "exe-not-dx11" (code "dx9-exe" or "touch-exe"), which vp64helper failed does NOT switch off: nothing is restored, the
+// "exe-not-dx11" (code "dx9-exe" or "touch-exe"), which sp64helper failed does NOT switch off: nothing is restored, the
 // patch stays on and the next DirectX 11 start uses it. Its summary says that the patch runs only in the DirectX 11
 // version and how to start that one; no "Civilization V was updated" text.
 enum ConfigForm
 {
 	kFormStock = 0,  // every rule key on (Classify kStock)
-	kFormA2 = 1,     // a rule key off: config.ini in the A'' form (vp64helper on wrote it)
+	kFormA2 = 1,     // a rule key off: config.ini in the A'' form (sp64helper on wrote it)
 	kFormUnknown = 2 // the form cannot be told (config.ini unreadable): treated as A'' (never a game without terrain)
 };
 const char* ConfigFormName(ConfigForm f);
@@ -208,7 +208,7 @@ enum BootAction
 {
 	kBootGo = 0,     // start the 64-bit path as before
 	kBootOff32 = 1,  // the 32-bit DLL, no server
-	kBootNoPlay = 2  // no server, no 32-bit DLL: the report, vp64helper failed, then Fatal(3)
+	kBootNoPlay = 2  // no server, no 32-bit DLL: the report, sp64helper failed, then Fatal(3)
 };
 const char* BootActionName(BootAction a);
 struct BootGateIn

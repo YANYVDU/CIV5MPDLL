@@ -225,9 +225,9 @@ def e2e(s, b, standins, pinned_dll):
     if not check('e2e: build: 0418\'s stand-in EXE (exe_crash_standin.cpp) against %s' % b.name, exe is not None,
                  txt[-1500:]):
         return
-    fake = s / 'fake' / 'vp64helper.exe'
+    fake = s / 'fake' / 'sp64helper.exe'
     ok, txt = ecr.build_clang(fake, [ecr.FAKE_HELPER])
-    if not check('e2e: build: the fake vp64helper.exe', ok, txt[-1500:]):
+    if not check('e2e: build: the fake sp64helper.exe', ok, txt[-1500:]):
         return
     bins = b / 'bin'
     root = s / 'e2e'

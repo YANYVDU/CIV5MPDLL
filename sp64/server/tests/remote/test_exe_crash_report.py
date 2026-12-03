@@ -4,7 +4,7 @@
 
 Part 1, the unit (always): server/tests/remote/exe_crash_unit.cpp + srv_exe_crash.cpp (clang-cl x64, /W3 /WX as the
 server's own code) play the server and a stand-in EXE that ends itself with an exit code. Each case has its own layout
-under DIR: <case>/proxy (vpproxy.ini, a FAKE vp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
+under DIR: <case>/proxy (vpproxy.ini, a FAKE sp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
 command line in helper-calls.txt and shows nothing; the test program in proxy/VP64/ as server.exe sits in the D28
 layout), <case>/player (Logs/Lua.log, the reports root VP64/reports) and the run folder <player>/Logs/VP64/run/boot-1
 (server.cfg, server.log, vpproxy.log, render.log). Every run removes VPPROXY_TEST_CONFIG_INI and C5_DOCUMENTS from its
@@ -52,7 +52,7 @@ server-report.txt's result names the EXE's code), exit 0 (nothing new, the resul
 test_exe_kill=attach:500, incall (kRt_Boot, SetDLLIFace, Init with the real x64 DLL; the stand-in ends inside the first
 engine call the DLL makes back, so the server's call sees PeerDied: the path that ended the process mid-report in the
 first live run; the report must be complete); ticket 0519: rec255 (the stand-in writes the proxy's record, then ends
-with 255: a report), norec255 and rec255-pack0 (none); then the REAL helper (B/proxy/bin/vp64helper.exe popup --no-ui on a hidden desktop) on the
+with 255: a report), norec255 and rec255-pack0 (none); then the REAL helper (B/proxy/bin/sp64helper.exe popup --no-ui on a hidden desktop) on the
 reports: its first line says the game itself crashed, the server's summary follows.
 --asan: the unit cases once more with an MSVC /fsanitize=address build (x64) and a canary that must be caught.
 Every program runs on a hidden desktop (COMMON rule 14). Exit 0 when every check passes. Outputs only under --out.
@@ -156,7 +156,7 @@ class Case:
             (self.proxy / 'vpproxy.ini').write_text('# 0418 test layout\nmode=on\npack=%s\nhandin=test hand-in line\n' % pack,
                                                    encoding='ascii')
         if helper:
-            shutil.copy2(helper_exe, self.proxy / 'vp64helper.exe')
+            shutil.copy2(helper_exe, self.proxy / 'sp64helper.exe')
         self.player = self.d / 'player'
         (self.player / 'Logs').mkdir(parents=True)
         prof = os.environ.get('USERPROFILE', 'C:\\Users\\nobody')
@@ -348,7 +348,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     c = Case(root, 'no-helper', unit, fake, helper=False)
     rc, out = peer(c, [], E())
     check('%s no-helper: the report written, "does not exist: not started"' % tag,
-          rc == 3 and len(c.report_dirs()) == 1 and 'vp64helper.exe does not exist: not started' in c.server_log(),
+          rc == 3 and len(c.report_dirs()) == 1 and 'sp64helper.exe does not exist: not started' in c.server_log(),
           c.server_log()[-500:])
 
     c = Case(root, 'bad-root', unit, fake)
@@ -364,7 +364,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     other = c.d / 'otherproxy'
     other.mkdir()
     (other / 'vpproxy.ini').write_text('pack = "1"\n', encoding='ascii')
-    shutil.copy2(fake, other / 'vp64helper.exe')
+    shutil.copy2(fake, other / 'sp64helper.exe')
     c.cfg['proxy_dir'] = str(other)
     rc, out = peer(c, [], E())
     check('%s proxy-dir: server.cfg proxy_dir wins (its pack=1, its helper; the D28 folder says pack=0)' % tag,
@@ -844,9 +844,9 @@ def main():
     shutil.rmtree(s, ignore_errors=True)
     s.mkdir(parents=True)
     try:
-        fake = s / 'fake' / 'vp64helper.exe'
+        fake = s / 'fake' / 'sp64helper.exe'
         ok, txt = build_clang(fake, [FAKE_HELPER])
-        check('build: the fake vp64helper.exe (proxy/tools/rt_tests/fake_helper.cpp, x64)', ok, txt[-1500:])
+        check('build: the fake sp64helper.exe (proxy/tools/rt_tests/fake_helper.cpp, x64)', ok, txt[-1500:])
         unit = s / 'clang' / 'exe_crash_unit.exe'
         ok2, txt = build_clang(unit, SRCS)
         if ok and check('build: exe_crash_unit.cpp + srv_exe_crash.cpp (clang-cl x64, /W3 /WX)', ok2, txt[-2000:]):
@@ -857,7 +857,7 @@ def main():
                 standin, txt = build_standin(b)
                 if check('build: exe_crash_standin.exe against %s' % b, standin is not None, txt[-2000:]):
                     res = e2e(s, b, fake, standin)
-                    helper = b / 'proxy' / 'bin' / 'vp64helper.exe'
+                    helper = b / 'proxy' / 'bin' / 'sp64helper.exe'
                     if check('real helper: %s exists' % helper, helper.exists()):
                         if folder:
                             real_helper(s, helper, folder, 'unit crash report')

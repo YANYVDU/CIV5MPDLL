@@ -8,7 +8,7 @@
 | 目录 | 内容 |
 |---|---|
 | `server/` | 64 位 server.exe（运行 x64 DLL、渲染世界） |
-| `proxy/` | 32 位代理 `CvGameCore_Expansion2.dll` 与 `vp64helper.exe` |
+| `proxy/` | 32 位代理 `CvGameCore_Expansion2.dll` 与 `sp64helper.exe` |
 | `shell/` | 复合器 `shell_composite.dll` |
 | `ipc/` | 32/64 位共用的 IPC 与 CMake 核心 |
 | `render/` | 服务端渲染（地形、单位、FOW、特效） |
@@ -49,6 +49,6 @@ build_sp64.cmd
 ## 待办
 
 1. 给 MPDLL 源码重做 purity 基线，恢复 169 条审计（当前 51/169）。
-2. VP64 命名清理：第 1 批（options 模块文件名 → `sp64_options.h/.cpp`，82 处引用）已完成；其余按 `RENAME-PLAN.md` 分批做（`Vp64Opt` 556 处、`VP64Options.ini`、`VP64\` 目录等）。
+2. VP64 命名清理：第 1 批（options 模块 → `sp64_options.h/.cpp`）与第 2 批的 helper（`vp64helper.cpp/.exe` → `sp64helper`）已完成；剩余按 `RENAME-PLAN.md` 做（`vpproxy.ini`、`VP64Options.ini`、`VP64\` 目录、`Vp64Opt` 符号等）。
 3. 删旧 `64bit/`，更新文档。
 4. 拆分 `tools/release` 中构建必需的部分与 VP 发布流程。

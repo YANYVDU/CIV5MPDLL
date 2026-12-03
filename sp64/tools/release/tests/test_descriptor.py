@@ -373,8 +373,8 @@ class Fields(unittest.TestCase):
             with self.subTest(shell=shell):
                 self.assertRefused(d, 'options', 'only with shell_config i3')
         for options, field, text in (
-                ({'Renderer': {'ServerRenderer': 1}}, 'options.Renderer.ServerRenderer', 'vp64helper on'),
-                ({'renderer': {'serverrenderer': 1}}, 'options.renderer.serverrenderer', 'vp64helper on'),
+                ({'Renderer': {'ServerRenderer': 1}}, 'options.Renderer.ServerRenderer', 'sp64helper on'),
+                ({'renderer': {'serverrenderer': 1}}, 'options.renderer.serverrenderer', 'sp64helper on'),
                 ({'Renderer': {'ServerUnits': True}}, 'options.Renderer.ServerUnits', 'integer'),
                 ({'Renderer': {'ServerUnits': '1'}}, 'options.Renderer.ServerUnits', 'integer'),
                 ({'Renderer': {'ServerUnits': 1.0}}, 'options.Renderer.ServerUnits', 'integer'),

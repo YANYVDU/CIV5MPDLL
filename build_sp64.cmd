@@ -114,7 +114,7 @@ set "KIT=%REPO%BuildTemp\vp64-kit"
 if exist "%KIT%" rmdir /s /q "%KIT%"
 mkdir "%KIT%\VP64"
 copy /y "%PRX%\bin\CvGameCore_Expansion2.dll" "%KIT%\" >nul
-copy /y "%PRX%\bin\vp64helper.exe" "%KIT%\" >nul
+copy /y "%PRX%\bin\sp64helper.exe" "%KIT%\" >nul
 copy /y "%PRX%\bin\CvGameCore_Expansion2.pdb" "%KIT%\" >nul
 copy /y "%SHELL%\bin\shell_composite.dll" "%KIT%\" >nul
 copy /y "%SHELL%\bin\shell_composite.ini" "%KIT%\" >nul

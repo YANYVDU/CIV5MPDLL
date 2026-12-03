@@ -121,8 +121,8 @@ struct Settings
 	                          // a game, also writes the local error report and starts the helper; in a D33 session the
 	                          // game then ends instead of the fallback (proxy_session.h).
 	                          // handin= is the helper's (the popup's hand-in line, D122): accepted and ignored here
-	bool failed;              // failed= (default 0; issue 3523): 1 = written by vp64helper failed after a D33-session
-	                          // failure: the boot behaves as mode=off until vp64helper on clears it (no automatic retry)
+	bool failed;              // failed= (default 0; issue 3523): 1 = written by sp64helper failed after a D33-session
+	                          // failure: the boot behaves as mode=off until sp64helper on clears it (no automatic retry)
 	bool uiBridge;            // ui_bridge= (default 0; issue 0178): 1 = the Lua bridge (proxy_ui_bridge.h) installs its
 	                          // listeners, the per-frame drain and the UnitMoving replacement into each engine Lua state
 	                          // the DLL's libraries are registered into, and posts UI records on the ui channel

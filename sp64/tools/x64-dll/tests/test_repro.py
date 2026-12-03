@@ -81,7 +81,7 @@ def test_every_link_and_compile_of_the_wrappers_uses_them():
     assert srv.count("x64build.repro_cl_args(") == 5      # zlib, civ5save, server, vpipc, c5render (0131: was 4)
     prx = (REPO / "proxy" / "build_proxy.py").read_text(encoding="utf-8")
     assert "x64build.REPRO_LINK" in prx and "x64build.repro_cl_args(" in prx
-    assert prx.count("+ repro") == 3                      # vp64helper (3520), vpipc and the proxy sources (0360: was 2)
+    assert prx.count("+ repro") == 3                      # sp64helper (3520), vpipc and the proxy sources (0360: was 2)
     dll = (X64 / "build.py").read_text(encoding="utf-8")
     assert "+ REPRO_LINK" in dll
     for sub in ("closedlib-stubs/build_stubs.py", "cvgamedatabase/build_db.py", "cvlocalization/build_loc.py"):

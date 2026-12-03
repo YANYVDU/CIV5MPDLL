@@ -78,7 +78,7 @@ def crash_now(n, pid=4242):
     m = {'kind': 'crash', 'game_pid': pid, 'signature': box['signature'], 'dialogs': [box],
          'exit_code_hex': '0xC0000005'}
     if env('FAKE_CRASH_POPUP'):
-        m['dialogs'].append({'kind': 'patch', 'title': 'Vox Populi 64-bit', 'process': 'vp64helper.exe'})
+        m['dialogs'].append({'kind': 'patch', 'title': 'Vox Populi 64-bit', 'process': 'sp64helper.exe'})
     if env('FAKE_WATCHER_COLLECT'):
         m['crash'] = {'dest': str(FD / 'watcher-crash'), 'pid': pid, 'files': [], 'errors': []}
     mp = FD / 'dialog_open.json'

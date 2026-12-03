@@ -61,7 +61,7 @@ compositor must name that compositor and the build's proxy (<build>/proxy/bin/Cv
 --shell-config i3 [--options FILE] (ticket 0574, D195, release 0.1b): the build of i2 (the compositor, checked as for
 i2) and an option set, the VP64Options.ini values the installer writes for the player: FILE is JSON {"<Section>":
 {"<Key>": <int>, ...}, ...}, checked as the descriptor's "options" field (descriptor.parse_options; [Renderer]
-ServerRenderer is refused, vp64helper on sets it) and written into the manifest as "options" (always present for i3,
+ServerRenderer is refused, sp64helper on sets it) and written into the manifest as "options" (always present for i3,
 {} without --options). --options without --shell-config i3 is refused (exit 2). thin and i2 packs are unchanged.
 """
 import argparse

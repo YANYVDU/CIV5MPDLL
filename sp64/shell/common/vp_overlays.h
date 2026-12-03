@@ -11,7 +11,7 @@
 //   shell/composite/shell_composite.cpp  the EXE's process: the note, the hook lines, and the only LOUD lines (a lost
 //                                        lead, ticket 0895) in shell_composite.log
 //   proxy/src/proxy_report.cpp           the error report's [system] lines (the EXE's process)
-//   proxy/helper/vp64helper.cpp          `vp64helper status` and the diagnostic report's [system] lines (programs)
+//   proxy/helper/sp64helper.cpp          `sp64helper status` and the diagnostic report's [system] lines (programs)
 //   server/src/remote/srv_remote_main.cpp, srv_exe_crash.cpp   server.log / server-report.txt, the server's report
 //
 // Header only, included by relative path (no builder's include path changes). C++ of the helper's and the proxy's

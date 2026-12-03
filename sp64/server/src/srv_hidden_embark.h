@@ -6,7 +6,7 @@
 // The DLL learns the switch through its export VP64HiddenEmbarkControl(set, stats); this file calls it once, right after
 // DllGetGameContext, with VP64Options.ini [Performance] HiddenEmbarks (SrvOptions()), and reads its counters for the
 // report. A DLL without the export and the key at 1: one LOUD line and, in remote mode, the D118 report (the popup is
-// vp64helper's, not blocking); the game goes on with every embark shown (MC #6536 answer 2).
+// sp64helper's, not blocking); the game goes on with every embark shown (MC #6536 answer 2).
 #pragma once
 #include <windows.h>
 #include <string>

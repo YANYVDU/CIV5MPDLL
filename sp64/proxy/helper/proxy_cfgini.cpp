@@ -1,4 +1,4 @@
-// The config.ini routine of decisions D119 and D125 (issue 3520), linked into vp64helper.exe. See proxy_cfgini.h for the contract; the rules in short:
+// The config.ini routine of decisions D119 and D125 (issue 3520), linked into sp64helper.exe. See proxy_cfgini.h for the contract; the rules in short:
 //   On     the player's values of our keys go to the side file (temp file + rename), then ours (1) into config.ini.
 //   Off    the player's values come back, only for our keys and only where a key still holds ours; then the side file
 //          goes. Without a usable side file config.ini is left as it is and the case is reported (Result.note; keys
@@ -349,7 +349,7 @@ int ReadSide(const std::wstring& path, std::string vals[], std::string* err)
 
 std::string SideText(const std::string vals[])
 {
-	std::string s = std::string(kSideHeader) + "\r\n; patch turned off in it (decision D119). Written by the patch; read by \"vp64helper off\".\r\n"
+	std::string s = std::string(kSideHeader) + "\r\n; patch turned off in it (decision D119). Written by the patch; read by \"sp64helper off\".\r\n"
 	                "; Do not edit. <absent> = the key was not in config.ini.\r\n" + kSideMagic + "\r\n";
 	for (size_t j = 0; j < kNumKeys; ++j) s += std::string(kKeys[j]) + "=" + vals[j] + "\r\n";
 	// a former key's record (issue 3805) is kept while the side file lives (only an older build wrote one)
@@ -501,7 +501,7 @@ Result On(const std::wstring& configIni)
 	if (sr == 2)
 	{
 		res.error = "the side file " + Narrow(side) + " cannot be used (" + err +
-		            "); nothing changed. Run \"vp64helper off\" first (it leaves config.ini as it is and moves the side "
+		            "); nothing changed. Run \"sp64helper off\" first (it leaves config.ini as it is and moves the side "
 		            "file aside) or delete it";
 		return res;
 	}
@@ -722,7 +722,7 @@ const OptSpec kRendererSpec = {kOptKey, kOptSection, 0, 1, 0};  // [Renderer] Se
 const size_t kOptMaxBytes = 64 * 1024;  // Vp64Opt::kMaxFileBytes: a larger file is not read by the proxy
 const char* const kOptSideMagic = "[OptionsBefore]";
 const char* const kOptNewFile =
-	"; VP64Options.ini - options of the Vox Populi 64-bit patch (written by \"vp64helper on\"; every option is\r\n"
+	"; VP64Options.ini - options of the Vox Populi 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
 	"; described in OPTIONS.md, shipped with the patch).\r\n";
 
 std::vector<Line> SplitAnyLines(const std::string& t)  // LF, CRLF or CR, as Vp64Opt::Parse
@@ -905,8 +905,8 @@ struct OptSide
 
 std::string OptSideText(const OptSide& s)
 {
-	return "; vp64-options-side.ini: VP64Options.ini as it was before \"vp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
-	       "; (the Vox Populi 64-bit patch's one switch, issue 0030). Written by the patch; read by \"vp64helper off\".\r\n"
+	return "; vp64-options-side.ini: VP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
+	       "; (the Vox Populi 64-bit patch's one switch, issue 0030). Written by the patch; read by \"sp64helper off\".\r\n"
 	       "; Do not edit. The files are written as hexadecimal bytes.\r\n" +
 	       std::string(kOptSideMagic) + "\r\nexisted=" + (s.existed ? "1" : "0") + "\r\nbefore=" + Hex(s.before) +
 	       "\r\nafter=" + Hex(s.after) + "\r\nreplaced=" + Hex(s.replaced) + "\r\n";
@@ -1052,7 +1052,7 @@ Result SetOptionLine(const std::wstring& optionsIni, const char* section, const 
 	std::string out;
 	if (!exists)
 	{
-		out = "; VP64Options.ini - options of the Vox Populi 64-bit patch (written by vp64helper; every option is\r\n"
+		out = "; VP64Options.ini - options of the Vox Populi 64-bit patch (written by sp64helper; every option is\r\n"
 		      "; described in OPTIONS.md, shipped with the patch).\r\n\r\n[" +
 		      std::string(section) + "]\r\n" + line + "\r\n";
 	}
@@ -1120,7 +1120,7 @@ Result RendererOn(const std::wstring& optionsIni)
 	if (sr == 2)
 	{
 		res.error = "the side file " + Narrow(side) + " cannot be used (" + err +
-		            "); nothing changed. Run \"vp64helper off\" first (it leaves VP64Options.ini as it is and moves the "
+		            "); nothing changed. Run \"sp64helper off\" first (it leaves VP64Options.ini as it is and moves the "
 		            "side file aside) or delete it";
 		return res;
 	}

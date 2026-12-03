@@ -3,7 +3,7 @@
 // written at every failure of the 64-bit path, after which the session goes on as the stock game). Hand-written.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One folder per failure, written before the helper's popup (vp64helper.exe popup --report <dir>):
+// One folder per failure, written before the helper's popup (sp64helper.exe popup --report <dir>):
 //   Documents\My Games\Sid Meier's Civilization 5\VP64\reports\<yyyymmdd-hhmmss>[-n]\
 //     popup-summary.txt    one line naming the failed stage and code (issue 3520's helper shows it in its popup)
 //     report.txt           the failure (stage, code, details; issue 0186: server.log's last FAILED or LOUD line; ticket
@@ -102,7 +102,7 @@ std::string LastFailureLine(const std::string& text, size_t maxLen);
 // the line's start or after its "[ time] " stamp). Returns <why> without the "; remote mode, section ..." tail, control
 // characters made spaces, outer blanks dropped, clipped like LastFailureLine. "" when the last verdict is not
 // "result: FAILED: <why>" (passed, no reason) or no verdict line is in the text (a crash, a cut tail). Write puts it
-// under [failure] as "server's reason: <why>", which vp64helper's popup shows first (the stage and code then follow as
+// under [failure] as "server's reason: <why>", which sp64helper's popup shows first (the stage and code then follow as
 // its details). The caller scrubs the text first.
 std::string ServerReason(const std::string& text, size_t maxLen);
 

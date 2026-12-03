@@ -742,7 +742,7 @@ bool Write(const Input& in, const std::wstring& root, std::wstring* dir, std::ve
 	for (size_t i = 0; i < in.details.size(); ++i) r += in.details[i] + "\n";
 	if (!serverLine.empty()) r += "server.log, last FAILED or LOUD line: " + serverLine + "\n";
 	if (!compositeLine.empty()) r += "shell_composite.log, last FAILED or LOUD line: " + compositeLine + "\n";   // 0858
-	// ticket 0511: vp64helper shows this line first in its popup (the stage and code above move to its details)
+	// ticket 0511: sp64helper shows this line first in its popup (the stage and code above move to its details)
 	if (!serverWhy.empty()) r += "server's reason: " + serverWhy + "\n";
 	r += "\n[patch]\n";
 	r += "proxy: " + in.patch + "\n";

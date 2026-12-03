@@ -38,7 +38,7 @@
 // Then: a count other than SrvMajorCivs() (the running DLL's Defines.MAX_MAJOR_CIVS, issue 4253) is refused: a server
 // report line names the save's version string, its count and how it was found, then SrvRemote::ReportAndExit(
 // kExitBase | save << 8 | running, why). The proxy's failed call reads that exit code (proxy_rt.cpp CallFailed) and
-// writes D118's report with the stage "save-variant" and a summary naming both variants; vp64helper's popup gives the
+// writes D118's report with the stage "save-variant" and a summary naming both variants; sp64helper's popup gives the
 // stage its own first line. Otherwise the stream is put back at its start and the DLL reads it as before (a pull
 // session keeps every pulled byte, so nothing is pulled twice and the engine stream ends where the DLL's reads end).
 //

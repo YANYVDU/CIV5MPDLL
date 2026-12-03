@@ -8,7 +8,7 @@
 // EXE's terrain itself is drawn: Terrain is no D33 key; live 2026-11-20). Now, in a D33 session, a missing file is
 // created with the release's option set and ServerRenderer = 1; without a usable set it is not created, and the guard
 // (OptionsGuard, called once by Boot in proxy_rt.cpp) refuses every D33 boot whose options say ServerRenderer = 0:
-// the D125 route (no play, the D118 report and popup, vp64helper failed).
+// the D125 route (no play, the D118 report and popup, sp64helper failed).
 #pragma once
 // The STL layout must match the other proxy TUs (see proxy_rt_logic.h).
 #if defined(_MSC_VER) && !defined(_SECURE_SCL)
@@ -38,7 +38,7 @@ struct SetRow
 // Parses the option set: one row "Section<TAB>Key<TAB>Value" per option (the format build_installer.py writes and
 // install.iss reads); empty lines and lines whose first non-blank character is '#' are skipped; a UTF-8 byte order
 // mark is skipped; LF or CRLF. Refused (false, *why one clause): a row that is not three tab-separated fields of a name,
-// a name and a whole number (optional '-', 1 to 9 digits); [Renderer] ServerRenderer (vp64helper on sets it, as
+// a name and a whole number (optional '-', 1 to 9 digits); [Renderer] ServerRenderer (sp64helper on sets it, as
 // install.iss refuses it); a key given twice; no row at all; and, beyond install.iss (W31 of epic 0042), a key the
 // options table does not have, a key in another section than its home section, or a value outside its range.
 bool ParseSet(const char* text, size_t len, std::vector<SetRow>* rows, std::string* why);

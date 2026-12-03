@@ -22,13 +22,13 @@ of the wrong type, a tag that does not match the file name or a file that is mis
 DescriptorError naming the file and the field. Paths are absolute, written with forward slashes, returned as Path.
 
 shell_config (issue 2602, MC #3197): the release's shell configuration, "thin" (increment 1's thin client) or "i2"
-(increment 2's D119 A'': vp64helper on, ServerRenderer = 1, the compositor). Absent = thin; d.shell_config is then None
+(increment 2's D119 A'': sp64helper on, ServerRenderer = 1, the compositor). Absent = thin; d.shell_config is then None
 and d.shell_configuration "thin". The pack stage passes it to pack.py (--shell-config), which copies it into
 manifest.json and refuses a build whose configuration disagrees (tools/release/README.md sections 1 and 5).
 
 shell_config "i3" (ticket 0574, D195, release 0.1b): the build and files of "i2" (the compositor), plus the optional
 field options: the VP64Options.ini values the installer writes for the player, {"<Section>": {"<Key>": <int>, ...}, ...}
-(section and key names as in docs/OPTIONS.md; integers; [Renderer] ServerRenderer is refused: vp64helper on owns it).
+(section and key names as in docs/OPTIONS.md; integers; [Renderer] ServerRenderer is refused: sp64helper on owns it).
 options is allowed only with "i3"; d.options is then a dict of dicts (empty when absent), else None.
 
 The DLL builds under test are not here: they stay in deps/i0.lock and deps/dll.lock (`release` keys, issue 0133).
@@ -56,7 +56,7 @@ CURRENT = 'current.json'
 FORMAT = 1
 SHELL_CONFIGS = ('thin', 'i2', 'i3')   # issue 2602; 'i3' ticket 0574: the descriptor's optional shell_config
 OPTION_CONFIGS = ('i3',)                  # ticket 0574: the shell configurations that carry an option set
-OPTIONS_OWNED_BY_HELPER = (('renderer', 'serverrenderer'),)   # set by vp64helper on, never by the option set
+OPTIONS_OWNED_BY_HELPER = (('renderer', 'serverrenderer'),)   # set by sp64helper on, never by the option set
 SHELL_CONFIG_DEFAULT = 'thin'
 ENV_TAG = 'C5_RELEASE'
 
@@ -222,7 +222,7 @@ def _keys(src, fld, d, required, optional=()):
 
 def parse_options(src, fld, v) -> dict:
     """The option set of an i3 release (ticket 0574): {section: {key: int}}; DescriptorError on a bad name, a value that
-    is not an integer, a section or key given twice in another case, or [Renderer] ServerRenderer (vp64helper's)."""
+    is not an integer, a section or key given twice in another case, or [Renderer] ServerRenderer (sp64helper's)."""
     _obj(src, fld, v)
     out, seen = {}, set()
     for sec, keys in v.items():
@@ -242,7 +242,7 @@ def parse_options(src, fld, v) -> dict:
             if (sec.lower(), k.lower()) in seen:
                 raise DescriptorError(src, fk, 'key given twice')
             if (sec.lower(), k.lower()) in OPTIONS_OWNED_BY_HELPER:
-                raise DescriptorError(src, fk, 'set by vp64helper on, not by the option set')
+                raise DescriptorError(src, fk, 'set by sp64helper on, not by the option set')
             if not isinstance(val, int) or isinstance(val, bool):
                 raise DescriptorError(src, fk, f'must be an integer, not {val!r}')
             seen.add((sec.lower(), k.lower()))

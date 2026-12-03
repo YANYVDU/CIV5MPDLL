@@ -5,7 +5,7 @@
 //
 // Read only: the key is opened with KEY_QUERY_VALUE (a standard user may read it; no administrator rights), nothing is
 // written. The registry functions come in as pointers because both users look advapi32 up by name (their import lists
-// do not change): proxy/src/proxy_report.cpp SystemText (the error report, in the EXE) and proxy/helper/vp64helper.cpp
+// do not change): proxy/src/proxy_report.cpp SystemText (the error report, in the EXE) and proxy/helper/sp64helper.cpp
 // SystemLines (the diagnostic report; the helper's imports stay kernel32, user32, gdi32, shell32). The tests give fake
 // ones (proxy/tools/rt_tests/session_unit.cpp TestHags). Header only: the helper links none of the proxy's sources, and it
 // is built against VC9's headers (no C++11 library). Knowledge base: research/06-tooling-and-workflows/diagnostic-report.md

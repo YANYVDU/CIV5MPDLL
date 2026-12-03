@@ -10,7 +10,7 @@
 // DLL made returned PeerDied and kin), SrvRemote::ReportAndExit(3, ...) calls OnPeerGone first, inside the one exiting
 // thread (no other thread can end the process meanwhile): it waits up to kPeerEndWaitMs for the EXE to end,
 // reads its exit code and, for a crash code (IsCrashCode) on the shipped layout (vpproxy.ini pack=1 beside the server's
-// folder, or server.cfg exe_crash_report=1), writes the report folder and starts vp64helper.exe popup. A normal exit
+// folder, or server.cfg exe_crash_report=1), writes the report folder and starts sp64helper.exe popup. A normal exit
 // (0, the proxy's own exit code 3 after a server death, a harness stop, STATUS_CONTROL_C_EXIT) writes nothing new.
 // Ticket 0519: an exit code that is not a crash code, other than 0, is still an EXE crash when the proxy's crash record
 // <run>\exe-crash.txt (ticket 0419) names this EXE's pid on its "process:" line and was written after the EXE started:
@@ -22,7 +22,7 @@
 // server.cfg keys (all optional; the proxy writes none of them, so the shipped server uses the defaults; tests set
 // them directly or through vpproxy.ini server_cfg_extra=, issue 0307):
 //   exe_crash_report = auto | 0 | 1   auto (default): on when <proxy dir>\vpproxy.ini says pack=1
-//   proxy_dir = <dir>                 the folder of the proxy, vpproxy.ini and vp64helper.exe (default: the parent of
+//   proxy_dir = <dir>                 the folder of the proxy, vpproxy.ini and sp64helper.exe (default: the parent of
 //                                     server.exe's folder, the D28 layout <proxy dir>\VP64\server.exe)
 //   report_root = <dir>               the reports folder (default <player folder>\VP64\reports, as the proxy's)
 //   exe_crash_helper_args = <text>    TEST ONLY: appended to the helper's command line (LOUD in server.log)

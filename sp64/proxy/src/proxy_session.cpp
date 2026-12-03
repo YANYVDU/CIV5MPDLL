@@ -565,7 +565,7 @@ BootGate DecideBoot(const BootGateIn& in)
 	if (!known && in.variant != kVpExeVariantNone)
 	{
 		// Ticket 0863 (fork issue #11): the DX9 or Touch EXE of a known build. Not an update and not a failure of the
-		// patch: its own stage, which vp64helper failed does not switch off (the patch stays on for the next DX11 start).
+		// patch: its own stage, which sp64helper failed does not switch off (the patch stays on for the next DX11 start).
 		const bool touch = in.variant == kVpExeVariantTablet;
 		g.stage = "exe-not-dx11";
 		g.code = touch ? "touch-exe" : "dx9-exe";
@@ -584,7 +584,7 @@ BootGate DecideBoot(const BootGateIn& in)
 			g.exitCode = 3;
 			_snprintf_s(line, sizeof(line), _TRUNCATE,
 			            "exe build: %s: not the DirectX 11 EXE, the only one the 64-bit path runs in; config.ini %s: no play "
-			            "(D125: the 32-bit game would draw no terrain): the report (stage exe-not-dx11), vp64helper failed "
+			            "(D125: the 32-bit game would draw no terrain): the report (stage exe-not-dx11), sp64helper failed "
 			            "(it changes nothing: the patch stays on), the end of the game (exit code 3)",
 			            build.c_str(), ConfigFormName(in.form));
 			g.why = line;
@@ -602,7 +602,7 @@ BootGate DecideBoot(const BootGateIn& in)
 		            "server is not started, the 32-bit DLL (a normal 32-bit game); the patch stays on; %s",
 		            build.c_str(),
 		            in.noticeShown ? "the notice for this EXE was shown before: no report, no popup"
-		                           : "the first start of this EXE: the report (stage exe-not-dx11) and vp64helper popup");
+		                           : "the first start of this EXE: the report (stage exe-not-dx11) and sp64helper popup");
 		g.why = line;
 		if (g.report) g.summary = std::string(vhead) + ". This game goes on as the normal 32-bit Vox Populi game.";
 		return g;
@@ -629,7 +629,7 @@ BootGate DecideBoot(const BootGateIn& in)
 		g.exitCode = 3;
 		_snprintf_s(line, sizeof(line), _TRUNCATE,
 		            "exe build: %s: %s; config.ini %s: no play (D125: the 32-bit game would draw no terrain): the report, "
-		            "vp64helper failed (it restores config.ini after the game's end), the end of the game (exit code 3)",
+		            "sp64helper failed (it restores config.ini after the game's end), the end of the game (exit code 3)",
 		            build.c_str(), what, ConfigFormName(in.form));
 		g.why = line;
 		g.summary = std::string(head) +
@@ -646,7 +646,7 @@ BootGate DecideBoot(const BootGateIn& in)
 	            "exe build: %s: %s; config.ini stock: the server is not started, the 32-bit DLL (a normal 32-bit game); %s",
 	            build.c_str(), what,
 	            in.noticeShown ? "the notice for this build was shown before: no report, no popup"
-	                           : "the first start on this build: the report and vp64helper popup");
+	                           : "the first start on this build: the report and sp64helper popup");
 	g.why = line;
 	if (g.report) g.summary = std::string(head) + "; until then the game runs as the normal 32-bit Vox Populi game." + kWhere;
 	return g;

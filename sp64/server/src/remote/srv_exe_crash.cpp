@@ -919,12 +919,14 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 	return true;
 }
 
-// vp64helper.exe popup --report "<dir>" --options "<vpproxy.ini>", detached, out of a job when the job allows it (as
+// sp64helper.exe popup --report "<dir>" --options "<vpproxy.ini>", detached, out of a job when the job allows it (as
 // proxy_session.cpp StartHelper).
 bool StartHelper(const Crash& c, const std::wstring& reportDir)
 {
 	const char* tag = c.exeCrash ? "exe-crash" : c.stage.c_str();
-	const std::wstring helper = c.proxyDir + L"\\vp64helper.exe";
+	const std::wstring helperNew = c.proxyDir + L"\\sp64helper.exe";
+	// 旧部署里 helper 仍是 vp64helper.exe：新名不存在时回退。
+	const std::wstring helper = IsFile(helperNew) ? helperNew : (c.proxyDir + L"\\vp64helper.exe");
 	if(!IsFile(helper))
 	{
 		SrvLog("%s", Scrub(std::string(tag) + ": helper: " + U8(helper) + " does not exist: not started (no popup; the report and "
@@ -1276,7 +1278,7 @@ std::string Work()
 	c.playerDir = PlayerDir(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
 	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\VP64\\reports";
-	SrvLog("%s", Scrub(Fmt("remote: LOUD: exe-crash: %s; writing the D119 report under %s and starting vp64helper popup "
+	SrvLog("%s", Scrub(Fmt("remote: LOUD: exe-crash: %s; writing the D119 report under %s and starting sp64helper popup "
 	                       "(%s; player folder from %s; ticket 0418)",
 	                       clause.c_str(), U8(c.root).c_str(), why.c_str(), c.playerDirHow.c_str())).c_str());
 	const double t0 = SrvNow();
@@ -1445,7 +1447,7 @@ std::string ReportServerFailure(const ServerFailure& f, bool* pOn)
 	c.playerDir = PlayerDir(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
 	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\VP64\\reports";
-	SrvLog("%s", Scrub(Fmt("%s: writing the D119 report under %s and starting vp64helper popup (%s; player folder from %s; "
+	SrvLog("%s", Scrub(Fmt("%s: writing the D119 report under %s and starting sp64helper popup (%s; player folder from %s; "
 	                       "ticket 0422)",
 	                       c.stage.c_str(), U8(c.root).c_str(), why.c_str(), c.playerDirHow.c_str())).c_str());
 	const double t0 = SrvNow();

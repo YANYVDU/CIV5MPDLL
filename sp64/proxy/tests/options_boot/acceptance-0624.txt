@@ -17,11 +17,11 @@ Research: research/07-architecture-decisions/options-file.md section 7 (7.1-7.5)
     <x64_dir>\release-options.txt and ServerRenderer = 1 (one LOUD line naming the set), or does not create it when the
     set is missing or unusable; the guard's one place is Boot() in proxy/src/proxy_rt.cpp right after OptionsBoot
     (OptionsGuard): D33 + ServerRenderer 0 -> boot FAILED server-start/options-renderer-off -> pack=1's D33 route
-    (NO PLAY, the D118 report, vp64helper failed, popup with Try again, exit 3). Test hooks server_config= and
+    (NO PLAY, the D118 report, sp64helper failed, popup with Try again, exit 3). Test hooks server_config= and
     crashlogs\shell.helper skip it with one LOUD "TEST HOOK" line (MC #8701); a player cannot set either by accident
     through any shipped tool [I].
 (3) docs/OPTIONS.md: reset by deleting the file (with the release's set while the patch is on), the older-file note,
-    ServerRenderer = 0 by hand (the popup, no play) vs vp64helper off; lead-0042's yes #8733. Installer and helper
+    ServerRenderer = 0 by hand (the popup, no play) vs sp64helper off; lead-0042's yes #8733. Installer and helper
     unchanged.
 (4) Tests:
     offline: test_options_boot.py 13/13 (new code 53/53 plain and under MSVC ASan; created-with-set, created-without-set

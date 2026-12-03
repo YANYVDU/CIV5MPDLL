@@ -1,6 +1,6 @@
 // The config.ini routine of decision D119 (issue 3520): puts the D33 keys of the game's config.ini into the A'' form
 // for the 64-bit path ("on"), gives the player's own values back ("off") and says which state the file is in
-// ("status"). Compiled into the helper vp64helper.exe only (D125; the proxy itself never writes config.ini: it starts the
+// ("status"). Compiled into the helper sp64helper.exe only (D125; the proxy itself never writes config.ini: it starts the
 // helper, issue 3523).
 //
 // "Our keys" are the D33 set in the A'' form: shell/tools/darkred.py D33_OFF minus River and Arrows (those two stay on
@@ -80,7 +80,7 @@ bool ConfigIniPath(std::wstring* out);
 std::wstring SidePath(const std::wstring& configIni);
 
 // ---- VP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling of 2026-11-16) -------------
-// vp64helper on / off is the one switch of the shell configuration: on writes our config.ini keys (above) and
+// sp64helper on / off is the one switch of the shell configuration: on writes our config.ini keys (above) and
 // ServerRenderer = 1 into the patch's options file; off puts both back. The player's file as it was before On, and the
 // bytes On left, are kept in vp64-options-side.ini beside the options file.
 //
@@ -122,11 +122,11 @@ int OptionValue(const std::string& text, const char* key, int minV, int maxV, in
 // else "[section]" and the line appended; no file: a new one with a comment, [section] and the line. A deciding line
 // that already holds value: nothing written (keys empty). Refused, nothing changed: the file is read-only, UTF-16,
 // holds NUL bytes, or is larger than 64 KB; a key or section that is not plain. Written atomically (temp + rename).
-// No side file: this is the player's choice, which nothing puts back (vp64helper off never touches it; the patch's
+// No side file: this is the player's choice, which nothing puts back (sp64helper off never touches it; the patch's
 // removal deletes the whole file). keys: the key when written.
 Result SetOptionLine(const std::wstring& optionsIni, const char* section, const char* key, int value);
 
-// [Extras] EnableVisualAdditions (ticket 4931): the one line the installer writes (vp64helper visual-additions on|off).
+// [Extras] EnableVisualAdditions (ticket 4931): the one line the installer writes (sp64helper visual-additions on|off).
 // A copy of options/src/sp64_options.cpp's row (the helper does not link the loader); cfgini_unit.cpp checks the copy.
 const char* const kExtrasSection = "Extras";
 const char* const kVisualAdditionsKey = "EnableVisualAdditions";

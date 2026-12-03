@@ -501,7 +501,7 @@ volatile LONG g_reported = 0;  // a report was claimed (InterlockedCompareExchan
 // pack=1: writes the report and starts the helper (popup in a stock session, failed --pid in a D33 one; proxy_session.h);
 // the caller then goes on: the fallback or on_server_death (stock), Fatal (D33). True when the helper was started.
 // Ticket 0721: bootEnded = the boot ends the game whatever the session's kind (BootNullNoPlay: no context to return):
-// vp64helper failed --pid as in a D33 session, and the report says the game was ended at the start.
+// sp64helper failed --pid as in a D33 session, and the report says the game was ended at the start.
 bool ReportFailure(ProxySession::Kind kind, const std::string& sessionWhy, bool bootEnded = false);
 
 void WriteStats();
@@ -1588,7 +1588,7 @@ bool g_bootNoFallback = false;  // issue 3504: a failure that must stay visible 
 
 // Ticket 0721 (K30): the 32-bit DLL (fallback_dll) could not be loaded: stage fallback-dll with its code (missing,
 // load-failed, no-export); a failure of the 64-bit path before it (the pack check, the 64-bit boot, the EXE-build gate)
-// stays in the details, and the player's summary names the DLL (vp64helper's popup shows it as the details).
+// stays in the details, and the player's summary names the DLL (sp64helper's popup shows it as the details).
 void FallbackFail(const char* code, const std::string& why)
 {
 	std::vector<std::string> before;
@@ -1786,8 +1786,8 @@ ICvGameContext1* BootOff(const char* fallbackWhy = NULL, const char* notice = NU
 			Log("boot: no vpproxy.ini at %s (env VPPROXY_INI %s): mode=off (a missing ini means off)", g_cfg.iniPath.c_str(),
 			    getenv("VPPROXY_INI") ? "set" : "not set");
 		else if (g_cfg.modeOn && g_cfg.failed)
-			Log("boot: ini %s: mode=on but failed=1 (vp64helper failed wrote it after a failure in a D33 session, issue "
-			    "3523): the off switch until vp64helper on clears it; fallback_dll=%s", g_cfg.iniPath.c_str(),
+			Log("boot: ini %s: mode=on but failed=1 (sp64helper failed wrote it after a failure in a D33 session, issue "
+			    "3523): the off switch until sp64helper on clears it; fallback_dll=%s", g_cfg.iniPath.c_str(),
 			    g_cfg.fallbackDll.c_str());
 		else
 			Log("boot: ini %s: mode=off fallback_dll=%s", g_cfg.iniPath.c_str(), g_cfg.fallbackDll.c_str());
@@ -1857,8 +1857,8 @@ ICvGameContext1* BootOff(const char* fallbackWhy = NULL, const char* notice = NU
 // Ticket 0635 (MC #9064; D118, D125): the patch switched off (mode=off, or failed=1) while config.ini is still in the
 // patch's form (a D33 session: the EXE's fog of war, forests, decals and yield icons switched off, which the 32-bit DLL
 // cannot draw: the "red map" of 0626's installed stock route). That is a degraded world, so: no play, the D118 report
-// with the player's words, vp64helper failed --pid (which gives config.ini its player values back after the game's end,
-// when vp64helper on recorded them), then the end (exit code 3). Never returns. The pack fallback in a D33 session is
+// with the player's words, sp64helper failed --pid (which gives config.ini its player values back after the game's end,
+// when sp64helper on recorded them), then the end (exit code 3). Never returns. The pack fallback in a D33 session is
 // already no play (issue 3523, below in DllGetGameContext); the exe-build gate's A'' form too (ticket 0588).
 void OffD33NoPlay(const std::string& sessionWhy)
 {
@@ -1872,14 +1872,14 @@ void OffD33NoPlay(const std::string& sessionWhy)
 	                        (g_cfg.modeOn ? "vpproxy.ini failed=1" : (g_cfg.iniFound ? "vpproxy.ini mode=off" : "no vpproxy.ini")) +
 	                        "), but config.ini is in the patch's form: " + sessionWhy;
 	SetFail("off-switch", "config-d33", why);
-	// The popup's own two paragraphs for this stage are vp64helper.cpp's (CmdFailed, MC #9080); this line follows them
+	// The popup's own two paragraphs for this stage are sp64helper.cpp's (CmdFailed, MC #9080); this line follows them
 	// as the details (and is popup-summary.txt).
 	g_failSummary = std::string("Details: the patch was switched off (") +
 	                (g_cfg.modeOn ? "vpproxy.ini failed=1" : "vpproxy.ini mode=off") +
 	                ") while config.ini still switched off the game's own fog of war, forests and other map systems "
 	                "(off-switch: config-d33).";
 	LogErr("boot: NO PLAY: %s; a 32-bit game with these settings would draw a broken map (a degraded world, D118): the "
-	       "report, vp64helper failed, then the end of the game (ticket 0635)", why.c_str());
+	       "report, sp64helper failed, then the end of the game (ticket 0635)", why.c_str());
 	InterlockedExchange(&g_reported, 1);
 	ReportFailure(ProxySession::kD33, sessionWhy);
 	Fatal(3, "the patch is switched off but config.ini is in the patch's form (no play, D118, ticket 0635)");
@@ -1892,7 +1892,7 @@ void OffD33NoPlay(const std::string& sessionWhy)
 // D202; research/03-dll-engine-boundary/proxy-design.md section 34). So a NULL is never handed over: every
 // path of the proxy that has no context left ends here: a failed 64-bit boot without a 32-bit fallback (pack=0; the
 // window guard's refusal), and a 32-bit DLL that could not be loaded (mode=off, the pack's fallback, the EXE-build
-// gate). The report (stage and code as the failure set them), vp64helper failed --pid (D240: the patch stays on, the
+// gate). The report (stage and code as the failure set them), sp64helper failed --pid (D240: the patch stays on, the
 // popup offers "Remove 64bit patch"; stage fallback-dll has its own words), then the end (exit code 3). Never returns.
 // A NULL from the 32-bit DLL's own DllGetGameContext is not the proxy's failure and is handed over as it is (BootOff).
 void BootNullNoPlay()
@@ -1909,7 +1909,7 @@ void BootNullNoPlay()
 	std::string sessionWhy;
 	const ProxySession::Kind kind = ProxySession::SessionKind(ProxySession::ReadMasks(), &sessionWhy);
 	LogErr("boot: NO PLAY: the boot failed (stage %s, code %s) and there is no game context to return: the EXE would read "
-	       "through a NULL at once (K30): the report, vp64helper failed, then the end of the game (ticket 0721); %s",
+	       "through a NULL at once (K30): the report, sp64helper failed, then the end of the game (ticket 0721); %s",
 	       g_failStage.c_str(), g_failCode.c_str(), sessionWhy.c_str());
 	if (InterlockedCompareExchange(&g_reported, 1, 0) == 0)
 		ReportFailure(kind, sessionWhy, true);
@@ -2015,10 +2015,10 @@ bool ReportFailure(ProxySession::Kind kind, const std::string& sessionWhy, bool 
 		                        sf.reason);
 		if (g_failStage == "server-death") g_failCode = sf.code;
 		// Ticket 0681: the server saw the DLL's game data mismatch of the loaded save (srv_remote_savemods.h): a stage of
-		// its own, so that vp64helper's popup opens with the mods, not with a failure of the patch
+		// its own, so that sp64helper's popup opens with the mods, not with a failure of the patch
 		if (g_failStage == "server-death" && sf.code == "save-mod-mismatch") g_failStage = "save-mods";
 	}
-	LogErr("report: the 64-bit path failed: stage %s, code %s; %s; writing the error report and starting vp64helper %s",
+	LogErr("report: the 64-bit path failed: stage %s, code %s; %s; writing the error report and starting sp64helper %s",
 	       g_failStage.c_str(), g_failCode.c_str(), sessionWhy.c_str(), d33 ? "failed" : "popup");
 	LogFlush();
 	ProxyReport::Input in;
@@ -2028,7 +2028,7 @@ bool ReportFailure(ProxySession::Kind kind, const std::string& sessionWhy, bool 
 	in.d33 = kind == ProxySession::kD33;
 	in.bootEnded = bootEnded;
 	in.summary = "The 64-bit part of the patch failed (" + g_failStage + ": " + g_failCode + "); " +
-	             (d33 ? std::string("the game was ended.")  // D240 (0682): what happens next is vp64helper's popup's
+	             (d33 ? std::string("the game was ended.")  // D240 (0682): what happens next is sp64helper's popup's
 	                  : std::string(g_failStage == "server-death" || g_failStage == "save-variant" || g_failStage == "save-mods"
 	                                    ? "the game had to end."
 	                                    : "the game goes on as the stock game."));
@@ -2241,7 +2241,7 @@ ICvGameContext1* Boot()
 	}
 	// One-off 9042: the player's options file (VP64Options.ini); the server reads the same file (options_file=).
 	// Ticket 0624: the session's kind decides how a missing file is created; then the renderer guard, its one place: a D33
-	// session with ServerRenderer = 0 is a boot failure (pack=1: NO PLAY, the report, vp64helper failed; D118, D125).
+	// session with ServerRenderer = 0 is a boot failure (pack=1: NO PLAY, the report, sp64helper failed; D118, D125).
 	std::string optSessionWhy;
 	const bool optD33 = ProxySession::SessionKind(ProxySession::ReadMasks(), &optSessionWhy) == ProxySession::kD33;
 	const std::string optionsFile = ProxyRtInt::OptionsBoot(g_cfg.x64Dir, optD33, optSessionWhy);
@@ -2253,7 +2253,7 @@ ICvGameContext1* Boot()
 			g_failSummary = "The 64-bit part of the patch failed (server-start: options-renderer-off): the patch is switched "
 			                "on, but its options file VP64Options.ini says ServerRenderer = 0 (or was deleted and could not "
 			                "be re-created with the release's options), so the game would show a degraded world (no fog of "
-			                "war, no forests). The game was ended. To play with the patch, run vp64helper.exe on (it sets "
+			                "war, no forests). The game was ended. To play with the patch, run sp64helper.exe on (it sets "
 			                "ServerRenderer = 1).";
 			LogErr("boot FAILED: %s; DllGetGameContext returns NULL", refused.c_str());
 			return NULL;
@@ -3600,7 +3600,7 @@ extern "C" ICvGameContext1* DllGetGameContext()
 	g_bootState = -1;
 	ReadConfig();
 	ICvGameContext1* ctx = NULL;
-	if (!g_cfg.modeOn || g_cfg.failed)  // issue 3523: failed=1 (vp64helper failed wrote it) = the off switch
+	if (!g_cfg.modeOn || g_cfg.failed)  // issue 3523: failed=1 (sp64helper failed wrote it) = the off switch
 	{
 		// Ticket 0635 (MC #9064): the off switch with config.ini still in the patch's form is a degraded world: no play.
 		// Only on masks actually read (the EXE's, config.ini's or the test masks): the off switch is the player's way
@@ -3616,7 +3616,7 @@ extern "C" ICvGameContext1* DllGetGameContext()
 	{
 		// Ticket 0588 (epic 0590 child 4961; D118, D125): the EXE build decides first, before the pack check and the server.
 		// An unknown build (or a known one this binary has no table for) never starts the server: a stock config.ini
-		// gives the 32-bit DLL (the report and the popup once per build), the A'' form no play (the report, vp64helper
+		// gives the 32-bit DLL (the report and the popup once per build), the A'' form no play (the report, sp64helper
 		// failed restores config.ini after the game's end, Fatal 3). proxy_session.h DecideBoot.
 		const ProxySession::ExeBuild eb = ProxySession::ReadExeBuild();
 		ProxySession::BootGateIn gi;
@@ -3728,7 +3728,7 @@ extern "C" ICvGameContext1* DllGetGameContext()
 		if (!fallbackWhy.empty())
 		{
 			// Issue 3523 (D119, D125): the session rule. A D33 session (config.ini in the A'' form) never plays: no 32-bit
-			// fallback (it would draw no terrain, release-driver.md W3b.6), the report, vp64helper failed, the end.
+			// fallback (it would draw no terrain, release-driver.md W3b.6), the report, sp64helper failed, the end.
 			std::string sessionWhy;
 			const ProxySession::Kind kind = ProxySession::SessionKind(ProxySession::ReadMasks(), &sessionWhy);
 			if (kind == ProxySession::kD33)
@@ -3742,7 +3742,7 @@ extern "C" ICvGameContext1* DllGetGameContext()
 					    (unsigned)GetCurrentThreadId(), g_cfg.iniPath.c_str());
 					if (!g_cfg.problems.empty()) LogRaw(g_cfg.problems.c_str(), false);
 				}
-				LogErr("boot: NO PLAY: %s; %s: no 32-bit fallback in a D33 session (D125): the report, vp64helper failed, "
+				LogErr("boot: NO PLAY: %s; %s: no 32-bit fallback in a D33 session (D125): the report, sp64helper failed, "
 				       "then the end of the game", fallbackWhy.c_str(), sessionWhy.c_str());
 				InterlockedExchange(&g_reported, 1);
 				ReportFailure(kind, sessionWhy);

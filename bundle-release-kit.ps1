@@ -2,7 +2,7 @@
 bundle-release-kit.ps1 - 打包「无法从本仓库构建」的 64 位补丁运行时，供他人配合源码自行发布。
 
 仓库里的源码能编出两个游戏核心 DLL（64 位 + 开源 32 位），但补丁的运行时代码（代理、合成器、
-server.exe、x64 依赖库、vp64helper）来自 x64 工具链树，不在本仓库。这个脚本把它们收成一个 zip：
+server.exe、x64 依赖库、sp64helper）来自 x64 工具链树，不在本仓库。这个脚本把它们收成一个 zip：
 发布者解压后，把 release.cmd 的 -PluginSource 指向解压目录即可打出完整补丁包。
 
 用法：
@@ -42,7 +42,7 @@ $kitFiles = @(
     'shell_composite.dll',
     'shell_composite.ini',
     'shell_composite.sha256',
-    'vp64helper.exe',
+    'sp64helper.exe',
     'vpproxy.ini',
     'VP64\server.exe',
     'VP64\CvGameCore_Expansion2_x64.dll',
@@ -128,7 +128,7 @@ $readme += 'CIV5MPDLL - 64-bit patch runtime kit'
 $readme += '===================================='
 $readme += ''
 $readme += 'This kit holds what the CIV5MPDLL repository cannot build: the 32-bit proxy'
-$readme += '(CvGameCore_Expansion2.dll), the compositor (shell_composite.*), vp64helper.exe and'
+$readme += '(CvGameCore_Expansion2.dll), the compositor (shell_composite.*), sp64helper.exe and'
 $readme += 'the whole VP64\ runtime (server.exe, the x64 game core, its dependency DLLs, purity.tsv).'
 $readme += 'The two game-core DLLs are built from source; these come from the x64 toolchain tree.'
 $readme += ''

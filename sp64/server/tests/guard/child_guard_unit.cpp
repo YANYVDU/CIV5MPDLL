@@ -1,6 +1,6 @@
 // child_guard_unit.cpp - ticket 0475: plays server.exe for test_server_child_guard.py. It links the real
 // server/src/srv_guard.cpp, installs the guard as srv_main.cpp does (SrvGuardInstall first), then starts a child exactly
-// as remote/srv_exe_crash.cpp StartHelper starts vp64helper.exe (CreateProcessW, DETACHED_PROCESS |
+// as remote/srv_exe_crash.cpp StartHelper starts sp64helper.exe (CreateProcessW, DETACHED_PROCESS |
 // CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB, again without the breakaway on ERROR_ACCESS_DENIED, zeroed
 // STARTUPINFOW, the child's folder as its working directory).
 //

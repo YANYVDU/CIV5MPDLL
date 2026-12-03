@@ -183,7 +183,7 @@ void Old()
 	      Exists(c.opt) && t == DefaultText() && Get(Vp64Opt::kServerRenderer) == 0 && Get(Vp64Opt::kServerUnits) == 0 &&
 	          Get(Vp64Opt::kHiddenEmbarks) == 0 && Get(Vp64Opt::kAiSkipVisualDrain) == 0 && CountWith("LOUD") == 0 &&
 	          CountWith("release") == 0);
-	// An existing file of an older release (only ServerRenderer = 1, as vp64helper on writes it into a fresh file)
+	// An existing file of an older release (only ServerRenderer = 1, as sp64helper on writes it into a fresh file)
 	c = Prepare("old-older-file", true);
 	WriteAll(c.opt, "[Renderer]\r\nServerRenderer = 1\r\n");
 	ProxyRtInt::OptionsBoot();

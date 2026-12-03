@@ -11,7 +11,7 @@
 // every game started or loaded in that process; it is not saved ("read at load", spec 1). The call is made with 0 too,
 // so that the export (source 1) always wins over the DLL's environment variable.
 // A DLL without the export (or of another feature version) and the extra in effect: one LOUD line and, in remote mode,
-// the D118 report (vp64helper's popup, not blocking); the game goes on with the leader screens as in stock (the
+// the D118 report (sp64helper's popup, not blocking); the game goes on with the leader screens as in stock (the
 // hidden-embark rule, srv_hidden_embark.h).
 #pragma once
 #include <windows.h>

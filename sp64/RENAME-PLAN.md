@@ -7,10 +7,10 @@
 
 | 类别 | 数量 / 位置 |
 |---|---|
-| 文件名 | `sp64/options/include/vp64_options.h`、`sp64/options/src/vp64_options.cpp`、`sp64/proxy/helper/vp64helper.cpp`（另有 `.before_report` 备份） |
-| C++ 符号 | `vp64_options` 97 处、`Vp64Opt` 556 处 |
+| 文件名 | `sp64/options/include/sp64_options.h`、`sp64/options/src/sp64_options.cpp`（已完成）、`sp64/proxy/helper/sp64helper.cpp`（已完成） |
+| C++ 符号 | `vp64_options` → `sp64_options`（已完成）、`Vp64Opt` 556 处（待做） |
 | 宏 / 环境变量 | `VP64_RENDER_EVENTS` 18、`VP64_FARM_GUARD` 12、`VP64_TURN_BUDGET` 11、`VP64_HIDDEN_EMBARK` 10、`VP64_LLVM_BIN` 5 等 |
-| 用户文件名 | `VP64Options.ini`（62 个文件引用）、`vpproxy.ini`（37）、`vp64helper.exe`（25） |
+| 用户文件名 | `VP64Options.ini`（62 个文件引用）、`vpproxy.ini`（37）、`sp64helper.exe`（已完成） |
 | 目录名 | `VP64\`（13 个文件引用，`x64_dir=VP64`） |
 | 共享内存 / 日志 | `VP64Shell_<pid>`（7）、`Logs\VP64\` |
 
@@ -18,8 +18,8 @@
 
 | 旧 | 新 |
 |---|---|
-| `vp64_options.h/.cpp` | `sp64_options.h/.cpp` |
-| `vp64helper.cpp/.exe` | `sp64helper.cpp/.exe` |
+| `vp64_options.h/.cpp` | `sp64_options.h/.cpp`（已完成） |
+| `vp64helper.cpp/.exe` | `sp64helper.cpp/.exe`（已完成） |
 | `VP64Options.ini` | `SP64Options.ini` |
 | `vpproxy.ini` | `sp64proxy.ini` |
 | 部署目录 `VP64\` | `SP64\` |
@@ -38,7 +38,7 @@
 
 ### 第 2 批：构建期文件名
 
-- `vp64helper.exe` → `sp64helper.exe`：要同步 `build_proxy.py`、`release.ps1`、`bundle-kit` 的清单和快捷方式/文档；
+- `vp64helper.exe` → `sp64helper.exe`：✅ 2026-12-04 已完成（源文件与输出名改名；server 的 `StartHelper` 在旧名不存在时回退 `vp64helper.exe`）；
 - `vpproxy.ini` → `sp64proxy.ini`：代理先找新名，找不到再读旧名（兼容旧部署）。
 - 验证：构建 + headless；部署目录里新旧文件并存时不重复加载。
 
@@ -51,7 +51,7 @@
 
 ### 第 4 批：文档与用户可见文本
 
-- `sp64/README.md`、`BUILDING.md`、日志前缀、帮助文本、`vp64helper` 的弹窗文案；
+- `sp64/README.md`、`BUILDING.md`、日志前缀、帮助文本、`sp64helper` 的弹窗文案；
 - 部署文档与发布说明。
 
 ## 兼容底线

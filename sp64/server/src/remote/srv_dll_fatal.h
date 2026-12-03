@@ -1,7 +1,7 @@
 // srv_dll_fatal.h - D118 for the server's DLL stopping on a failed check (ticket 0422; decisions D118, D119): when the x64
 // DLL inside the server stops on a failed PRECONDITION (CvPreconditionFailedFormat: CvPreconditionDlg, then ud2, exception
 // 0xC000001D, the DLL's "Deliberate stop"), the server writes the D119 report (stage dll-fatal: the check's text, file
-// and line, the Lua call and the engine calls that led there, the log tails) and starts vp64helper popup before its
+// and line, the Lua call and the engine calls that led there, the log tails) and starts sp64helper popup before its
 // process ends, and so before the proxy ends the EXE.
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Knowledge base: research/03-dll-engine-boundary/error-report-exe-crash.md section 9.
