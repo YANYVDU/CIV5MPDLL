@@ -59,3 +59,7 @@ build_sp64.cmd
 2. VP64 命名清理：第 1、2 批、`Vp64Opt`→`Sp64Opt`、`SP64Options.ini` 已完成；剩余按 `RENAME-PLAN.md` 做（`VP64\` 部署目录、`VP64Shell_<pid>` 共享内存、`SP64_*` 宏及文档文本）。
 3. 删旧 `64bit/`，更新文档。
 4. 拆分 `tools/release` 中构建必需的部分与 VP 发布流程。
+
+## 读档验证（2026-12-04）
+
+用 `sp64/server/run_server.py` 读 `帕卡尔_0013 BC-3090.Civ5Save`（复制到 ASCII 路径），DB 用游戏编译的 `cache\Civ5DebugDatabase.db`：exit 0，phase load ok，result passed（turn 13，27 个 unserved 全在 allowlist）。
