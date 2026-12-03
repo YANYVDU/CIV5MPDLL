@@ -46,7 +46,7 @@
 namespace ProxyRtInt  // proxy_rt_internal.h (declared here so that the offline unit test needs no generated header)
 {
 void Log(const char* fmt, ...);
-const Vp64Opt::Options& ProxyOptions();
+const Sp64Opt::Options& ProxyOptions();
 }  // namespace ProxyRtInt
 
 namespace
@@ -2000,7 +2000,7 @@ std::string OneModelLine(int value, const char* option, const char* key, const c
 
 std::string ModelLines(bool writesServerCfg, bool renderLines)
 {
-	const Vp64Opt::Options& o = ProxyRtInt::ProxyOptions();
+	const Sp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 	return OneModelLine(o.ServerCities(), "ServerCities", "render_cities", "cities", writesServerCfg, renderLines, g_cfg.cities) +
 	       OneModelLine(o.ServerLandmarks(), "ServerLandmarks", "render_landmarks", "improvements, resources and natural wonders",
 	                    writesServerCfg, renderLines, g_cfg.landmarks);

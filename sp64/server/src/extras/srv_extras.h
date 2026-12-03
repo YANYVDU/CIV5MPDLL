@@ -5,7 +5,7 @@
 // The scene (server/src/render/srv_render_scene.h) owns at most one SceneExtras, made through MakeSceneExtras(): a program
 // that does not link server/src/extras/ gets null and draws as before (the factory pattern of the model module). The
 // scene calls, all on the render thread:
-//   configure(options, fogConfigured)  once, before the first frame: each extra's effective state (Vp64Opt::Extra), one
+//   configure(options, fogConfigured)  once, before the first frame: each extra's effective state (Sp64Opt::Extra), one
 //                                      start line per extra that will not run
 //   initDevice / releaseDevice         with the scene's device
 //   onBatch(batch)                     every drained feed batch, after the fog scene took it
@@ -33,7 +33,7 @@ struct ID3D11DeviceContext;
 struct ID3D11RenderTargetView;
 struct ID3D11DepthStencilView;
 namespace SrvFeed { struct Batch; struct PlotRecord; }
-namespace Vp64Opt { struct Options; }
+namespace Sp64Opt { struct Options; }
 
 namespace srvextras {
 
@@ -59,7 +59,7 @@ public:
 	virtual ~SceneExtras() {}
 	// log: every line the extras write (the scene passes its render log); null = none
 	virtual void setLog(ExtrasLogFn log, void* ctx) = 0;
-	virtual void configure(const Vp64Opt::Options& o, bool fogConfigured) = 0;
+	virtual void configure(const Sp64Opt::Options& o, bool fogConfigured) = 0;
 	virtual bool anyOn() const = 0;   // an extra in effect and not failed: the scene skips the module otherwise
 	virtual c5r::Status initDevice(ID3D11Device* dev) = 0;
 	virtual void releaseDevice() = 0;
@@ -71,11 +71,11 @@ public:
 typedef std::unique_ptr<SceneExtras> (*SceneExtrasFactory)();
 void RegisterSceneExtrasFactory(SceneExtrasFactory f);   // srv_render_scene.cpp (always linked with the scene)
 std::unique_ptr<SceneExtras> MakeSceneExtras();          // null without server/src/extras/
-// Whether an extra this module draws is in effect (Vp64Opt::Extra of each id Extras::configure reads; today
+// Whether an extra this module draws is in effect (Sp64Opt::Extra of each id Extras::configure reads; today
 // VisibleAreaOutline). The scene makes the module only then. The unit extras (server/src/extras/units/) and FixRoadLayout
 // (SceneRoads below) are not counted: their modules decide for themselves. Defined in srv_render_scene.cpp beside the
 // registry, so a program without this folder has it; a new scene extra adds its id there (mc-red, 2026-11-22).
-bool SceneExtrasWanted(const Vp64Opt::Options& o);
+bool SceneExtrasWanted(const Sp64Opt::Options& o);
 // The module itself, without the registry (tests, and the registrar in srv_extras.cpp)
 std::unique_ptr<SceneExtras> MakeSceneExtrasImpl();
 

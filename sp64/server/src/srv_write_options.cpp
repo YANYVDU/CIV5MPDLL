@@ -65,9 +65,9 @@ void PutInt(std::string& out, int v)
 std::string SchemaText()
 {
 	std::string t;
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		const Vp64Opt::Def& d = Vp64Opt::Definition((Vp64Opt::Id)i);
+		const Sp64Opt::Def& d = Sp64Opt::Definition((Sp64Opt::Id)i);
 		if (!d.key || !d.key[0] || d.testOnly) continue;   // a reserved id; a test value, not offered (ticket 4983, D243)
 		PutInt(t, i);
 		t += '\t';
@@ -90,13 +90,13 @@ std::string SchemaText()
 		PutEscaped(t, d.help);
 		t += '\n';
 	}
-	// Ticket 0745 (D255 G1): after the whole-number rows of srv_write_options.h, one row per text option (Vp64Opt::TextDef,
+	// Ticket 0745 (D255 G1): after the whole-number rows of srv_write_options.h, one row per text option (Sp64Opt::TextDef,
 	// ticket 0680), so that the installer's options page can offer it (tools/installer/options_schema.py):
 	//   t<text id> <TAB> section <TAB> key <TAB> default text <TAB> - <TAB> - <TAB> - <TAB> - <TAB> title <TAB> help
 	// the default text, the title and the help escaped as above.
-	for (int i = 0; i < Vp64Opt::kTextCount; ++i)
+	for (int i = 0; i < Sp64Opt::kTextCount; ++i)
 	{
-		const Vp64Opt::TextDef& d = Vp64Opt::TextDefinition((Vp64Opt::TextId)i);
+		const Sp64Opt::TextDef& d = Sp64Opt::TextDefinition((Sp64Opt::TextId)i);
 		t += 't';
 		PutInt(t, i);
 		t += '\t';
@@ -116,9 +116,9 @@ std::string SchemaText()
 
 std::string IniText()
 {
-	const size_t n = Vp64Opt::DefaultFileText(NULL, 0);
+	const size_t n = Sp64Opt::DefaultFileText(NULL, 0);
 	std::string t(n + 1, '\0');
-	Vp64Opt::DefaultFileText(&t[0], n + 1);
+	Sp64Opt::DefaultFileText(&t[0], n + 1);
 	t.resize(n);
 	return t;
 }

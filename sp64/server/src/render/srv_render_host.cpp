@@ -10,7 +10,7 @@
 #include "ring_sink.h"
 #include "feed/srv_feed.h"
 #include "srv_power.h"
-#include "srv_options.h"   // ticket 4934, 4940: RoadLayout, RoadJunction, RoadJitter (Vp64Opt::Extra)
+#include "srv_options.h"   // ticket 4934, 4940: RoadLayout, RoadJunction, RoadJitter (Sp64Opt::Extra)
 #include "vp_pacing.h"     // ticket 0688: the pass's stage timer (shell/common)
 #include <d3d11_1.h>
 #include <dxgi1_6.h>
@@ -365,7 +365,7 @@ float g_unitsTestOffset[2] = {0, 0};   // ticket 4785: render_test_units_offset=
 // ONLY; 0 default: every fight at real time | 1: V2, the run-up at 2x, the first strike at 1x, the rest at 3x;
 // UnitsOptions::quickCombat). Written to render_config; sceneshot reads it (absent = 0, a bundle before 0796). Last parse
 // wins. Ticket 0797 (T2, D270): the value starts from the player's key, VP64Options.ini [Extras] QuickCombatAnimations as
-// Vp64Opt::QuickCombatAnimationsState gives it (EnableVisualAdditions, ServerRenderer, ServerUnits and ServerCombat = 1, else
+// Sp64Opt::QuickCombatAnimationsState gives it (EnableVisualAdditions, ServerRenderer, ServerUnits and ServerCombat = 1, else
 // 0 with its reason); the test key, when server.cfg names it, wins. So render_config records the value in force and the
 // offline player replays it (rule A). g_unitsQuickCombatWhy: the host start's one line ("render host: quick combat ...").
 int g_unitsQuickCombat = 0;
@@ -2763,13 +2763,13 @@ bool ParseHostConfig(const std::function<std::string(const char*)>& get, const s
 	}
 	// ticket 4934, 4940: render_roadlayout and its shape (the block comment at g_roadLayout)
 	{
-		const Vp64Opt::ExtraState rl = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadLayout);
+		const Sp64Opt::ExtraState rl = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadLayout);
 		g_roadLayout = rl.on ? rl.value : 0;   // value 2 with EnableVisualAdditions = 0 is off: 0, never 1
-		g_roadJunction = g_roadLayout == 2 ? Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadJunction).value : 0;
-		g_roadJitter = g_roadLayout == 2 ? Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadJitter).value : 0;
-		const Vp64Opt::Id conn[2] = {Vp64Opt::kRoadConnectionLook, Vp64Opt::kRailConnectionLook};   // ticket 0807
+		g_roadJunction = g_roadLayout == 2 ? Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadJunction).value : 0;
+		g_roadJitter = g_roadLayout == 2 ? Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadJitter).value : 0;
+		const Sp64Opt::Id conn[2] = {Sp64Opt::kRoadConnectionLook, Sp64Opt::kRailConnectionLook};   // ticket 0807
 		for(int k = 0; k < 2; ++k)
-			g_roadConn[k] = Vp64Opt::Extra(SrvOptions(), conn[k]).value;
+			g_roadConn[k] = Sp64Opt::Extra(SrvOptions(), conn[k]).value;
 	}
 	if(!(v = get("render_roadlayout")).empty())
 	{
@@ -3198,7 +3198,7 @@ bool ParseHostConfig(const std::function<std::string(const char*)>& get, const s
 	// 0796 (rule A; TEST ONLY), which wins when server.cfg names it
 	{
 		char qline[400];
-		g_unitsQuickCombat = Vp64Opt::QuickCombatAnimationsState(SrvOptions(), qline, sizeof(qline)) == 1 ? 1 : 0;
+		g_unitsQuickCombat = Sp64Opt::QuickCombatAnimationsState(SrvOptions(), qline, sizeof(qline)) == 1 ? 1 : 0;
 		g_unitsQuickCombatWhy = qline;
 	}
 	if(!(v = get("render_test_units_quick_combat")).empty())

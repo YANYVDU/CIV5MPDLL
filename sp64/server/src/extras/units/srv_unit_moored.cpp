@@ -211,22 +211,22 @@ struct PortShip
 class ShipsMoored : public UnitExtra
 {
 public:
-	ShipsMoored(Vp64Opt::Id id, MooredLook look, bool fixedLook) : m_id(id), m_look(look), m_fixedLook(fixedLook) {}
+	ShipsMoored(Sp64Opt::Id id, MooredLook look, bool fixedLook) : m_id(id), m_look(look), m_fixedLook(fixedLook) {}
 
 	const char* name() const override { return "ShipsMoored"; }
-	Vp64Opt::Id id() const override { return m_id; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const override { return Vp64Opt::Extra(o, m_id); }
+	Sp64Opt::Id id() const override { return m_id; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const override { return Sp64Opt::Extra(o, m_id); }
 
-	bool configure(const Vp64Opt::Options& o, std::string& why) override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override
 	{
 		// the row it is made with must be its own (a maker given another id is a programming error, said once)
-		if(m_id >= Vp64Opt::kCount || strcmp(Vp64Opt::Definition(m_id).key, name()) != 0)
+		if(m_id >= Sp64Opt::kCount || strcmp(Sp64Opt::Definition(m_id).key, name()) != 0)
 		{
 			why = "its option row is not ShipsMoored";
 			return false;
 		}
 		// D250: the value in force is the look (read once; the module calls configure only while the extra is on)
-		const int v = Vp64Opt::Extra(o, m_id).value;
+		const int v = Sp64Opt::Extra(o, m_id).value;
 		if(!m_fixedLook && !MooredLookOfValue(v, m_look))
 		{
 			why = "ShipsMoored = " + std::to_string(v) + " names no look";
@@ -380,7 +380,7 @@ private:
 		return std::sqrt(dx * dx + dy * dy) > kMooredWalkShare * m_inner;
 	}
 
-	Vp64Opt::Id m_id;
+	Sp64Opt::Id m_id;
 	MooredLook m_look;
 	bool m_fixedLook;                 // true: the maker's look, whatever the value (tests, the scratch switch)
 	std::string m_note;               // the look line, logged once after the first frame (takeNote)
@@ -393,12 +393,12 @@ private:
 
 }  // namespace
 
-std::unique_ptr<UnitExtra> MakeShipsMoored(Vp64Opt::Id id)
+std::unique_ptr<UnitExtra> MakeShipsMoored(Sp64Opt::Id id)
 {
 	return std::unique_ptr<UnitExtra>(new ShipsMoored(id, MooredLook::BowToLandSmall, false));   // the look: configure's
 }
 
-std::unique_ptr<UnitExtra> MakeShipsMoored(Vp64Opt::Id id, MooredLook look)
+std::unique_ptr<UnitExtra> MakeShipsMoored(Sp64Opt::Id id, MooredLook look)
 {
 	return std::unique_ptr<UnitExtra>(new ShipsMoored(id, look, true));
 }

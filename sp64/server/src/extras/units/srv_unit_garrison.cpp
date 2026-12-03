@@ -132,23 +132,23 @@ class GarrisonVisible : public UnitExtra
 public:
 	// name: the [Extras] key of the row it is made for ("GarrisonVisible", or "PerimeterGarrisons" for look (d) as the
 	// players' option, ticket 4983 D243)
-	GarrisonVisible(Vp64Opt::Id id, GarrisonLook look, const char* name) : m_id(id), m_look(look), m_name(name) {}
+	GarrisonVisible(Sp64Opt::Id id, GarrisonLook look, const char* name) : m_id(id), m_look(look), m_name(name) {}
 
 	const char* name() const override { return m_name; }
-	Vp64Opt::Id id() const override { return m_id; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const override { return Vp64Opt::Extra(o, m_id); }
+	Sp64Opt::Id id() const override { return m_id; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const override { return Sp64Opt::Extra(o, m_id); }
 
-	bool configure(const Vp64Opt::Options& o, std::string& why) override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override
 	{
 		// the row it is made with must be its own (a maker given another id is a programming error, said once)
-		if(m_id >= Vp64Opt::kCount || strcmp(Vp64Opt::Definition(m_id).key, name()) != 0)
+		if(m_id >= Sp64Opt::kCount || strcmp(Sp64Opt::Definition(m_id).key, name()) != 0)
 		{
 			why = std::string("its option row is not ") + name();
 			return false;
 		}
 		// D243: GarrisonVisible (a test value) steps aside while the players' PerimeterGarrisons is in effect, so that two
 		// looks never mix on one unit (each unit left as the extras before it gave it)
-		m_yield = m_id == Vp64Opt::kGarrisonVisible && Vp64Opt::Extra(o, Vp64Opt::kPerimeterGarrisons).on;
+		m_yield = m_id == Sp64Opt::kGarrisonVisible && Sp64Opt::Extra(o, Sp64Opt::kPerimeterGarrisons).on;
 		m_noted = false;
 		return true;
 	}
@@ -230,7 +230,7 @@ public:
 	GarrisonCounts m_c;
 
 private:
-	Vp64Opt::Id m_id;
+	Sp64Opt::Id m_id;
 	GarrisonLook m_look;
 	const char* m_name;
 	bool m_yield = false;   // D243: GarrisonVisible while PerimeterGarrisons is in effect (configure)
@@ -241,12 +241,12 @@ private:
 
 }  // namespace
 
-std::unique_ptr<UnitExtra> MakeGarrisonVisible(Vp64Opt::Id id, GarrisonLook look)
+std::unique_ptr<UnitExtra> MakeGarrisonVisible(Sp64Opt::Id id, GarrisonLook look)
 {
 	return std::unique_ptr<UnitExtra>(new GarrisonVisible(id, look, "GarrisonVisible"));
 }
 
-std::unique_ptr<UnitExtra> MakePerimeterGarrisons(Vp64Opt::Id id)
+std::unique_ptr<UnitExtra> MakePerimeterGarrisons(Sp64Opt::Id id)
 {
 	return std::unique_ptr<UnitExtra>(new GarrisonVisible(id, GarrisonLook::Perimeter, "PerimeterGarrisons"));
 }

@@ -499,7 +499,7 @@ public:
 	// (server.exe: the options file; sceneshot: its defaults and --option) and SceneOptions::fow. No extra in effect = no
 	// module (no extras code runs: the picture as before). An extra in effect in a program that does not link
 	// server/src/extras/ is LOUD once and not drawn. Tests may call it before init().
-	void configureExtras(const Vp64Opt::Options& o, bool fogConfigured);
+	void configureExtras(const Sp64Opt::Options& o, bool fogConfigured);
 	srvextras::SceneExtras* extras() { return m_extras.get(); }
 	// ---- epic 0375, issue 4454: the unit scene (unit-server-scene.md 3, 7, 8; srv_units_scene.h) ----
 	// Before the host's loop drains its first batch (the allocator must see every unit event of the process): on = the

@@ -31,12 +31,12 @@ const std::vector<UnitExtraMaker>& UnitExtraMakers()
 	// A look not yet picked by the owner is its maker's default argument (a pick changes the header, not this list);
 	// ShipsMoored's look is its option's value since D250 (0 to 2: 1 look (d), 2 look (b); MooredLookOfValue).
 	static const std::vector<UnitExtraMaker> makers = {
-	    []() { return MakeFixUnitPlacement(Vp64Opt::kFixUnitPlacement); },   // issue 4982
-	    []() { return MakeGarrisonVisible(Vp64Opt::kGarrisonVisible); },
-	    []() { return MakeShipsMoored(Vp64Opt::kShipsMoored); },
-	    []() { return MakeFixAirBases(Vp64Opt::kFixAirBases); },
-	    []() { return MakeAirInterceptPatrol(Vp64Opt::kAirInterceptPatrol); },   // look (a) until the owner picks (4986)
-	    []() { return MakePerimeterGarrisons(Vp64Opt::kPerimeterGarrisons); },   // issue 4983 (D243)
+	    []() { return MakeFixUnitPlacement(Sp64Opt::kFixUnitPlacement); },   // issue 4982
+	    []() { return MakeGarrisonVisible(Sp64Opt::kGarrisonVisible); },
+	    []() { return MakeShipsMoored(Sp64Opt::kShipsMoored); },
+	    []() { return MakeFixAirBases(Sp64Opt::kFixAirBases); },
+	    []() { return MakeAirInterceptPatrol(Sp64Opt::kAirInterceptPatrol); },   // look (a) until the owner picks (4986)
+	    []() { return MakePerimeterGarrisons(Sp64Opt::kPerimeterGarrisons); },   // issue 4983 (D243)
 	};
 	return makers;
 }
@@ -83,14 +83,14 @@ public:
 		m_logCtx = ctx;
 	}
 
-	void configure(const Vp64Opt::Options& o, bool unitsAreOurs) override
+	void configure(const Sp64Opt::Options& o, bool unitsAreOurs) override
 	{
 		for(size_t i = 0; i < m_slots.size(); ++i)
 		{
 			Slot& s = m_slots[i];
 			s.running = false;
 			const char* nm = s.x->name();
-			Vp64Opt::ExtraState st;
+			Sp64Opt::ExtraState st;
 			try
 			{
 				st = s.x->state(o);
@@ -103,14 +103,14 @@ public:
 			if(!st.on)
 			{
 				char why[300];
-				const Vp64Opt::Id id = s.x->id();
-				if(id < Vp64Opt::kCount)
-					Vp64Opt::DescribeExtra(o, id, why, sizeof(why));   // "<Key>: off: ..." as the start log's extras lines
+				const Sp64Opt::Id id = s.x->id();
+				if(id < Sp64Opt::kCount)
+					Sp64Opt::DescribeExtra(o, id, why, sizeof(why));   // "<Key>: off: ..." as the start log's extras lines
 				else
 					snprintf(why, sizeof(why), "%s: off: %s", nm,
-					         st.why == Vp64Opt::kExtraFlagOff       ? "its own flag is 0"
-					         : st.why == Vp64Opt::kExtraCategoryOff ? "its category switch is 0"
-					         : st.why == Vp64Opt::kExtraNeedsOff    ? "an extra it needs is off"
+					         st.why == Sp64Opt::kExtraFlagOff       ? "its own flag is 0"
+					         : st.why == Sp64Opt::kExtraCategoryOff ? "its category switch is 0"
+					         : st.why == Sp64Opt::kExtraNeedsOff    ? "an extra it needs is off"
 					                                                : "not an extra");
 				say("units %s", why);
 				continue;

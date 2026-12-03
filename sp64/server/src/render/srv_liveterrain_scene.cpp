@@ -353,10 +353,10 @@ bool LiveNeutralWonders()
 	static int s_on = -1;
 	if(s_on < 0)
 	{
-		const Vp64Opt::ExtraState e = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kFixUnknownWonderBase);
+		const Sp64Opt::ExtraState e = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kFixUnknownWonderBase);
 		s_on = e.on ? 1 : 0;
 		char d[256];
-		Vp64Opt::DescribeExtra(SrvOptions(), Vp64Opt::kFixUnknownWonderBase, d, sizeof(d));
+		Sp64Opt::DescribeExtra(SrvOptions(), Sp64Opt::kFixUnknownWonderBase, d, sizeof(d));
 		RNote("live terrain: %s: natural wonders unknown to the EXE %s (ticket 0613)", d,
 		      e.on ? "on their own ground, with a load-time pass per load" : "on the EXE's Mount Fuji ground");
 		if(!TestUnknownWonders().empty())

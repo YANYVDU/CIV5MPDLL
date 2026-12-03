@@ -24,8 +24,8 @@
 #include "srv_options.h"
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvunits;
 namespace cu = c5r::units;
@@ -179,16 +179,16 @@ struct ForcedOn : srvextras::UnitExtra
 	std::unique_ptr<srvextras::UnitExtra> in;
 	bool on = true;
 	bool forwardConfigure = false;
-	explicit ForcedOn(Vp64Opt::Id id = Vp64Opt::kCount) : in(srvextras::MakeFixUnitPlacement(id)) {}
+	explicit ForcedOn(Sp64Opt::Id id = Sp64Opt::kCount) : in(srvextras::MakeFixUnitPlacement(id)) {}
 	const char* name() const override { return in->name(); }
-	bool configure(const Vp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : Vp64Opt::kExtraFlagOff;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : Sp64Opt::kExtraFlagOff;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	void onBatch(const SrvFeed::Batch& b) override { in->onBatch(b); }
@@ -207,7 +207,7 @@ std::unique_ptr<UnitsExtras> PlaceModule(ForcedOn** out = nullptr, bool ours = t
 	v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	m->configure(Vp64Opt::Options(), ours);
+	m->configure(Sp64Opt::Options(), ours);
 	return m;
 }
 
@@ -441,10 +441,10 @@ bool CaseFlagOff()
 	EXPECT(CountsOf(x->in.get(), n) && n.frames == 0 && n.land == 0);
 	g_log.clear();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
-	v.push_back(srvextras::MakeFixUnitPlacement(Vp64Opt::kCount));
+	v.push_back(srvextras::MakeFixUnitPlacement(Sp64Opt::kCount));
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && g_log.size() == 1 && LogCount("units FixUnitPlacement: off: not an extra") == 1);
 	real.core.setExtras(mr.get());
 	real.core.build(nullptr, &real.grid, 1100, br);
@@ -453,8 +453,8 @@ bool CaseFlagOff()
 	std::unique_ptr<UnitsExtras> feat = srvextras::MakeUnitsExtrasImpl();
 	{
 		const char* text = "[Extras]\nFixAirBases = 0\n";
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		feat->configure(o, true);
 	}
 	EXPECT(!feat->anyOn());
@@ -497,13 +497,13 @@ bool CaseInputs()
 	b.core.build(nullptr, &b.grid, 1100, fb);
 	EXPECT(SameScene(fa.copies[1], fb.copies[1]));
 	g_log.clear();
-	ForcedOn* r = new ForcedOn((Vp64Opt::Id)0);
+	ForcedOn* r = new ForcedOn((Sp64Opt::Id)0);
 	r->forwardConfigure = true;
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
 	v.emplace_back(r);
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && LogCount("units extra FixUnitPlacement: LOUD: failed: configure: its option row is not FixUnitPlacement") == 1);
 	PlacementCounts n;
 	EXPECT(!srvextras::PlacementCountsOf(*r, n));
@@ -534,7 +534,7 @@ bool CaseHeld()
 bool CaseSettle()
 {
 	c5r::heightfield::HeightGrid g = Grid();
-	std::unique_ptr<srvextras::UnitExtra> x = srvextras::MakeFixUnitPlacement(Vp64Opt::kCount);
+	std::unique_ptr<srvextras::UnitExtra> x = srvextras::MakeFixUnitPlacement(Sp64Opt::kCount);
 	std::vector<SrvFeed::UnitRecord> table = {Rec(0, 7001, kWarrior, kLand, 23, cu::kFlagVisible, 1)};
 	UnitExtrasFrame fr;
 	fr.grid = &g;
@@ -575,7 +575,7 @@ bool CaseSettle()
 bool CaseCache()
 {
 	c5r::heightfield::HeightGrid g = Grid();
-	std::unique_ptr<srvextras::UnitExtra> x = srvextras::MakeFixUnitPlacement(Vp64Opt::kCount);
+	std::unique_ptr<srvextras::UnitExtra> x = srvextras::MakeFixUnitPlacement(Sp64Opt::kCount);
 	std::vector<SrvFeed::UnitRecord> table = {Rec(0, 7001, kWarrior, kLand, 23, cu::kFlagVisible, 1)};
 	UnitExtrasFrame fr;
 	fr.grid = &g;

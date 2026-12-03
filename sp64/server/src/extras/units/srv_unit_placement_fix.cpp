@@ -235,16 +235,16 @@ uint32_t GroundSignature(const hf::HeightGrid& g, float cx, float cy)
 class FixUnitPlacement : public UnitExtra
 {
 public:
-	explicit FixUnitPlacement(Vp64Opt::Id id) : m_id(id) {}
+	explicit FixUnitPlacement(Sp64Opt::Id id) : m_id(id) {}
 
 	const char* name() const override { return "FixUnitPlacement"; }
-	Vp64Opt::Id id() const override { return m_id; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const override { return Vp64Opt::Extra(o, m_id); }
+	Sp64Opt::Id id() const override { return m_id; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const override { return Sp64Opt::Extra(o, m_id); }
 
-	bool configure(const Vp64Opt::Options& o, std::string& why) override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override
 	{
 		(void)o;
-		if(m_id >= Vp64Opt::kCount || strcmp(Vp64Opt::Definition(m_id).key, name()) != 0)
+		if(m_id >= Sp64Opt::kCount || strcmp(Sp64Opt::Definition(m_id).key, name()) != 0)
 		{
 			why = "its option row is not FixUnitPlacement";
 			return false;
@@ -398,7 +398,7 @@ private:
 		return p.fg;
 	}
 
-	Vp64Opt::Id m_id;
+	Sp64Opt::Id m_id;
 	const hf::HeightGrid* m_grid = nullptr;
 	const hf::HeightGrid* m_lastGrid = nullptr;
 	uint32_t m_lastSamplesX = 0, m_lastSamplesY = 0;
@@ -413,7 +413,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<UnitExtra> MakeFixUnitPlacement(Vp64Opt::Id id)
+std::unique_ptr<UnitExtra> MakeFixUnitPlacement(Sp64Opt::Id id)
 {
 	return std::unique_ptr<UnitExtra>(new FixUnitPlacement(id));
 }

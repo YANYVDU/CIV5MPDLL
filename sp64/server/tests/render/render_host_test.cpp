@@ -47,8 +47,8 @@ static void PrintLine(const char* line)
 
 // issue 3308: server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units, here read from --options-file
 // with the same loader (options/src/sp64_options.cpp); without the switch every option is at its default.
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 static void OptWarn(void*, const char* line) { printf("options: %s\n", line); }
 
 // issue 4105: --fatal-hook 1 gives HostConfig::fatal a hook that prints and counts (server.exe's ReportAndExit does not
@@ -144,7 +144,7 @@ int main(int argc, char** argv)
 			wchar_t w[1024];
 			MultiByteToWideChar(CP_UTF8, 0, v, -1, w, 1024);
 			unsigned warns = 0;
-			const Vp64Opt::LoadStatus ls = Vp64Opt::LoadFile(w, g_options, &OptWarn, nullptr, &warns);
+			const Sp64Opt::LoadStatus ls = Sp64Opt::LoadFile(w, g_options, &OptWarn, nullptr, &warns);
 			printf("options: %s: status %d, %u warnings, BakedTileCameraRadius %d\n", v, (int)ls, warns, g_options.BakedTileCameraRadius());
 		}
 		else

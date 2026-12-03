@@ -46,8 +46,8 @@
 #include "sp64_options.h"
 
 // server.exe's SrvOptions() for the render units this program links (every option at its default)
-static Vp64Opt::Options g_fixtureOptions;
-const Vp64Opt::Options& SrvOptions() { return g_fixtureOptions; }
+static Sp64Opt::Options g_fixtureOptions;
+const Sp64Opt::Options& SrvOptions() { return g_fixtureOptions; }
 
 namespace sb = srvrender::scenebundle;
 

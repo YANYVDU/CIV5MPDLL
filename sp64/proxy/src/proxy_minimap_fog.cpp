@@ -619,7 +619,7 @@ long Frames() { return g_frames; }
 
 namespace ProxyRtInt
 {
-const Vp64Opt::Options& ProxyOptions();  // proxy_options.cpp
+const Sp64Opt::Options& ProxyOptions();  // proxy_options.cpp
 }
 
 namespace ProxyMinimapFog
@@ -666,12 +666,12 @@ void Init(void (*existingFrameHook)())
 	EnsureInit();
 	SetSinks(GlueLog);
 	Chain(existingFrameHook);
-	const Vp64Opt::ExtraState e = ProxyRtInt::ProxyOptions().Extra(Vp64Opt::kFixMinimapUnexplored);
+	const Sp64Opt::ExtraState e = ProxyRtInt::ProxyOptions().Extra(Sp64Opt::kFixMinimapUnexplored);
 	if (!e.on)
 	{
 		ProxyRtInt::Log("minimap fog: off (FixMinimapUnexplored not in effect: %s); the minimap keeps re-hidden plots "
 		                "until a load, as in the stock game",
-		                e.why == Vp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixMinimapUnexplored = 0");
+		                e.why == Sp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixMinimapUnexplored = 0");
 		return;
 	}
 	SetEnabled(true);

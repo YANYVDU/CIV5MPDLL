@@ -24,7 +24,7 @@ void Log(const char* fmt, ...);
 std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& sessionWhy);
 std::string OptionsGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg);
 std::string CompositeGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg, const char* refused);
-const Vp64Opt::Options& ProxyOptions();
+const Sp64Opt::Options& ProxyOptions();
 }  // namespace ProxyRtInt
 
 // ================================================================================================ ticket 0624 (pure)
@@ -78,7 +78,7 @@ std::string Num(int v)
 
 // Replaces the option's commented default line "; Key = <default>" (a whole line, followed by an empty line or the
 // end of the text, which no help line is: help lines are followed by the next comment line) by "Key = <value>".
-bool SetLine(std::string& text, const Vp64Opt::Def& d, int value, std::string* why)
+bool SetLine(std::string& text, const Sp64Opt::Def& d, int value, std::string* why)
 {
 	const std::string needle = std::string("; ") + d.key + " = " + Num(d.defaultValue) + "\r\n";
 	size_t found = std::string::npos;
@@ -144,13 +144,13 @@ bool ParseSet(const char* text, size_t len, std::vector<SetRow>* rows, std::stri
 			*why = where + "[Renderer] ServerRenderer is in the set (sp64helper on sets it; install.iss refuses it too)";
 			return false;
 		}
-		const Vp64Opt::Id id = Vp64Opt::FindKey(f[1].c_str(), f[1].size());
-		if (id >= Vp64Opt::kCount)
+		const Sp64Opt::Id id = Sp64Opt::FindKey(f[1].c_str(), f[1].size());
+		if (id >= Sp64Opt::kCount)
 		{
 			*why = where + "[" + f[0] + "] " + f[1] + ": no such option in this build's options table";
 			return false;
 		}
-		const Vp64Opt::Def& d = Vp64Opt::Definition(id);
+		const Sp64Opt::Def& d = Sp64Opt::Definition(id);
 		if (!SameText(d.section, f[0]))
 		{
 			*why = where + "[" + f[0] + "] " + f[1] + ": the option's section is [" + d.section + "]";
@@ -220,13 +220,13 @@ int ReadSet(const std::string& dir, std::vector<SetRow>* rows, std::string* path
 bool TextWithSet(const std::vector<SetRow>& rows, bool serverRendererOn, std::string* text, std::string* why)
 {
 	why->clear();
-	const size_t n = Vp64Opt::DefaultFileText(NULL, 0);
+	const size_t n = Sp64Opt::DefaultFileText(NULL, 0);
 	text->assign(n + 1, '\0');
-	Vp64Opt::DefaultFileText(&(*text)[0], n + 1);
+	Sp64Opt::DefaultFileText(&(*text)[0], n + 1);
 	text->resize(n);
 	for (size_t i = 0; i < rows.size(); ++i)
-		if (!SetLine(*text, Vp64Opt::Definition((Vp64Opt::Id)rows[i].id), rows[i].value, why)) return false;
-	if (serverRendererOn && !SetLine(*text, Vp64Opt::Definition(Vp64Opt::kServerRenderer), 1, why)) return false;
+		if (!SetLine(*text, Sp64Opt::Definition((Sp64Opt::Id)rows[i].id), rows[i].value, why)) return false;
+	if (serverRendererOn && !SetLine(*text, Sp64Opt::Definition(Sp64Opt::kServerRenderer), 1, why)) return false;
 	return true;
 }
 
@@ -278,34 +278,34 @@ std::string CompositeGuardWhy(bool d33, const std::string& sessionWhy, bool writ
 
 namespace
 {
-Vp64Opt::Options g_options;  // the values in force in the proxy (defaults until the boot has read the file)
+Sp64Opt::Options g_options;  // the values in force in the proxy (defaults until the boot has read the file)
 std::string g_createNote;    // ticket 0624: why a missing file was not created in a D33 session ("" otherwise)
 
 void Warn(void* ctx, const char* line) { ProxyRtInt::Log("options: %s: %s", (const char*)ctx, line); }
 
-const char* StatusText(Vp64Opt::LoadStatus st)
+const char* StatusText(Sp64Opt::LoadStatus st)
 {
 	switch (st)
 	{
-	case Vp64Opt::kLoaded: return "read";
-	case Vp64Opt::kMissing: return "missing";
-	case Vp64Opt::kUnreadable: return "unreadable";
-	case Vp64Opt::kTooLarge: return "too large";
+	case Sp64Opt::kLoaded: return "read";
+	case Sp64Opt::kMissing: return "missing";
+	case Sp64Opt::kUnreadable: return "unreadable";
+	case Sp64Opt::kTooLarge: return "too large";
 	}
 	return "?";
 }
 
 void LogValues()
 {
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		const Vp64Opt::Def& d = Vp64Opt::Definition((Vp64Opt::Id)i);
+		const Sp64Opt::Def& d = Sp64Opt::Definition((Sp64Opt::Id)i);
 		ProxyRtInt::Log("options: [%s] %s = %d (%s)", d.section, d.key, g_options.value[i],
 		                g_options.fromFile[i] ? "from the file" : "default");
 	}
-	for (int i = 0; i < Vp64Opt::kTextCount; ++i)  // ticket 0680: the text options
+	for (int i = 0; i < Sp64Opt::kTextCount; ++i)  // ticket 0680: the text options
 	{
-		const Vp64Opt::TextDef& d = Vp64Opt::TextDefinition((Vp64Opt::TextId)i);
+		const Sp64Opt::TextDef& d = Sp64Opt::TextDefinition((Sp64Opt::TextId)i);
 		ProxyRtInt::Log("options: [%s] %s = \"%s\" (%s)", d.section, d.key, g_options.text[i],
 		                g_options.textFromFile[i] ? "from the file" : "default");
 	}
@@ -317,16 +317,16 @@ void LogValues()
 void LogExtras()
 {
 	char line[512];
-	Vp64Opt::DescribeSwitches(g_options, line, sizeof(line));
+	Sp64Opt::DescribeSwitches(g_options, line, sizeof(line));
 	ProxyRtInt::Log("options: extras: %s", line);
 	int n = 0;
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		const Vp64Opt::Def& d = Vp64Opt::Definition((Vp64Opt::Id)i);
-		if (!d.key[0] || (d.category != Vp64Opt::kCatBugfix && d.category != Vp64Opt::kCatVisual &&
-		                  d.category != Vp64Opt::kCatGameplay))
+		const Sp64Opt::Def& d = Sp64Opt::Definition((Sp64Opt::Id)i);
+		if (!d.key[0] || (d.category != Sp64Opt::kCatBugfix && d.category != Sp64Opt::kCatVisual &&
+		                  d.category != Sp64Opt::kCatGameplay))
 			continue;
-		Vp64Opt::DescribeExtra(g_options, (Vp64Opt::Id)i, line, sizeof(line));
+		Sp64Opt::DescribeExtra(g_options, (Sp64Opt::Id)i, line, sizeof(line));
 		ProxyRtInt::Log("options: extras: %s", line);
 		++n;
 	}
@@ -342,15 +342,15 @@ void LogAll()
 
 namespace ProxyRtInt
 {
-const Vp64Opt::Options& ProxyOptions() { return g_options; }
+const Sp64Opt::Options& ProxyOptions() { return g_options; }
 
 std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& sessionWhy)
 {
 	g_options.SetDefaults();
 	g_createNote.clear();
 	wchar_t path[1024];
-	const Vp64Opt::PathSource src = Vp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0]));
-	if (src == Vp64Opt::kPathNone)
+	const Sp64Opt::PathSource src = Sp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0]));
+	if (src == Sp64Opt::kPathNone)
 	{
 		Log("options: no options file: %s; every option takes its default",
 		    GetEnvironmentVariableW(VP64OPT_ENV_VAR, NULL, 0) ? "VP64_OPTIONS is longer than 1023 characters"
@@ -360,14 +360,14 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 		return std::string();
 	}
 	char u8[3 * 1024 + 1];
-	if (!Vp64Opt::WideToUtf8(path, u8, sizeof(u8)))
+	if (!Sp64Opt::WideToUtf8(path, u8, sizeof(u8)))
 	{
 		Log("options: the options file's path cannot be converted to UTF-8; every option takes its default");
 		if (d33) g_createNote = "the options file's path cannot be converted to UTF-8";
 		LogAll();
 		return std::string();
 	}
-	const char* where = src == Vp64Opt::kPathEnv ? "named by VP64_OPTIONS" : "in the Documents folder";
+	const char* where = src == Sp64Opt::kPathEnv ? "named by VP64_OPTIONS" : "in the Documents folder";
 	unsigned long err = 0;
 	// Ticket 0624: a D33 session reads the release's option set (needed when the file is missing; named when it lacks keys)
 	std::vector<ProxyOptions::SetRow> set;
@@ -376,10 +376,10 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 	const bool existed = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
 	if (!d33)
 	{
-		const Vp64Opt::CreateStatus cs = Vp64Opt::CreateDefaultFile(path, &err);
-		if (cs == Vp64Opt::kCreated)
+		const Sp64Opt::CreateStatus cs = Sp64Opt::CreateDefaultFile(path, &err);
+		if (cs == Sp64Opt::kCreated)
 			Log("options: %s (%s) did not exist: created with every option at its default", u8, where);
-		else if (cs == Vp64Opt::kCreateFailed)
+		else if (cs == Sp64Opt::kCreateFailed)
 			Log("options: %s (%s) does not exist and could not be created (error %lu)", u8, where, err);
 	}
 	else if (!existed && setSt != 1)
@@ -424,7 +424,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 		}
 	}
 	unsigned warnings = 0;
-	const Vp64Opt::LoadStatus st = Vp64Opt::LoadFile(path, g_options, Warn, u8, &warnings);
+	const Sp64Opt::LoadStatus st = Sp64Opt::LoadFile(path, g_options, Warn, u8, &warnings);
 	Log("options: %s (%s): %s, %u warning%s", u8, where, StatusText(st), warnings, warnings == 1 ? "" : "s");
 	if (d33 && existed && setSt == 1)
 	{
@@ -456,7 +456,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 std::string OptionsGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg)
 {
 	const bool marker = GetFileAttributesA("crashlogs\\shell.helper") != INVALID_FILE_ATTRIBUTES;  // proxy_shell.cpp's switch
-	const bool fromFile = g_options.fromFile[Vp64Opt::kServerRenderer] != 0;
+	const bool fromFile = g_options.fromFile[Sp64Opt::kServerRenderer] != 0;
 	const std::string why = ProxyOptions::GuardWhy(d33, sessionWhy, writesServerCfg, marker, g_options.ServerRenderer(),
 	                                               fromFile, g_createNote);
 	if (why.empty() && d33 && g_options.ServerRenderer() == 0)

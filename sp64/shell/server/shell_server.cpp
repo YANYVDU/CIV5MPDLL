@@ -1219,18 +1219,18 @@ static int ResolveRadius(const TerrainOpts& o)
 	if (o.optionsFile[0]) wcsncpy_s(path, o.optionsFile, _TRUNCATE);
 	else
 	{
-		Vp64Opt::PathSource ps = Vp64Opt::DefaultPath(path, MAX_PATH);
-		src = ps == Vp64Opt::kPathEnv ? "VP64_OPTIONS" : ps == Vp64Opt::kPathDocuments ? "Documents" : "none";
-		if (ps == Vp64Opt::kPathNone) path[0] = 0;
+		Sp64Opt::PathSource ps = Sp64Opt::DefaultPath(path, MAX_PATH);
+		src = ps == Sp64Opt::kPathEnv ? "VP64_OPTIONS" : ps == Sp64Opt::kPathDocuments ? "Documents" : "none";
+		if (ps == Sp64Opt::kPathNone) path[0] = 0;
 	}
-	Vp64Opt::Options op;
+	Sp64Opt::Options op;
 	unsigned warns = 0;
-	Vp64Opt::LoadStatus ls = Vp64Opt::kMissing;
-	if (path[0]) ls = Vp64Opt::LoadFile(path, op, OptWarn, nullptr, &warns);
+	Sp64Opt::LoadStatus ls = Sp64Opt::kMissing;
+	if (path[0]) ls = Sp64Opt::LoadFile(path, op, OptWarn, nullptr, &warns);
 	static const char* kLs[] = { "loaded", "missing", "unreadable", "too large" };
 	int r = op.BakedTileCameraRadius();
 	Log("residency: options file '%ls' (%s): %s, %u warnings; BakedTileCameraRadius = %d (%s)", path, src,
-		(unsigned)ls < 4 ? kLs[ls] : "?", warns, r, op.fromFile[Vp64Opt::kBakedTileCameraRadius] ? "from the file" : "default");
+		(unsigned)ls < 4 ? kLs[ls] : "?", warns, r, op.fromFile[Sp64Opt::kBakedTileCameraRadius] ? "from the file" : "default");
 	return r;
 }
 

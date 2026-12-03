@@ -22,8 +22,8 @@
 #include "srv_options.h"
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvunits;
 namespace cu = c5r::units;
@@ -185,19 +185,19 @@ struct StandIn : srvextras::UnitExtra
 {
 	std::string nm = "StandIn";
 	bool on = true;
-	Vp64Opt::ExtraWhy offWhy = Vp64Opt::kExtraFlagOff;
+	Sp64Opt::ExtraWhy offWhy = Sp64Opt::kExtraFlagOff;
 	std::function<bool(const UnitExtraUnit&, UnitOverride&, std::string&)> fn;
 	int batches = 0, frames = 0, units = 0;
 	bool sawHeld = false;
 	bool throwInBatch = false;
 	const char* name() const override { return nm.c_str(); }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : offWhy;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : offWhy;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	void onBatch(const SrvFeed::Batch&) override
@@ -226,16 +226,16 @@ std::unique_ptr<UnitsExtras> ModuleOf(std::vector<StandIn*> xs, bool ours = true
 		v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	Vp64Opt::Options o;
+	Sp64Opt::Options o;
 	m->configure(o, ours);
 	return m;
 }
 
 // Options parsed from an options file's text (warnings dropped).
-static Vp64Opt::Options OptsFromText(const char* text)
+static Sp64Opt::Options OptsFromText(const char* text)
 {
-	Vp64Opt::Options o;
-	Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+	Sp64Opt::Options o;
+	Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 	return o;
 }
 
@@ -252,7 +252,7 @@ bool CaseNullFactory()
 	std::unique_ptr<UnitsExtras> features = MakeUnitsExtras();
 	EXPECT(features != nullptr);
 	features->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	features->configure(Vp64Opt::Options(), true);
+	features->configure(Sp64Opt::Options(), true);
 	EXPECT(features->anyOn());   // FixAirBases (26) on under the defaults since D235 (2) (2026-11-22); 24, 25 off
 	features = MakeUnitsExtras();
 	features->setLog([](void*, const char* line) { Log(line); }, nullptr);
@@ -263,7 +263,7 @@ bool CaseNullFactory()
 	BuiltFrame fa, fb, fc;
 	a.core.build(nullptr, nullptr, 1100, fa);
 	std::unique_ptr<UnitsExtras> none = ModuleOf({new StandIn()}, true);
-	none->configure(Vp64Opt::Options(), true);
+	none->configure(Sp64Opt::Options(), true);
 	EXPECT(none->anyOn());
 	b.core.setExtras(none.get());   // on, changes nothing
 	b.core.build(nullptr, nullptr, 1100, fb);
@@ -286,7 +286,7 @@ bool CaseNullFactory()
 	UnitsHostProbe* probe = dynamic_cast<UnitsHostProbe*>(host.get());
 	EXPECT(probe);
 	g_log.clear();
-	probe->attachExtras(nullptr, Vp64Opt::Options(), true);
+	probe->attachExtras(nullptr, Sp64Opt::Options(), true);
 	EXPECT(!probe->extras() && !probe->core().extras());
 	EXPECT(LogCount("units: extras: module not linked (the scene as before)") == 1 && g_log.size() == 1);
 	probe->attachExtras(srvextras::MakeUnitsExtrasImpl(), OptsFromText("[Extras]\nFixAirBases = 0\n"), true);
@@ -507,7 +507,7 @@ bool CaseServerUnitsOff()
 	StandIn* b = new StandIn();
 	b->nm = "StandInOff";
 	b->on = false;
-	b->offWhy = Vp64Opt::kExtraCategoryOff;
+	b->offWhy = Sp64Opt::kExtraCategoryOff;
 	std::unique_ptr<UnitsExtras> m = ModuleOf({a, b}, false);
 	EXPECT(!m->anyOn());
 	EXPECT(LogCount("units extra StandIn: off: ServerUnits = 0") == 1 && LogCount("off: ServerUnits = 0") == 1);
@@ -515,7 +515,7 @@ bool CaseServerUnitsOff()
 	EXPECT(g_log.size() == 2);
 	// with the units ours: one "in effect" line
 	g_log.clear();
-	m->configure(Vp64Opt::Options(), true);
+	m->configure(Sp64Opt::Options(), true);
 	EXPECT(m->anyOn() && LogCount("units extra StandIn: in effect") == 1);
 	// the host drops a module with nothing on: no per-unit call, no counts in the lines
 	FakePort port;
@@ -529,7 +529,7 @@ bool CaseServerUnitsOff()
 	StandIn* c = new StandIn();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
 	v.emplace_back(c);
-	probe->attachExtras(srvextras::MakeUnitsExtrasWith(std::move(v)), Vp64Opt::Options(), false);
+	probe->attachExtras(srvextras::MakeUnitsExtrasWith(std::move(v)), Sp64Opt::Options(), false);
 	EXPECT(!probe->extras() && !probe->core().extras());
 	return true;
 }
@@ -652,7 +652,7 @@ bool CaseHostLines()
 	Moving* x = new Moving();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
 	v.emplace_back(x);
-	probe->attachExtras(srvextras::MakeUnitsExtrasWith(std::move(v)), Vp64Opt::Options(), true);
+	probe->attachExtras(srvextras::MakeUnitsExtrasWith(std::move(v)), Sp64Opt::Options(), true);
 	EXPECT(probe->extras() && probe->core().extras() == probe->extras());
 	EXPECT(LogCount("units extra StandIn: in effect") == 1);
 	EXPECT(LogCount("units: extras: module linked, 1 in effect: attached") == 1);
@@ -691,22 +691,22 @@ c5r::heightfield::HeightGrid Grid(uint32_t mapW = 10, uint32_t mapH = 8)
 bool Near(float a, float b, float tol = 1e-4f) { return std::fabs(a - b) <= tol; }
 
 // GarrisonVisible with its state forced (the option row 24 comes with the rows of epic 0455; with the row, the module asks
-// Vp64Opt::Extra and the cases below that need "on" keep this wrapper)
+// Sp64Opt::Extra and the cases below that need "on" keep this wrapper)
 struct ForcedOn : srvextras::UnitExtra
 {
 	std::unique_ptr<srvextras::UnitExtra> in;
 	bool on = true;
 	bool forwardConfigure = false;   // true: the inner extra's own configure (its row check) runs
-	explicit ForcedOn(srvextras::GarrisonLook look) : in(srvextras::MakeGarrisonVisible(Vp64Opt::kCount, look)) {}
+	explicit ForcedOn(srvextras::GarrisonLook look) : in(srvextras::MakeGarrisonVisible(Sp64Opt::kCount, look)) {}
 	const char* name() const override { return in->name(); }
-	bool configure(const Vp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : Vp64Opt::kExtraFlagOff;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : Sp64Opt::kExtraFlagOff;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	bool beginFrame(const UnitExtrasFrame& f, std::string& why) override { return in->beginFrame(f, why); }
@@ -723,7 +723,7 @@ std::unique_ptr<UnitsExtras> GarrisonModule(srvextras::GarrisonLook look, Forced
 	v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	m->configure(Vp64Opt::Options(), ours);
+	m->configure(Sp64Opt::Options(), ours);
 	return m;
 }
 
@@ -884,7 +884,7 @@ bool CaseGarrisonScene()
 		x->on = false;
 		v.emplace_back(x);
 		std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
-		m->configure(Vp64Opt::Options(), true);
+		m->configure(Sp64Opt::Options(), true);
 		EXPECT(!m->anyOn());
 		f.core.setExtras(m.get());
 		BuiltFrame b;
@@ -974,10 +974,10 @@ bool CaseGarrisonOffAndFail()
 	// made with a row that is not an extra: off by its state, one line (the row's own reason)
 	g_log.clear();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
-	v.push_back(srvextras::MakeGarrisonVisible(Vp64Opt::kServerUnits));
+	v.push_back(srvextras::MakeGarrisonVisible(Sp64Opt::kServerUnits));
 	std::unique_ptr<UnitsExtras> mw = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mw->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mw->configure(Vp64Opt::Options(), true);
+	mw->configure(Sp64Opt::Options(), true);
 	EXPECT(!mw->anyOn() && g_log.size() == 1 && LogCount("units ServerUnits: not an extra") == 1);
 	// in effect by its state but made with a row that is not its own: refused at configure, one LOUD line
 	g_log.clear();
@@ -987,7 +987,7 @@ bool CaseGarrisonOffAndFail()
 	vr.emplace_back(fwd);
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(vr));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && g_log.size() == 1 &&
 	       LogCount("units extra GarrisonVisible: LOUD: failed: configure: its option row is not GarrisonVisible") == 1);
 	return true;
@@ -1051,29 +1051,29 @@ bool CaseGarrisonCost()
 bool CaseGarrisonRegistered()
 {
 	auto opts = [](const char* text) {
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		return o;
 	};
-	EXPECT(Vp64Opt::kFixUnitPlacement == 23 &&
-	       strcmp(Vp64Opt::Definition(Vp64Opt::kFixUnitPlacement).key, "FixUnitPlacement") == 0);   // issue 4982
-	EXPECT(Vp64Opt::kGarrisonVisible == 24 && strcmp(Vp64Opt::Definition(Vp64Opt::kGarrisonVisible).key, "GarrisonVisible") == 0);
-	EXPECT(Vp64Opt::kShipsMoored == 25 && strcmp(Vp64Opt::Definition(Vp64Opt::kShipsMoored).key, "ShipsMoored") == 0);
-	EXPECT(Vp64Opt::kFixAirBases == 26 && strcmp(Vp64Opt::Definition(Vp64Opt::kFixAirBases).key, "FixAirBases") == 0);
-	EXPECT(Vp64Opt::kAirInterceptPatrol == 27 &&
-	       strcmp(Vp64Opt::Definition(Vp64Opt::kAirInterceptPatrol).key, "AirInterceptPatrol") == 0);   // issue 4986
-	EXPECT(Vp64Opt::kPerimeterGarrisons == 32 &&
-	       strcmp(Vp64Opt::Definition(Vp64Opt::kPerimeterGarrisons).key, "PerimeterGarrisons") == 0);   // issue 4983 (D243)
+	EXPECT(Sp64Opt::kFixUnitPlacement == 23 &&
+	       strcmp(Sp64Opt::Definition(Sp64Opt::kFixUnitPlacement).key, "FixUnitPlacement") == 0);   // issue 4982
+	EXPECT(Sp64Opt::kGarrisonVisible == 24 && strcmp(Sp64Opt::Definition(Sp64Opt::kGarrisonVisible).key, "GarrisonVisible") == 0);
+	EXPECT(Sp64Opt::kShipsMoored == 25 && strcmp(Sp64Opt::Definition(Sp64Opt::kShipsMoored).key, "ShipsMoored") == 0);
+	EXPECT(Sp64Opt::kFixAirBases == 26 && strcmp(Sp64Opt::Definition(Sp64Opt::kFixAirBases).key, "FixAirBases") == 0);
+	EXPECT(Sp64Opt::kAirInterceptPatrol == 27 &&
+	       strcmp(Sp64Opt::Definition(Sp64Opt::kAirInterceptPatrol).key, "AirInterceptPatrol") == 0);   // issue 4986
+	EXPECT(Sp64Opt::kPerimeterGarrisons == 32 &&
+	       strcmp(Sp64Opt::Definition(Sp64Opt::kPerimeterGarrisons).key, "PerimeterGarrisons") == 0);   // issue 4983 (D243)
 	// the list: six makers, in id order, each made with its row
 	{
 		const std::vector<srvextras::UnitExtraMaker>& mk = srvextras::UnitExtraMakers();
-		const Vp64Opt::Id ids[] = {Vp64Opt::kFixUnitPlacement, Vp64Opt::kGarrisonVisible, Vp64Opt::kShipsMoored, Vp64Opt::kFixAirBases,
-		                           Vp64Opt::kAirInterceptPatrol, Vp64Opt::kPerimeterGarrisons};
+		const Sp64Opt::Id ids[] = {Sp64Opt::kFixUnitPlacement, Sp64Opt::kGarrisonVisible, Sp64Opt::kShipsMoored, Sp64Opt::kFixAirBases,
+		                           Sp64Opt::kAirInterceptPatrol, Sp64Opt::kPerimeterGarrisons};
 		EXPECT(mk.size() == 6);
 		for(size_t i = 0; i < mk.size(); ++i)
 		{
 			std::unique_ptr<srvextras::UnitExtra> x = mk[i]();
-			EXPECT(x && x->id() == ids[i] && strcmp(x->name(), Vp64Opt::Definition(ids[i]).key) == 0);
+			EXPECT(x && x->id() == ids[i] && strcmp(x->name(), Sp64Opt::Definition(ids[i]).key) == 0);
 		}
 	}
 	const size_t kRegistered = 6;
@@ -1162,8 +1162,8 @@ struct NoPlacement : cu::PlacementSource
 bool CasePerimeterGarrisons()
 {
 	auto opts = [](const char* text) {
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		return o;
 	};
 	auto registered = [&](const char* text) {

@@ -6,7 +6,7 @@
 // every contact an AI starts toward a human for that human's turn start instead of holding the AI's turn on a leader
 // screen. It learns the switch through its export VP64DeferAIDiplomacyControl(set, stats); this file calls it once, right
 // after DllGetGameContext and before any game starts or loads, with the state of VP64Options.ini [Extras]
-// DeferAIDiplomacy (Vp64Opt::Extra: in effect only with EnableGameplayChanges = 1 as well). The DLL reads the switch
+// DeferAIDiplomacy (Sp64Opt::Extra: in effect only with EnableGameplayChanges = 1 as well). The DLL reads the switch
 // whenever an AI turn runs, and the server's options are read once per process (srv_options.h), so the value holds for
 // every game started or loaded in that process; it is not saved ("read at load", spec 1). The call is made with 0 too,
 // so that the export (source 1) always wins over the DLL's environment variable.
@@ -43,11 +43,11 @@ typedef int (*ControlFn)(int iSet, Stats* pOut);
 struct Decision
 {
 	bool call;         // call the export with set = value
-	int value;         // 0 or 1: the extra's state (Vp64Opt::Extra(...).on)
+	int value;         // 0 or 1: the extra's state (Sp64Opt::Extra(...).on)
 	bool report;       // write the D118 report (remote mode only)
 	std::string line;  // one line for server.log ("defer-ai-diplomacy: ..."), LOUD when the extra is on and the DLL cannot
 };
-// extraOn = Vp64Opt::Extra(o, kDeferAIDiplomacy).on; extraLine = Vp64Opt::DescribeExtra's line for it.
+// extraOn = Sp64Opt::Extra(o, kDeferAIDiplomacy).on; extraLine = Sp64Opt::DescribeExtra's line for it.
 Decision Decide(bool extraOn, const std::string& extraLine, bool hasExport, int exportVersion, bool remote);
 
 // Right after DllGetGameContext (srv_main.cpp direct mode, srv_remote_main.cpp kRt_Boot). Returns the log line.

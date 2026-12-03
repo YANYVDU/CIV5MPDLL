@@ -68,9 +68,9 @@ Decision Decide(bool extraOn, const std::string& extraLine, bool hasExport, int 
 
 std::string Apply(HMODULE hDll, bool remote)
 {
-	const Vp64Opt::ExtraState st = SrvOptions().Extra(Vp64Opt::kDeferAIDiplomacy);
+	const Sp64Opt::ExtraState st = SrvOptions().Extra(Sp64Opt::kDeferAIDiplomacy);
 	char line[512];
-	Vp64Opt::DescribeExtra(SrvOptions(), Vp64Opt::kDeferAIDiplomacy, line, sizeof(line));
+	Sp64Opt::DescribeExtra(SrvOptions(), Sp64Opt::kDeferAIDiplomacy, line, sizeof(line));
 	ControlFn pfn = hDll ? reinterpret_cast<ControlFn>(GetProcAddress(hDll, "VP64DeferAIDiplomacyControl")) : NULL;
 	int version = 0;
 	if(pfn)

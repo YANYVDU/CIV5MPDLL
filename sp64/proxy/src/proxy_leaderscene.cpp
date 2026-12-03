@@ -525,11 +525,11 @@ void DecideOnce()
 	{
 		// ticket 0745 (D255 G4): neither test switch is set: [Proxy] LeaderScenes of VP64Options.ini decides (0 = off,
 		// the default, as before the key; its range 0..2 is the table's, sp64_options.cpp)
-		const Vp64Opt::Options& o = ProxyRtInt::ProxyOptions();
+		const Sp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 		mode = o.LeaderScenes();
 		char b[160];
 		_snprintf_s(b, sizeof(b), _TRUNCATE, "[Proxy] LeaderScenes = %d (%s; sp64proxy.ini has no leader_scenes key)", mode,
-		            o.fromFile[Vp64Opt::kLeaderScenes] ? "from the file" : "default");
+		            o.fromFile[Sp64Opt::kLeaderScenes] ? "from the file" : "default");
 		why = b;
 		if (mode != ProxyLeaderScene::kModeDemand && mode != ProxyLeaderScene::kModeAll) mode = ProxyLeaderScene::kModeOff;
 	}

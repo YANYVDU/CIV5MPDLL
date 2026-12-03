@@ -767,7 +767,7 @@ public:
 	uint64_t prepares() const override { return m_prepares; }
 	uint64_t reflectionDraws() const override { return m_reflectionDraws; }
 	uint64_t maskDraws() const override { return m_maskDraws; }   // ticket 4785
-	void attachExtras(std::unique_ptr<UnitsExtras> x, const Vp64Opt::Options& o, bool unitsAreOurs) override   // issue 4981
+	void attachExtras(std::unique_ptr<UnitsExtras> x, const Sp64Opt::Options& o, bool unitsAreOurs) override   // issue 4981
 	{
 		m_core.setExtras(nullptr);
 		m_extras.reset();

@@ -30,7 +30,7 @@ namespace c5r { namespace heightfield { struct HeightGrid; } }
 namespace c5r { namespace units { class PlacementSource; } }   // render/include/c5r/units/units.h (issue 4983 (d))
 namespace srvrender { struct FeedSource; }   // srv_scene_sources.h (issue 4457 / 4456: the recording port)
 namespace srvrender { class FrameJobOwner; struct FrameJobResult; }   // srv_frame_jobs.h (ticket 0711, J1)
-namespace Vp64Opt { struct Options; }        // options/include/sp64_options.h (issue 4981: the unit extras' states)
+namespace Sp64Opt { struct Options; }        // options/include/sp64_options.h (issue 4981: the unit extras' states)
 
 namespace srvunits {
 
@@ -404,9 +404,9 @@ class UnitsExtras
 public:
 	virtual ~UnitsExtras() {}
 	virtual void setLog(UnitsExtrasLogFn log, void* ctx) = 0;
-	// Each extra's effective state (Vp64Opt::Extra) once; unitsAreOurs false (ServerUnits = 0): every unit extra off with
+	// Each extra's effective state (Sp64Opt::Extra) once; unitsAreOurs false (ServerUnits = 0): every unit extra off with
 	// one line "off: ServerUnits = 0" (E5).
-	virtual void configure(const Vp64Opt::Options& o, bool unitsAreOurs) = 0;
+	virtual void configure(const Sp64Opt::Options& o, bool unitsAreOurs) = 0;
 	virtual bool anyOn() const = 0;   // an extra in effect and not failed (the host drops the module otherwise)
 	virtual size_t inEffect() const = 0;   // how many (the host's attach line)
 	virtual void onBatch(const SrvFeed::Batch& b) = 0;

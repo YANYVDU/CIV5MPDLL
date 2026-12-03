@@ -44,7 +44,7 @@ python -I perf/quietlock/quietlock.py run --who <id> --what "options ASan" -- py
    `Experiment...` key is either, defaults to 0 and is renamed before the maintainer approves it; `needsKey` names the extra it
    needs (an `[Extras]` bugfix, visual or gameplay row, no cycle), or `NULL`. Default 0, and a range that holds 0 (0 = stock),
    until the maintainer accepts it: only then its key goes into `kApprovedDefaults` in `tests/test_options.cpp` with the decision
-   number (E4). Its consumer asks `Vp64Opt::Extra(o, id).on` (never the raw value) once, at start. The default file
+   number (E4). Its consumer asks `Sp64Opt::Extra(o, id).on` (never the raw value) once, at start. The default file
    writes it in the `[Extras]` block, after the switches and by category; the start log names its state by itself.
    `TestExtra` pins the extra rows that exist (since epic 0455: `FixRoadLayout`, `VisibleAreaOutline`, `FixUnitPlacement`,
    `GarrisonVisible`, `ShipsMoored`, `FixAirBases` and `AirInterceptPatrol`; ids 23-26 by MC #7491 and #7901, 27 by

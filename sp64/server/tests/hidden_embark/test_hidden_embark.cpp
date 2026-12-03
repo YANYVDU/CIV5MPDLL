@@ -9,8 +9,8 @@
 #include <string.h>
 #include <string>
 
-static Vp64Opt::Options g_opt;
-const Vp64Opt::Options& SrvOptions() { return g_opt; }
+static Sp64Opt::Options g_opt;
+const Sp64Opt::Options& SrvOptions() { return g_opt; }
 void SrvOptionsLoad() {}
 
 static int g_reports = 0;
@@ -47,8 +47,8 @@ static bool Has(const std::string& s, const char* part) { return s.find(part) !=
 static void SetOption(int value, bool fromFile)
 {
 	g_opt.SetDefaults();
-	g_opt.value[Vp64Opt::kHiddenEmbarks] = value;
-	g_opt.fromFile[Vp64Opt::kHiddenEmbarks] = fromFile ? 1 : 0;
+	g_opt.value[Sp64Opt::kHiddenEmbarks] = value;
+	g_opt.fromFile[Sp64Opt::kHiddenEmbarks] = fromFile ? 1 : 0;
 }
 
 int main()

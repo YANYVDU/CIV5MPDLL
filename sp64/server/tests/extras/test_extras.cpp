@@ -558,7 +558,7 @@ static void TestOutlineGpu()
 }
 
 // ---- the module: the effective state from the options, the registry ----
-static unsigned P(const char* text, Vp64Opt::Options& o) { return Vp64Opt::Parse(text, strlen(text), o, nullptr, nullptr); }
+static unsigned P(const char* text, Sp64Opt::Options& o) { return Sp64Opt::Parse(text, strlen(text), o, nullptr, nullptr); }
 
 static void TestModule()
 {
@@ -585,7 +585,7 @@ static void TestModule()
 	};
 	for(size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
 	{
-		Vp64Opt::Options o;
+		Sp64Opt::Options o;
 		P(cases[i].text, o);
 		m->configure(o, cases[i].fog);
 		const bool ok = m->anyOn() == cases[i].on;
@@ -627,7 +627,7 @@ static void TestModule()
 	m->totalsLine(line, sizeof(line));
 	CHECK(strstr(line, "extras: VisibleAreaOutline: on;") != nullptr && strstr(line, "drawn 1") != nullptr);
 	// off again: draw does nothing
-	Vp64Opt::Options off;
+	Sp64Opt::Options off;
 	m->configure(off, true);
 	t.clear(1.0f);
 	m->draw(t.ctx, f);

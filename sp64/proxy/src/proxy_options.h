@@ -29,7 +29,7 @@ enum { kMaxSetBytes = 64 * 1024 };
 
 struct SetRow
 {
-	int id;               // Vp64Opt::Id
+	int id;               // Sp64Opt::Id
 	std::string section;  // as the table spells it
 	std::string key;      // as the table spells it
 	int value;
@@ -47,7 +47,7 @@ bool ParseSet(const char* text, size_t len, std::vector<SetRow>* rows, std::stri
 // refused by ParseSet. *path gets the file's path, *why the reason when not 1.
 int ReadSet(const std::string& dir, std::vector<SetRow>* rows, std::string* path, std::string* why);
 
-// The text of a new options file: the default file's text (Vp64Opt::DefaultFileText) with, for every row, the option's
+// The text of a new options file: the default file's text (Sp64Opt::DefaultFileText) with, for every row, the option's
 // commented default line "; Key = <default>" replaced by "Key = <value>", and the same for ServerRenderer = 1 when
 // serverRendererOn. False (*why) when an option's commented default line is not found exactly once.
 bool TextWithSet(const std::vector<SetRow>& rows, bool serverRendererOn, std::string* text, std::string* why);

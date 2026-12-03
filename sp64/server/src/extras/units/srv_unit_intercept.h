@@ -95,10 +95,10 @@ struct InterceptChoice
 // unknown); team: AirTeamOf.
 InterceptChoice ChooseIntercept(const srvunits::UnitExtraUnit& u, bool patrolling, int32_t range, AirTeam team, bool plotOk);
 
-// The extra. id: its option row (Vp64Opt::kAirInterceptPatrol once row 27 exists; the maker in UnitExtraMakers() passes it).
+// The extra. id: its option row (Sp64Opt::kAirInterceptPatrol once row 27 exists; the maker in UnitExtraMakers() passes it).
 // ranges: Units ID -> AirInterceptRange; until the seam passes the database's (hunk H1) the caller gives it here (tests,
 // the scratch player). An empty table: every aircraft NoRange (E6: one line at the first aircraft on intercept).
-std::unique_ptr<UnitExtra> MakeAirInterceptPatrol(Vp64Opt::Id id, const PatrolLook& look = PatrolLookA(),
+std::unique_ptr<UnitExtra> MakeAirInterceptPatrol(Sp64Opt::Id id, const PatrolLook& look = PatrolLookA(),
                                                   const std::map<int32_t, int32_t>& ranges = std::map<int32_t, int32_t>());
 
 // Counts (unit-frames, except activityEvents, takeOffs, landings, loads: events taken).

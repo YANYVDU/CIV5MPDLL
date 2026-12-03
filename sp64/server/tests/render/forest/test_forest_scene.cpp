@@ -32,8 +32,8 @@
 #include <vector>
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvrender;
 namespace c5h = c5r::heightfield;

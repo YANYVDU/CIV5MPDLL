@@ -2,12 +2,12 @@
 //
 //   server.exe --write-options <ini path> --write-options-schema <tsv path>     (either verb alone, or both)
 //
-// --write-options writes exactly Vp64Opt::DefaultFileText (the text the proxy creates a missing VP64Options.ini with:
+// --write-options writes exactly Sp64Opt::DefaultFileText (the text the proxy creates a missing VP64Options.ini with:
 // CRLF, ASCII). --write-options-schema writes the option table, one row per option with a non-empty key, in table
 // order, UTF-8 with LF line ends and no header:
 //   id <TAB> section <TAB> key <TAB> default <TAB> min <TAB> max <TAB> category <TAB> needsKey or '-' <TAB> title <TAB>
 //   help
-// category: 0 none, 1 switch, 2 bugfix, 3 visual, 4 gameplay (Vp64Opt::Category; kCatGameplay = 4 since ticket 0787,
+// category: 0 none, 1 switch, 2 bugfix, 3 visual, 4 gameplay (Sp64Opt::Category; kCatGameplay = 4 since ticket 0787,
 // governed by EnableGameplayChanges). title is the row's short title (Def::title, the
 // label of the installer's options page). title and help are the table's text with a backslash written as \\, a line
 // break as \n, a carriage return as \r and a tab as \t (the help has none of the last three today).

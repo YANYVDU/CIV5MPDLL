@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-namespace Vp64Opt
+namespace Sp64Opt
 {
 namespace
 {
@@ -1234,4 +1234,4 @@ bool Utf8ToWide(const char* in, wchar_t* out, size_t cap)
 	}
 	return true;
 }
-}  // namespace Vp64Opt
+}  // namespace Sp64Opt

@@ -212,7 +212,7 @@ void WriteUiDrawReport()
 	in.copies.push_back(s.iniPath);
 	{
 		wchar_t opt[1024];
-		if (Vp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Vp64Opt::kPathNone) in.copiesW.push_back(opt);
+		if (Sp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Sp64Opt::kPathNone) in.copiesW.push_back(opt);
 	}
 	{
 		char line[400];

@@ -11,8 +11,8 @@
 #include <string.h>
 #include <string>
 
-static Vp64Opt::Options g_opt;
-const Vp64Opt::Options& SrvOptions() { return g_opt; }
+static Sp64Opt::Options g_opt;
+const Sp64Opt::Options& SrvOptions() { return g_opt; }
 void SrvOptionsLoad() {}
 
 static int g_reports = 0;
@@ -82,10 +82,10 @@ static bool Has(const std::string& s, const char* part) { return s.find(part) !=
 static void SetOptions(int sw, bool swFile, int member, bool memberFile)
 {
 	g_opt.SetDefaults();
-	g_opt.value[Vp64Opt::kEnableGameplayChanges] = sw;
-	g_opt.fromFile[Vp64Opt::kEnableGameplayChanges] = swFile ? 1 : 0;
-	g_opt.value[Vp64Opt::kDeferAIDiplomacy] = member;
-	g_opt.fromFile[Vp64Opt::kDeferAIDiplomacy] = memberFile ? 1 : 0;
+	g_opt.value[Sp64Opt::kEnableGameplayChanges] = sw;
+	g_opt.fromFile[Sp64Opt::kEnableGameplayChanges] = swFile ? 1 : 0;
+	g_opt.value[Sp64Opt::kDeferAIDiplomacy] = member;
+	g_opt.fromFile[Sp64Opt::kDeferAIDiplomacy] = memberFile ? 1 : 0;
 }
 
 int main()

@@ -21,8 +21,8 @@
 #include "srv_options.h"
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvunits;
 namespace cu = c5r::units;
@@ -159,22 +159,22 @@ c5r::heightfield::HeightGrid Grid(uint32_t mapW = 10, uint32_t mapH = 8)
 }
 
 // FixAirBases with its state forced (the option row 26 comes with the rows of epic 0455, W3's hunk; once the row exists the
-// module asks Vp64Opt::Extra and the cases that need "on" keep this wrapper)
+// module asks Sp64Opt::Extra and the cases that need "on" keep this wrapper)
 struct ForcedOn : srvextras::UnitExtra
 {
 	std::unique_ptr<srvextras::UnitExtra> in;
 	bool on = true;
 	bool forwardConfigure = false;   // true: the inner extra's own configure (its row check) runs
-	explicit ForcedOn(Vp64Opt::Id id = Vp64Opt::kCount) : in(srvextras::MakeFixAirBases(id)) {}
+	explicit ForcedOn(Sp64Opt::Id id = Sp64Opt::kCount) : in(srvextras::MakeFixAirBases(id)) {}
 	const char* name() const override { return in->name(); }
-	bool configure(const Vp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : Vp64Opt::kExtraFlagOff;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : Sp64Opt::kExtraFlagOff;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	void onBatch(const SrvFeed::Batch& b) override { in->onBatch(b); }
@@ -192,7 +192,7 @@ std::unique_ptr<UnitsExtras> AirModule(ForcedOn** out = nullptr, bool ours = tru
 	v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	m->configure(Vp64Opt::Options(), ours);
+	m->configure(Sp64Opt::Options(), ours);
 	return m;
 }
 
@@ -403,20 +403,20 @@ bool CaseFlagOff()
 	EXPECT(!Find(bp, 0, 4001) && !Find(bp, 0, 4002));   // stock: hidden aircraft are not drawn
 	AirBaseCounts n;
 	EXPECT(CountsOf(x, n) && n.frames == 0 && n.aircraft == 0);
-	// the real extra made with an id that is no extra (no row yet): Vp64Opt::Extra says "not an extra", off, one line
+	// the real extra made with an id that is no extra (no row yet): Sp64Opt::Extra says "not an extra", off, one line
 	g_log.clear();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
-	v.push_back(srvextras::MakeFixAirBases(Vp64Opt::kCount));
+	v.push_back(srvextras::MakeFixAirBases(Sp64Opt::kCount));
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && g_log.size() == 1 && LogCount("units FixAirBases: off: not an extra") == 1);
 	real.core.setExtras(mr.get());
 	real.core.build(nullptr, &real.grid, 1100, br);
 	EXPECT(SameScene(bp.copies[1], br.copies[1]));
 	// the default features list: FixAirBases is on with every option at its default (default 1 since D235 (2), 2026-11-22)
 	std::unique_ptr<UnitsExtras> feat = srvextras::MakeUnitsExtrasImpl();
-	feat->configure(Vp64Opt::Options(), true);
+	feat->configure(Sp64Opt::Options(), true);
 	EXPECT(feat->anyOn());
 	// E5: with ServerUnits = 0 one line, nothing in effect
 	g_log.clear();
@@ -467,13 +467,13 @@ bool CaseInputs()
 	EXPECT(SameScene(fa.copies[1], fb.copies[1]));
 	// configure's row check: made with another option's id, the inner configure refuses
 	g_log.clear();
-	ForcedOn* r = new ForcedOn((Vp64Opt::Id)0);
+	ForcedOn* r = new ForcedOn((Sp64Opt::Id)0);
 	r->forwardConfigure = true;
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
 	v.emplace_back(r);
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && LogCount("units extra FixAirBases: LOUD: failed: configure: its option row is not FixAirBases") == 1);
 	// AirBaseCountsOf on another extra
 	AirBaseCounts n;

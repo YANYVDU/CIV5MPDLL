@@ -3974,7 +3974,7 @@ namespace {
 void ExtrasLog(void*, const char* line) { RNote("%s", line); }
 }  // namespace
 
-void Scene::configureExtras(const Vp64Opt::Options& o, bool fogConfigured)
+void Scene::configureExtras(const Sp64Opt::Options& o, bool fogConfigured)
 {
 	m_extrasConfigured = true;
 	// mc-red 2026-11-22: only the extras this module draws count (srvextras::SceneExtrasWanted). The loop over every
@@ -4045,11 +4045,11 @@ SceneExtrasFactory g_extrasFactory = nullptr;
 void RegisterSceneExtrasFactory(SceneExtrasFactory f) { g_extrasFactory = f; }
 std::unique_ptr<SceneExtras> MakeSceneExtras() { return g_extrasFactory ? g_extrasFactory() : std::unique_ptr<SceneExtras>(); }
 // mc-red 2026-11-22: the ids Extras::configure (srv_extras.cpp) reads; a new scene extra is added here too
-bool SceneExtrasWanted(const Vp64Opt::Options& o)
+bool SceneExtrasWanted(const Sp64Opt::Options& o)
 {
-	static const Vp64Opt::Id kIds[] = {Vp64Opt::kVisibleAreaOutline};
-	for(Vp64Opt::Id id : kIds)
-		if(Vp64Opt::Extra(o, id).on)
+	static const Sp64Opt::Id kIds[] = {Sp64Opt::kVisibleAreaOutline};
+	for(Sp64Opt::Id id : kIds)
+		if(Sp64Opt::Extra(o, id).on)
 			return true;
 	return false;
 }

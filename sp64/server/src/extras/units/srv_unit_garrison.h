@@ -94,13 +94,13 @@ GarrisonChoice ChooseGarrison(const srvunits::UnitExtraUnit& u, bool centreOk, f
 // away from it along x and y.
 bool GarrisonFootOnLand(const c5r::heightfield::HeightGrid& g, float x, float y, float r);
 
-// The extra itself. id: its option row (Vp64Opt::kGarrisonVisible once the row exists; the maker in UnitExtraMakers()
+// The extra itself. id: its option row (Sp64Opt::kGarrisonVisible once the row exists; the maker in UnitExtraMakers()
 // passes it). A test value since D243 (the row's Def::testOnly): while PerimeterGarrisons is in effect it steps aside
 // (configure notes it, every unit untouched, one note line "units extra GarrisonVisible: PerimeterGarrisons = 1 ...").
-std::unique_ptr<UnitExtra> MakeGarrisonVisible(Vp64Opt::Id id, GarrisonLook look = GarrisonLook::SouthEdge);
+std::unique_ptr<UnitExtra> MakeGarrisonVisible(Sp64Opt::Id id, GarrisonLook look = GarrisonLook::SouthEdge);
 // PerimeterGarrisons (ticket 4983, D243: the owner's "Perimeter Garrisons", option [Extras] PerimeterGarrisons, id 32,
-// visual addition, default 0): the same extra with look (d), named after its own row. id: Vp64Opt::kPerimeterGarrisons.
-std::unique_ptr<UnitExtra> MakePerimeterGarrisons(Vp64Opt::Id id);
+// visual addition, default 0): the same extra with look (d), named after its own row. id: Sp64Opt::kPerimeterGarrisons.
+std::unique_ptr<UnitExtra> MakePerimeterGarrisons(Sp64Opt::Id id);
 
 // Counts of a GarrisonVisible or PerimeterGarrisons made here (tests, and the extra's research numbers); false for another
 // extra.

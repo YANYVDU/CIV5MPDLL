@@ -22,8 +22,8 @@
 #include "srv_options.h"
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvunits;
 namespace cu = c5r::units;
@@ -190,25 +190,25 @@ c5r::heightfield::HeightGrid SouthSea()
 }
 
 // ShipsMoored with its state forced (the option row 25 comes with the rows of epic 0455, W3's hunk; once the row exists the
-// module asks Vp64Opt::Extra and the cases that need "on" keep this wrapper)
+// module asks Sp64Opt::Extra and the cases that need "on" keep this wrapper)
 struct ForcedOn : srvextras::UnitExtra
 {
 	std::unique_ptr<srvextras::UnitExtra> in;
 	bool on = true;
 	bool forwardConfigure = false;   // true: the inner extra's own configure (its row check) runs
-	explicit ForcedOn(MooredLook look = MooredLook::BowToLand, Vp64Opt::Id id = Vp64Opt::kCount)
+	explicit ForcedOn(MooredLook look = MooredLook::BowToLand, Sp64Opt::Id id = Sp64Opt::kCount)
 	    : in(srvextras::MakeShipsMoored(id, look))
 	{
 	}
 	const char* name() const override { return in->name(); }
-	bool configure(const Vp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override { return forwardConfigure ? in->configure(o, why) : true; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : Vp64Opt::kExtraFlagOff;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : Sp64Opt::kExtraFlagOff;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	void onBatch(const SrvFeed::Batch& b) override { in->onBatch(b); }
@@ -227,7 +227,7 @@ std::unique_ptr<UnitsExtras> MooredModule(ForcedOn** out = nullptr, bool ours = 
 	v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	m->configure(Vp64Opt::Options(), ours);
+	m->configure(Sp64Opt::Options(), ours);
 	return m;
 }
 
@@ -507,13 +507,13 @@ bool CaseFlagOff()
 	EXPECT(SameScene(bp.copies[1], bo.copies[1]) && bp.listed == bo.listed && bp.listed == 2 && bo.xforms.empty());
 	MooredCounts n;
 	EXPECT(CountsOf(x, n) && n.frames == 0 && n.ships == 0);
-	// the real extra made with an id that is no extra (no row yet): Vp64Opt::Extra says "not an extra", off, one line
+	// the real extra made with an id that is no extra (no row yet): Sp64Opt::Extra says "not an extra", off, one line
 	g_log.clear();
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
-	v.push_back(srvextras::MakeShipsMoored(Vp64Opt::kCount));
+	v.push_back(srvextras::MakeShipsMoored(Sp64Opt::kCount));
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && g_log.size() == 1 && LogCount("units ShipsMoored: off: not an extra") == 1);
 	real.core.setExtras(mr.get());
 	real.core.build(nullptr, &real.grid, 1100, br);
@@ -523,8 +523,8 @@ bool CaseFlagOff()
 	std::unique_ptr<UnitsExtras> feat = srvextras::MakeUnitsExtrasImpl();
 	{
 		const char* text = "[Extras]\nFixAirBases = 0\n";
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		feat->configure(o, true);
 	}
 	EXPECT(!feat->anyOn());
@@ -548,8 +548,8 @@ bool CaseValues()
 	EXPECT(!srvextras::MooredLookOfValue(3, l) && !srvextras::MooredLookOfValue(-1, l) && l == MooredLook::AlongShore);
 	EXPECT(strcmp(srvextras::MooredLookName(MooredLook::BowToLandSmall), "look (d) BowToLandSmall") == 0 &&
 	       strcmp(srvextras::MooredLookName(MooredLook::AlongShore), "look (b) AlongShore") == 0);
-	EXPECT(Vp64Opt::Definition(Vp64Opt::kShipsMoored).minValue == 0 && Vp64Opt::Definition(Vp64Opt::kShipsMoored).maxValue == 2 &&
-	       Vp64Opt::Definition(Vp64Opt::kShipsMoored).defaultValue == 0);
+	EXPECT(Sp64Opt::Definition(Sp64Opt::kShipsMoored).minValue == 0 && Sp64Opt::Definition(Sp64Opt::kShipsMoored).maxValue == 2 &&
+	       Sp64Opt::Definition(Sp64Opt::kShipsMoored).defaultValue == 0);
 	PortFixture plain;
 	BuiltFrame bp;
 	plain.core.build(nullptr, &plain.grid, 1100, bp);
@@ -572,10 +572,10 @@ bool CaseValues()
 	for(const V& v : vs)
 	{
 		g_log.clear();
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(v.text, strlen(v.text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(v.text, strlen(v.text), o, [](void*, const char*) {}, nullptr);
 		std::vector<std::unique_ptr<srvextras::UnitExtra>> list;
-		list.push_back(srvextras::MakeShipsMoored(Vp64Opt::kShipsMoored));
+		list.push_back(srvextras::MakeShipsMoored(Sp64Opt::kShipsMoored));
 		srvextras::UnitExtra* x = list.back().get();
 		std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(list));
 		m->setLog([](void*, const char* line) { Log(line); }, nullptr);
@@ -624,10 +624,10 @@ bool CaseValues()
 	{
 		g_log.clear();
 		const char* text = "[Extras]\nEnableVisualAdditions = 1\nShipsMoored = 1\n";
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		std::vector<std::unique_ptr<srvextras::UnitExtra>> list;
-		list.push_back(srvextras::MakeShipsMoored(Vp64Opt::kShipsMoored, MooredLook::OutToSea));
+		list.push_back(srvextras::MakeShipsMoored(Sp64Opt::kShipsMoored, MooredLook::OutToSea));
 		srvextras::UnitExtra* x = list.back().get();
 		std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(list));
 		m->setLog([](void*, const char* line) { Log(line); }, nullptr);
@@ -644,8 +644,8 @@ bool CaseValues()
 	{
 		g_log.clear();
 		const char* text = "[Extras]\nEnableVisualAdditions = 1\nShipsMoored = 2\nFixAirBases = 0\n";
-		Vp64Opt::Options o;
-		Vp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
+		Sp64Opt::Options o;
+		Sp64Opt::Parse(text, strlen(text), o, [](void*, const char*) {}, nullptr);
 		std::unique_ptr<UnitsExtras> feat = srvextras::MakeUnitsExtrasImpl();
 		feat->setLog([](void*, const char* line) { Log(line); }, nullptr);
 		feat->configure(o, true);
@@ -696,13 +696,13 @@ bool CaseInputs()
 	EXPECT(SameScene(fa.copies[1], fb.copies[1]) && fb.xforms.empty());
 	// configure's row check: made with another option's id, the inner configure refuses
 	g_log.clear();
-	ForcedOn* r = new ForcedOn(MooredLook::BowToLand, (Vp64Opt::Id)0);
+	ForcedOn* r = new ForcedOn(MooredLook::BowToLand, (Sp64Opt::Id)0);
 	r->forwardConfigure = true;
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
 	v.emplace_back(r);
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn() && LogCount("units extra ShipsMoored: LOUD: failed: configure: its option row is not ShipsMoored") == 1);
 	MooredCounts n;
 	EXPECT(!srvextras::MooredCountsOf(*r, n));
@@ -730,7 +730,7 @@ bool CaseHeldWalking()
 	EXPECT(Find(b, 0, 5001) && Find(b, 0, 5001)->has_root);
 	// walking, through the extra itself: a root 1.0 from the centre (> 0.02 x 32 = 0.64) and a scene plot that is not the
 	// record's plot are walking; a root 0.5 from it and no root are at rest
-	std::unique_ptr<srvextras::UnitExtra> e = srvextras::MakeShipsMoored(Vp64Opt::kCount);
+	std::unique_ptr<srvextras::UnitExtra> e = srvextras::MakeShipsMoored(Sp64Opt::kCount);
 	std::vector<SrvFeed::UnitRecord> units = {Rec(0, 5001, kTrireme, kSea, kCityPlot, 0, 1)};
 	c5r::heightfield::HeightGrid grid = SouthSea();
 	UnitExtrasFrame fr;

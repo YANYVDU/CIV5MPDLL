@@ -97,8 +97,8 @@ float SettleShare(double nowMs, double restSinceMs);
 // plot centre is rough (mean slope >= kFootRoughSlope), else 0 (the EXE's rule). It eases in with the move (x SettleShare).
 float FootRadiusFor(const FlatGround& fg);
 
-// The extra. id: its option row (Vp64Opt::kFixUnitPlacement once the row exists; the maker in UnitExtraMakers() passes it).
-std::unique_ptr<UnitExtra> MakeFixUnitPlacement(Vp64Opt::Id id);
+// The extra. id: its option row (Sp64Opt::kFixUnitPlacement once the row exists; the maker in UnitExtraMakers() passes it).
+std::unique_ptr<UnitExtra> MakeFixUnitPlacement(Sp64Opt::Id id);
 
 // Counts of a FixUnitPlacement made here (tests, the research numbers): unit-frames, except picks (FindFlatGround runs) and
 // cachedPlots.

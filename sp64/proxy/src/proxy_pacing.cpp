@@ -1836,7 +1836,7 @@ void GlueReport(bool boot, const char* check, const char* line)
 	if (s.iniFound) in.copies.push_back(s.iniPath);
 	{
 		wchar_t opt[1024];
-		if (Vp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Vp64Opt::kPathNone) in.copiesW.push_back(opt);
+		if (Sp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Sp64Opt::kPathNone) in.copiesW.push_back(opt);
 	}
 	in.tails.push_back(FindLogFile());
 	in.session.push_back(option4 ? "the pacing option 4 of D165 (ticket 4675) failed a check; the 64-bit path itself is not "

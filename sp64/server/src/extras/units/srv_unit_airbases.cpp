@@ -123,17 +123,17 @@ int64_t KeyOf(int32_t owner, int32_t id) { return ((int64_t)owner << 32) | (uint
 class FixAirBases : public UnitExtra
 {
 public:
-	explicit FixAirBases(Vp64Opt::Id id) : m_id(id) {}
+	explicit FixAirBases(Sp64Opt::Id id) : m_id(id) {}
 
 	const char* name() const override { return "FixAirBases"; }
-	Vp64Opt::Id id() const override { return m_id; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const override { return Vp64Opt::Extra(o, m_id); }
+	Sp64Opt::Id id() const override { return m_id; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const override { return Sp64Opt::Extra(o, m_id); }
 
-	bool configure(const Vp64Opt::Options& o, std::string& why) override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override
 	{
 		(void)o;
 		// the row it is made with must be its own (a maker given another id is a programming error, said once)
-		if(m_id >= Vp64Opt::kCount || strcmp(Vp64Opt::Definition(m_id).key, name()) != 0)
+		if(m_id >= Sp64Opt::kCount || strcmp(Sp64Opt::Definition(m_id).key, name()) != 0)
 		{
 			why = "its option row is not FixAirBases";
 			return false;
@@ -227,7 +227,7 @@ public:
 	AirBaseCounts m_c;
 
 private:
-	Vp64Opt::Id m_id;
+	Sp64Opt::Id m_id;
 	const c5r::heightfield::HeightGrid* m_grid = nullptr;
 	const std::vector<SrvFeed::PlayerRecord>* m_players = nullptr;
 	uint32_t m_width = 0, m_height = 0;
@@ -237,7 +237,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<UnitExtra> MakeFixAirBases(Vp64Opt::Id id) { return std::unique_ptr<UnitExtra>(new FixAirBases(id)); }
+std::unique_ptr<UnitExtra> MakeFixAirBases(Sp64Opt::Id id) { return std::unique_ptr<UnitExtra>(new FixAirBases(id)); }
 
 bool AirBaseCountsOf(const UnitExtra& x, AirBaseCounts& out)
 {

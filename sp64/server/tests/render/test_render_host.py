@@ -1379,7 +1379,7 @@ def test_render_units_include_the_server_options_header_by_name(tmp_path):
     folder (the flags before 3312) it fails with 'file not found'."""
     src = (REPO / "server" / "src" / "render" / "srv_render_options.cpp").read_text(encoding="utf-8")
     assert '#include "srv_options.h"' in src and "../" not in src, src
-    assert "const Vp64Opt::Options& SrvOptions();" not in src, src
+    assert "const Sp64Opt::Options& SrvOptions();" not in src, src
     bs = _build_server()
     assert REPO / "options" / "include" in bs.RENDER_INCLUDES, bs.RENDER_INCLUDES
     args = bs.render_compile_args("release", tmp_path)

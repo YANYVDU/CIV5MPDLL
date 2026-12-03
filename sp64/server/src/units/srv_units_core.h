@@ -449,7 +449,7 @@ public:
 	virtual uint64_t maskDraws() const { return 0; }   // ticket 4785: mask-pass draw() calls that returned Ok
 	// Issue 4981: the unit extras (server.exe's factory passes MakeUnitsExtras(), SrvOptions() and ServerUnits = 1): null
 	// keeps the scene as before; a module with no extra in effect after configure is dropped (no per-unit call).
-	virtual void attachExtras(std::unique_ptr<UnitsExtras> x, const Vp64Opt::Options& o, bool unitsAreOurs) = 0;
+	virtual void attachExtras(std::unique_ptr<UnitsExtras> x, const Sp64Opt::Options& o, bool unitsAreOurs) = 0;
 	virtual UnitsExtras* extras() const = 0;
 	// Ticket 5062: the unit animation controller of the current database (null: not open, or render_units_anim 0).
 	virtual const AnimRunner* animRunner() const { return nullptr; }

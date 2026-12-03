@@ -49,15 +49,15 @@
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default (the bundle's
 // render_config names the resolved values the player uses; render_bake_radius -2 falls back to this default).
-static Vp64Opt::Options g_sceneshotOptions;
-const Vp64Opt::Options& SrvOptions() { return g_sceneshotOptions; }
+static Sp64Opt::Options g_sceneshotOptions;
+const Sp64Opt::Options& SrvOptions() { return g_sceneshotOptions; }
 
 // ticket 4938: the --option lines (KEY=VALUE, KEY an [Extras] option) parsed by the options loader into out, every other
 // option at its default (out is reset first). False with why: no '=', a key that is not an [Extras] option, or any warning
 // of the loader (a value it would not take). The player applies them to SrvOptions() before the scene starts.
-static bool ApplyOptions(const std::vector<std::string>& lines, Vp64Opt::Options& out, std::string& why)
+static bool ApplyOptions(const std::vector<std::string>& lines, Sp64Opt::Options& out, std::string& why)
 {
-	out = Vp64Opt::Options();
+	out = Sp64Opt::Options();
 	std::string text;
 	for(const std::string& l : lines)
 	{
@@ -72,8 +72,8 @@ static bool ApplyOptions(const std::vector<std::string>& lines, Vp64Opt::Options
 			why = "--option '" + l + "': KEY=VALUE with an [Extras] option";
 			return false;
 		}
-		const Vp64Opt::Id id = Vp64Opt::FindKey(key.c_str(), key.size());
-		if(id == Vp64Opt::kCount || strcmp(Vp64Opt::Definition(id).section, "Extras") != 0)
+		const Sp64Opt::Id id = Sp64Opt::FindKey(key.c_str(), key.size());
+		if(id == Sp64Opt::kCount || strcmp(Sp64Opt::Definition(id).section, "Extras") != 0)
 		{
 			why = "--option '" + l + "': " + key + " is not an [Extras] option";
 			return false;
@@ -85,7 +85,7 @@ static bool ApplyOptions(const std::vector<std::string>& lines, Vp64Opt::Options
 		std::string first;
 		unsigned n = 0;
 	} w;
-	Vp64Opt::Parse(text.data(), text.size(), out,
+	Sp64Opt::Parse(text.data(), text.size(), out,
 	               [](void* c, const char* line) {
 		               Warn* p = static_cast<Warn*>(c);
 		               if(p->n++ == 0)
@@ -660,7 +660,7 @@ bool ParseArgs(const std::vector<std::string>& v, Args& a, std::string& why)
 			if(!val(s))
 				return false;
 			a.options.push_back(s);
-			Vp64Opt::Options check;
+			Sp64Opt::Options check;
 			if(!ApplyOptions(a.options, check, why))
 				return false;
 		}
@@ -1511,17 +1511,17 @@ int OptionsFromBundle(const Args& a, const sb::Manifest& m, SceneOptions& o, std
 		srvextras::RoadLayoutChoice rc;
 		if(given)
 		{
-			const Vp64Opt::ExtraState rl = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadLayout);
+			const Sp64Opt::ExtraState rl = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadLayout);
 			o.roadLayout = rl.on ? rl.value : 0;
 			if(o.roadLayout == 2)
 			{
-				rc.junction = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadJunction).value;
-				rc.jitter = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadJitter).value;
+				rc.junction = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadJunction).value;
+				rc.jitter = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadJitter).value;
 			}
 			if(o.roadLayout)
 			{   // ticket 0807: the city connections' look under either layout
-				rc.roadConn = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadConnectionLook).value;
-				rc.railConn = Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRailConnectionLook).value;
+				rc.roadConn = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadConnectionLook).value;
+				rc.railConn = Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRailConnectionLook).value;
 			}
 		}
 		else

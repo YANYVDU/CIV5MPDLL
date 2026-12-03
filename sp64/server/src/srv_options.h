@@ -13,4 +13,4 @@
 // file, every warning and every value ("options: ...").
 void SrvOptionsLoad();
 // The values in force (the defaults until SrvOptionsLoad has run). Read-only after start-up: any thread.
-const Vp64Opt::Options& SrvOptions();
+const Sp64Opt::Options& SrvOptions();

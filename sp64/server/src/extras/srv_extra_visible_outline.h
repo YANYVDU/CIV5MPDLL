@@ -130,7 +130,7 @@ public:
 	enum Wait { kWaitNone = 0, kWaitFog, kWaitGrid, kWaitTable, kWaitCount };
 
 	explicit VisibleOutline(OutlineLogFn log = nullptr, void* logCtx = nullptr);
-	// The effective state from the options (Vp64Opt::Extra(o, kVisibleAreaOutline)) and whether the scene runs the fog at
+	// The effective state from the options (Sp64Opt::Extra(o, kVisibleAreaOutline)) and whether the scene runs the fog at
 	// all (render_fow): off with the fog off is off for the session, with one line.
 	void configure(bool extraOn, const char* whyOff, bool fogConfigured);
 	bool on() const { return m_on && !m_failed; }

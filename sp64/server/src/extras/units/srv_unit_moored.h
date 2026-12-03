@@ -117,14 +117,14 @@ bool MooredLookOfValue(int value, MooredLook& look);
 // The look's short name for the log ("look (d) BowToLandSmall").
 const char* MooredLookName(MooredLook look);
 
-// The extra itself. id: its option row (Vp64Opt::kShipsMoored; the maker in UnitExtraMakers() passes it). The look is the
-// option's value in force (MooredLookOfValue of Vp64Opt::Extra(o, id).value), read once in configure; a value that names no
+// The extra itself. id: its option row (Sp64Opt::kShipsMoored; the maker in UnitExtraMakers() passes it). The look is the
+// option's value in force (MooredLookOfValue of Sp64Opt::Extra(o, id).value), read once in configure; a value that names no
 // look fails configure (one line). The extra logs its look once, after its first frame ("units extra ShipsMoored: look
 // (d) BowToLandSmall (ShipsMoored = 1)").
-std::unique_ptr<UnitExtra> MakeShipsMoored(Vp64Opt::Id id);
+std::unique_ptr<UnitExtra> MakeShipsMoored(Sp64Opt::Id id);
 // The same with a fixed look, whatever the value (the unit tests and the scratch look switch of the live step; never the
 // product's maker).
-std::unique_ptr<UnitExtra> MakeShipsMoored(Vp64Opt::Id id, MooredLook look);
+std::unique_ptr<UnitExtra> MakeShipsMoored(Sp64Opt::Id id, MooredLook look);
 
 // Counts of a ShipsMoored made here (tests, and the extra's research numbers); false for another extra. Unit-frames, except
 // frames, ports (port plots with a ship, per frame) and rows (port plots with more than one ship, per frame).

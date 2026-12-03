@@ -19,7 +19,7 @@
 #pragma clang diagnostic ignored "-Wmissing-field-initializers"
 #endif
 
-using namespace Vp64Opt;
+using namespace Sp64Opt;
 
 namespace
 {

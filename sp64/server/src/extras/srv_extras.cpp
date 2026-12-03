@@ -22,12 +22,12 @@ public:
 		m_logCtx = ctx;
 	}
 
-	void configure(const Vp64Opt::Options& o, bool fogConfigured) override
+	void configure(const Sp64Opt::Options& o, bool fogConfigured) override
 	{
 		// the options' start log already names every extra's state and why (srv_options.cpp LogExtras); this module adds a
 		// line only for what the options cannot know (the fog switched off for this server, an input missing at run time)
 		// the ids read here are the list of srvextras::SceneExtrasWanted (srv_render_scene.cpp): keep the two in step
-		const Vp64Opt::ExtraState s = Vp64Opt::Extra(o, Vp64Opt::kVisibleAreaOutline);
+		const Sp64Opt::ExtraState s = Sp64Opt::Extra(o, Sp64Opt::kVisibleAreaOutline);
 		m_outline.configure(s.on, nullptr, fogConfigured);
 	}
 

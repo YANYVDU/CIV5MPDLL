@@ -8,7 +8,7 @@
 
 class ICvEngineUtility1;
 class ICvEngineScriptSystem1;
-namespace Vp64Opt
+namespace Sp64Opt
 {
 struct Options;
 }
@@ -91,7 +91,7 @@ std::string OptionsGuard(bool d33, const std::string& sessionWhy, bool writesSer
 // RefusedComposite()) must not start. The same test hooks skip it with one LOUD line.
 std::string CompositeGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg, const char* refused);
 // The values in force in the proxy (the defaults before OptionsBoot).
-const Vp64Opt::Options& ProxyOptions();
+const Sp64Opt::Options& ProxyOptions();
 }  // namespace ProxyRtInt
 
 // ---- ticket 4662 (D165 option 3, proxy_pacing.h): for DetachOnUnload, which does not include proxy_pacing.h ------

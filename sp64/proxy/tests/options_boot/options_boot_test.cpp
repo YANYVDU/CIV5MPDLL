@@ -25,7 +25,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 std::string OptionsGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg);
 std::string CompositeGuard(bool d33, const std::string& sessionWhy, bool writesServerCfg, const char* refused);
 #endif
-const Vp64Opt::Options& ProxyOptions();
+const Sp64Opt::Options& ProxyOptions();
 
 std::vector<std::string> g_lines;
 bool g_verbose = false;
@@ -91,9 +91,9 @@ void WriteAll(const std::string& p, const std::string& t)
 
 std::string DefaultText()
 {
-	const size_t n = Vp64Opt::DefaultFileText(NULL, 0);
+	const size_t n = Sp64Opt::DefaultFileText(NULL, 0);
 	std::string t(n + 1, '\0');
-	Vp64Opt::DefaultFileText(&t[0], n + 1);
+	Sp64Opt::DefaultFileText(&t[0], n + 1);
 	t.resize(n);
 	return t;
 }
@@ -156,8 +156,8 @@ Case Prepare(const char* name, bool withSet, const char* setText = kSet)
 	return c;
 }
 
-int Get(Vp64Opt::Id id) { return ProxyRtInt::ProxyOptions().value[id]; }
-bool FromFile(Vp64Opt::Id id) { return ProxyRtInt::ProxyOptions().fromFile[id] != 0; }
+int Get(Sp64Opt::Id id) { return ProxyRtInt::ProxyOptions().value[id]; }
+bool FromFile(Sp64Opt::Id id) { return ProxyRtInt::ProxyOptions().fromFile[id] != 0; }
 
 #ifdef VP_OPTIONS_BOOT_OLD
 // ---------------------------------------------------------------------------------------------- the reproduction
@@ -171,17 +171,17 @@ void Old()
 	       t == DefaultText() ? "yes" : "no");
 	printf("old: ServerRenderer=%d ServerUnits=%d ServerCities=%d ServerLandmarks=%d HiddenEmbarks=%d AiSkipVisualDrain=%d "
 	       "AiDrainUnordered=%d AiUpdateTickMs=%d\n",
-	       Get(Vp64Opt::kServerRenderer), Get(Vp64Opt::kServerUnits), Get(Vp64Opt::kServerCities),
-	       Get(Vp64Opt::kServerLandmarks), Get(Vp64Opt::kHiddenEmbarks), Get(Vp64Opt::kAiSkipVisualDrain),
-	       Get(Vp64Opt::kAiDrainUnordered), Get(Vp64Opt::kAiUpdateTickMs));
+	       Get(Sp64Opt::kServerRenderer), Get(Sp64Opt::kServerUnits), Get(Sp64Opt::kServerCities),
+	       Get(Sp64Opt::kServerLandmarks), Get(Sp64Opt::kHiddenEmbarks), Get(Sp64Opt::kAiSkipVisualDrain),
+	       Get(Sp64Opt::kAiDrainUnordered), Get(Sp64Opt::kAiUpdateTickMs));
 	printf("old: LOUD lines: %d; lines naming the release set: %d\n", CountWith("LOUD"), CountWith("release"));
 	for (size_t i = 0; i < ProxyRtInt::g_lines.size(); ++i)
 		if (Has(ProxyRtInt::g_lines[i], "did not exist") || Has(ProxyRtInt::g_lines[i], "): read"))
 			printf("old: log| %s\n", ProxyRtInt::g_lines[i].c_str());
 	Check("old (reproduction): the deleted file is re-created at the table's defaults: ServerRenderer 0 and every server "
 	      "feature 0, with no LOUD line and no word of the release's set",
-	      Exists(c.opt) && t == DefaultText() && Get(Vp64Opt::kServerRenderer) == 0 && Get(Vp64Opt::kServerUnits) == 0 &&
-	          Get(Vp64Opt::kHiddenEmbarks) == 0 && Get(Vp64Opt::kAiSkipVisualDrain) == 0 && CountWith("LOUD") == 0 &&
+	      Exists(c.opt) && t == DefaultText() && Get(Sp64Opt::kServerRenderer) == 0 && Get(Sp64Opt::kServerUnits) == 0 &&
+	          Get(Sp64Opt::kHiddenEmbarks) == 0 && Get(Sp64Opt::kAiSkipVisualDrain) == 0 && CountWith("LOUD") == 0 &&
 	          CountWith("release") == 0);
 	// An existing file of an older release (only ServerRenderer = 1, as sp64helper on writes it into a fresh file)
 	c = Prepare("old-older-file", true);
@@ -189,10 +189,10 @@ void Old()
 	ProxyRtInt::OptionsBoot();
 	printf("old: older file: ServerRenderer=%d ServerUnits=%d HiddenEmbarks=%d AiSkipVisualDrain=%d; lines naming a "
 	       "missing key: %d\n",
-	       Get(Vp64Opt::kServerRenderer), Get(Vp64Opt::kServerUnits), Get(Vp64Opt::kHiddenEmbarks),
-	       Get(Vp64Opt::kAiSkipVisualDrain), CountWith("does not set"));
+	       Get(Sp64Opt::kServerRenderer), Get(Sp64Opt::kServerUnits), Get(Sp64Opt::kHiddenEmbarks),
+	       Get(Sp64Opt::kAiSkipVisualDrain), CountWith("does not set"));
 	Check("old (reproduction): an existing file that lacks the set's keys gives the table's defaults without a word",
-	      Get(Vp64Opt::kServerRenderer) == 1 && Get(Vp64Opt::kServerUnits) == 0 && Get(Vp64Opt::kHiddenEmbarks) == 0 &&
+	      Get(Sp64Opt::kServerRenderer) == 1 && Get(Sp64Opt::kServerUnits) == 0 && Get(Sp64Opt::kHiddenEmbarks) == 0 &&
 	          CountWith("does not set") == 0);
 }
 #else
@@ -204,8 +204,8 @@ void TestParseSet()
 	bool ok = ProxyOptions::ParseSet(kSet, strlen(kSet), &rows, &why);
 	Check("set: the first beta's seven rows parse", ok && rows.size() == 7, why);
 	Check("set: rows carry the table's ids, spelling and values (ServerUnits = 1, AiUpdateTickMs = 0)",
-	      rows.size() == 7 && rows[6].id == Vp64Opt::kServerUnits && rows[6].key == "ServerUnits" &&
-	          rows[6].section == "Renderer" && rows[6].value == 1 && rows[2].id == Vp64Opt::kAiUpdateTickMs &&
+	      rows.size() == 7 && rows[6].id == Sp64Opt::kServerUnits && rows[6].key == "ServerUnits" &&
+	          rows[6].section == "Renderer" && rows[6].value == 1 && rows[2].id == Sp64Opt::kAiUpdateTickMs &&
 	          rows[2].value == 0);
 	const std::string bom = std::string("\xEF\xBB\xBF# the set\n\n  \t\nrenderer\tserverunits\t1\nPerformance\tAiUpdateTickMs\t-1");
 	ok = ProxyOptions::ParseSet(bom.data(), bom.size(), &rows, &why);
@@ -258,21 +258,21 @@ void TestTextWithSet()
 	ProxyOptions::ParseSet(kSet, strlen(kSet), &rows, &why);
 	bool ok = ProxyOptions::TextWithSet(rows, true, &text, &why);
 	Check("text: made with the set and ServerRenderer = 1", ok, why);
-	Vp64Opt::Options o;
+	Sp64Opt::Options o;
 	struct W
 	{
 		static void Warn(void* ctx, const char* line) { ((std::string*)ctx)->append(line).append(" | "); }
 	};
 	std::string warns;
-	const unsigned nw = Vp64Opt::Parse(text.data(), text.size(), o, &W::Warn, &warns);
+	const unsigned nw = Sp64Opt::Parse(text.data(), text.size(), o, &W::Warn, &warns);
 	Check("text: parses with no warning", nw == 0, warns);
-	bool all = o.value[Vp64Opt::kServerRenderer] == 1 && o.fromFile[Vp64Opt::kServerRenderer];
+	bool all = o.value[Sp64Opt::kServerRenderer] == 1 && o.fromFile[Sp64Opt::kServerRenderer];
 	for (size_t i = 0; i < rows.size(); ++i) all = all && o.value[rows[i].id] == rows[i].value && o.fromFile[rows[i].id];
 	Check("text: every set key and ServerRenderer are set from the file with the set's values", all);
 	int others = 0;
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		bool inSet = i == Vp64Opt::kServerRenderer;
+		bool inSet = i == Sp64Opt::kServerRenderer;
 		for (size_t k = 0; k < rows.size(); ++k) inSet = inSet || rows[k].id == i;
 		if (!inSet && o.fromFile[i]) ++others;
 	}
@@ -305,9 +305,9 @@ void TestTextWithSet()
 	      shape && diff == 8 && Has(text, "\r\nServerRenderer = 1\r\n") && !Has(text, "\r\n; ServerRenderer = 0\r\n"),
 	      "lines " + Str((int)a.size()) + "/" + Str((int)b.size()) + " diff " + Str(diff));
 	ok = ProxyOptions::TextWithSet(rows, false, &text, &why);
-	Vp64Opt::Parse(text.data(), text.size(), o, NULL, NULL);
+	Sp64Opt::Parse(text.data(), text.size(), o, NULL, NULL);
 	Check("text: serverRendererOn false leaves ServerRenderer commented (0, the default)",
-	      ok && o.value[Vp64Opt::kServerRenderer] == 0 && !o.fromFile[Vp64Opt::kServerRenderer]);
+	      ok && o.value[Sp64Opt::kServerRenderer] == 0 && !o.fromFile[Sp64Opt::kServerRenderer]);
 }
 
 // ---------------------------------------------------------------------------------------------- GuardWhy
@@ -369,9 +369,9 @@ void TestBoot()
 	Check("created-with-set: the file is created; OptionsBoot returns its path", Exists(c.opt) && path == c.opt, path);
 	Check("created-with-set: ServerRenderer 1 and the set's values in force (ServerUnits 1, HiddenEmbarks 1, "
 	      "AiSkipVisualDrain 1, AiDrainUnordered 1, AiUpdateTickMs 0), each from the file",
-	      Get(Vp64Opt::kServerRenderer) == 1 && Get(Vp64Opt::kServerUnits) == 1 && Get(Vp64Opt::kHiddenEmbarks) == 1 &&
-	          Get(Vp64Opt::kAiSkipVisualDrain) == 1 && Get(Vp64Opt::kAiDrainUnordered) == 1 &&
-	          Get(Vp64Opt::kAiUpdateTickMs) == 0 && FromFile(Vp64Opt::kServerRenderer) && FromFile(Vp64Opt::kServerUnits));
+	      Get(Sp64Opt::kServerRenderer) == 1 && Get(Sp64Opt::kServerUnits) == 1 && Get(Sp64Opt::kHiddenEmbarks) == 1 &&
+	          Get(Sp64Opt::kAiSkipVisualDrain) == 1 && Get(Sp64Opt::kAiDrainUnordered) == 1 &&
+	          Get(Sp64Opt::kAiUpdateTickMs) == 0 && FromFile(Sp64Opt::kServerRenderer) && FromFile(Sp64Opt::kServerUnits));
 	Check("created-with-set: exactly one LOUD line, the re-creation, naming the set's file and its values",
 	      CountWith("LOUD") == 1 && CountWith("re-created with the release's option set") == 1 &&
 	          Has(LinesWith("re-created"), VP64_RELEASE_SET_FILE) && Has(LinesWith("re-created"), "ServerUnits = 1") &&
@@ -388,7 +388,7 @@ void TestBoot()
 	ProxyRtInt::g_lines.clear();
 	ProxyRtInt::OptionsBoot(c.x64, true, kD33Why);
 	Check("created-with-set: the next start reads it: no LOUD line, no note, ServerRenderer 1",
-	      CountWith("LOUD") == 0 && CountWith("note:") == 0 && Get(Vp64Opt::kServerRenderer) == 1, LinesWith("options:"));
+	      CountWith("LOUD") == 0 && CountWith("note:") == 0 && Get(Sp64Opt::kServerRenderer) == 1, LinesWith("options:"));
 
 	// 2. created without the set: refusal
 	c = Prepare("created-without-set", false);
@@ -399,7 +399,7 @@ void TestBoot()
 	          Has(LinesWith("LOUD"), "does not exist"),
 	      LinesWith("LOUD"));
 	Check("created-without-set: ServerRenderer 0 (the default) and the guard refuses, naming the missing set",
-	      Get(Vp64Opt::kServerRenderer) == 0 && Has(g, "ServerRenderer = 0") && Has(g, "does not exist") &&
+	      Get(Sp64Opt::kServerRenderer) == 0 && Has(g, "ServerRenderer = 0") && Has(g, "does not exist") &&
 	          Has(g, "was not created"),
 	      g);
 	// 2b. a set that is there but unusable
@@ -415,7 +415,7 @@ void TestBoot()
 	g = ProxyRtInt::OptionsGuard(false, "stock session: test", true);
 	Check("stock-created (negative): the file is created with the default text byte for byte, ServerRenderer 0, no LOUD "
 	      "line, no word of the set; the guard lets it go on",
-	      ReadAll(c.opt) == DefaultText() && Get(Vp64Opt::kServerRenderer) == 0 && CountWith("LOUD") == 0 &&
+	      ReadAll(c.opt) == DefaultText() && Get(Sp64Opt::kServerRenderer) == 0 && CountWith("LOUD") == 0 &&
 	          CountWith("release") == 0 && g.empty(),
 	      g + " " + LinesWith("options:"));
 
@@ -429,7 +429,7 @@ void TestBoot()
 	Check("existing-missing-keys: the file is not rewritten (bytes kept)", ReadAll(c.opt) == older);
 	Check("existing-missing-keys: the missing keys take the table's defaults (HiddenEmbarks 0, AiSkipVisualDrain 0, "
 	      "AiDrainUnordered 0)",
-	      Get(Vp64Opt::kHiddenEmbarks) == 0 && Get(Vp64Opt::kAiSkipVisualDrain) == 0 && Get(Vp64Opt::kAiDrainUnordered) == 0);
+	      Get(Sp64Opt::kHiddenEmbarks) == 0 && Get(Sp64Opt::kAiSkipVisualDrain) == 0 && Get(Sp64Opt::kAiDrainUnordered) == 0);
 	Check("existing-missing-keys: one note line names the 3 set keys whose default differs from the release's "
 	      "(HiddenEmbarks, AiSkipVisualDrain, AiDrainUnordered), not ServerArc/ServerPath/AiUpdateTickMs (default = "
 	      "release's) nor ServerUnits (set); no LOUD line; the guard lets it go on",

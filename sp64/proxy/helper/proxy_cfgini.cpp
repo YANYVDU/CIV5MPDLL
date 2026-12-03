@@ -719,13 +719,13 @@ struct OptSpec
 	int minV, maxV, defV;
 };
 const OptSpec kRendererSpec = {kOptKey, kOptSection, 0, 1, 0};  // [Renderer] ServerRenderer: 0-1, default 0
-const size_t kOptMaxBytes = 64 * 1024;  // Vp64Opt::kMaxFileBytes: a larger file is not read by the proxy
+const size_t kOptMaxBytes = 64 * 1024;  // Sp64Opt::kMaxFileBytes: a larger file is not read by the proxy
 const char* const kOptSideMagic = "[OptionsBefore]";
 const char* const kOptNewFile =
 	"; VP64Options.ini - options of the Vox Populi 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
 	"; described in OPTIONS.md, shipped with the patch).\r\n";
 
-std::vector<Line> SplitAnyLines(const std::string& t)  // LF, CRLF or CR, as Vp64Opt::Parse
+std::vector<Line> SplitAnyLines(const std::string& t)  // LF, CRLF or CR, as Sp64Opt::Parse
 {
 	std::vector<Line> v;
 	size_t p = 0;
@@ -758,7 +758,7 @@ struct OptScan
 	size_t Begin(size_t i) const { return lines[i].begin + (i == 0 ? bom : 0); }
 };
 
-bool OptParseInt(const char* v, size_t n, int* out)  // Vp64Opt's ParseInt: optional sign, 1 to 9 digits
+bool OptParseInt(const char* v, size_t n, int* out)  // Sp64Opt's ParseInt: optional sign, 1 to 9 digits
 {
 	size_t i = 0;
 	bool neg = false;

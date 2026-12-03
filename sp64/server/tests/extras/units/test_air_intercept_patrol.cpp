@@ -25,8 +25,8 @@
 #include "srv_options.h"
 
 // server.exe's SrvOptions() (server/src/srv_options.cpp) for the render units: every option at its default
-static Vp64Opt::Options g_options;
-const Vp64Opt::Options& SrvOptions() { return g_options; }
+static Sp64Opt::Options g_options;
+const Sp64Opt::Options& SrvOptions() { return g_options; }
 
 using namespace srvunits;
 namespace cu = c5r::units;
@@ -187,18 +187,18 @@ struct ForcedOn : srvextras::UnitExtra
 	std::unique_ptr<srvextras::UnitExtra> in;
 	bool on = true;
 	explicit ForcedOn(const PatrolLook& look = srvextras::PatrolLookA(), std::map<int32_t, int32_t> ranges = TestRanges())
-	    : in(srvextras::MakeAirInterceptPatrol(Vp64Opt::kCount, look, ranges))
+	    : in(srvextras::MakeAirInterceptPatrol(Sp64Opt::kCount, look, ranges))
 	{
 	}
 	const char* name() const override { return in->name(); }
-	bool configure(const Vp64Opt::Options&, std::string&) override { return true; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options&) const override
+	bool configure(const Sp64Opt::Options&, std::string&) override { return true; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options&) const override
 	{
-		Vp64Opt::ExtraState s;
+		Sp64Opt::ExtraState s;
 		s.on = on;
 		s.value = on ? 1 : 0;
-		s.why = on ? Vp64Opt::kExtraOn : Vp64Opt::kExtraFlagOff;
-		s.decidedBy = Vp64Opt::kCount;
+		s.why = on ? Sp64Opt::kExtraOn : Sp64Opt::kExtraFlagOff;
+		s.decidedBy = Sp64Opt::kCount;
 		return s;
 	}
 	void onBatch(const SrvFeed::Batch& b) override { in->onBatch(b); }
@@ -214,7 +214,7 @@ std::unique_ptr<UnitsExtras> Module(ForcedOn* x, bool ours = true)
 	v.emplace_back(x);
 	std::unique_ptr<UnitsExtras> m = srvextras::MakeUnitsExtrasWith(std::move(v));
 	m->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	m->configure(Vp64Opt::Options(), ours);
+	m->configure(Sp64Opt::Options(), ours);
 	return m;
 }
 
@@ -499,10 +499,10 @@ bool CaseOff()
 	EXPECT(!m->anyOn() && LogCount("units AirInterceptPatrol: off:") == 1);
 	run(m.get(), off);
 	std::vector<std::unique_ptr<srvextras::UnitExtra>> v;
-	v.emplace_back(srvextras::MakeAirInterceptPatrol(Vp64Opt::kCount));
+	v.emplace_back(srvextras::MakeAirInterceptPatrol(Sp64Opt::kCount));
 	std::unique_ptr<UnitsExtras> mr = srvextras::MakeUnitsExtrasWith(std::move(v));
 	mr->setLog([](void*, const char* line) { Log(line); }, nullptr);
-	mr->configure(Vp64Opt::Options(), true);
+	mr->configure(Sp64Opt::Options(), true);
 	EXPECT(!mr->anyOn());
 	run(mr.get(), real);
 	for(const BuiltFrame* o : {&off, &real})

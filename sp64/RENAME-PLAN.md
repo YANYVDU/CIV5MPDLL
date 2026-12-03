@@ -8,7 +8,7 @@
 | 类别 | 数量 / 位置 |
 |---|---|
 | 文件名 | `sp64/options/include/sp64_options.h`、`sp64/options/src/sp64_options.cpp`（已完成）、`sp64/proxy/helper/sp64helper.cpp`（已完成） |
-| C++ 符号 | `vp64_options` → `sp64_options`（已完成）、`Vp64Opt` 556 处（待做） |
+| C++ 符号 | `vp64_options` → `sp64_options`（已完成）、`Sp64Opt` 556 处（待做） |
 | 宏 / 环境变量 | `VP64_RENDER_EVENTS` 18、`VP64_FARM_GUARD` 12、`VP64_TURN_BUDGET` 11、`VP64_HIDDEN_EMBARK` 10、`VP64_LLVM_BIN` 5 等 |
 | 用户文件名 | `VP64Options.ini`（62 个文件引用）、`sp64proxy.ini`（已完成，旧名 `vpproxy.ini`）、`sp64helper.exe`（已完成） |
 | 目录名 | `VP64\`（13 个文件引用，`x64_dir=VP64`） |

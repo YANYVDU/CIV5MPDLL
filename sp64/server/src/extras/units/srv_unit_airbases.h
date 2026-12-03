@@ -79,8 +79,8 @@ AirBaseChoice ChooseAirBase(const srvunits::UnitExtraUnit& u, AirTeam team, bool
 // inner radius. A root with no centre to compare is walking (cannot tell: not shown).
 bool AirBaseWalking(const srvunits::UnitExtraUnit& u, int32_t recX, int32_t recY, bool centreOk, float cx, float cy, float inner);
 
-// The extra. id: its option row (Vp64Opt::kFixAirBases once the row exists; the maker in UnitExtraMakers() passes it).
-std::unique_ptr<UnitExtra> MakeFixAirBases(Vp64Opt::Id id);
+// The extra. id: its option row (Sp64Opt::kFixAirBases once the row exists; the maker in UnitExtraMakers() passes it).
+std::unique_ptr<UnitExtra> MakeFixAirBases(Sp64Opt::Id id);
 
 // Counts of a FixAirBases made here (tests, the research numbers); false for another extra. Unit-frames, except carrierEvents
 // (kind 1001 events taken) and cargo (units cargo now by those events).

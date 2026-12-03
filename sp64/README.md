@@ -49,6 +49,6 @@ build_sp64.cmd
 ## 待办
 
 1. 给 MPDLL 源码重做 purity 基线，恢复 169 条审计（当前 51/169）。
-2. VP64 命名清理：第 1、2 批已完成（options 模块、helper、proxy ini）；剩余按 `RENAME-PLAN.md` 做（`VP64Options.ini`、`VP64\` 目录、`Vp64Opt` 符号等）。
+2. VP64 命名清理：第 1、2 批已完成（options 模块、helper、proxy ini）；剩余按 `RENAME-PLAN.md` 做（`VP64Options.ini`、`VP64\` 目录、`Sp64Opt` 符号等）。
 3. 删旧 `64bit/`，更新文档。
 4. 拆分 `tools/release` 中构建必需的部分与 VP 发布流程。

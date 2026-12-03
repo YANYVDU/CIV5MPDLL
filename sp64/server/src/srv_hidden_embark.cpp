@@ -68,7 +68,7 @@ Decision Decide(int optionValue, bool fromFile, bool hasExport, int exportVersio
 std::string Apply(HMODULE hDll, bool remote)
 {
 	const int value = SrvOptions().HiddenEmbarks();
-	const bool fromFile = SrvOptions().fromFile[Vp64Opt::kHiddenEmbarks] != 0;
+	const bool fromFile = SrvOptions().fromFile[Sp64Opt::kHiddenEmbarks] != 0;
 	ControlFn pfn = hDll ? reinterpret_cast<ControlFn>(GetProcAddress(hDll, "VP64HiddenEmbarkControl")) : NULL;
 	int version = 0;
 	if(pfn)

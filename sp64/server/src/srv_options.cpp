@@ -6,27 +6,27 @@
 
 namespace
 {
-Vp64Opt::Options s_options;
+Sp64Opt::Options s_options;
 
 void Warn(void* ctx, const char* line) { SrvLog("options: %s: %s", (const char*)ctx, line); }
 
-const char* StatusText(Vp64Opt::LoadStatus st)
+const char* StatusText(Sp64Opt::LoadStatus st)
 {
 	switch (st)
 	{
-	case Vp64Opt::kLoaded: return "read";
-	case Vp64Opt::kMissing: return "missing (every option takes its default)";
-	case Vp64Opt::kUnreadable: return "unreadable";
-	case Vp64Opt::kTooLarge: return "too large";
+	case Sp64Opt::kLoaded: return "read";
+	case Sp64Opt::kMissing: return "missing (every option takes its default)";
+	case Sp64Opt::kUnreadable: return "unreadable";
+	case Sp64Opt::kTooLarge: return "too large";
 	}
 	return "?";
 }
 
 void LogValues()
 {
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		const Vp64Opt::Def& d = Vp64Opt::Definition((Vp64Opt::Id)i);
+		const Sp64Opt::Def& d = Sp64Opt::Definition((Sp64Opt::Id)i);
 		SrvLog("options: [%s] %s = %d (%s)", d.section, d.key, s_options.value[i],
 		       s_options.fromFile[i] ? "from the file" : "default");
 	}
@@ -38,16 +38,16 @@ void LogValues()
 void LogExtras()
 {
 	char line[512];
-	Vp64Opt::DescribeSwitches(s_options, line, sizeof(line));
+	Sp64Opt::DescribeSwitches(s_options, line, sizeof(line));
 	SrvLog("options: extras: %s", line);
 	int n = 0;
-	for (int i = 0; i < Vp64Opt::kCount; ++i)
+	for (int i = 0; i < Sp64Opt::kCount; ++i)
 	{
-		const Vp64Opt::Def& d = Vp64Opt::Definition((Vp64Opt::Id)i);
-		if (!d.key[0] || (d.category != Vp64Opt::kCatBugfix && d.category != Vp64Opt::kCatVisual &&
-		                  d.category != Vp64Opt::kCatGameplay))
+		const Sp64Opt::Def& d = Sp64Opt::Definition((Sp64Opt::Id)i);
+		if (!d.key[0] || (d.category != Sp64Opt::kCatBugfix && d.category != Sp64Opt::kCatVisual &&
+		                  d.category != Sp64Opt::kCatGameplay))
 			continue;
-		Vp64Opt::DescribeExtra(s_options, (Vp64Opt::Id)i, line, sizeof(line));
+		Sp64Opt::DescribeExtra(s_options, (Sp64Opt::Id)i, line, sizeof(line));
 		SrvLog("options: extras: %s", line);
 		++n;
 	}
@@ -61,7 +61,7 @@ void LogAll()
 }
 }  // namespace
 
-const Vp64Opt::Options& SrvOptions() { return s_options; }
+const Sp64Opt::Options& SrvOptions() { return s_options; }
 
 void SrvOptionsLoad()
 {
@@ -74,7 +74,7 @@ void SrvOptionsLoad()
 		return;
 	}
 	wchar_t wpath[1024];
-	if (!Vp64Opt::Utf8ToWide(path.c_str(), wpath, sizeof(wpath) / sizeof(wpath[0])))
+	if (!Sp64Opt::Utf8ToWide(path.c_str(), wpath, sizeof(wpath) / sizeof(wpath[0])))
 	{
 		SrvLog("options: options_file %s is not valid UTF-8 or longer than 1023 characters: every option takes its "
 		       "default", path.c_str());
@@ -82,7 +82,7 @@ void SrvOptionsLoad()
 		return;
 	}
 	unsigned warnings = 0;
-	const Vp64Opt::LoadStatus st = Vp64Opt::LoadFile(wpath, s_options, Warn, (void*)path.c_str(), &warnings);
+	const Sp64Opt::LoadStatus st = Sp64Opt::LoadFile(wpath, s_options, Warn, (void*)path.c_str(), &warnings);
 	SrvLog("options: %s: %s, %u warning%s", path.c_str(), StatusText(st), warnings, warnings == 1 ? "" : "s");
 	LogAll();
 }

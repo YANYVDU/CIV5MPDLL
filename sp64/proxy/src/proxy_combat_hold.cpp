@@ -950,7 +950,7 @@ DWORD WINAPI ReportThread(LPVOID)
 	if (s.iniFound) in.copies.push_back(s.iniPath);
 	{
 		wchar_t opt[1024];
-		if (Vp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Vp64Opt::kPathNone) in.copiesW.push_back(opt);
+		if (Sp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Sp64Opt::kPathNone) in.copiesW.push_back(opt);
 	}
 	{
 		char c[600];

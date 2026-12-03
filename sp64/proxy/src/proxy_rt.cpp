@@ -1616,24 +1616,24 @@ void FallbackFail(const char* code, const std::string& why)
 // that a 64-bit boot earlier in this process prefixed loses the prefix).
 int GuardsWhenOffOption(std::string* how, std::string* titlePrefix = NULL)
 {
-	Vp64Opt::Options o;
+	Sp64Opt::Options o;
 	wchar_t path[1024];
-	const Vp64Opt::PathSource src = Vp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0]));
+	const Sp64Opt::PathSource src = Sp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0]));
 	char u8[3 * 1024 + 1];
 	u8[0] = 0;
 	const char* status = "no options file path (no Documents folder, or VP64_OPTIONS too long)";
-	if (src != Vp64Opt::kPathNone)
+	if (src != Sp64Opt::kPathNone)
 	{
-		if (!Vp64Opt::WideToUtf8(path, u8, sizeof(u8))) _snprintf_s(u8, sizeof(u8), _TRUNCATE, "(a path not in UTF-8)");
+		if (!Sp64Opt::WideToUtf8(path, u8, sizeof(u8))) _snprintf_s(u8, sizeof(u8), _TRUNCATE, "(a path not in UTF-8)");
 		unsigned warnings = 0;
-		const Vp64Opt::LoadStatus st = Vp64Opt::LoadFile(path, o, NULL, NULL, &warnings);
-		status = st == Vp64Opt::kLoaded ? "read" : st == Vp64Opt::kMissing ? "missing" : st == Vp64Opt::kUnreadable
+		const Sp64Opt::LoadStatus st = Sp64Opt::LoadFile(path, o, NULL, NULL, &warnings);
+		status = st == Sp64Opt::kLoaded ? "read" : st == Sp64Opt::kMissing ? "missing" : st == Sp64Opt::kUnreadable
 		                                                                                 ? "unreadable"
 		                                                                                 : "too large";
 	}
 	char line[3 * 1024 + 300];
 	_snprintf_s(line, sizeof(line), _TRUNCATE, "[Proxy] GuardsWhenOff = %d (%s; options file %s%s%s)",
-	            o.GuardsWhenOff(), o.fromFile[Vp64Opt::kGuardsWhenOff] ? "from the file" : "default", u8,
+	            o.GuardsWhenOff(), o.fromFile[Sp64Opt::kGuardsWhenOff] ? "from the file" : "default", u8,
 	            u8[0] ? ": " : "", status);
 	*how = line;
 	if (titlePrefix) *titlePrefix = o.WindowTitlePrefix();
@@ -1649,14 +1649,14 @@ int GuardsWhenOffOption(std::string* how, std::string* titlePrefix = NULL)
 std::string g_keepRunsWhy, g_keepLogsLine;
 void ResolveKeepRuns()
 {
-	Vp64Opt::Options o;
+	Sp64Opt::Options o;
 	wchar_t path[1024];
-	if (Vp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0])) != Vp64Opt::kPathNone)
+	if (Sp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0])) != Sp64Opt::kPathNone)
 	{
 		unsigned warnings = 0;
-		Vp64Opt::LoadFile(path, o, NULL, NULL, &warnings);
+		Sp64Opt::LoadFile(path, o, NULL, NULL, &warnings);
 	}
-	g_cfg.keepRuns = ProxyLogic::EffectiveKeepRuns(o.fromFile[Vp64Opt::kKeepRuns] != 0, o.KeepRuns(), g_cfg.keepRunsSet,
+	g_cfg.keepRuns = ProxyLogic::EffectiveKeepRuns(o.fromFile[Sp64Opt::kKeepRuns] != 0, o.KeepRuns(), g_cfg.keepRunsSet,
 	                                               g_cfg.keepRuns, &g_keepRunsWhy);
 	// a boot of this proxy marks its own value with VPSHELL_KEEP_LOGS_BY=vpproxy, so that a later boot in the same process
 	// (a reload after a mod change: the proxy's statics start again, the environment does not) sets it again
@@ -1740,9 +1740,9 @@ void DeleteRunDatabaseCopies(bool waited, DWORD code)
 // key. A test's server_cfg_extra comes after these lines and wins (ServerConfigFile).
 std::string RenderFrameJobsLine(const std::string& shellCfg)
 {
-	const Vp64Opt::Options& o = ProxyRtInt::ProxyOptions();
+	const Sp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 	const int v = o.RenderFrameJobs();
-	const char* from = o.fromFile[Vp64Opt::kRenderFrameJobs] ? "from the file" : "default";
+	const char* from = o.fromFile[Sp64Opt::kRenderFrameJobs] ? "from the file" : "default";
 	if (shellCfg.compare(0, 9, "render=1\n") != 0)
 	{
 		if (v != -1) Log("options: [Performance] RenderFrameJobs = %d (%s): not written, the server draws nothing this boot", v, from);
@@ -2094,7 +2094,7 @@ bool ReportFailure(ProxySession::Kind kind, const std::string& sessionWhy, bool 
 	in.copies.push_back(g_cfg.iniPath);
 	{
 		wchar_t opt[1024];
-		if (Vp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Vp64Opt::kPathNone) in.copiesW.push_back(opt);
+		if (Sp64Opt::DefaultPath(opt, sizeof(opt) / sizeof(opt[0])) != Sp64Opt::kPathNone) in.copiesW.push_back(opt);
 	}
 	in.tails.push_back(g_logPathUsed);
 	if (!g_runDir.empty())
@@ -3770,14 +3770,14 @@ extern "C" ICvGameContext1* DllGetGameContext()
 		// set before the off-mode test (OnBoot directly under it: shell/tests/test_farm_guard.py's order rule), unused in
 		// off mode, where nothing installs the hook move
 		ProxyKbHook::SetThreadOption(ProxyRtInt::ProxyOptions().KeyboardHookThread(),
-		                             ProxyRtInt::ProxyOptions().fromFile[Vp64Opt::kKeyboardHookThread] != 0);
+		                             ProxyRtInt::ProxyOptions().fromFile[Sp64Opt::kKeyboardHookThread] != 0);
 		if (!g_offMode)
 		{
 			ProxyShell::OnBoot();  // issues 9040, 3305: the composite and the view-mask write (proxy_shell.h)
 			// Ticket 0755 (D255): [Extras] FixSmoothWheel, the EXE's PeekMessageW import slot (this is its main thread)
 			{
-				const Vp64Opt::ExtraState wheel = ProxyRtInt::ProxyOptions().Extra(Vp64Opt::kFixSmoothWheel);
-				ProxyWheel::Install(wheel.on, wheel.why == Vp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixSmoothWheel = 0");
+				const Sp64Opt::ExtraState wheel = ProxyRtInt::ProxyOptions().Extra(Sp64Opt::kFixSmoothWheel);
+				ProxyWheel::Install(wheel.on, wheel.why == Sp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixSmoothWheel = 0");
 			}
 			// Ticket 0680: the patch runs: [Shell] WindowTitlePrefix in front of the game window's title (proxy_pack.h)
 			Log("boot: %s", ProxyPack::StartTitleKeeper(ProxyRtInt::ProxyOptions().WindowTitlePrefix(), 1000, TitleLog).c_str());

@@ -17,7 +17,7 @@
 #pragma once
 #include <stddef.h>
 
-namespace Vp64Opt
+namespace Sp64Opt
 {
 // ================================================================================================ the options
 // One entry per option. Adding one: append an id before kCount, add its row to the table in sp64_options.cpp, describe
@@ -305,7 +305,7 @@ struct Options;
 // The effective state of an extra: its category switch and its own flag both on, and its needed extra in effect.
 // Rules in this order: not an extra; switch 0 (the switch of the value's category, CategoryOf); own value 0; needed
 // extra off; else on. Consumers ask only this, never the raw flag, and keep the result (no per-frame cost):
-// Vp64Opt::Extra(SrvOptions(), Vp64Opt::kRoadLayout).value (0 stock, 1 tidy, 2 all connections)
+// Sp64Opt::Extra(SrvOptions(), Sp64Opt::kRoadLayout).value (0 stock, 1 tidy, 2 all connections)
 ExtraState Extra(const Options& o, Id id);
 // The same decision for a row given directly (tests use it with rows that are not in the table). need = the state of the
 // extra d needs, or NULL when d needs none; a row that names a needsKey but gets need NULL is off (kExtraNeedsOff), the
@@ -379,9 +379,9 @@ struct Options
 	int EnableGameplayChanges() const { return value[kEnableGameplayChanges]; }  // 0 = off, 1 = on (a switch, 0787)
 	const char* Text(TextId id) const { return text[id]; }                       // ticket 0680
 	const char* WindowTitlePrefix() const { return text[kWindowTitlePrefix]; }   // "" = the EXE's title unchanged
-	ExtraState Extra(Id id) const;                                             // Vp64Opt::Extra(*this, id)
+	ExtraState Extra(Id id) const;                                             // Sp64Opt::Extra(*this, id)
 };
-inline ExtraState Options::Extra(Id id) const { return Vp64Opt::Extra(*this, id); }
+inline ExtraState Options::Extra(Id id) const { return Sp64Opt::Extra(*this, id); }
 
 // ================================================================================================ parsing
 // Warnings are complete lines without a trailing newline, for example
@@ -450,4 +450,4 @@ PathSource DefaultPath(wchar_t* buf, size_t cap);
 // input is invalid; the output is NUL-terminated on success.
 bool WideToUtf8(const wchar_t* in, char* out, size_t cap);
 bool Utf8ToWide(const char* in, wchar_t* out, size_t cap);
-}  // namespace Vp64Opt
+}  // namespace Sp64Opt

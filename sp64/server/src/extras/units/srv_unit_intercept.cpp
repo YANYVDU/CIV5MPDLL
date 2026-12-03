@@ -224,19 +224,19 @@ struct Patrol
 class AirInterceptPatrol : public UnitExtra
 {
 public:
-	AirInterceptPatrol(Vp64Opt::Id id, const PatrolLook& look, const std::map<int32_t, int32_t>& ranges)
+	AirInterceptPatrol(Sp64Opt::Id id, const PatrolLook& look, const std::map<int32_t, int32_t>& ranges)
 	    : m_id(id), m_look(look), m_ranges(ranges)
 	{
 	}
 
 	const char* name() const override { return "AirInterceptPatrol"; }
-	Vp64Opt::Id id() const override { return m_id; }
-	Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const override { return Vp64Opt::Extra(o, m_id); }
+	Sp64Opt::Id id() const override { return m_id; }
+	Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const override { return Sp64Opt::Extra(o, m_id); }
 
-	bool configure(const Vp64Opt::Options& o, std::string& why) override
+	bool configure(const Sp64Opt::Options& o, std::string& why) override
 	{
 		(void)o;
-		if(m_id >= Vp64Opt::kCount || strcmp(Vp64Opt::Definition(m_id).key, name()) != 0)
+		if(m_id >= Sp64Opt::kCount || strcmp(Sp64Opt::Definition(m_id).key, name()) != 0)
 		{
 			why = "its option row is not AirInterceptPatrol";
 			return false;
@@ -515,7 +515,7 @@ public:
 	InterceptCounts m_c;
 
 private:
-	Vp64Opt::Id m_id;
+	Sp64Opt::Id m_id;
 	PatrolLook m_look;
 	std::map<int32_t, int32_t> m_ranges;
 	const std::map<int32_t, int32_t>* m_rangesNow = &m_ranges;   // this frame's table (the scene's or m_ranges)
@@ -534,7 +534,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<UnitExtra> MakeAirInterceptPatrol(Vp64Opt::Id id, const PatrolLook& look, const std::map<int32_t, int32_t>& ranges)
+std::unique_ptr<UnitExtra> MakeAirInterceptPatrol(Sp64Opt::Id id, const PatrolLook& look, const std::map<int32_t, int32_t>& ranges)
 {
 	return std::unique_ptr<UnitExtra>(new AirInterceptPatrol(id, look, ranges));
 }

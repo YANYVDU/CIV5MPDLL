@@ -8,9 +8,9 @@
 // research/05-graphics-composition/extras-units.md section "4981".
 //
 // Rules the module keeps for every extra (the epic's E5 and E6):
-// - configure: an extra runs when its effective state (Vp64Opt::Extra, or the extra's own state() for a stand-in) is on and
+// - configure: an extra runs when its effective state (Sp64Opt::Extra, or the extra's own state() for a stand-in) is on and
 //   the units are ours (ServerUnits = 1). With ServerUnits = 0 each extra that would be on says "off: ServerUnits = 0", one
-//   line; an extra whose state is off says why (Vp64Opt::DescribeExtra's reason), one line.
+//   line; an extra whose state is off says why (Sp64Opt::DescribeExtra's reason), one line.
 // - an extra that fails (unit() or beginFrame() returns false, any call throws, or it gives an override outside the seam's
 //   ranges) is off for the session with one line; the unit keeps what the extras before it gave; the others go on.
 // - counts per extra: ov (root, heading or foot radius set), shown (show asked for a unit stock hides), scaled, failures.
@@ -33,11 +33,11 @@ class UnitExtra
 public:
 	virtual ~UnitExtra() {}
 	virtual const char* name() const = 0;                                 // the [Extras] key ("GarrisonVisible")
-	virtual Vp64Opt::Id id() const { return Vp64Opt::kCount; }            // its option id (kCount: a stand-in with no row)
-	// Its effective state from the options; a feature returns Vp64Opt::Extra(o, id()).
-	virtual Vp64Opt::ExtraState state(const Vp64Opt::Options& o) const = 0;
+	virtual Sp64Opt::Id id() const { return Sp64Opt::kCount; }            // its option id (kCount: a stand-in with no row)
+	// Its effective state from the options; a feature returns Sp64Opt::Extra(o, id()).
+	virtual Sp64Opt::ExtraState state(const Sp64Opt::Options& o) const = 0;
 	// Once, when it will run (state on, units ours). False: it does not run (one line with why).
-	virtual bool configure(const Vp64Opt::Options& o, std::string& why) { (void)o; (void)why; return true; }
+	virtual bool configure(const Sp64Opt::Options& o, std::string& why) { (void)o; (void)why; return true; }
 	virtual void onBatch(const SrvFeed::Batch& b) { (void)b; }
 	virtual bool beginFrame(const srvunits::UnitExtrasFrame& f, std::string& why) { (void)f; (void)why; return true; }
 	// One unit of the table per built frame; io holds what the scene and the extras before this one gave.
