@@ -28,7 +28,7 @@ section 3, "No loadstring".
        #6596), frontend.py restore, provision verify exit 0; no box at any check (dialogwatch marker before each step).
        c5h-c released 23:02 (#7363). Evidence: proxy/tests/luaexec/evidence/live-c5h-c-*.
        Note (first attempt, same game): the driver looked for vpproxy.log in the mod folder; the stop file ended it at the
-       boot step with the game at the load screen; fixed (My Games\Logs\VP64\run) and resumed --from boot.
+       boot step with the game at the load screen; fixed (My Games\Logs\SP64\run) and resumed --from boot.
 [not run] new-build instance: 0590's provisioning of new-build instances (its C3) has not merged (2026-11-19 23:02); the
        live check above reproduces the new build's only Lua change (loadstring nil in _G) on the old build instead.
 Proxy builds: C:/c5-64bit-work/0591/proxy-pin/bin/CvGameCore_Expansion2.dll 920d53f09e7ce81f4eda7c4575005c6bdc68b16c166addfc2f957ce7fefdb4be

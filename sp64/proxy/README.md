@@ -161,7 +161,7 @@ Design and results: `research/03-dll-engine-boundary/proxy-design.md` sections 1
 none (the proxy writes server.cfg into the run folder; the proof harness passes its own; its `dll=` is the x64 DLL by
 issue 2606's rule: with `pack=1` the manifest's `x64_dll.file`, else `<x64_dir>/CvGameCore_Expansion2_x64.dll` when it
 exists, else `<x64_dir>/CvGameCore_Expansion2.dll`); `run_root` `<x64_dir>/run` (in an installed game
-`<user>\Logs\VP64\run`: the mods form from the MODS folder's parent, issue 0148; the modpack form, under `Assets\DLC`,
+`<user>\Logs\SP64\run`: the mods form from the MODS folder's parent, issue 0148; the modpack form, under `Assets\DLC`,
 from the game's config.ini folder, issue 2606, MC #3454; research proxy-design 14);
 `keep_runs` 10 (ticket 0747: a test switch; `[Logs] KeepRuns` set in `SP64Options.ini` wins over it, and the number in
 force also goes to the compositor as `VPSHELL_KEEP_LOGS`; after a clean server exit the proxy deletes the server's

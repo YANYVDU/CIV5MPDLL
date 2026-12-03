@@ -151,7 +151,7 @@ void ReadConfig()
 	// a change notification on the whole tree and answers every change with a ~150-ms stall of its main thread on a huge
 	// VP game (research/05-graphics-composition/renderer-in-server-design.md section 4.14). The default run root,
 	// <x64 dir>\run, lies under MODS on the shipped layout (<user>\MODS\(1) Community Patch\VP64\run): it becomes
-	// <user>\Logs\VP64\run. A run_root= of sp64proxy.ini is kept as written. Issue 2606: in the modpack form (VP under
+	// <user>\Logs\SP64\run. A run_root= of sp64proxy.ini is kept as written. Issue 2606: in the modpack form (VP under
 	// <game>\Assets\DLC) the user folder is config.ini's, as for the error report (ProxyLogic::UserLogsDir).
 	std::string cfgIni;
 	{
@@ -248,7 +248,7 @@ std::string MakeRunFolder()
 HANDLE g_logFile = INVALID_HANDLE_VALUE;
 std::string g_logPathUsed;
 
-// The log: log= when set; else the boot's run folder; else (mode=off, server_config=, no run folder) <user>\Logs\VP64
+// The log: log= when set; else the boot's run folder; else (mode=off, server_config=, no run folder) <user>\Logs\SP64
 // when the proxy lies under MODS (issue 0148), else the proxy's folder.
 void OpenLog()
 {
@@ -1131,7 +1131,7 @@ static bool SaveBodyWanted()
 	return v == 1;
 }
 
-// <user> of <user>\Logs\VP64\run\<stamp>\vpproxy.log
+// <user> of <user>\Logs\SP64\run\<stamp>\vpproxy.log
 static std::string SaveBodyUserDir()
 {
 	std::string d = DirOf(g_logPathUsed);

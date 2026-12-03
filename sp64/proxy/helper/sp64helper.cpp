@@ -21,7 +21,7 @@
 //         sp64proxy.ini, SP64Options.ini, GraphicsSettingsDX11.ini (beside config.ini), the pack's manifest.json (x64_dir=,
 //         default VP64 beside the helper), shell_composite.log (<player>\Logs, the proxy's OutDirFor rule; also the newest
 //         shell_composite.*.log when it is newer, ticket 0385's refused-rename case), every *.log
-//         and *.txt of the newest run folder (run_root=, else <player>\Logs\VP64\run: the proxy's issue 0148 rule; the
+//         and *.txt of the newest run folder (run_root=, else <player>\Logs\SP64\run: the proxy's issue 0148 rule; the
 //         newest by name, which starts with the time), the proxy's log of a boot without a run folder and log=. A file
 //         over 256 KB keeps its first 64 KB and its last 192 KB. Every text goes through the error report's privacy
 //         scrub (ScrubText, a copy of proxy_report.cpp Scrub). Not read: config.ini's other keys, saves, the run
@@ -1809,7 +1809,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	else
 	{
 		const std::wstring logsUser = UserFolderFor(x64Dir + L"\\run", cfg);
-		runRoot = logsUser.empty() ? x64Dir + L"\\run" : logsUser + L"\\Logs\\VP64\\run";
+		runRoot = logsUser.empty() ? x64Dir + L"\\run" : logsUser + L"\\Logs\\SP64\\run";
 		runRule = logsUser.empty() ? L"beside the patch, which is not under MODS" : L"the player's Logs folder, issue 0148";
 	}
 	const std::wstring compositeUser = UserFolderFor(self + L"\\shell_composite.dll", cfg);
@@ -1940,9 +1940,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		}
 		proxyBuild = FirstLine(runDir + L"\\vpproxy.log");
 	}
-	// the proxy's log of a boot without a run folder (mode=off): <user>\Logs\VP64\vpproxy.log (issue 0148), and log=
-	if (!user.empty() && IsFileW(user + L"\\Logs\\VP64\\vpproxy.log"))
-		add.Add(user + L"\\Logs\\VP64\\vpproxy.log", L"vpproxy-outside-run.log", "the proxy's log of a boot without a run folder");
+	// the proxy's log of a boot without a run folder (mode=off): <user>\Logs\SP64\vpproxy.log (issue 0148), and log=;
+	// 旧部署的日志在 <user>\Logs\VP64\：新目录没有时读旧目录。
+	const std::wstring logNew = user.empty() ? std::wstring() : user + L"\\Logs\\SP64\\vpproxy.log";
+	const std::wstring logOld = user.empty() ? std::wstring() : user + L"\\Logs\\VP64\\vpproxy.log";
+	const std::wstring logPath = !logNew.empty() && IsFileW(logNew) ? logNew : (IsFileW(logOld) ? logOld : std::wstring());
+	if (!logPath.empty())
+		add.Add(logPath, L"vpproxy-outside-run.log", "the proxy's log of a boot without a run folder");
 	if (IniGet(ini, "log", &v) && !v.empty())
 		add.Add(ResolveW(self, Widen(v)), L"vpproxy-log-key.log", "the proxy's log named by log= of sp64proxy.ini");
 

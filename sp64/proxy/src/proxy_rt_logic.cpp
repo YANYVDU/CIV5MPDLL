@@ -79,9 +79,9 @@ std::string UserLogsDir(const std::string& path, const std::string& configIni)
 	{
 		// the modpack form: the patch is not under the user folder at all (its Mods folder is the DLC's own)
 		const size_t cut = configIni.find_last_of("\\/");
-		return cut != std::string::npos && cut > 0 ? Backslashes(configIni.substr(0, cut)) + "\\Logs\\VP64" : std::string();
+		return cut != std::string::npos && cut > 0 ? Backslashes(configIni.substr(0, cut)) + "\\Logs\\SP64" : std::string();
 	}
-	if (mods != std::string::npos && mods >= 2) return path.substr(0, mods - 1) + "\\Logs\\VP64";
+	if (mods != std::string::npos && mods >= 2) return path.substr(0, mods - 1) + "\\Logs\\SP64";
 	return std::string();
 }
 

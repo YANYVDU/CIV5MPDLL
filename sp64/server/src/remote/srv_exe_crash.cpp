@@ -474,7 +474,7 @@ bool IniValue(const std::string& text, const char* key, std::string* value)
 }
 
 // The player's folder (Documents\My Games\Sid Meier's Civilization 5, the folder of config.ini, MODS and Logs), found as
-// the proxy finds it inside the EXE: VPPROXY_TEST_CONFIG_INI (inherited), the run folder <player>\Logs\VP64\run\<boot>
+// the proxy finds it inside the EXE: VPPROXY_TEST_CONFIG_INI (inherited), the run folder <player>\Logs\SP64\run\<boot>
 // (issue 0148's run root), the options file beside config.ini (server.cfg options_file, unless SP64_OPTIONS moved it),
 // else SHGetFolderPathW(CSIDL_PERSONAL) of the server's own process.
 std::wstring PlayerDir(std::string* how)
@@ -487,7 +487,7 @@ std::wstring PlayerDir(std::string* how)
 	}
 	const std::wstring run = Acp(SrvRunDir() ? SrvRunDir() : "");
 	{
-		// <player>\Logs\VP64\run\<boot>
+		// <player>\Logs\SP64\run\<boot>
 		std::wstring d = run;
 		while(!d.empty() && (d[d.size() - 1] == L'\\' || d[d.size() - 1] == L'/'))
 			d.erase(d.size() - 1);
@@ -495,7 +495,7 @@ std::wstring PlayerDir(std::string* how)
 		if(!logs.empty() && _wcsicmp(BaseOf(runRoot).c_str(), L"run") == 0 && _wcsicmp(BaseOf(vp64).c_str(), L"VP64") == 0 &&
 		   _wcsicmp(BaseOf(logs).c_str(), L"Logs") == 0 && !DirOf(logs).empty())
 		{
-			*how = "the run folder (<player>\\Logs\\VP64\\run\\<boot>)";
+			*how = "the run folder (<player>\\Logs\\SP64\\run\\<boot>)";
 			return DirOf(logs);
 		}
 	}

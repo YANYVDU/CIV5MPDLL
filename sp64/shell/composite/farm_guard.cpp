@@ -922,7 +922,7 @@ static void ChooseRecordDir(const wchar_t* outDir)
 	g_recordDirChosen = true;
 	g_recordDir[0] = 0; g_recordInRun = false;
 	if (!outDir || !outDir[0]) return;
-	// the shipped layout (issue 0148): <player>\Logs\VP64\run\<yyyymmdd>-<hhmmss>-<pid>-<n>; the newest of this process
+	// the shipped layout (issue 0148): <player>\Logs\SP64\run\<yyyymmdd>-<hhmmss>-<pid>-<n>; the newest of this process
 	wchar_t pat[MAX_PATH], best[MAX_PATH] = L"";
 	const size_t ol = wcslen(outDir);
 	const wchar_t* sep = (ol && (outDir[ol - 1] == L'\\' || outDir[ol - 1] == L'/')) ? L"" : L"\\";

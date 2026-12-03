@@ -1364,7 +1364,7 @@ void TestKeepRuns()
 	CHECK(n < sizeof(buf) && fj && logs && kr && sh && fj < logs && logs < kr && kr < sh);
 	CHECK(logs && strstr(logs + 1, "\r\n[Logs]\r\n") == NULL);   // one [Logs] block
 	CHECK(strstr(buf, "\r\n;   1 to 100 = keep that many of each (default 10); the newest is always kept.\r\n; KeepRuns = 10\r\n"));
-	CHECK(strstr(buf, "Logs\\VP64\\run") != NULL);
+	CHECK(strstr(buf, "Logs\\SP64\\run") != NULL);
 	Options back;
 	Sink s4;
 	CHECK(Parse(buf, n, back, Collect, &s4) == 0 && back.KeepRuns() == 10 && back.fromFile[kKeepRuns] == 0);

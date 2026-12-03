@@ -326,7 +326,7 @@ const Def kDefs[kCount] = {
 	// proxy's keep_runs before the key (proxy/src/proxy_rt.cpp EffectiveKeepRuns), now also the compositor's kept logs
 	{"Logs", "KeepRuns", kTypeInt, 10, 1, 100,
 	 "How many of the patch's diagnostic logs are kept in the game's Logs folder: the run\n"
-	 "folders in Logs\\VP64\\run (one for each start of the patch's server, about 33 MB an hour\n"
+	 "folders in Logs\\SP64\\run (one for each start of the patch's server, about 33 MB an hour\n"
 	 "of play) and the compositor's older logs (shell_composite.<date>.log, about 25 MB an\n"
 	 "hour). The oldest go first; saves, this file and error reports are never deleted.\n"
 	 "  1 to 100 = keep that many of each (default 10); the newest is always kept.",

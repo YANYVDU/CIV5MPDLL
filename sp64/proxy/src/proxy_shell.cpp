@@ -307,7 +307,7 @@ void MakeNames(unsigned long pid, unsigned long boot, char* base, size_t baseCap
 // folder of its own, which the MODS rule took for the user folder's: the composite's log went to
 // <game>\Assets\DLC\<pack>\Logs, inside the player's game install, where the installer's removal does not look
 // (research/02-exe-internals/new-exe-build-26577625.md C.7.4 A). A path with an Assets\DLC folder pair (any case) gives
-// <the folder of the game's config.ini>\Logs (ProxySession::ConfigIniPath), the user folder whose Logs\VP64 the proxy's
+// <the folder of the game's config.ini>\Logs (ProxySession::ConfigIniPath), the user folder whose Logs\SP64 the proxy's
 // run folders and error report already use in that form (ProxyLogic::UserLogsDir, issue 2606); false when that path is
 // unknown or does not fit.
 }  // namespace

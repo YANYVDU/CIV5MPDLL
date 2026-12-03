@@ -134,13 +134,13 @@ struct Settings
 // Issue 2606: the x64 DLL's file name in x64Dir. manifestFile (the pack manifest's x64_dll.file, checked with pack=1)
 // wins when not empty; otherwise SP64_X64_DLL_FILE when that file exists in x64Dir, else SP64_X64_DLL_FILE_OLD.
 std::string X64DllName(const std::string& x64Dir, const std::string& manifestFile);
-// Issues 0148 and 2606: where the patch's run-time files go in an installed game: <the player's user folder>\Logs\VP64,
+// Issues 0148 and 2606: where the patch's run-time files go in an installed game: <the player's user folder>\Logs\SP64,
 // the user folder being the folder of the game's config.ini, where the error report goes too (ProxyReport::Root). Both
 // VP forms, matched on path by folder names in any case:
-//   modpack form, path under Assets\DLC (<game>\Assets\DLC\VP_MODPACK\Mods\...): <folder of configIni>\Logs\VP64
+//   modpack form, path under Assets\DLC (<game>\Assets\DLC\VP_MODPACK\Mods\...): <folder of configIni>\Logs\SP64
 //     (configIni: ProxySession::ConfigIniPath); "" when configIni has no folder. Checked first: the DLC has a Mods
 //     folder of its own, which the 0148 rule took for the user's (a log under the game folder, 2604, 2026-11-17).
-//   mods form, a folder named MODS (<user>\MODS\...): <user>\Logs\VP64, the MODS folder's parent (issue 0148). In an
+//   mods form, a folder named MODS (<user>\MODS\...): <user>\Logs\SP64, the MODS folder's parent (issue 0148). In an
 //     installed game this is the folder of config.ini as well; it is kept so that a test layout under a temporary
 //     <user>\MODS never writes into the real player's folder.
 // Any other path (development and test layouts): "" (the caller keeps its own default).
