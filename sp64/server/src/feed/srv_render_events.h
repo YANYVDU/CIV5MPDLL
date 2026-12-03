@@ -2,7 +2,7 @@
 // docs/extras/flags-and-messages-design.md section 2; contract: research/03-dll-engine-boundary/render-events.md).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The DLL built with VP64_RENDER_EVENTS (fork branch x64-render-events) looks up server.exe's export VP64RenderEvent
+// The DLL built with SP64_RENDER_EVENTS (fork branch x64-render-events) looks up server.exe's export VP64RenderEvent
 // once while it loads (VP64RenderEvents.inl) and calls it after a state change it reports (kinds 1000-1999 of
 // srv_feed.h). The export counts every call and pushes the event into the renderer's feed (SrvFeed::Push, which returns
 // at once while the feed is off); a kind 1002 (a plot's type or terrain changed, ticket 0656) also marks the plot dirty
@@ -18,7 +18,7 @@ extern "C" __declspec(dllexport) void __cdecl VP64RenderEvent(int iKind, int iPl
 
 namespace SrvRenderEvents
 {
-// The version of the kinds this server knows (VP64_RENDER_EVENTS_VERSION of the fork header it was built against), and
+// The version of the kinds this server knows (SP64_RENDER_EVENTS_VERSION of the fork header it was built against), and
 // the oldest it still takes: version 1 has kinds 1000-1001, version 2 (ticket 0656) adds 1002. A kind's values never
 // change meaning, so a version-1 DLL is served as before (plot changes then reach the server by the plot-state path and
 // the rolling refresh only).

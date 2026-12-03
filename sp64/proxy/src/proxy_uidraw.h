@@ -92,7 +92,7 @@ const char* LuaUsage(unsigned long* used, unsigned long* capacity);
 
 // TEST ONLY (the live negative test of the loud failure): the next frame after the EXE checks fails with code "test"
 // and this reason, through the same path as a real failure (FAILED line, report hook). The glue calls it only when the
-// environment variable VP64_UIDRAW_TEST_FAIL is set (never set by the product or the installer).
+// environment variable SP64_UIDRAW_TEST_FAIL is set (never set by the product or the installer).
 void FailForTest(const char* why);
 
 // ---- for the offline tests (proxy/tools/rt_tests/uidraw_unit.cpp); the product calls none of these ----------------

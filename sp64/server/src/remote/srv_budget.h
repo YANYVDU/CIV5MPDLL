@@ -1,5 +1,5 @@
 // srv_budget.h - the turn budget of server.exe's remote mode (ticket 4652, epic 0437 W4a). Off unless the environment
-// variable VP64_TURN_BUDGET is "1" (vp_budget.h); off, every hook is one test of a bool and nothing is written.
+// variable SP64_TURN_BUDGET is "1" (vp_budget.h); off, every hook is one test of a bool and nothing is written.
 // On: the run folder gets budget.tsv (per turn, the rows that partition the turn's wall time, and per call class the
 // calls and their inclusive time) and turn-times.tsv (the columns of direct mode), and the proxy's shared turn block
 // gets every turn boundary. Accounting: srv_budget_core.h. Definitions: research/08-performance/turn-time-study.md

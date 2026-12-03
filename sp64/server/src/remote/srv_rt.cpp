@@ -4,7 +4,7 @@
 // Design: research/03-dll-engine-boundary/proxy-design.md 11.2-11.4, 11.6, 11.9. Wire values: proxy/include/vp_wire.h.
 #include "srv_remote.h"
 #include "srv_remote_feed.h"  // issue 3303: the renderer's feed takes its plot snapshot in LeaveUpdate
-#include "srv_budget.h"       // ticket 4652: the turn budget (VP64_TURN_BUDGET=1; off: one bool test per hook)
+#include "srv_budget.h"       // ticket 4652: the turn budget (SP64_TURN_BUDGET=1; off: one bool test per hook)
 #include "vp_ids.gen.h"
 #include "server_hooks.gen.h"
 #include <FireWorks/FMemoryStream.h>

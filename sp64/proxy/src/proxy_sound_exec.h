@@ -26,7 +26,7 @@
 //   - bounded work on the frame path: fixed tables, no allocation, no file I/O, no C++ exception out of the hook, no STL.
 //
 // When it is on: only when route S's server fights are on (SetServerFights(true), the same switch as the combat hold's;
-// ticket 4782/4795 calls both), or with the TEST ONLY variable VP64_TEST_SOUND_EXEC=1 of the EXE's process. Off: the frame
+// ticket 4782/4795 calls both), or with the TEST ONLY variable SP64_TEST_SOUND_EXEC=1 of the EXE's process. Off: the frame
 // hook returns after one test, nothing is mapped, read or called.
 //
 // Parts: the core (this header's Attach / Step / Detach on an Audio of plain function pointers) is tested offline on a

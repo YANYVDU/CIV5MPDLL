@@ -9,7 +9,7 @@ pin (its ThirdPartyLibs/Lua51/include). The unit: stale_unit.cpp + srv_lua_stale
 server's own code, linked with lua51_x64. Its stand-ins have the DLL's shapes (CvLuaScopedInstance at the pin); a unit
 or city lives alone in a VirtualAlloc region, so "freed" is unmapped, as the CvUnit of 0573's crash e711. Cases:
   freed-unguarded  (negative: without the guard) the freed unit's GetPlot faults: the process ends with 0xC0000005
-  off-env          VP64_LUA_STALE_GUARD=0: the guard is off, the same fault (the switch works, the guard is what saves it)
+  off-env          SP64_LUA_STALE_GUARD=0: the guard is off, the same fault (the switch works, the guard is what saves it)
   freed            guarded: nil, one LOUD line, "readable 0"; the live city beside it still answers
   deleted          out of its owner's list, memory intact: stale, readable, owner 3 id 8195, live 0
   garbage          the memory reused by something else: stale, owner out of range
@@ -53,7 +53,7 @@ def desk():
 
 
 def env_for(extra=None, base=None):
-    e = {k: v for k, v in (base or os.environ).items() if k.upper() != 'VP64_LUA_STALE_GUARD'}
+    e = {k: v for k, v in (base or os.environ).items() if k.upper() != 'SP64_LUA_STALE_GUARD'}
     e.update(extra or {})
     return e
 
@@ -113,8 +113,8 @@ def cases(exe, tag, env_base=None, bench_n=1000000, asan=False):
           'guard faults the same way', faulted(rc, out, asan, 'UnitGetTransportUnit') and 'RESULT transport' not in out,
           'rc=%s %s' % (rc, out[-400:]))
 
-    rc, out = run(exe, 'off-env', tag, env_for({'VP64_LUA_STALE_GUARD': '0'}, env_base))
-    check(t + 'off-env (negative): VP64_LUA_STALE_GUARD=0 turns the guard off: enabled 0, the same access violation',
+    rc, out = run(exe, 'off-env', tag, env_for({'SP64_LUA_STALE_GUARD': '0'}, env_base))
+    check(t + 'off-env (negative): SP64_LUA_STALE_GUARD=0 turns the guard off: enabled 0, the same access violation',
           faulted(rc, out, asan) and res(out, 'enabled') == '0' and 'RESULT unit' not in out,
           'rc=%s %s' % (rc, out[-400:]))
 

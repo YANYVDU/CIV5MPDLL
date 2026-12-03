@@ -155,7 +155,7 @@ seconds: handler time for served calls, round trip for calls the DLL makes) and 
 interface, direction, calls, bytes, seconds; the game turn is read after each Update; turn -1 holds everything up to the
 end of the first Update). `kRt_Stats` returns the proxy-calls table.
 
-The turn budget (ticket 4652, epic 0437; off by default): with `VP64_TURN_BUDGET=1` in the EXE's environment (the server
+The turn budget (ticket 4652, epic 0437; off by default): with `SP64_TURN_BUDGET=1` in the EXE's environment (the server
 inherits it from the proxy) the server also writes `turn-times.tsv` (the columns of direct mode; the first turn after
 the load `(first)`, the last partial one `(end)`) and `budget.tsv` (per turn, rows that partition the wall time exactly,
 and calls and inclusive time per call class), and publishes each turn boundary to the proxy's section

@@ -2006,7 +2006,7 @@ static int TreadClass(const void* ev)
 			for (int i = VP_WALK_EFFECT_TREADS; i < VP_WALK_EFFECT_COUNT && !k; ++i)
 				if (h == g_propHash[i]) k = 4;
 		if (!k) return 0;
-		return *(const uint32_t*)(p + FG_EV_KEY_TAG) == FG_VP64_KEY_TAG ? 3 : k;
+		return *(const uint32_t*)(p + FG_EV_KEY_TAG) == FG_SP64_KEY_TAG ? 3 : k;
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
@@ -2417,10 +2417,10 @@ uintptr_t FarmGuard_FindShared(char* why, size_t cap)
 	wchar_t v[32];
 	const DWORD n = GetEnvironmentVariableW(FG_SHARED_ENV, v, 32);
 	if (n == 0) return 0;   // none (why stays empty)
-	if (n >= 32) { _snprintf_s(why, cap, _TRUNCATE, "VP64_FARM_GUARD is too long"); return 0; }
+	if (n >= 32) { _snprintf_s(why, cap, _TRUNCATE, "SP64_FARM_GUARD is too long"); return 0; }
 	wchar_t* end = nullptr;
 	const unsigned long a = wcstoul(v, &end, 16);
-	if (!a || !end || *end) { _snprintf_s(why, cap, _TRUNCATE, "VP64_FARM_GUARD=%S is not a hex address", v); return 0; }
+	if (!a || !end || *end) { _snprintf_s(why, cap, _TRUNCATE, "SP64_FARM_GUARD=%S is not a hex address", v); return 0; }
 	return CheckShared((uintptr_t)a, why, cap) ? (uintptr_t)a : 0;
 }
 
@@ -2451,7 +2451,7 @@ static uintptr_t CreateShared(char* why, size_t cap)
 	FlushInstructionCache(GetCurrentProcess(), code, FG_PAGE_BYTES - FG_CODE_OFF);
 	wchar_t v[16]; _snwprintf_s(v, _TRUNCATE, L"%08X", (unsigned)(uintptr_t)p);
 	if (!SetEnvironmentVariableW(FG_SHARED_ENV, v))
-		_snprintf_s(why, cap, _TRUNCATE, "created at 0x%08X but VP64_FARM_GUARD could not be set (error %lu): a later boot makes a new page",
+		_snprintf_s(why, cap, _TRUNCATE, "created at 0x%08X but SP64_FARM_GUARD could not be set (error %lu): a later boot makes a new page",
 			(unsigned)(uintptr_t)p, GetLastError());
 	return (uintptr_t)p;
 }
@@ -2476,7 +2476,7 @@ bool FarmGuard_OwnerAttach(const char* owner, char* why, size_t cap)
 	const LONG n = InterlockedIncrement(&g_shared->attaches);
 	g_published = false;
 	_snprintf_s(why, cap, _TRUNCATE, "shared page 0x%08X %s (attach %ld in this process; hook stub 0x%08X, inert stub 0x%08X)%s%s%s%s%s",
-		(unsigned)p, found ? "found by VP64_FARM_GUARD (an earlier image of this process made it)" : "created", n, g_shared->hookStub,
+		(unsigned)p, found ? "found by SP64_FARM_GUARD (an earlier image of this process made it)" : "created", n, g_shared->hookStub,
 		g_shared->inertStub, fwhy[0] ? "; LOUD: the page named before was refused: " : "", fwhy, cwhy[0] ? "; LOUD: " : "", cwhy,
 		g_tripped || g_r2Stopped ? "; the guard stopped the builder in an earlier boot of this process: it stays off" : "");
 	return true;

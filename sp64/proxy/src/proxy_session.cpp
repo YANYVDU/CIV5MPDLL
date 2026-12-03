@@ -132,14 +132,14 @@ bool DevReadyBuild(int id)
 	const VpExeBuildInfo* info = VpExeBuildInfoOf(id);
 	if (!info || VpExeBuildProductReady(id)) return false;
 	char v[32];
-	const DWORD n = GetEnvironmentVariableA("VP64_DEV_READY_BUILD", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_DEV_READY_BUILD", v, sizeof(v));
 	return n > 0 && n < sizeof(v) && strcmp(v, info->steamBuild) == 0;
 }
 
 bool ExeBuildSupported(int id)
 {
 	// The product may run the 64-bit path on the build (vp_exe_build.h VpExeBuildProductReady, the lead's flag; or the
-	// developer switch VP64_DEV_READY_BUILD naming it) and this binary's table for it is complete (VpExeBuildSupported).
+	// developer switch SP64_DEV_READY_BUILD naming it) and this binary's table for it is complete (VpExeBuildSupported).
 	return (VpExeBuildProductReady(id) || DevReadyBuild(id)) && VpExeBuildSupported(id);
 }
 
@@ -440,7 +440,7 @@ bool ConfigIniPath(std::wstring* out)
 // ================================================================================================ the session rule
 const std::vector<const char*>& OurKeys()
 {
-	static const char* const kOur[] = {VP64_D33_KEYS_A2};
+	static const char* const kOur[] = {SP64_D33_KEYS_A2};
 	static const std::vector<const char*> v(kOur, kOur + sizeof(kOur) / sizeof(kOur[0]));
 	return v;
 }
@@ -464,7 +464,7 @@ uint32_t BitsOfKeys(const std::vector<const char*>& keys, std::string* unknown)
 
 uint32_t StockOffBits()
 {
-	static const char* const kOff[] = {VP64_STOCK_OFF_KEYS};
+	static const char* const kOff[] = {SP64_STOCK_OFF_KEYS};
 	return BitsOfKeys(std::vector<const char*>(kOff, kOff + sizeof(kOff) / sizeof(kOff[0])), NULL);
 }
 
@@ -558,7 +558,7 @@ BootGate DecideBoot(const BootGateIn& in)
 	{
 		g.why = "exe build: " + build + ": known and supported: the 64-bit path starts";
 		if (in.devReady)
-			g.why += " (DEVELOPER switch VP64_DEV_READY_BUILD names this build, which the product does not support yet: "
+			g.why += " (DEVELOPER switch SP64_DEV_READY_BUILD names this build, which the product does not support yet: "
 			         "treated as ready; never in a player's install)";
 		return g;
 	}

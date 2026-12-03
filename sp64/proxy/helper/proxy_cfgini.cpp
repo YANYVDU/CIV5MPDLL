@@ -32,9 +32,9 @@ namespace
 // them, and that build's On left them at 1. They follow our keys in kAll: ReadSide accepts their lines (optional), Off
 // and On put each one back to the side file's value where config.ini still holds ours (reported "former:<key>"), and
 // Status calls such a file partial. On never writes ours into a former key.
-#define VP64_FORMER_KEYS "Waves", "Minimap", "MovementPath", "Particle", "Combat", "Projectile"
-const char* const kAll[] = {VP64_D33_KEYS_A2, VP64_FORMER_KEYS};
-const char* const kFormer[] = {VP64_FORMER_KEYS};
+#define SP64_FORMER_KEYS "Waves", "Minimap", "MovementPath", "Particle", "Combat", "Projectile"
+const char* const kAll[] = {SP64_D33_KEYS_A2, SP64_FORMER_KEYS};
+const char* const kFormer[] = {SP64_FORMER_KEYS};
 const size_t kNumAll = sizeof(kAll) / sizeof(kAll[0]);
 const size_t kNumFormer = sizeof(kFormer) / sizeof(kFormer[0]);
 const size_t kNumKeys = kNumAll - kNumFormer;  // our keys: kAll[0 .. kNumKeys)
@@ -1091,7 +1091,7 @@ Result SetOptionLine(const std::wstring& optionsIni, const char* section, const 
 std::wstring OptionsIniPath(const std::wstring& configIni)
 {
 	wchar_t env[MAX_PATH * 4];
-	DWORD n = GetEnvironmentVariableW(L"VP64_OPTIONS", env, MAX_PATH * 4);
+	DWORD n = GetEnvironmentVariableW(L"SP64_OPTIONS", env, MAX_PATH * 4);
 	if (n > 0 && n < MAX_PATH * 4) return env;
 	size_t s = configIni.find_last_of(L"\\/");
 	return (s == std::wstring::npos ? std::wstring() : configIni.substr(0, s + 1)) + L"VP64Options.ini";

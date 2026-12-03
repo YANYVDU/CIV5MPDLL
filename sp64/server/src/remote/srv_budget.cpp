@@ -1,6 +1,6 @@
 // srv_budget.cpp - the turn budget of server.exe's remote mode (ticket 4652, epic 0437 W4a): the switch, the class of
 // every method id, the files and the shared turn block around SrvBudgetCore (srv_budget_core.h).
-// Files in the run folder (the server's working directory), only with VP64_TURN_BUDGET=1:
+// Files in the run folder (the server's working directory), only with SP64_TURN_BUDGET=1:
 //   budget.tsv       "# qpc_hz <f>" then "turn kind name seconds count ticks", per turn (the interval between two
 //                    boundaries; a boundary is the end of the Update in which the game turn changed):
 //                      turn wall <s> <updates> <ticks>        the turn's wall time; count = Update calls in it

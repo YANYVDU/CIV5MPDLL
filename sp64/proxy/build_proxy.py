@@ -79,7 +79,7 @@ import linkcheck  # noqa: E402  tools/x64-dll/linkcheck.py (one-off 9023, P10)
 LLVM_BIN = Path(tc.CLANG).parent
 LLVM_LIB = LLVM_BIN / 'llvm-lib.exe'
 READOBJ = LLVM_BIN / 'llvm-readobj.exe'
-SDK_MT = Path(os.environ.get('VP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A') / 'bin' / 'mt.exe'
+SDK_MT = Path(os.environ.get('SP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A') / 'bin' / 'mt.exe'
 VPIPC_DEFS = ['WIN32_LEAN_AND_MEAN', 'NOMINMAX', '_WIN32_WINNT=0x0601', '_CRT_SECURE_NO_WARNINGS']
 DLL_NAME = 'CvGameCore_Expansion2.dll'
 # Imports the proxy may have: the CRT (msvcr90 and msvcp90, the VC9 STL: both in the Microsoft.VC90.CRT assembly the

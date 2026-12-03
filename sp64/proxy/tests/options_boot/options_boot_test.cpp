@@ -148,9 +148,9 @@ Case Prepare(const char* name, bool withSet, const char* setText = kSet)
 	c.x64 = c.dir + "\\VP64";
 	CreateDirectoryA(c.x64.c_str(), NULL);
 	DeleteFileA(c.opt.c_str());
-	DeleteFileA((c.x64 + "\\" VP64_RELEASE_SET_FILE).c_str());
-	if (withSet) WriteAll(c.x64 + "\\" VP64_RELEASE_SET_FILE, setText);
-	SetEnvironmentVariableA("VP64_OPTIONS", c.opt.c_str());
+	DeleteFileA((c.x64 + "\\" SP64_RELEASE_SET_FILE).c_str());
+	if (withSet) WriteAll(c.x64 + "\\" SP64_RELEASE_SET_FILE, setText);
+	SetEnvironmentVariableA("SP64_OPTIONS", c.opt.c_str());
 	SetCurrentDirectoryA(c.dir.c_str());  // the guard's test switch crashlogs\shell.helper is relative to the cwd
 	ProxyRtInt::g_lines.clear();
 	return c;
@@ -374,7 +374,7 @@ void TestBoot()
 	          Get(Sp64Opt::kAiUpdateTickMs) == 0 && FromFile(Sp64Opt::kServerRenderer) && FromFile(Sp64Opt::kServerUnits));
 	Check("created-with-set: exactly one LOUD line, the re-creation, naming the set's file and its values",
 	      CountWith("LOUD") == 1 && CountWith("re-created with the release's option set") == 1 &&
-	          Has(LinesWith("re-created"), VP64_RELEASE_SET_FILE) && Has(LinesWith("re-created"), "ServerUnits = 1") &&
+	          Has(LinesWith("re-created"), SP64_RELEASE_SET_FILE) && Has(LinesWith("re-created"), "ServerUnits = 1") &&
 	          Has(LinesWith("re-created"), "ServerRenderer = 1"),
 	      LinesWith("LOUD"));
 	Check("created-with-set: the read line says 0 warnings; the guard lets the boot go on",
@@ -531,7 +531,7 @@ void TestBoot()
 	      ProxyOptions::CreateWithText(W(c.dir + "\\no-such-folder\\VP64Options.ini").c_str(), "new", &err) == 2 && err != 0);
 	// 10. a set file over 64 KB is refused, a folder in its place cannot be read
 	c = Prepare("set-too-large", true, "");
-	WriteAll(c.x64 + "\\" VP64_RELEASE_SET_FILE, std::string(70000, '#'));
+	WriteAll(c.x64 + "\\" SP64_RELEASE_SET_FILE, std::string(70000, '#'));
 	std::string sp;
 	Check("ReadSet: a set over 64 KB: -1, \"larger than 64 KB\"",
 	      ProxyOptions::ReadSet(c.x64, &rows, &sp, &why) == -1 && Has(why, "64 KB"), why);

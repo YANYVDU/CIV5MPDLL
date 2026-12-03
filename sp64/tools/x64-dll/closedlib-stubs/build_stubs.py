@@ -53,12 +53,12 @@ _spec.loader.exec_module(x64build)  # resolve_src: the deps/dll.lock check
 sys.path.insert(0, str(HERE.parent))
 import thirdparty  # noqa: E402  tools/x64-dll/thirdparty.py
 
-LLVM_BIN = Path(os.environ.get('VP64_LLVM_BIN') or
+LLVM_BIN = Path(os.environ.get('SP64_LLVM_BIN') or
                 (r'D:\Tools\LLVM\bin' if Path(r'D:\Tools\LLVM\bin\clang-cl.exe').exists()
                  else r'C:\Program Files\LLVM\bin'))
 CLANG_CL = LLVM_BIN / 'clang-cl.exe'
 LLD_LINK = LLVM_BIN / 'lld-link.exe'
-VCVARS64 = Path(os.environ.get('VP64_VCVARS64') or
+VCVARS64 = Path(os.environ.get('SP64_VCVARS64') or
                r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat')
 DEFAULT_SRC = x64build.DEFAULT_SRC  # used only if at the commit of deps/dll.lock
 

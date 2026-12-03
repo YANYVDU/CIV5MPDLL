@@ -134,7 +134,7 @@ const int kVisualAdditionsDefault = 0;
 const int kVisualAdditionsMin = 0;
 const int kVisualAdditionsMax = 1;
 
-// The options file for a config.ini path: VP64_OPTIONS=<path> when set (as the proxy, options/src/sp64_options.cpp
+// The options file for a config.ini path: SP64_OPTIONS=<path> when set (as the proxy, options/src/sp64_options.cpp
 // DefaultPath), else VP64Options.ini beside config.ini (the proxy's Documents folder is config.ini's).
 std::wstring OptionsIniPath(const std::wstring& configIni);
 

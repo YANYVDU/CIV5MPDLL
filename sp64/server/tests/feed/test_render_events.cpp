@@ -82,7 +82,7 @@ static void TestDecide()
 {
 	g_test = "decide";
 	SrvRenderEvents::Decision d = SrvRenderEvents::Decide(false, 0);
-	CHECK(!d.sends && Has(d.line, "has no DllGetRenderEventsVersion export") && Has(d.line, "VP64_RENDER_EVENTS"));
+	CHECK(!d.sends && Has(d.line, "has no DllGetRenderEventsVersion export") && Has(d.line, "SP64_RENDER_EVENTS"));
 	// ticket 0656: version 2 (with kind 1002) and the older version 1 (a DLL of x64-render-events before 1002) both send
 	d = SrvRenderEvents::Decide(true, 2);
 	CHECK(d.sends && Has(d.line, "sends render messages, version 2 (with plot changes, kind 1002") && !Has(d.line, "LOUD"));
@@ -256,7 +256,7 @@ static void TestStandins(const char* on, const char* none, const char* v3, bool 
 	CHECK(SrvRenderEvents::DllSends() && Has(line, "sends render messages, version 2"));
 	send(1001, 321, 2, 55, 17, 2);
 	send(1000, 321, 2, 55, 5, 0);
-	send(1002, 654, 2, 1, 1, 3);   // ticket 0656: VP64_RENDER_EVENT_PLOT_CHANGED through the real macro
+	send(1002, 654, 2, 1, 1, 3);   // ticket 0656: SP64_RENDER_EVENT_PLOT_CHANGED through the real macro
 	const std::vector<SrvFeed::Event> v = Drained();
 	CHECK(v.size() == 3 && v[0].kind == 1001 && v[0].plot == 321 && v[0].a[1] == 55 && v[0].a[2] == 17 && v[1].kind == 1000 &&
 	      v[1].a[2] == 5 && v[2].kind == 1002 && v[2].plot == 654 && v[2].a[0] == 2 && v[2].a[3] == 3);

@@ -26,7 +26,7 @@ EVD=server/evidence/0552
 SNAPPY=server/evidence/0615/4914/saves_snap.py
 SHOTS=F:/c5-64bit-work/0727/shots
 export C5_POOL_OWNER=$OWN C5_JOB_OWNER=$OWN C5_QUIETLOCK_WHO=$OWN
-unset VP64_DEV_READY_BUILD
+unset SP64_DEV_READY_BUILD
 mkdir -p "$W/tmp" "$SHOTS"
 ts() { date '+%F %T %Z'; }
 sha() { sha256sum "$1" | cut -d' ' -f1 | tr -d '*'; }

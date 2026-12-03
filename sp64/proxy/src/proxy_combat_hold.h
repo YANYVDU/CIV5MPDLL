@@ -19,7 +19,7 @@
 //     build table (exebuild/symbols/proxy.tsv: pac_qb_index, pac_qb_buf; ProxyExe::Addr), the offsets below are layout.
 //
 // When it is on: only when route S's server fights are on (SetServerFights(true): ticket 4782/4795 calls it when the
-// server plays fights; or the TEST ONLY environment variable VP64_TEST_COMBAT_HOLD of the EXE's process, read in Init).
+// server plays fights; or the TEST ONLY environment variable SP64_TEST_COMBAT_HOLD of the EXE's process, read in Init).
 // Off (the product today, Combat on, D147): nothing is read or written, AfterServed returns at its first test.
 //
 // Parts: the core (the take, the table of holds, the drop, the watchdog, the checks) works on a Target of plain

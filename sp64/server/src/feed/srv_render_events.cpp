@@ -16,19 +16,19 @@
 #include "VP64RenderEvents.h"
 #define SRV_RENDER_EVENTS_SOURCE 1
 // A source at version 1 (x64-render-events before ticket 0656) still builds: its kinds are a subset of version 2's.
-static_assert(VP64_RENDER_EVENTS_VERSION >= 1 && VP64_RENDER_EVENTS_VERSION <= 2,
-              "VP64RenderEvents.h: VP64_RENDER_EVENTS_VERSION is not 1 or 2 (SrvRenderEvents::kVersionOldest.."
+static_assert(SP64_RENDER_EVENTS_VERSION >= 1 && SP64_RENDER_EVENTS_VERSION <= 2,
+              "VP64RenderEvents.h: SP64_RENDER_EVENTS_VERSION is not 1 or 2 (SrvRenderEvents::kVersionOldest.."
               "kVersionExpected): raise kVersionExpected together with the header");
-#if VP64_RENDER_EVENTS_VERSION >= 2
-static_assert(VP64_RENDER_EVENT_PLOT_CHANGED == SrvFeed::kPlotChanged,
-              "VP64RenderEvents.h: VP64_RENDER_EVENT_PLOT_CHANGED differs from srv_feed.h kPlotChanged");
+#if SP64_RENDER_EVENTS_VERSION >= 2
+static_assert(SP64_RENDER_EVENT_PLOT_CHANGED == SrvFeed::kPlotChanged,
+              "VP64RenderEvents.h: SP64_RENDER_EVENT_PLOT_CHANGED differs from srv_feed.h kPlotChanged");
 #endif
-static_assert(VP64_RENDER_EVENTS_FIRST == SrvFeed::kExtrasFirst && VP64_RENDER_EVENTS_LAST == SrvFeed::kExtrasLast,
+static_assert(SP64_RENDER_EVENTS_FIRST == SrvFeed::kExtrasFirst && SP64_RENDER_EVENTS_LAST == SrvFeed::kExtrasLast,
               "VP64RenderEvents.h: the kinds' range differs from srv_feed.h (kExtrasFirst, kExtrasLast)");
-static_assert(VP64_RENDER_EVENT_UNIT_ACTIVITY == SrvFeed::kUnitActivityChanged,
-              "VP64RenderEvents.h: VP64_RENDER_EVENT_UNIT_ACTIVITY differs from srv_feed.h kUnitActivityChanged");
-static_assert(VP64_RENDER_EVENT_UNIT_CARRIER == SrvFeed::kUnitCarrierChanged,
-              "VP64RenderEvents.h: VP64_RENDER_EVENT_UNIT_CARRIER differs from srv_feed.h kUnitCarrierChanged");
+static_assert(SP64_RENDER_EVENT_UNIT_ACTIVITY == SrvFeed::kUnitActivityChanged,
+              "VP64RenderEvents.h: SP64_RENDER_EVENT_UNIT_ACTIVITY differs from srv_feed.h kUnitActivityChanged");
+static_assert(SP64_RENDER_EVENT_UNIT_CARRIER == SrvFeed::kUnitCarrierChanged,
+              "VP64RenderEvents.h: SP64_RENDER_EVENT_UNIT_CARRIER differs from srv_feed.h kUnitCarrierChanged");
 #endif
 #endif
 #if !defined(SRV_RENDER_EVENTS_SOURCE)
@@ -125,7 +125,7 @@ Decision Decide(bool hasExport, unsigned dllVersion)
 	{
 		d.sends = false;
 		_snprintf_s(buf, sizeof(buf), _TRUNCATE,
-		            "render-events: the DLL has no %s export (built without VP64_RENDER_EVENTS): it sends no render "
+		            "render-events: the DLL has no %s export (built without SP64_RENDER_EVENTS): it sends no render "
 		            "messages; extras that need them stay off (ticket 4932)", kExport);
 	}
 	else if(dllVersion < kVersionOldest || dllVersion > kVersionExpected)

@@ -168,7 +168,7 @@ bool Enabled()
 	if(v < 0)
 	{
 		char buf[8] = {};
-		const DWORD n = GetEnvironmentVariableA("VP64_LUA_STALE_GUARD", buf, sizeof(buf));
+		const DWORD n = GetEnvironmentVariableA("SP64_LUA_STALE_GUARD", buf, sizeof(buf));
 		v = (n > 0 && n < sizeof(buf) && buf[0] == '0' && buf[1] == 0) ? 0 : 1;
 		InterlockedCompareExchange(&s_lEnabled, v, -1);
 		v = s_lEnabled;

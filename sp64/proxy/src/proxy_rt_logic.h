@@ -48,8 +48,8 @@ std::string ResolvePath(const std::string& base, const std::string& p);
 // CvGameCore_Expansion2.dll the EXE's DLC scan took it for a DLC's game DLL in the modpack form (VP inside
 // Assets\DLC), loaded it into the 32-bit process and crashed (error 193, then 0xC0000005). The old name is still read
 // when the new one is absent, so every development and test layout keeps working.
-#define VP64_X64_DLL_FILE "CvGameCore_Expansion2_x64.dll"
-#define VP64_X64_DLL_FILE_OLD "CvGameCore_Expansion2.dll"
+#define SP64_X64_DLL_FILE "CvGameCore_Expansion2_x64.dll"
+#define SP64_X64_DLL_FILE_OLD "CvGameCore_Expansion2.dll"
 struct Settings
 {
 	// where the settings came from
@@ -132,7 +132,7 @@ struct Settings
 	Settings();
 };
 // Issue 2606: the x64 DLL's file name in x64Dir. manifestFile (the pack manifest's x64_dll.file, checked with pack=1)
-// wins when not empty; otherwise VP64_X64_DLL_FILE when that file exists in x64Dir, else VP64_X64_DLL_FILE_OLD.
+// wins when not empty; otherwise SP64_X64_DLL_FILE when that file exists in x64Dir, else SP64_X64_DLL_FILE_OLD.
 std::string X64DllName(const std::string& x64Dir, const std::string& manifestFile);
 // Issues 0148 and 2606: where the patch's run-time files go in an installed game: <the player's user folder>\Logs\VP64,
 // the user folder being the folder of the game's config.ini, where the error report goes too (ProxyReport::Root). Both

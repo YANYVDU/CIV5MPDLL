@@ -434,11 +434,11 @@ CreateStatus CreateDefaultFile(const wchar_t* path, unsigned long* error);
 
 // The file name and where it lives.
 #define VP64OPT_FILE_NAME L"VP64Options.ini"
-#define VP64OPT_ENV_VAR L"VP64_OPTIONS"
+#define VP64OPT_ENV_VAR L"SP64_OPTIONS"
 enum PathSource
 {
 	kPathNone = 0,       // no path (buffer too small, no Documents folder)
-	kPathEnv = 1,        // the environment variable VP64_OPTIONS (a full path; tests and players who want another place)
+	kPathEnv = 1,        // the environment variable SP64_OPTIONS (a full path; tests and players who want another place)
 	kPathDocuments = 2   // <Documents>\My Games\Sid Meier's Civilization 5\VP64Options.ini, beside the game's config.ini
 };
 // Resolves the path. Documents is asked of SHGetFolderPathW(CSIDL_PERSONAL) through shell32.dll loaded by name (the

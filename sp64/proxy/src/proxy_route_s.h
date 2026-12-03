@@ -36,8 +36,8 @@
 // The product switch: [Renderer] ServerCombat (options id 28, default 1; MC #8627). With 0 the proxy writes no
 // render_units_triggers=1 (proxy_shell.cpp UnitLines), the server never asks and this module stays idle: stock fights,
 // one start-log line, no report. That is also the ruling's live forced refusal.
-// TEST ONLY, compiled out of every product build (MC #8639): with /DVP64_ROUTE_S_TEST_REFUSE_BUILD (no builder of the
-// repository defines it) VP64_TEST_ROUTE_S_REFUSE=hold|sound|effect makes that ONE part's arm answer "refused". The
+// TEST ONLY, compiled out of every product build (MC #8639): with /DSP64_ROUTE_S_TEST_REFUSE_BUILD (no builder of the
+// repository defines it) SP64_TEST_ROUTE_S_REFUSE=hold|sound|effect makes that ONE part's arm answer "refused". The
 // offline test makes each part refuse through its stand-ins instead.
 //
 // Parts: the core (Configure, Ask, Step, ServerDecision, HoldWatchdog, PartReport) works on a Parts of plain function

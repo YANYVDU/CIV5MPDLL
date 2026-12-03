@@ -52,7 +52,7 @@ bool IsKnownExe(const void* base, uint32_t* stamp);
 // complete (vp_exe_symbols.h VpExeBuildSupported). A known build that is not supported takes ticket 0588's path, named
 // ("Steam build 26577625 ... does not support yet").
 bool ExeBuildSupported(int id);
-// The DEVELOPER switch VP64_DEV_READY_BUILD=<Steam build id> (exactly, e.g. 26577625): a known build that is not product
+// The DEVELOPER switch SP64_DEV_READY_BUILD=<Steam build id> (exactly, e.g. 26577625): a known build that is not product
 // ready counts as ready, so the carriers' tests and live smokes (tickets 4963-4967) can run the 64-bit path on it before
 // the lead flips it. Read from the EXE's environment (the harness sets it for an instance's launch; nothing of the patch's
 // install, its options files or the installer sets it); every boot that uses it says so in the log and the report. False
@@ -157,7 +157,7 @@ bool StartHelper(const std::wstring& proxyDir, const std::wstring& verb, const s
 // Decisions D119 and D125 (issue 3523; the Architect's section 1): a failure of the 64-bit path in a D33 session (any
 // rule bit clear in the config mask) never plays: report, sp64helper failed, the end of the game. A stock session (every
 // rule bit set) keeps the stock-session behaviour: report, sp64helper popup, the 32-bit fallback.
-// "Our keys": proxy_session_keys.h VP64_D33_KEYS_A2. The rule bits: our keys minus the stock-off pair (OverlayDebug,
+// "Our keys": proxy_session_keys.h SP64_D33_KEYS_A2. The rule bits: our keys minus the stock-off pair (OverlayDebug,
 // ColorKeyEdit), which the stock config.ini already has off.
 const std::vector<const char*>& OurKeys();
 // The bits of a key list; names that are not [DisableSystems] keys are appended to *unknown (comma-separated).

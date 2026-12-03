@@ -51,9 +51,9 @@ std::string ResolvePath(const std::string& base, const std::string& p)
 std::string X64DllName(const std::string& x64Dir, const std::string& manifestFile)
 {
 	if (!manifestFile.empty()) return manifestFile;
-	const DWORD at = U8::Attributes(x64Dir + "\\" VP64_X64_DLL_FILE);
-	if (at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY)) return VP64_X64_DLL_FILE;
-	return VP64_X64_DLL_FILE_OLD;
+	const DWORD at = U8::Attributes(x64Dir + "\\" SP64_X64_DLL_FILE);
+	if (at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY)) return SP64_X64_DLL_FILE;
+	return SP64_X64_DLL_FILE_OLD;
 }
 
 // True when the folder component of p at [i, i+n) equals name (any case) and is a whole component.

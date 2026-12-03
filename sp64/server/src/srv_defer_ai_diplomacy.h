@@ -2,7 +2,7 @@
 // research/07-architecture-decisions/deferred-ai-deals-spec.md 3.2, 7.1).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The DLL built with VP64_DEFER_AI_DIPLOMACY (fork branches vp64-defer-ai-diplomacy / x64-vp55-defer-ai-diplomacy) queues
+// The DLL built with SP64_DEFER_AI_DIPLOMACY (fork branches vp64-defer-ai-diplomacy / x64-vp55-defer-ai-diplomacy) queues
 // every contact an AI starts toward a human for that human's turn start instead of holding the AI's turn on a leader
 // screen. It learns the switch through its export VP64DeferAIDiplomacyControl(set, stats); this file calls it once, right
 // after DllGetGameContext and before any game starts or loads, with the state of VP64Options.ini [Extras]

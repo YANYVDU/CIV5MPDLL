@@ -47,7 +47,7 @@ BLOCK = """#include <stddef.h>
 int f(size_t a, size_t b)
 {
     int x = a;
-#if defined(VP64_SPEED_DEMO)
+#if defined(SP64_SPEED_DEMO)
     int z = b;
     x += z;
 #endif
@@ -118,7 +118,7 @@ def test_speed_block_with_line_directive(tmp_path):
     assert strip_lines(off) == strip_lines(pin)
     assert codes(off)[("G/u.cpp", "int y = b;")] == [13]
     # define on: exactly the block's own site is added
-    on = keys_of(tmp_path, "on", BLOCK, defines=["VP64_SPEED_DEMO"])
+    on = keys_of(tmp_path, "on", BLOCK, defines=["SP64_SPEED_DEMO"])
     added = {k: n for k, n in strip_lines(on).items() if strip_lines(pin).get(k, 0) != n}
     assert {(k[0], k[3]): n for k, n in added.items()} == {("G/u.cpp", "int z = b;"): 1}
     # the old command line (presumed locations) reproduces 4803's failure: it reads line 8 of the branch for 'y'

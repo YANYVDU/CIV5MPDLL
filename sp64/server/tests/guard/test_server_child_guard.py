@@ -63,7 +63,7 @@ def desk():
 def base_env(extra=None, drop=(), base=None):
     """The test's environment: no harness or guard variable of the calling shell, then the case's."""
     e = {k: v for k, v in (base or os.environ).items()
-         if not k.upper().startswith(('C5_', 'CIVBG_')) and k.upper() not in ('VPPROXY_INI', 'VP64_OPTIONS')}
+         if not k.upper().startswith(('C5_', 'CIVBG_')) and k.upper() not in ('VPPROXY_INI', 'SP64_OPTIONS')}
     e.update(extra or {})
     for k in drop:
         e.pop(k, None)

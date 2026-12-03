@@ -11,7 +11,7 @@ the program opens no window.
             graph line on the calling thread, the burst line from the watcher); the kill switch (VPSHELL_FARM_GUARD=0 puts
             the builder's word back, 1 swaps again; farm_guard=0 in the ini from the start installs none); farm_builder=0
             only with the composite; the unload (the stub returns at once, its argument popped) and the reload (the next
-            boot finds the page by VP64_FARM_GUARD and re-arms it; a later registration retires the old node); a trip kept
+            boot finds the page by SP64_FARM_GUARD and re-arms it; a later registration retires the old node); a trip kept
             across boots.
 3. negative the program without its scratch folder exits 2 with no OK line.
 4. asan     the same program under MSVC /fsanitize=address (x86), with a canary that must be caught (COMMON rule 9), under

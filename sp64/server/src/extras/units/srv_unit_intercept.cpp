@@ -185,7 +185,7 @@ InterceptChoice ChooseIntercept(const UnitExtraUnit& u, bool patrolling, int32_t
 
 const char* const kNoActivityNote =
     "no unit activity message (feed kind 1000) since the load: the DLL sends no render messages (built without "
-    "VP64_RENDER_EVENTS), so no aircraft is known to be on intercept and none flies";
+    "SP64_RENDER_EVENTS), so no aircraft is known to be on intercept and none flies";
 
 std::string PromotionNote(const std::vector<std::string>& types)
 {
@@ -321,7 +321,7 @@ public:
 			m_notedPromotions = *f.airInterceptPromotions;
 			m_notes.push_back(PromotionNote(m_notedPromotions));
 		}
-		// 2026-11-23 (MC #11423): the activity comes only from a DLL built with VP64_RENDER_EVENTS (feed kind 1000; the 0.1b
+		// 2026-11-23 (MC #11423): the activity comes only from a DLL built with SP64_RENDER_EVENTS (feed kind 1000; the 0.1b
 		// pins have none). No kind 1000 for kNoActivityMs of frames with a unit table since the load: one line per session.
 		if(!m_sawActivity && !m_quietNoted && !f.units->empty())
 		{

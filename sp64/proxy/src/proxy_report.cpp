@@ -277,7 +277,7 @@ std::string ExeText()
 	s += "module: " + ProxySession::Utf8(BaseNameW(exe)) + "\n";
 	s += Fmt("build: PE TimeDateStamp 0x%08X, SizeOfImage 0x%08X = %s%s%s\n", b.stamp, b.sizeOfImage,
 	         info ? info->label : "not a build the patch knows",
-	         info ? (b.devReady ? ", supported only through the DEVELOPER switch VP64_DEV_READY_BUILD"
+	         info ? (b.devReady ? ", supported only through the DEVELOPER switch SP64_DEV_READY_BUILD"
 	                 : b.supported ? ", supported by this binary"
 	                               : ", NOT supported by this version of the patch yet")
 	              : "",

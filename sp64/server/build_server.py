@@ -298,7 +298,7 @@ def main():
                     help='build only zlib and <out>/bin/civ5save.exe (no --src, no DLL)')
     ap.add_argument('--no-proxy', action='store_true', help='do not build the x86 proxy (proxy/build_proxy.py)')
     ap.add_argument('--no-render-events', action='store_true',
-                    help='ticket 4932: the DLL without VP64_RENDER_EVENTS (build_all.py --no-render-events; the '
+                    help='ticket 4932: the DLL without SP64_RENDER_EVENTS (build_all.py --no-render-events; the '
                          'with-and-without identity test only)')
     ap.add_argument('--repo-commit', default=None,
                     help='this repository\'s commit when it is a copy without .git (an archive; issue 2801)')

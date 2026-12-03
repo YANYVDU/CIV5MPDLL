@@ -185,7 +185,7 @@ int ReadSet(const std::string& dir, std::vector<SetRow>* rows, std::string* path
 {
 	rows->clear();
 	why->clear();
-	*path = dir + "\\" VP64_RELEASE_SET_FILE;
+	*path = dir + "\\" SP64_RELEASE_SET_FILE;
 	HANDLE h = U8::CreateFileU8(*path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (h == INVALID_HANDLE_VALUE)
 	{
@@ -353,7 +353,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 	if (src == Sp64Opt::kPathNone)
 	{
 		Log("options: no options file: %s; every option takes its default",
-		    GetEnvironmentVariableW(VP64OPT_ENV_VAR, NULL, 0) ? "VP64_OPTIONS is longer than 1023 characters"
+		    GetEnvironmentVariableW(VP64OPT_ENV_VAR, NULL, 0) ? "SP64_OPTIONS is longer than 1023 characters"
 		                                                       : "the Documents folder could not be found");
 		if (d33) g_createNote = "there is no options file to read (no path)";
 		LogAll();
@@ -367,7 +367,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 		LogAll();
 		return std::string();
 	}
-	const char* where = src == Sp64Opt::kPathEnv ? "named by VP64_OPTIONS" : "in the Documents folder";
+	const char* where = src == Sp64Opt::kPathEnv ? "named by SP64_OPTIONS" : "in the Documents folder";
 	unsigned long err = 0;
 	// Ticket 0624: a D33 session reads the release's option set (needed when the file is missing; named when it lacks keys)
 	std::vector<ProxyOptions::SetRow> set;

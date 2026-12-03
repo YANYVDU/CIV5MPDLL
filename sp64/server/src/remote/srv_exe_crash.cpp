@@ -475,7 +475,7 @@ bool IniValue(const std::string& text, const char* key, std::string* value)
 
 // The player's folder (Documents\My Games\Sid Meier's Civilization 5, the folder of config.ini, MODS and Logs), found as
 // the proxy finds it inside the EXE: VPPROXY_TEST_CONFIG_INI (inherited), the run folder <player>\Logs\VP64\run\<boot>
-// (issue 0148's run root), the options file beside config.ini (server.cfg options_file, unless VP64_OPTIONS moved it),
+// (issue 0148's run root), the options file beside config.ini (server.cfg options_file, unless SP64_OPTIONS moved it),
 // else SHGetFolderPathW(CSIDL_PERSONAL) of the server's own process.
 std::wstring PlayerDir(std::string* how)
 {
@@ -500,7 +500,7 @@ std::wstring PlayerDir(std::string* how)
 		}
 	}
 	const std::string opt = SrvCfgStr("options_file", "");
-	if(!opt.empty() && EnvW(L"VP64_OPTIONS").empty())
+	if(!opt.empty() && EnvW(L"SP64_OPTIONS").empty())
 	{
 		*how = "server.cfg options_file (beside config.ini)";
 		return DirOf(FromCp(opt, CP_UTF8));

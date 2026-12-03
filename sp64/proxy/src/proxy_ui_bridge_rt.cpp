@@ -280,7 +280,7 @@ void Init()
 	UiBridge::SetFrameLuaHook(ProxyLiveReload::OnFrame);
 	// TEST ONLY: the live negative test of the loud failure (report + popup); never set by the product or the installer.
 	char tf[160];
-	const DWORD n = GetEnvironmentVariableA("VP64_UIDRAW_TEST_FAIL", tf, sizeof(tf));
+	const DWORD n = GetEnvironmentVariableA("SP64_UIDRAW_TEST_FAIL", tf, sizeof(tf));
 	if (n > 0 && n < sizeof(tf) && ProxyUiDraw::Enabled()) ProxyUiDraw::FailForTest(tf);
 	// Issue 4754: TEST ONLY, the positions-only install without the product option (4759).
 	char v[8] = "";

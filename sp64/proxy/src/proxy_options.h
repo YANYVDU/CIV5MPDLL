@@ -24,7 +24,7 @@
 namespace ProxyOptions
 {
 // The set's file name in the pack's folder (sp64proxy.ini x64_dir; the payload's VP64\, ticket 0574).
-#define VP64_RELEASE_SET_FILE "release-options.txt"
+#define SP64_RELEASE_SET_FILE "release-options.txt"
 enum { kMaxSetBytes = 64 * 1024 };
 
 struct SetRow

@@ -1001,13 +1001,13 @@ void Init(void (*existingFrameHook)())
 {
 	g_prevHook = existingFrameHook;
 	SetSinks(GlueLog, NULL);
-	// TEST ONLY (ticket 4727, until 4782/4795 call SetServerFights): VP64_TEST_EFFECT_PLAYER=1 in the EXE's process arms
+	// TEST ONLY (ticket 4727, until 4782/4795 call SetServerFights): SP64_TEST_EFFECT_PLAYER=1 in the EXE's process arms
 	// the player at the boot as route S would. Never set by the product or the installer.
 	char v[8] = "";
-	const DWORD n = GetEnvironmentVariableA("VP64_TEST_EFFECT_PLAYER", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_TEST_EFFECT_PLAYER", v, sizeof(v));
 	if (n > 0 && n < sizeof(v) && strcmp(v, "1") == 0)
 	{
-		ProxyRtInt::Log("LOUD: TEST ONLY: VP64_TEST_EFFECT_PLAYER=1: the effect player is armed as route S would arm it "
+		ProxyRtInt::Log("LOUD: TEST ONLY: SP64_TEST_EFFECT_PLAYER=1: the effect player is armed as route S would arm it "
 		                "(ticket 4727; never set by the product)");
 		SetServerFights(true);
 	}

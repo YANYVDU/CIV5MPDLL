@@ -1004,13 +1004,13 @@ void Init(void (*existingFrameHook)())
 	g_prevHook = existingFrameHook;
 	SetSinks(GlueLog, ProxyCombatHold::OwnerEnd, NULL);
 	SetFightStartSink(ProxyCombatHold::FightStarted);   // 4783: the hold's watchdog from the server's start of each fight
-	// TEST ONLY (ticket 4723, until 4782/4795 call SetServerFights): VP64_TEST_SOUND_EXEC=1 in the EXE's process arms the
+	// TEST ONLY (ticket 4723, until 4782/4795 call SetServerFights): SP64_TEST_SOUND_EXEC=1 in the EXE's process arms the
 	// executor at the boot as route S would. Never set by the product or the installer.
 	char v[8] = "";
-	const DWORD n = GetEnvironmentVariableA("VP64_TEST_SOUND_EXEC", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_TEST_SOUND_EXEC", v, sizeof(v));
 	if (n > 0 && n < sizeof(v) && strcmp(v, "1") == 0)
 	{
-		ProxyRtInt::Log("LOUD: TEST ONLY: VP64_TEST_SOUND_EXEC=1: the sound executor is armed as route S would arm it "
+		ProxyRtInt::Log("LOUD: TEST ONLY: SP64_TEST_SOUND_EXEC=1: the sound executor is armed as route S would arm it "
 		                "(ticket 4723; never set by the product)");
 		SetServerFights(true);
 	}

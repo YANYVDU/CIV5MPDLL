@@ -1,7 +1,7 @@
 // srv_hidden_embark.h - the server's side of hidden embarks (ticket 0573, D193; research/08-performance/hidden-embarks.md).
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The DLL built with VP64_HIDDEN_EMBARK (fork branches hidden-embark-x64 / hidden-embark-i0) does not post
+// The DLL built with SP64_HIDDEN_EMBARK (fork branches hidden-embark-x64 / hidden-embark-i0) does not post
 // GameplayUnitEmbark for a unit that no watching human can see and sends the unit's true state when it comes into view.
 // The DLL learns the switch through its export VP64HiddenEmbarkControl(set, stats); this file calls it once, right after
 // DllGetGameContext, with VP64Options.ini [Performance] HiddenEmbarks (SrvOptions()), and reads its counters for the

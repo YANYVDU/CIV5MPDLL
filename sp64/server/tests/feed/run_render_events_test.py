@@ -9,10 +9,10 @@ the real DLL side under test). Every program and source of the test is built int
   1. test_render_events.exe (clang-cl x64 /std:c++14 /W4 /WX, the server's toolchain): server/tests/feed/
      test_render_events.cpp with srv_render_events.cpp, srv_feed.cpp, srv_feed_dbcopy.cpp, compiled against the fork's
      header (its static_asserts must hold). The EXE exports VP64RenderEvent, as server.exe does.
-  2. Stand-in DLLs: standin_on.dll (the real header and .inl with /DVP64_RENDER_EVENTS: its static initialiser must find
+  2. Stand-in DLLs: standin_on.dll (the real header and .inl with /DSP64_RENDER_EVENTS: its static initialiser must find
      the EXE's export), standin_none.dll (the header without the define: the macros expand to nothing, no version
      export), standin_v3.dll (a version export that says 3). The EXE loads all three (match, missing, mismatch).
-     Ticket 0656: the fork's header must be at version 2 with kind 1002 (VP64_RENDER_EVENT_PLOT_CHANGED).
+     Ticket 0656: the fork's header must be at version 2 with kind 1002 (SP64_RENDER_EVENT_PLOT_CHANGED).
   3. nohost.exe (no VP64RenderEvent export): loads standin_on.dll; its pointer must stay NULL and a send must do nothing.
   4. Negative compiles of srv_render_events.cpp: against a header whose carrier kind is 1003, one whose version is 3
      and one whose plot-changed kind is 1003: each must FAIL with its static_assert's text. Against a version-1 header
@@ -41,27 +41,27 @@ CANARY = r'''#include <stdio.h>
 #include <stdlib.h>
 int main() { char* volatile p = (char*)malloc(16); p[16] = 1; printf("canary NOT caught\n"); free(p); return 0; }
 '''
-STANDIN_ON = r'''// stand-in for the game DLL built WITH VP64_RENDER_EVENTS (ticket 4932): the fork's real header and .inl
+STANDIN_ON = r'''// stand-in for the game DLL built WITH SP64_RENDER_EVENTS (ticket 4932): the fork's real header and .inl
 #include <windows.h>
 #include "VP64RenderEvents.h"
 #include "VP64RenderEvents.inl"
-extern "C" __declspec(dllexport) int StandinActive() { return VP64_RENDER_EVENTS_ACTIVE() ? 1 : 0; }
+extern "C" __declspec(dllexport) int StandinActive() { return SP64_RENDER_EVENTS_ACTIVE() ? 1 : 0; }
 extern "C" __declspec(dllexport) void StandinSend(int k, int p, int a0, int a1, int a2, int a3)
 {
-	VP64_RENDER_EVENT(k, p, a0, a1, a2, a3);
+	SP64_RENDER_EVENT(k, p, a0, a1, a2, a3);
 }
 BOOL APIENTRY DllMain(HANDLE, DWORD, LPVOID) { return TRUE; }
 '''
-STANDIN_NONE = r'''// stand-in for the game DLL built WITHOUT VP64_RENDER_EVENTS (ticket 4932): the header alone, macros empty
+STANDIN_NONE = r'''// stand-in for the game DLL built WITHOUT SP64_RENDER_EVENTS (ticket 4932): the header alone, macros empty
 #include <windows.h>
 #include "VP64RenderEvents.h"
 static int s_evaluated = 0;
 static int Touch() { return ++s_evaluated; }
-extern "C" __declspec(dllexport) int StandinActive() { return VP64_RENDER_EVENTS_ACTIVE() ? 1 : 0; }
+extern "C" __declspec(dllexport) int StandinActive() { return SP64_RENDER_EVENTS_ACTIVE() ? 1 : 0; }
 extern "C" __declspec(dllexport) void StandinSend(int k, int p, int a0, int a1, int a2, int a3)
 {
-	VP64_RENDER_EVENT(k, p, a0, a1, a2, a3);
-	VP64_RENDER_EVENT(Touch(), 0, 0, 0, 0, 0);   // must not evaluate its arguments
+	SP64_RENDER_EVENT(k, p, a0, a1, a2, a3);
+	SP64_RENDER_EVENT(Touch(), 0, 0, 0, 0, 0);   // must not evaluate its arguments
 	(void)k; (void)p; (void)a0; (void)a1; (void)a2; (void)a3; (void)Touch;
 }
 extern "C" __declspec(dllexport) int StandinEvaluated() { return s_evaluated; }
@@ -222,7 +222,7 @@ def main():
     if not build_exe(x64build, env, out, 'test_render_events.exe', inc):
         return 2
     # 2. the stand-ins
-    sources = {'standin_on': (STANDIN_ON, ['/DVP64_RENDER_EVENTS']), 'standin_none': (STANDIN_NONE, []),
+    sources = {'standin_on': (STANDIN_ON, ['/DSP64_RENDER_EVENTS']), 'standin_none': (STANDIN_NONE, []),
                'standin_v3': (STANDIN_V3, [])}
     for name, (text, defs) in sources.items():
         (out / f'{name}.cpp').write_text(text, encoding='ascii')
@@ -250,19 +250,19 @@ def main():
                    (cp.stdout + cp.stderr).strip())
     # 4. negative compiles
     real = header.read_text(encoding='utf-8')
-    if '#define VP64_RENDER_EVENTS_VERSION 2' not in real or '#define VP64_RENDER_EVENT_PLOT_CHANGED 1002' not in real:
+    if '#define SP64_RENDER_EVENTS_VERSION 2' not in real or '#define SP64_RENDER_EVENT_PLOT_CHANGED 1002' not in real:
         print(f'run_render_events_test: {header} is not at version 2 with kind 1002 (x64-render-events before ticket '
               '0656?)')
         return 2
-    bad = {'bad_carrier': (real.replace('#define VP64_RENDER_EVENT_UNIT_CARRIER 1001',
-                                        '#define VP64_RENDER_EVENT_UNIT_CARRIER 1003'),
-                           'VP64_RENDER_EVENT_UNIT_CARRIER differs from srv_feed.h'),
+    bad = {'bad_carrier': (real.replace('#define SP64_RENDER_EVENT_UNIT_CARRIER 1001',
+                                        '#define SP64_RENDER_EVENT_UNIT_CARRIER 1003'),
+                           'SP64_RENDER_EVENT_UNIT_CARRIER differs from srv_feed.h'),
            # ticket 0656: a version above what the server knows, and kind 1002 under another number
-           'bad_version': (real.replace('#define VP64_RENDER_EVENTS_VERSION 2', '#define VP64_RENDER_EVENTS_VERSION 3'),
+           'bad_version': (real.replace('#define SP64_RENDER_EVENTS_VERSION 2', '#define SP64_RENDER_EVENTS_VERSION 3'),
                            'raise kVersionExpected together with the header'),
-           'bad_plot': (real.replace('#define VP64_RENDER_EVENT_PLOT_CHANGED 1002',
-                                     '#define VP64_RENDER_EVENT_PLOT_CHANGED 1003'),
-                        'VP64_RENDER_EVENT_PLOT_CHANGED differs from srv_feed.h')}
+           'bad_plot': (real.replace('#define SP64_RENDER_EVENT_PLOT_CHANGED 1002',
+                                     '#define SP64_RENDER_EVENT_PLOT_CHANGED 1003'),
+                        'SP64_RENDER_EVENT_PLOT_CHANGED differs from srv_feed.h')}
     for name, (text, want) in bad.items():
         if text == real:
             fails += check(f'negative compile {name}: the header was not changed (anchor missing)', False)
@@ -274,8 +274,8 @@ def main():
                                            f'/Fo{out / (name + ".obj")}'], f'{name} (must fail)')
         fails += check(f'negative compile {name}: fails on its static_assert', rc != 0 and want in t, t[-1500:])
     # ticket 0656: a source at version 1 (x64-render-events before kind 1002: no PLOT_CHANGED define) still compiles
-    v1 = '\n'.join(ln for ln in real.replace('#define VP64_RENDER_EVENTS_VERSION 2', '#define VP64_RENDER_EVENTS_VERSION 1')
-                   .split('\n') if 'VP64_RENDER_EVENT_PLOT_CHANGED' not in ln)
+    v1 = '\n'.join(ln for ln in real.replace('#define SP64_RENDER_EVENTS_VERSION 2', '#define SP64_RENDER_EVENTS_VERSION 1')
+                   .split('\n') if 'SP64_RENDER_EVENT_PLOT_CHANGED' not in ln)
     if v1 == real or 'VERSION 1' not in v1:
         fails += check('compile against a version-1 header: the header was not changed (anchor missing)', False)
     else:

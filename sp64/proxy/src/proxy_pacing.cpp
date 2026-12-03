@@ -862,7 +862,7 @@ QuickRead ReadQuick(QuickFn quick)
 	if (now == 1)
 		Log(false, "pacing: D246: Quick Combat and Quick Movement on%s: [Performance] %s act%s from this AI player on "
 		           "(ticket 0718)",
-		    r.qm ? "" : " (TEST: Quick Movement is off, waived by VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1)", which,
+		    r.qm ? "" : " (TEST: Quick Movement is off, waived by SP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1)", which,
 		    g_drState == kActive ? "" : "s");
 	else if (now == 0)
 		Log(false, "pacing: D246: animations on (Quick Combat %s, Quick Movement %s): [Performance] %s rest%s; the frame "
@@ -1061,7 +1061,7 @@ bool DrInstall(ULONG_PTR base)
 	           "when Quick Combat%s on, no record of queue B is held and none has flag bit 1, and sets it back to 1 at the "
 	           "next Update%s",
 	    (long)idx, (unsigned long)(q + kQbOffOrder), g_drAnyMovement ? " is" : " and Quick Movement are",
-	    g_drAnyMovement ? "; TEST: the Quick Movement guard is NOT applied (VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1)" : "");
+	    g_drAnyMovement ? "; TEST: the Quick Movement guard is NOT applied (SP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1)" : "");
 	return true;
 }
 
@@ -1953,12 +1953,12 @@ bool GlueQuick(bool* quickCombat, bool* quickMovement)
 	}
 }
 
-// TEST only (MC #4203 (a)): VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1 lets option 4 act with Quick Movement off, for the
+// TEST only (MC #4203 (a)): SP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1 lets option 4 act with Quick Movement off, for the
 // DIAGNOSTIC pictures that decide whether the Quick Movement guard stays. Logged in option 4's install line.
 bool DrainAnyMovementTest()
 {
 	char v[8];
-	const DWORD n = GetEnvironmentVariableA("VP64_PACING_TEST_DRAIN_ANY_MOVEMENT", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_PACING_TEST_DRAIN_ANY_MOVEMENT", v, sizeof(v));
 	return n == 1 && v[0] == '1';
 }
 }  // namespace

@@ -85,7 +85,7 @@
 // and drains queue B in the EXE's order, as stock) and the ordering byte is not cleared. Toggling the quick modes in
 // game therefore switches the options from the next AI player on. Each change of the read state is one log line
 // ("pacing: D246: ..."); counters in SkipCountersLine ("animations on N (...)"). The TEST variable of option 4
-// (VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1) waives the Quick Movement half of this rule for both options.
+// (SP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1) waives the Quick Movement half of this rule for both options.
 #pragma once
 #include <windows.h>
 #include <stddef.h>
@@ -169,7 +169,7 @@ struct SkipConfig
 	int on;          // [Performance] AiSkipVisualDrain: 0 = off, 1 = on, 2 = on, big AI gaps to the EXE's gate (ticket 0571)
 	bool headless;   // sp64proxy.ini host=headless: no EXE frame to pace (off with one line, never a failure)
 	int drain;       // [Performance] AiDrainUnordered (option 4, ticket 4675): 0 = off, 1 = on (only with on = 1)
-	bool drainAnyMovement;  // TEST only (the environment variable VP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1): option 4's
+	bool drainAnyMovement;  // TEST only (the environment variable SP64_PACING_TEST_DRAIN_ANY_MOVEMENT=1): option 4's
 	                        // Quick Movement guard is not applied, for the DIAGNOSTIC pictures of MC #4203 (a)
 };
 

@@ -1,4 +1,4 @@
-// proxy_budget.h - the proxy's side of the turn budget (ticket 4652, epic 0437 W4a). Off unless VP64_TURN_BUDGET is
+// proxy_budget.h - the proxy's side of the turn budget (ticket 4652, epic 0437 W4a). Off unless SP64_TURN_BUDGET is
 // "1" in the EXE's environment at the proxy's boot (vp_budget.h); off, every hook is one test of a bool and nothing is
 // created or written. On: the section Local\VPBudget_<EXE pid> (server.exe publishes its turn boundaries there) and
 // budget-proxy.tsv beside vpproxy.log: per turn the EXE's time with no call to the server in flight (exe_alone), and per

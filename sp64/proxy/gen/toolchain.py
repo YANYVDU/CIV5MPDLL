@@ -141,7 +141,7 @@ def use_source(info, work=None):
 def _pick_llvm_dir():
     import shutil
     cands = []
-    env = os.environ.get('VP64_LLVM_BIN') or os.environ.get('VP_LLVM_BIN')
+    env = os.environ.get('SP64_LLVM_BIN') or os.environ.get('VP_LLVM_BIN')
     if env:
         cands.append(env)
     cands += [r'D:\Tools\LLVM\bin', r'C:\Program Files\LLVM\bin']
@@ -160,7 +160,7 @@ LLD_LINK = os.path.join(_LLVM_DIR, 'lld-link.exe')
 
 
 def _pick_vcvars(arch):
-    env = os.environ.get('VP64_VCVARS64' if arch == 'x64' else 'VP64_VCVARS32')
+    env = os.environ.get('SP64_VCVARS64' if arch == 'x64' else 'SP64_VCVARS32')
     if env and os.path.isfile(env):
         return env
     if arch == 'x86':

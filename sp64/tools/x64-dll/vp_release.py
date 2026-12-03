@@ -14,7 +14,7 @@ the hand-written policy (proxy/model/consumers.tsv) and the model chain's fixed 
 by every release and stay in proxy/model.
 
 The C++ side does not read this setting: a source file that differs between releases tests the DLL source it is built
-against (proxy/build_proxy.py dll_source_defines: VP64_DLL_NO_EXE_TABLE when the DLL has no Lua `Exe` table, as VP
+against (proxy/build_proxy.py dll_source_defines: SP64_DLL_NO_EXE_TABLE when the DLL has no Lua `Exe` table, as VP
 5.4.8's), so a 5.5 build compiles exactly what it compiled before.
 
     python -I tools/x64-dll/vp_release.py     prints the release in force and its paths

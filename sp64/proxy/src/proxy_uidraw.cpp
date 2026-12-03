@@ -594,7 +594,7 @@ void FrameBody()
 	InterlockedIncrement(&g_frames);
 	if (g_testFail)
 	{
-		Fail("test", "TEST ONLY (VP64_UIDRAW_TEST_FAIL): %s", g_testWhy);
+		Fail("test", "TEST ONLY (SP64_UIDRAW_TEST_FAIL): %s", g_testWhy);
 		return;
 	}
 	const DWORD mgr = *reinterpret_cast<const DWORD*>(Rt(g_vaUiManager));

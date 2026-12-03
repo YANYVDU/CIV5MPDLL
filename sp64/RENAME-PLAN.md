@@ -10,7 +10,7 @@
 | 文件名 | `sp64_options.h/.cpp`（已完成）、`sp64helper.cpp`（已完成） |
 | C++ 符号 | `Vp64Opt` → `Sp64Opt`（✅ 已完成，420 行 / 70 文件） |
 | 用户文件名 | `sp64proxy.ini`（已完成，旧名 `vpproxy.ini` 回退）、`sp64helper.exe`（已完成）；`VP64Options.ini`（150 处，待做） |
-| 宏 / 环境变量 | `VP64_RENDER_EVENTS` 19、`VP64_FARM_GUARD` 13、`VP64_TURN_BUDGET` 12、`VP64_HIDDEN_EMBARK` 11、`VP64_LLVM_BIN` 5 等 |
+| 宏 / 环境变量 | `SP64_RENDER_EVENTS` 19、`SP64_FARM_GUARD` 13、`SP64_TURN_BUDGET` 12、`SP64_HIDDEN_EMBARK` 11、`SP64_LLVM_BIN` 5 等 |
 | 目录名 | `VP64\`（13 个文件引用，`x64_dir=VP64`） |
 | 共享内存 / 日志 | `VP64Shell_<pid>`（12）、`Logs\VP64\` |
 
@@ -26,7 +26,7 @@
 | 部署目录 `VP64\` | `SP64\` |
 | `VP64Shell_<pid>` | `SP64Shell_<pid>` |
 | `Logs\VP64\` | `Logs\SP64\` |
-| `VP64_*` 宏/环境变量 | `SP64_*` |
+| `SP64_*` 宏/环境变量 | `SP64_*` |
 
 ## 已完成
 
@@ -45,7 +45,7 @@
 
 ### 第 4 批剩余：宏 / 环境变量 / 文档文本
 
-- `VP64_RENDER_EVENTS`、`VP64_FARM_GUARD`、`VP64_TURN_BUDGET`、`VP64_HIDDEN_EMBARK`、`VP64_LLVM_BIN` 等宏/环境变量 → `SP64_*`；
+- `SP64_RENDER_EVENTS`、`SP64_FARM_GUARD`、`SP64_TURN_BUDGET`、`SP64_HIDDEN_EMBARK`、`SP64_LLVM_BIN` 等宏/环境变量 → `SP64_*`；
 - 日志前缀、帮助文本、弹窗文案、部署文档。
 
 ## 兼容底线

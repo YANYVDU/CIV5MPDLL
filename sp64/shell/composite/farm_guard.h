@@ -53,7 +53,7 @@
 // The node's function word holds the hook stub (mov eax, [hookTarget]; jmp eax, or ret 4 while hookTarget is 0), so a
 // node that outlives an unloaded proxy image (the EXE unloads the game DLL at a mod change and may load it again, issue
 // 3308) returns at once instead of calling into unmapped memory, and the next proxy boot finds the page by the environment
-// variable VP64_FARM_GUARD and points the stub at its own hook. The composite's copy (FarmGuard_OnPresent) finds the same
+// variable SP64_FARM_GUARD and points the stub at its own hook. The composite's copy (FarmGuard_OnPresent) finds the same
 // page and installs nothing: it hands each Present to the owner (FgShared::presentFn), so the in-game line and the graph
 // line still run at the Present. Without a composite the owner's watcher thread (FarmGuard_OnTick) swaps the node and
 // writes the burst lines, and the in-game check moves to the first builder call of every burst (before the builder).
@@ -217,7 +217,7 @@ void FarmGuard_TestEdgeHold(double loadMs, double missingMs);   // the hold limi
 // in [composite], VPSHELL_TREAD_FILTER first; the proxy sets it from [Renderer] HideTreadEffect with ServerUnits = 1.
 #define FG_TREAD_SLOT_OFF 0x148u     // mgr + 8 + 0x28 * 8: type 0x28's handler; +4 its listener list (A manager)
 #define FG_TREAD_LISTS_OFF 0x14Cu    // tf_a28_lists - qg_channel_index (checked by FgTreadWorldFromBase)
-#define FG_VP64_KEY_TAG 0x56503634u  // 'VP64': the shell effect player's owner key, dword 3 (payload +0x4C)
+#define FG_SP64_KEY_TAG 0x56503634u  // 'VP64': the shell effect player's owner key, dword 3 (payload +0x4C)
 #define FG_EV_KEY_TAG 0x4Cu          // payload offsets of a type-0x28 record (effects-formats.md 8.1)
 #define FG_EV_HASH 0x50u
 bool FgTreadCheckPatterns(uint32_t base, int build, char* why, size_t whyCap);
@@ -406,7 +406,7 @@ void FarmGuard_TestUse(const FgWorld* w, const wchar_t* recordDir);
 void FarmGuard_TestTimes(double quietMs, double inGameMs);
 
 // ---- ticket 0535: one owner per process ---------------------------------------------------------------------------------
-#define FG_SHARED_ENV L"VP64_FARM_GUARD"     // the shared page's address, 8 hex digits, in the EXE process's environment
+#define FG_SHARED_ENV L"SP64_FARM_GUARD"     // the shared page's address, 8 hex digits, in the EXE process's environment
 #define FG_SHARED_MAGIC 0x56504647u          // "GFPV"
 #define FG_SHARED_VERSION 3u                 // 2: ticket 0657's edge stubs; 3: ticket 0784's tread stub
 struct FgShared                              // the first page (read and write); the second page holds the stubs (execute, read)
@@ -430,7 +430,7 @@ struct FgShared                              // the first page (read and write);
 };
 typedef void(__cdecl* FgPresentFn)(uint32_t gridValid, uint32_t gridSeq);
 
-// The owner (the proxy's boot thread): finds the page named by VP64_FARM_GUARD (an earlier proxy image of this process) or
+// The owner (the proxy's boot thread): finds the page named by SP64_FARM_GUARD (an earlier proxy image of this process) or
 // creates it and names it there, and makes this module the owner: its node words are the page's stubs, its lines name
 // `owner`. The stubs reach this module's hook only once FarmGuard_OnTick has checked the EXE. False (why) when no page.
 bool FarmGuard_OwnerAttach(const char* owner, char* why, size_t whyCap);

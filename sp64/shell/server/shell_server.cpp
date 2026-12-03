@@ -81,7 +81,7 @@
 //     --cache-arrays 1|0 t0 / t8 in BC1 texture arrays (default 1) or one texture per cache
 //     --bake-memory-mb F the arrays' video memory cap (0 = none; beyond it: out of memory, the radius drops)
 //     --bake-radius N    BakedTileCameraRadius -1..128 for this run (default: VP64Options.ini through options/)
-//     --options-file P   the options file (default: VP64_OPTIONS, else Documents\My Games\...\VP64Options.ini);
+//     --options-file P   the options file (default: SP64_OPTIONS, else Documents\My Games\...\VP64Options.ini);
 //                        never created by the server; a missing or bad file gives the defaults (logged)
 //     --bake-rate F      background bakes per second (default 400); --bake-burst N visible tiles baked before a draw
 //                        (default 16); --bake-pump-ms F CPU cap of one bake call (default 4)
@@ -1220,7 +1220,7 @@ static int ResolveRadius(const TerrainOpts& o)
 	else
 	{
 		Sp64Opt::PathSource ps = Sp64Opt::DefaultPath(path, MAX_PATH);
-		src = ps == Sp64Opt::kPathEnv ? "VP64_OPTIONS" : ps == Sp64Opt::kPathDocuments ? "Documents" : "none";
+		src = ps == Sp64Opt::kPathEnv ? "SP64_OPTIONS" : ps == Sp64Opt::kPathDocuments ? "Documents" : "none";
 		if (ps == Sp64Opt::kPathNone) path[0] = 0;
 	}
 	Sp64Opt::Options op;

@@ -1,4 +1,4 @@
-"""Ticket 4932 (epic 0454 X2): tools/x64-dll/build.py gives the DLL compile VP64_RENDER_EVENTS only when the source
+"""Ticket 4932 (epic 0454 X2): tools/x64-dll/build.py gives the DLL compile SP64_RENDER_EVENTS only when the source
 carries the feature (CvGameCoreDLL_Expansion2/VP64RenderEvents.h) and --no-render-events is not given; every other
 source's compile line stays exactly what it was, so the pins and their locked hashes do not move. Also the switch's
 pass-through in build_all.py and server/build_server.py (read from their text: running them builds).
@@ -27,7 +27,7 @@ def _load(name, path):
 
 
 b = _load("x64build_4932", X64 / "build.py")
-DEFINE = "/DVP64_RENDER_EVENTS"
+DEFINE = "/DSP64_RENDER_EVENTS"
 
 
 def _src(tmp_path, header=True, embark=False):
@@ -67,8 +67,8 @@ def test_no_render_events_leaves_it_out(tmp_path, config):
 def test_with_hidden_embarks_both_defines_once(tmp_path):
     src = _src(tmp_path, embark=True)
     args = b.cl_args(src, "release", True)
-    assert args.count(DEFINE) == 1 and args.count("/DVP64_HIDDEN_EMBARK") == 1
-    assert args.index("/DVP64_HIDDEN_EMBARK") < args.index(DEFINE)
+    assert args.count(DEFINE) == 1 and args.count("/DSP64_HIDDEN_EMBARK") == 1
+    assert args.index("/DSP64_HIDDEN_EMBARK") < args.index(DEFINE)
 
 
 def test_a_header_elsewhere_does_not_count(tmp_path):
@@ -81,7 +81,7 @@ def test_a_header_elsewhere_does_not_count(tmp_path):
 
 def test_the_define_is_never_in_predefs():
     for cfg, defs in b.PREDEFS.items():
-        assert not any("VP64_RENDER_EVENTS" in d for d in defs), cfg
+        assert not any("SP64_RENDER_EVENTS" in d for d in defs), cfg
 
 
 def test_the_switch_is_passed_through():

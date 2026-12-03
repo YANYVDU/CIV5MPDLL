@@ -11,7 +11,7 @@ namespace SrvHiddenEmbark
 {
 namespace
 {
-const int kVersion = 1;  // the DLL's VP64_HIDDEN_EMBARK_VERSION this file is written for
+const int kVersion = 1;  // the DLL's SP64_HIDDEN_EMBARK_VERSION this file is written for
 ControlFn s_pfn = NULL;
 
 std::string Fmt(const char* fmt, ...)
@@ -51,7 +51,7 @@ Decision Decide(int optionValue, bool fromFile, bool hasExport, int exportVersio
 	}
 	const std::string what = hasExport ? Fmt("its export VP64HiddenEmbarkControl has version %d, this server wants %d",
 	                                          exportVersion, kVersion)
-	                                    : std::string("it has no export VP64HiddenEmbarkControl (built without VP64_HIDDEN_EMBARK)");
+	                                    : std::string("it has no export VP64HiddenEmbarkControl (built without SP64_HIDDEN_EMBARK)");
 	if(optionValue == 1)
 	{
 		d.report = remote;

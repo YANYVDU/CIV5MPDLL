@@ -1378,7 +1378,7 @@ int wmain(int argc, wchar_t** argv)
 			peerPresent(Log, 1, 1, 1);                                        // the composite's Present: nothing to hand to
 			CHECK(PSt().swaps == 0 && g_nodes[bi].fn == sh->hookStub);
 			FarmGuard_TestUse(&g_w, scratch.c_str());                         // the next boot's image (fresh state)
-			CHECK(FarmGuard_OwnerAttach("proxy", why, sizeof(why)) && strstr(why, "found by VP64_FARM_GUARD") != nullptr && strstr(why, "attach 2") != nullptr);
+			CHECK(FarmGuard_OwnerAttach("proxy", why, sizeof(why)) && strstr(why, "found by SP64_FARM_GUARD") != nullptr && strstr(why, "attach 2") != nullptr);
 			FarmGuard_OnTick(Env(1));
 			CHECK(sh->hookTarget != 0 && St().swaps == 0);                    // the node already holds the stub
 			Walk((void*)0x7B);
@@ -1827,7 +1827,7 @@ int wmain(int argc, wchar_t** argv)
 		const uint32_t LST = (uint32_t)(uintptr_t)T28::Listener, PASS = (uint32_t)(uintptr_t)FarmGuard_TreadPass();
 		unsigned char evT0[0x70], evT1[0x70], evOther[0x70], evTagged[0x70];
 		auto Pay = [](unsigned char* p, uint32_t hash, uint32_t tag) { memset(p, 0, 0x70); *(uint32_t*)(p + 0x50) = hash; *(uint32_t*)(p + 0x4C) = tag; *(float*)(p + 0x54) = 1.0f; };
-		Pay(evT0, h0, 0xFFFFFFFFu); Pay(evT1, h1, 0); Pay(evOther, 0x26800651u, 0); Pay(evTagged, h0, FG_VP64_KEY_TAG);
+		Pay(evT0, h0, 0xFFFFFFFFu); Pay(evT1, h1, 0); Pay(evOther, 0x26800651u, 0); Pay(evTagged, h0, FG_SP64_KEY_TAG);
 		// A. the key off: nothing touched, every record reaches both objects
 		FarmGuardEnv e = Env(1);
 		FarmGuard_OnPresent(e);
@@ -1883,7 +1883,7 @@ int wmain(int argc, wchar_t** argv)
 			const uint32_t hp = FgEffectNameHash("ART_DEF_VEFFECT_MOBILE_SAM_ROCKET_STATIC");
 			const uint32_t hc = FgEffectNameHash(kVpWalkEffectNames[VP_WALK_EFFECT_COUNT - 1]);
 			unsigned char evProp[0x70], evPropTagged[0x70], evLast[0x70];
-			Pay(evProp, hp, 0); Pay(evPropTagged, hp, FG_VP64_KEY_TAG); Pay(evLast, hc, 0xFFFFFFFFu);
+			Pay(evProp, hp, 0); Pay(evPropTagged, hp, FG_SP64_KEY_TAG); Pay(evLast, hc, 0xFFFFFFFFu);
 			T28::Reset();
 			TWalk(evProp);                                              // mode 1: a prop other than the treads passes
 			CHECK(T28::g_main.calls == 1 && St().treadDroppedProps == 0 && St().treadMode == 1);
@@ -1945,7 +1945,7 @@ int wmain(int argc, wchar_t** argv)
 		tLock = 0;
 		FarmGuard_TestUse(&g_w, scratch.c_str());                       // the next boot
 		FarmGuard_TestUseTread(&tw);
-		CHECK(FarmGuard_OwnerAttach("proxy", why, sizeof(why)) && strstr(why, "found by VP64_FARM_GUARD") != nullptr);
+		CHECK(FarmGuard_OwnerAttach("proxy", why, sizeof(why)) && strstr(why, "found by SP64_FARM_GUARD") != nullptr);
 		FarmGuard_OnTick(e);
 		CHECK(sh->treadTarget == (LONG)PASS && tnodes[tn2].fn == sh->treadStub && St().treadSwaps == 0);   // re-armed
 		FarmGuard_OwnerDetach();                                        // the lock free: the listener's own word back

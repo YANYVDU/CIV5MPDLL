@@ -26,14 +26,14 @@ set "SHELL=%REPO%BuildTemp\vp64shell"
 set "JOBS=%NUMBER_OF_PROCESSORS%"
 
 rem ---- toolchain paths (change these two on a machine that differs) ----
-rem ---- toolchain paths: VP64_LLVM_BIN / VP64_VS_CMAKE override; the two common folders are tried ----
-if defined VP64_LLVM_BIN set "LLVM_BIN=%VP64_LLVM_BIN%"
+rem ---- toolchain paths: SP64_LLVM_BIN / SP64_VS_CMAKE override; the two common folders are tried ----
+if defined SP64_LLVM_BIN set "LLVM_BIN=%SP64_LLVM_BIN%"
 if not defined LLVM_BIN set "LLVM_BIN=D:\Tools\LLVM\bin"
 if not exist "%LLVM_BIN%\clang-cl.exe" set "LLVM_BIN=C:\Program Files\LLVM\bin"
 if not exist "%LLVM_BIN%\clang-cl.exe" for %%i in (clang-cl.exe) do set "LLVM_BIN=%%~dp$PATH:i"
 if exist "%LLVM_BIN%\clang-cl.exe" set "PATH=%LLVM_BIN%;%PATH%"
 set "VS_CMAKE="
-if defined VP64_VS_CMAKE set "VS_CMAKE=%VP64_VS_CMAKE%"
+if defined SP64_VS_CMAKE set "VS_CMAKE=%SP64_VS_CMAKE%"
 if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" (
   set "VS_ROOT=C:\Program Files\Microsoft Visual Studio\2022\Community"
   set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
@@ -47,10 +47,10 @@ if not defined VS_CMAKE if exist "C:\Program Files\Microsoft Visual Studio\2022\
   set "VS_CMAKE=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
 )
 if defined VS_CMAKE if exist "%VS_CMAKE%\cmake.exe" set "PATH=%VS_CMAKE%;%PATH%"
-if defined LLVM_BIN if exist "%LLVM_BIN%\clang-cl.exe" set "VP64_LLVM_BIN=%LLVM_BIN%"
+if defined LLVM_BIN if exist "%LLVM_BIN%\clang-cl.exe" set "SP64_LLVM_BIN=%LLVM_BIN%"
 if defined LLVM_BIN if exist "%LLVM_BIN%\clang-cl.exe" set "VP_LLVM_BIN=%LLVM_BIN%"
-if defined VS_ROOT if exist "%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat" set "VP64_VCVARS64=%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat"
-if defined VS_ROOT set "VP64_VS_ROOT=%VS_ROOT%"
+if defined VS_ROOT if exist "%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat" set "SP64_VCVARS64=%VS_ROOT%\VC\Auxiliary\Build\vcvars64.bat"
+if defined VS_ROOT set "SP64_VS_ROOT=%VS_ROOT%"
 
 python --version >nul 2>&1
 if errorlevel 1 goto :no_python
@@ -66,8 +66,8 @@ echo [build_sp64] exe tables: %C5_EXE_TABLES%
 if not exist "%C5_EXE_TABLES%\26577625\table.json" goto :no_tables
 if exist "%DEPS%\stubs" goto :deps_ready
 if exist "%DEPS_TGZ%" goto :untar_deps
-if defined VP64_DEPS goto :use_env_deps
-echo [build_sp64] deps missing: put vp64build-rel.tar.gz into deps\, or set VP64_DEPS to an unzipped vp64build-rel
+if defined SP64_DEPS goto :use_env_deps
+echo [build_sp64] deps missing: put vp64build-rel.tar.gz into deps\, or set SP64_DEPS to an unzipped vp64build-rel
 goto :fail
 
 :untar_deps
@@ -79,7 +79,7 @@ if errorlevel 1 goto :fail
 goto :deps_ready
 
 :use_env_deps
-set "DEPS=%VP64_DEPS%"
+set "DEPS=%SP64_DEPS%"
 :deps_ready
 
 :deps_ready
@@ -103,8 +103,8 @@ if errorlevel 1 goto :fail_shell
 popd
 
 echo [build_sp64] 64-bit game core...
-set "VP64_TOOLCHAIN=%REPO:~0,-1%"
-set "VP64_STUBS=%DEPS%\stubs"
+set "SP64_TOOLCHAIN=%REPO:~0,-1%"
+set "SP64_STUBS=%DEPS%\stubs"
 call build_x64.cmd release
 if errorlevel 1 goto :fail
 
@@ -137,7 +137,7 @@ echo   server        : %SRV%\bin
 echo   proxy         : %PRX%\bin
 echo   shell         : %SHELL%\bin
 echo   plugin kit    : %KIT%
-if not defined VP64_NO_PAUSE pause
+if not defined SP64_NO_PAUSE pause
 exit /b 0
 
 :fail_shell
@@ -153,20 +153,20 @@ echo [build_sp64] FAILED: the checkout path contains non-ASCII characters:
 echo   %REPO%
 echo   CMake crashes with a non-ASCII working folder. Move this clone to an ASCII path
 echo   (for example D:\Git\CIV5\CIV5MPDLL) and run build_sp64.cmd again.
-if not defined VP64_NO_PAUSE pause
+if not defined SP64_NO_PAUSE pause
 exit /b 1
 
 :no_python
 echo [build_sp64] FAILED: python is not on PATH (install Python 3.11+ and tick "Add to PATH")
-if not defined VP64_NO_PAUSE pause
+if not defined SP64_NO_PAUSE pause
 exit /b 1
 
 :no_tar
 echo [build_sp64] FAILED: tar is not on PATH (Windows 10/11 ships it in System32)
-if not defined VP64_NO_PAUSE pause
+if not defined SP64_NO_PAUSE pause
 exit /b 1
 
 :fail
 echo [build_sp64] FAILED
-if not defined VP64_NO_PAUSE pause
+if not defined SP64_NO_PAUSE pause
 exit /b 1

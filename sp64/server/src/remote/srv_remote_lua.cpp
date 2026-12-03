@@ -443,7 +443,7 @@ namespace
 		if(ctx->staleMask != before)
 			SrvLog("remote: Lua stale-instance guard (ticket 0576) on channel %u: Unit %s, City %s%s", ctx->chan,
 			       (ctx->staleMask & 1u) ? "checked" : "NOT checked", (ctx->staleMask & 2u) ? "checked" : "NOT checked",
-			       SrvLuaStale::Enabled() ? "" : " (VP64_LUA_STALE_GUARD=0: off)");
+			       SrvLuaStale::Enabled() ? "" : " (SP64_LUA_STALE_GUARD=0: off)");
 		lua_pop(L, 1);
 	}
 
@@ -2647,7 +2647,7 @@ void LuaReport(FILE* f)
 		const double ns = c.calls && qf.QuadPart ? 1e9 * (double)c.ticks / (double)qf.QuadPart / (double)c.calls : 0.0;
 		fprintf(f, "Lua: stale-instance guard (ticket 0576)%s: %lld Unit and %lld City instances checked in %lld calls "
 		           "(mean %.0f ns per call); stale %lld Unit (%lld unreadable), %lld City (%lld unreadable); %ld calls "
-		           "not made\n", SrvLuaStale::Enabled() ? "" : " OFF (VP64_LUA_STALE_GUARD=0)", c.checked[0], c.checked[1],
+		           "not made\n", SrvLuaStale::Enabled() ? "" : " OFF (SP64_LUA_STALE_GUARD=0)", c.checked[0], c.checked[1],
 		        c.calls, ns, c.stale[0], c.faulted[0], c.stale[1], c.faulted[1], s_lStaleCalls);
 	}
 	for(std::map<std::string, long>::const_iterator it = s_unsupportedKinds.begin(); it != s_unsupportedKinds.end(); ++it)

@@ -47,7 +47,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
 def _pick_llvm() -> pathlib.Path:
     cands = []
-    env = os.environ.get('VP_LLVM_BIN') or os.environ.get('VP64_LLVM_BIN')
+    env = os.environ.get('VP_LLVM_BIN') or os.environ.get('SP64_LLVM_BIN')
     if env:
         cands.append(pathlib.Path(env))
     cands += [pathlib.Path(r'D:\Tools\LLVM\bin'), pathlib.Path(r'C:\Program Files\LLVM\bin')]
@@ -64,7 +64,7 @@ def _pick_llvm() -> pathlib.Path:
 LLVM = _pick_llvm()
 
 def _pick_vs() -> pathlib.Path:
-    env = os.environ.get("VP64_VS_ROOT")
+    env = os.environ.get("SP64_VS_ROOT")
     if env and (pathlib.Path(env) / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat").is_file():
         return pathlib.Path(env)
     for base in (r"C:\Program Files\Microsoft Visual Studio\2022", r"C:\Program Files (x86)\Microsoft Visual Studio\2022"):

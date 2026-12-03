@@ -51,7 +51,7 @@ struct Miss
 // Returns the mask of kinds the guard covers in this state (bit kind set: every function of that kind was found).
 unsigned Learn(lua_State* L, int luaTypesIdx, const void* mts[kKinds]);
 
-// On by default. VP64_LUA_STALE_GUARD=0 in the environment turns it off at the first call (test and measurement switch
+// On by default. SP64_LUA_STALE_GUARD=0 in the environment turns it off at the first call (test and measurement switch
 // only, not an option of the shipped patch). SetEnabled is for tests.
 bool Enabled();
 void SetEnabled(bool on);

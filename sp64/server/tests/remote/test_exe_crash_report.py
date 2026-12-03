@@ -93,7 +93,7 @@ def desk():
 
 def safe_env(extra=None, base=None):
     e = {k: v for k, v in (base or os.environ).items() if k.upper() not in ('C5_DOCUMENTS', 'VPPROXY_TEST_CONFIG_INI',
-                                                                            'VPPROXY_INI', 'VP64_OPTIONS')}
+                                                                            'VPPROXY_INI', 'SP64_OPTIONS')}
     e.update(extra or {})
     return e
 

@@ -1,4 +1,4 @@
-"""Ticket 0573 (D193, MC #6794): tools/x64-dll/build.py gives the compile VP64_HIDDEN_EMBARK only when the DLL source
+"""Ticket 0573 (D193, MC #6794): tools/x64-dll/build.py gives the compile SP64_HIDDEN_EMBARK only when the DLL source
 carries the feature (CvGameCoreDLL_Expansion2/VP64HiddenEmbark.h); every other source's compile line stays exactly
 what it was, so the pins and their locked hashes do not move.
 
@@ -25,7 +25,7 @@ def _load(name, path):
 
 
 b = _load("x64build_0573", X64 / "build.py")
-DEFINE = "/DVP64_HIDDEN_EMBARK"
+DEFINE = "/DSP64_HIDDEN_EMBARK"
 
 
 @pytest.mark.parametrize("config", ["release", "debug", "fast"])
@@ -54,4 +54,4 @@ def test_a_header_elsewhere_does_not_count(tmp_path):
 
 def test_the_define_is_never_in_predefs():
     for cfg, defs in b.PREDEFS.items():
-        assert not any("VP64_HIDDEN_EMBARK" in d for d in defs), cfg
+        assert not any("SP64_HIDDEN_EMBARK" in d for d in defs), cfg

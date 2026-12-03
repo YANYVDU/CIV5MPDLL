@@ -519,7 +519,7 @@ bool ArmChecked(const Target& t)
 	Log(false, "combat hold: on (%s; layout verified: %s): a visualised RunCombatSim record is held from the carried combat "
 	           "call until the server's OwnerEnd, or the watchdog at %lu ms + %lu ms%s",
 	    BuildLabel(t.build), evidence, (unsigned long)g_limitMs, (unsigned long)kGraceMs,
-	    g_testEndMs ? "; TEST: an OwnerEnd after each take (VP64_TEST_COMBAT_HOLD)" : "");
+	    g_testEndMs ? "; TEST: an OwnerEnd after each take (SP64_TEST_COMBAT_HOLD)" : "");
 	return true;
 }
 }  // namespace
@@ -1013,21 +1013,21 @@ void Init(void (*existingFrameHook)())
 	EnsureInit();
 	SetSinks(GlueLog, GlueReport);
 	Chain(existingFrameHook);
-	// TEST ONLY (ticket 4773, until 4782/4795 call SetServerFights and deliver OwnerEnd): VP64_TEST_COMBAT_HOLD=<ms> in the
+	// TEST ONLY (ticket 4773, until 4782/4795 call SetServerFights and deliver OwnerEnd): SP64_TEST_COMBAT_HOLD=<ms> in the
 	// EXE's process arms the hold at the boot as route S would, with an OwnerEnd <ms> after each take (0 = none, only the
 	// watchdog). Never set by the product or the installer.
 	char v[32] = "";
-	const DWORD n = GetEnvironmentVariableA("VP64_TEST_COMBAT_HOLD", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_TEST_COMBAT_HOLD", v, sizeof(v));
 	if (n > 0 && n < sizeof(v))
 	{
 		char* end = NULL;
 		const unsigned long ms = strtoul(v, &end, 10);
 		if (!end || *end || ms > 600000)
 		{
-			ProxyRtInt::Log("LOUD: TEST ONLY: VP64_TEST_COMBAT_HOLD=%s is not a number of ms (0..600000): ignored", v);
+			ProxyRtInt::Log("LOUD: TEST ONLY: SP64_TEST_COMBAT_HOLD=%s is not a number of ms (0..600000): ignored", v);
 			return;
 		}
-		ProxyRtInt::Log("LOUD: TEST ONLY: VP64_TEST_COMBAT_HOLD=%lu: the combat hold is armed as route S would arm it, %s "
+		ProxyRtInt::Log("LOUD: TEST ONLY: SP64_TEST_COMBAT_HOLD=%lu: the combat hold is armed as route S would arm it, %s "
 		                "(ticket 4773; never set by the product)",
 		                ms, ms ? "with an OwnerEnd that many ms after each take" : "with no OwnerEnd (the watchdog drops)");
 		SetTestEndMs((DWORD)ms);

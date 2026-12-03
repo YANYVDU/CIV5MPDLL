@@ -11,7 +11,7 @@ namespace SrvDeferAIDiplomacy
 {
 namespace
 {
-const int kVersion = 1;  // the DLL's VP64_DEFER_AI_DIPLOMACY_VERSION this file is written for
+const int kVersion = 1;  // the DLL's SP64_DEFER_AI_DIPLOMACY_VERSION this file is written for
 ControlFn s_pfn = NULL;
 
 std::string Fmt(const char* fmt, ...)
@@ -52,7 +52,7 @@ Decision Decide(bool extraOn, const std::string& extraLine, bool hasExport, int 
 	const std::string what = hasExport ? Fmt("its export VP64DeferAIDiplomacyControl has version %d, this server wants %d",
 	                                          exportVersion, kVersion)
 	                                    : std::string("it has no export VP64DeferAIDiplomacyControl (built without "
-	                                                  "VP64_DEFER_AI_DIPLOMACY)");
+	                                                  "SP64_DEFER_AI_DIPLOMACY)");
 	if(extraOn)
 	{
 		d.report = remote;

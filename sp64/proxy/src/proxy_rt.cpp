@@ -13,7 +13,7 @@
 // switch (mode=off), the strict allow-list, per-interface counters, frames and snapshots, the Update hook of the Lua
 // channel (proxy_update.cpp). The parts that need no engine are in proxy_rt_logic.cpp (unit-tested on their own).
 #include "proxy_rt_internal.h"
-#include "proxy_budget.h"  // ticket 4652: the turn budget (VP64_TURN_BUDGET=1; off: one bool test per hook)
+#include "proxy_budget.h"  // ticket 4652: the turn budget (SP64_TURN_BUDGET=1; off: one bool test per hook)
 #include "proxy_ifaces.gen.h"
 #include "proxy_rt_logic.h"
 #include "proxy_guard.h"
@@ -1621,7 +1621,7 @@ int GuardsWhenOffOption(std::string* how, std::string* titlePrefix = NULL)
 	const Sp64Opt::PathSource src = Sp64Opt::DefaultPath(path, sizeof(path) / sizeof(path[0]));
 	char u8[3 * 1024 + 1];
 	u8[0] = 0;
-	const char* status = "no options file path (no Documents folder, or VP64_OPTIONS too long)";
+	const char* status = "no options file path (no Documents folder, or SP64_OPTIONS too long)";
 	if (src != Sp64Opt::kPathNone)
 	{
 		if (!Sp64Opt::WideToUtf8(path, u8, sizeof(u8))) _snprintf_s(u8, sizeof(u8), _TRUNCATE, "(a path not in UTF-8)");

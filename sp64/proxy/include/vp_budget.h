@@ -12,7 +12,7 @@ namespace vpbudget
 {
 // The switch. Off unless the variable is exactly "1" in the environment of the EXE (the proxy reads it at its boot) and of
 // server.exe (which inherits the EXE's environment: the proxy starts it with CreateProcess and no environment block).
-static const char* const kEnvName = "VP64_TURN_BUDGET";
+static const char* const kEnvName = "SP64_TURN_BUDGET";
 // value, n: what GetEnvironmentVariableA wrote and returned (0 when the variable is absent).
 inline bool SwitchValueOn(const char* value, unsigned long n) { return n == 1 && value && value[0] == '1'; }
 inline bool SwitchFromEnvironment()

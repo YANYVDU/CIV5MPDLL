@@ -165,7 +165,7 @@ def main():
     ap.add_argument('--unvalidated-major-civs', action='store_true',
                     help='allow a --major-civs value other than 22 and 43 (2..62)')
     ap.add_argument('--no-render-events', action='store_true',
-                    help='ticket 4932: the dll step without VP64_RENDER_EVENTS for a source that has its header '
+                    help='ticket 4932: the dll step without SP64_RENDER_EVENTS for a source that has its header '
                          '(build.py --no-render-events; the identity test only)')
     a = ap.parse_args()
     if (a.profile is not None or a.profile_unlocked) and a.config != x64build.RELEASE_PGO:

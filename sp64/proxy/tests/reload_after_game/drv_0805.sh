@@ -21,7 +21,7 @@
 #   unlay [LABEL]      lay.py collect, then restore (by hash; ends with provision.py verify)
 set -u -o pipefail
 I=${1:?instance}; PHASE=${2:?phase}; shift 2
-unset VP64_DEV_READY_BUILD
+unset SP64_DEV_READY_BUILD
 W=F:/c5-64bit-work/0805
 EV=$W/inst-$I; mkdir -p "$EV" "$W/shots" "$W/dumps"
 EXE=$W/inputs/VP64-Patch-0.1b4h1-std-only-for-VP5.4.8.exe

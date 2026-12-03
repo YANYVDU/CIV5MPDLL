@@ -35,7 +35,7 @@
 //         ok, 1 failed (nothing changed), 2 usage.
 //
 // --config defaults to cfgini::ConfigIniPath() (VPPROXY_TEST_CONFIG_INI, C5_DOCUMENTS, else Documents), --options to
-// sp64proxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (VP64_OPTIONS, else VP64Options.ini beside
+// sp64proxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (SP64_OPTIONS, else VP64Options.ini beside
 // config.ini: the proxy's own path rule). sp64proxy.ini is edited in place (one key's line; every other byte kept; temp +
 // rename).
 //
@@ -156,8 +156,8 @@ const DWORD kDefaultDeadlineS = 180;
 // six of the game's render systems off in the plain game. Built from the one key list so that it follows it.
 std::wstring ConfigByHandText()
 {
-	static const char* const keys[] = {VP64_D33_KEYS_A2};
-	static const char* const stockOff[] = {VP64_STOCK_OFF_KEYS};
+	static const char* const keys[] = {SP64_D33_KEYS_A2};
+	static const char* const stockOff[] = {SP64_STOCK_OFF_KEYS};
 	std::vector<std::wstring> zero, one;
 	for (size_t k = 0; k < sizeof(keys) / sizeof(keys[0]); ++k)
 	{
@@ -2199,7 +2199,7 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		LocalFree(argv);
 		return 2;
 	}
-	if ((cfgVerb || visual) && opt.empty()) opt = cfgini::OptionsIniPath(cfg);  // issue 0030: VP64_OPTIONS, else beside config.ini
+	if ((cfgVerb || visual) && opt.empty()) opt = cfgini::OptionsIniPath(cfg);  // issue 0030: SP64_OPTIONS, else beside config.ini
 	if (!opt.empty()) opt = FullPath(opt);
 	int rc;
 	if (visual) rc = CmdVisualAdditions(sub, opt);

@@ -114,7 +114,7 @@ enum Kind : uint16_t
 	                         // (server/src/remote/srv_remote.h).
 	                         // Pushed by the ui service thread's post handler; no DLL code reads it (rule R1)
 	// ---- extras (ticket 4932, epic 0454 X2; docs/extras/flags-and-messages-design.md 2.2): render messages the DLL sends
-	// when it is built with VP64_RENDER_EVENTS, through server.exe's export VP64RenderEvent (feed/srv_render_events.cpp),
+	// when it is built with SP64_RENDER_EVENTS, through server.exe's export VP64RenderEvent (feed/srv_render_events.cpp),
 	// on the DLL's own thread after the state change they report. flags 0; turn = the game turn at the send (-1 unknown);
 	// plot and a[0..3] as the DLL sent them. The numbers mirror the fork's CvGameCoreDLL_Expansion2/VP64RenderEvents.h;
 	// srv_render_events.cpp checks them against it when the server is built. Add at the end; never reuse a number. The

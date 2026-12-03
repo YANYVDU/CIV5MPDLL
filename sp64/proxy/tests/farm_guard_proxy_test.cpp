@@ -233,7 +233,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		CHECK(FarmGuard_Role() == 1);
 		char why[200];
 		page = FarmGuard_FindShared(why, sizeof(why));
-		CHECK(page != 0 && why[0] == 0);                                     // VP64_FARM_GUARD names the page, and it checks
+		CHECK(page != 0 && why[0] == 0);                                     // SP64_FARM_GUARD names the page, and it checks
 		const FgShared* sh = (const FgShared*)page;
 		CHECK(FarmGuard_HookWord() == sh->hookStub && FarmGuard_InertWord() == sh->inertStub && sh->hookStub == page + 0x1000);
 		MEMORY_BASIC_INFORMATION m;
@@ -309,7 +309,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		LogClear();
 		ProxyFarmGuard::Test::InstallWorld(&g_w, scratch.c_str(), noIni.c_str());   // a new boot of the proxy in this process
 		CHECK(FarmGuard_Role() == 1 && FarmGuard_HookWord() == sh->hookStub);
-		CHECK(LogHas("found by VP64_FARM_GUARD (an earlier image of this process made it) (attach 2 in this process"));
+		CHECK(LogHas("found by SP64_FARM_GUARD (an earlier image of this process made it) (attach 2 in this process"));
 		WAIT_FOR(sh->hookTarget != 0, 2000);
 		CHECK(sh->hookTarget != 0 && sh->attaches == 2);
 		Sleep(30);

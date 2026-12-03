@@ -33,7 +33,7 @@ namespace SrvRemote { void SrvLuaDiagReport(); }	// vp64 diagnostic (temporary),
 #include "srv_dll_fatal.h"            // ticket 0422: the same for the DLL stopping on a failed check
 #include "srv_remote_savemods.h"      // ticket 0744: the end at the DLL's first deserialization error of a load
 #include "srv_dll_interface.h"        // ticket 4719: the interface version between the DLL and the server
-#include "srv_budget.h"               // ticket 4652: the turn budget (VP64_TURN_BUDGET=1)
+#include "srv_budget.h"               // ticket 4652: the turn budget (SP64_TURN_BUDGET=1)
 #include "../srv_hidden_embark.h"     // ticket 0573: [Performance] HiddenEmbarks into the DLL
 #include "../srv_defer_ai_diplomacy.h"   // ticket 0787: [Extras] DeferAIDiplomacy into the DLL
 #include "../feed/srv_render_events.h"   // ticket 4932: the DLL's render messages (export VP64RenderEvent)
@@ -449,7 +449,7 @@ bool HandleRt(uint32_t method, vpipc::Reader& args, vpipc::Writer& ret, vpipc::C
 		if(!args.ok())
 			return SrvRt::DispatchFail(ch, ret, vpw::kStatusBadArguments, "kRt_Boot: bad arguments");
 		SrvRemote::LockOpen(uProxyPid);  // issue 2700: the proxy's lock-want words (absent with local_answers=0)
-		SrvBudget::OpenBlock(uProxyPid); // ticket 4652: the proxy's turn block (only with VP64_TURN_BUDGET=1)
+		SrvBudget::OpenBlock(uProxyPid); // ticket 4652: the proxy's turn block (only with SP64_TURN_BUDGET=1)
 		SrvExeCrash::NoteBoot();         // ticket 0418: the report's "time since kRt_Boot"
 		if(strDll.empty())
 			strDll = SrvCfgStr("dll");
@@ -914,7 +914,7 @@ int RemoteMain(const char* szSection)
 	SrvRemote::Report("attach: section %s, %u channels, peer pid %u, schema hash 0x%016llx, %.3f s", szSection,
 	                  pEp->channel_count(), pEp->peer_pid(), (unsigned long long)kAppSchemaHash, SrvNow() - t0);
 	SrvRemote::Init(pEp);
-	SrvBudget::Init();   // ticket 4652: reads VP64_TURN_BUDGET; off: nothing else happens
+	SrvBudget::Init();   // ticket 4652: reads SP64_TURN_BUDGET; off: nothing else happens
 	s_bRtInit = true;   // bug 0128: from here the report includes the call counts and tables
 	SrvExeCrash::OnAttach(pEp->peer_pid());   // ticket 0418: the EXE's handle, for its exit code
 

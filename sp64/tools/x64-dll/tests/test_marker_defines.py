@@ -1,7 +1,7 @@
 """Ticket 0574 (MC #6806/#6824/#6827, with lead-0504): tools/x64-dll/build.py's marker defines. A DLL source that carries
 a product feature's marker header in CvGameCoreDLL_Expansion2 gets that feature's defines on the compile line, in
 MARKER_DEFINES order (hidden embarks, then 0504's danger package); a source without markers keeps its compile line
-byte for byte; VP64_MARKER_DEFINES=0 turns every marker define off; build-summary.json names them; the speed kit's
+byte for byte; SP64_MARKER_DEFINES=0 turns every marker define off; build-summary.json names them; the speed kit's
 define-off and as-pin builds always build with the opt-out.
 
     PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest tools/x64-dll/tests/test_marker_defines.py -q
@@ -33,8 +33,8 @@ def _load(name, path):
 
 
 b = _load("x64build_0574", X64 / "build.py")
-HE = "/DVP64_HIDDEN_EMBARK"
-DANGER = ["/DVP64_SPEED_DANGER", "/DVP64_SPEED_DANGER_DG7"]
+HE = "/DSP64_HIDDEN_EMBARK"
+DANGER = ["/DSP64_SPEED_DANGER", "/DSP64_SPEED_DANGER_DG7"]
 
 
 def source(tmp_path, *markers):
@@ -73,7 +73,7 @@ def test_no_marker_line_is_byte_for_byte_the_old_one(tmp_path):
     # the line of a pin source: as before 0573 (no marker define anywhere)
     src = source(tmp_path)
     got = b.cl_args(src, "release", True, None, None)
-    assert [a for a in got if "VP64_" in a] == []
+    assert [a for a in got if "SP64_" in a] == []
     assert b.marker_defines(src) == []
 
 
@@ -89,14 +89,14 @@ def test_the_opt_out(tmp_path, monkeypatch):
                    "marker_defines_opt_out": True}
     for other in ("1", "", "no", "00"):                                  # only exactly 0 opts out
         monkeypatch.setenv(b.MARKER_OPT_OUT_ENV, other)
-        assert b.marker_defines(src) == ["VP64_HIDDEN_EMBARK", "VP64_SPEED_DANGER", "VP64_SPEED_DANGER_DG7"]
+        assert b.marker_defines(src) == ["SP64_HIDDEN_EMBARK", "SP64_SPEED_DANGER", "SP64_SPEED_DANGER_DG7"]
 
 
 def test_the_summary_record(tmp_path):
     assert b.marker_record(source(tmp_path / "a")) == {"marker_defines": [], "markers_found": [],
                                                        "marker_defines_opt_out": False}
     assert b.marker_record(source(tmp_path / "b", "VP64SpeedDanger.h")) == {
-        "marker_defines": ["VP64_SPEED_DANGER", "VP64_SPEED_DANGER_DG7"], "markers_found": ["VP64SpeedDanger.h"],
+        "marker_defines": ["SP64_SPEED_DANGER", "SP64_SPEED_DANGER_DG7"], "markers_found": ["VP64SpeedDanger.h"],
         "marker_defines_opt_out": False}
 
 
@@ -109,7 +109,7 @@ def test_markers_elsewhere_do_not_count(tmp_path):
 
 def test_never_in_predefs_and_never_the_verify_defines():
     for cfg, defs in b.PREDEFS.items():
-        assert not any(d.startswith("VP64_") for d in defs), cfg
+        assert not any(d.startswith("SP64_") for d in defs), cfg
     given = [d for _, ds in b.MARKER_DEFINES for d in ds]
     assert not any(x in d for d in given for x in ("_VERIFY", "_STATS", "_SPOIL"))
 
@@ -122,7 +122,7 @@ def test_defineoff_builds_with_the_opt_out():
     assert envs, "defineoff.py builds no env from os.environ"
     for n in envs:
         kw = {k.arg: ast.unparse(k.value) for k in n.keywords}
-        assert kw.get("VP64_MARKER_DEFINES") == "'0'", ast.unparse(n)
+        assert kw.get("SP64_MARKER_DEFINES") == "'0'", ast.unparse(n)
 
 
 @needs_speedkit

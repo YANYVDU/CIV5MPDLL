@@ -628,7 +628,7 @@ struct PatRow
 const PatRow kPatterns[] = {VP_ROUTE_S_PATTERNS(VP_ROUTE_S_ROW)};
 void (*g_chained)() = NULL;
 int g_buildId = kVpExeBuildUnknown;
-int g_testRefuse = -1;               // TEST ONLY: VP64_TEST_ROUTE_S_REFUSE
+int g_testRefuse = -1;               // TEST ONLY: SP64_TEST_ROUTE_S_REFUSE
 bool g_bitRelogged = false;
 HANDLE g_server = NULL;              // the trigger section's server process (SYNCHRONIZE), watched while armed
 uint32_t g_serverPid = 0;
@@ -792,7 +792,7 @@ void KeepCombatOff()
 bool TestRefused(int part)
 {
 	if (g_testRefuse != part) return false;
-	PartReport(part, "route-s-test-refuse", "TEST ONLY: refused by VP64_TEST_ROUTE_S_REFUSE (never set by the product)");
+	PartReport(part, "route-s-test-refuse", "TEST ONLY: refused by SP64_TEST_ROUTE_S_REFUSE (never set by the product)");
 	return true;
 }
 bool PartsArm(void*, int part)
@@ -913,17 +913,17 @@ void Init(void (*existingFrameHook)())
 	ProxyCombatHold::SetWatchdogSink(HoldWatchdog);
 	ProxySoundExec::SetReportSink(SoundReport);
 	ProxyEffectPlayer::SetReportSink(EffectReport);
-#ifdef VP64_ROUTE_S_TEST_REFUSE_BUILD
+#ifdef SP64_ROUTE_S_TEST_REFUSE_BUILD
 	// TEST ONLY, compiled out of every product build (MC #8639): no builder of the repository defines
-	// VP64_ROUTE_S_TEST_REFUSE_BUILD (proxy/build_proxy.py, server/build_server.py), so a release proxy never reads the
-	// variable. A test proxy built with /DVP64_ROUTE_S_TEST_REFUSE_BUILD reads VP64_TEST_ROUTE_S_REFUSE=hold|sound|effect
+	// SP64_ROUTE_S_TEST_REFUSE_BUILD (proxy/build_proxy.py, server/build_server.py), so a release proxy never reads the
+	// variable. A test proxy built with /DSP64_ROUTE_S_TEST_REFUSE_BUILD reads SP64_TEST_ROUTE_S_REFUSE=hold|sound|effect
 	// and makes that ONE part's arm answer refused. The live forced refusal of the product is ServerCombat = 0 (MC #8627).
 	char v[16] = "";
-	const DWORD n = GetEnvironmentVariableA("VP64_TEST_ROUTE_S_REFUSE", v, sizeof(v));
+	const DWORD n = GetEnvironmentVariableA("SP64_TEST_ROUTE_S_REFUSE", v, sizeof(v));
 	if (n > 0 && n < sizeof(v))
 	{
 		g_testRefuse = _stricmp(v, "hold") == 0 ? kHold : _stricmp(v, "sound") == 0 ? kSound : _stricmp(v, "effect") == 0 ? kEffect : -1;
-		ProxyRtInt::Log("LOUD: TEST ONLY: VP64_TEST_ROUTE_S_REFUSE=%s: %s (ticket 4783; a test proxy only)", v,
+		ProxyRtInt::Log("LOUD: TEST ONLY: SP64_TEST_ROUTE_S_REFUSE=%s: %s (ticket 4783; a test proxy only)", v,
 		                g_testRefuse >= 0 ? "that part's arm answers refused" : "not hold, sound or effect: ignored");
 	}
 #endif

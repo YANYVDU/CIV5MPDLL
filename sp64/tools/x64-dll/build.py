@@ -30,11 +30,11 @@ import sys
 import time
 from pathlib import Path
 
-# The toolchain folders are probed, not fixed: VP64_LLVM_BIN / VP64_VCVARS64 win, then the two common LLVM
+# The toolchain folders are probed, not fixed: SP64_LLVM_BIN / SP64_VCVARS64 win, then the two common LLVM
 # folders and every VS 2022 edition, then clang-cl on PATH (a machine may keep either elsewhere).
 def _pick_llvm_bin() -> Path:
     cands = []
-    env = os.environ.get('VP64_LLVM_BIN')
+    env = os.environ.get('SP64_LLVM_BIN')
     if env:
         cands.append(Path(env))
     cands += [Path(r'D:\Tools\LLVM\bin'), Path(r'C:\Program Files\LLVM\bin')]
@@ -48,7 +48,7 @@ def _pick_llvm_bin() -> Path:
 
 
 def _pick_vcvars64() -> Path:
-    env = os.environ.get('VP64_VCVARS64')
+    env = os.environ.get('SP64_VCVARS64')
     if env and Path(env).is_file():
         return Path(env)
     for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
@@ -186,7 +186,7 @@ PGO_FLUSH_SYMBOL = 'vp_pgo_flush_init'
 # Ticket 4932 (epic 0454 X2): the DLL's render messages, compiled only for a source that has the header (as hidden
 # embarks, cl_args); docs/extras/flags-and-messages-design.md 2.4.
 RENDER_EVENTS_HEADER = 'CvGameCoreDLL_Expansion2/VP64RenderEvents.h'
-RENDER_EVENTS_DEFINE = 'VP64_RENDER_EVENTS'
+RENDER_EVENTS_DEFINE = 'SP64_RENDER_EVENTS'
 CL_SUPPRESS = [
     'invalid-offsetof', 'tautological-constant-out-of-range-compare', 'comment', 'enum-constexpr-conversion',
     'c++11-narrowing',  # x86 parity: clang-cl in VC9 mode only warns on these (CvTeam.cpp)
@@ -734,19 +734,19 @@ def link_path(p, cwd) -> str:
 # Marker defines (ticket 0573, generalised by ticket 0574 with lead-0504, MC #6806/#6824): a product feature committed
 # behind a define in the fork carries a marker header in CvGameCoreDLL_Expansion2; a source with the marker gets the
 # feature's defines, in this order, and every other source's compile line stays exactly what it was (pins keep their
-# hashes). Never the PREDEFS line. VP64_MARKER_DEFINES=0 in the environment turns them all off (define-off and as-pin
+# hashes). Never the PREDEFS line. SP64_MARKER_DEFINES=0 in the environment turns them all off (define-off and as-pin
 # builds: perf/speedkit/defineoff.py and build_as_pin.py set it). The defines given are named in build-summary.json.
 MARKER_DEFINES = (
-    ('VP64HiddenEmbark.h', ('VP64_HIDDEN_EMBARK',)),                          # ticket 0573 (hidden embarks)
-    ('VP64SpeedDanger.h', ('VP64_SPEED_DANGER', 'VP64_SPEED_DANGER_DG7')),    # epic 0504's danger package
-    ('VP64DeferAIDiplomacy.h', ('VP64_DEFER_AI_DIPLOMACY',)),                 # tickets 0786/0835 (deferred AI
+    ('VP64HiddenEmbark.h', ('SP64_HIDDEN_EMBARK',)),                          # ticket 0573 (hidden embarks)
+    ('VP64SpeedDanger.h', ('SP64_SPEED_DANGER', 'SP64_SPEED_DANGER_DG7')),    # epic 0504's danger package
+    ('VP64DeferAIDiplomacy.h', ('SP64_DEFER_AI_DIPLOMACY',)),                 # tickets 0786/0835 (deferred AI
     # diplomacy: the export VP64DeferAIDiplomacyControl; the feature stays off unless the server tells it on, 0787)
 )
-MARKER_OPT_OUT_ENV = 'VP64_MARKER_DEFINES'
+MARKER_OPT_OUT_ENV = 'SP64_MARKER_DEFINES'
 
 
 def marker_opt_out() -> bool:
-    """True when VP64_MARKER_DEFINES=0 (no marker define at all)."""
+    """True when SP64_MARKER_DEFINES=0 (no marker define at all)."""
     return os.environ.get(MARKER_OPT_OUT_ENV, '').strip() == '0'
 
 
@@ -768,7 +768,7 @@ def marker_record(src: Path) -> dict:
 
 
 def render_events_state(src: Path, wanted: bool = True) -> str:
-    """Ticket 4932 (epic 0454 X2): 'on' when the DLL compile gets /DVP64_RENDER_EVENTS (a source with the feature's
+    """Ticket 4932 (epic 0454 X2): 'on' when the DLL compile gets /DSP64_RENDER_EVENTS (a source with the feature's
     header, not switched off), 'off' (the header is there, --no-render-events), 'absent' (no header: every pin before
     the fork branch x64-render-events, whose command line stays as before and keeps its hashes)."""
     if not (Path(src) / RENDER_EVENTS_HEADER).is_file():
@@ -793,7 +793,7 @@ def cl_args(src: Path, config: str, shorten: bool, overlay: Path = None, major_d
             render_events: bool = True, profile_use=None) -> list:
     """The clang-cl flags of every DLL compile. major_define: resolve_major_civs()'s /D flag, appended after the
     configuration's defines (None for 22: the line is then exactly the one before issue 4252). render_events: False
-    leaves VP64_RENDER_EVENTS out for a source that has its header (ticket 4932's identity test, --no-render-events).
+    leaves SP64_RENDER_EVENTS out for a source that has its header (ticket 4932's identity test, --no-render-events).
     profile_use: the profile copy of a release-pgo build (ticket 0513; required there, refused everywhere else: 4801's
     `release --profile` is now `release-pgo`); None leaves the line as before."""
     if profile_use is not None and config != RELEASE_PGO:
