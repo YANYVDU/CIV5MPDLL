@@ -17,10 +17,9 @@ set "REPO=%~dp0"
 set "C5_EXE_TABLES=%REPO%exe-tables"
 set "DEPS=%REPO%BuildTemp\vp64build-rel"
 set "DEPS_TGZ=%REPO%deps\vp64build-rel.tar.gz"
-rem 2026-12-04: 用本仓库根源码生成接口模型的 proxy/server 在加载模组时崩溃（约 1.9 万个
-rem bad handle 后栈溢出）；暂时退回 VP fork 源码作为已知可用的模型源。
-rem 切回本仓库源码前，先比对 CvGameCoreDLLUtil 头的接口差异（Destroy/GetSeed 之外还有）。
-set "DLLSRC=%REPO%vp64\dll-src"
+rem 2026-12-04: 用本仓库根源码生成的 proxy/server 在加载模组时崩溃；改用只含头文件的
+rem sp64/interfaces（从 VP fork 的源码树剥掉 .cpp 实现）作为接口模型源，验证是否只需头。
+set "DLLSRC=%REPO%sp64\interfaces"
 set "SRV=%REPO%BuildTemp\vp64server"
 set "PRX=%REPO%BuildTemp\vp64proxy"
 set "SHELL=%REPO%BuildTemp\vp64shell"
