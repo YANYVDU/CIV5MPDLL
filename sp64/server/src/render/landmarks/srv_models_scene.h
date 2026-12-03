@@ -83,7 +83,7 @@ struct ModelsOptions
 	int64_t keepMaxAgePresents = 120;   // kKeepMaxAgePresentsDefault
 	// Ticket 0789 (D269, research/07-architecture-decisions/architect-2026-11-25-retained-world.md 6.1, 6.3): the model
 	// store: the keep without the age bound, its own copies, both passes, the removal rule R3, a cut tap bridged and the
-	// hand-over frame R5 (CulledKeep's store options below). VP64Options.ini [Renderer] ModelStore (default 1), server.cfg
+	// hand-over frame R5 (CulledKeep's store options below). SP64Options.ini [Renderer] ModelStore (default 1), server.cfg
 	// render_models_store (a test override). false: 0709's keep exactly (120 Presents, the scene pass only, no R5).
 	bool store = true;
 	int storeRefuteTaps = 2;            // kStoreRefuteTapsDefault: R3's evidence, complete taps that lack an instance

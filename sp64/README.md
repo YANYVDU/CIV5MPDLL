@@ -13,7 +13,7 @@
 | `ipc/` | 32/64 位共用的 IPC 与 CMake 核心 |
 | `render/` | 服务端渲染（地形、单位、FOW、特效） |
 | `models/` | 接口模型生成 |
-| `options/` | 设置文件加载器（`VP64Options.ini`，待改名去 VP） |
+| `options/` | 设置文件加载器（`SP64Options.ini`，待改名去 VP） |
 | `exebuild/` | EXE 地址表与符号模式 |
 | `tools/` | 构建工具：`x64-dll`（闭源库桩与 x64 DLL 构建）、`exebuild`、`d10`、`harness`、`export` |
 | `deps/` | 锁文件（`dll.lock` 等，阶段 2 换成 SP 自己的） |
@@ -49,6 +49,6 @@ build_sp64.cmd
 ## 待办
 
 1. 给 MPDLL 源码重做 purity 基线，恢复 169 条审计（当前 51/169）。
-2. VP64 命名清理：第 1、2 批与 `Vp64Opt`→`Sp64Opt` 符号改名已完成；剩余按 `RENAME-PLAN.md` 做（`VP64Options.ini`、`VP64\` 目录、`SP64_*` 宏等）。
+2. VP64 命名清理：第 1、2 批与 `Vp64Opt`→`Sp64Opt` 符号改名已完成；剩余按 `RENAME-PLAN.md` 做（`SP64Options.ini`、`VP64\` 目录、`SP64_*` 宏等）。
 3. 删旧 `64bit/`，更新文档。
 4. 拆分 `tools/release` 中构建必需的部分与 VP 发布流程。

@@ -79,7 +79,7 @@ bool ConfigIniPath(std::wstring* out);
 // The side file's path for a config.ini path: the same folder, vp64-config-side.ini.
 std::wstring SidePath(const std::wstring& configIni);
 
-// ---- VP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling of 2026-11-16) -------------
+// ---- SP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling of 2026-11-16) -------------
 // sp64helper on / off is the one switch of the shell configuration: on writes our config.ini keys (above) and
 // ServerRenderer = 1 into the patch's options file; off puts both back. The player's file as it was before On, and the
 // bytes On left, are kept in vp64-options-side.ini beside the options file.
@@ -111,7 +111,7 @@ State RendererStatus(const std::wstring& optionsIni, Result* detail);
 // deciding (may be null): set when a line of the key exists.
 int RendererValue(const std::string& text, bool* deciding);
 
-// ---- One option's line in VP64Options.ini (ticket 4931; docs/extras/flags-and-messages-design.md 1.7) -----------------
+// ---- One option's line in SP64Options.ini (ticket 4931; docs/extras/flags-and-messages-design.md 1.7) -----------------
 // The value the options parser takes for any key: the last line of the key decides (in any section, as the parser);
 // a whole number in [minV, maxV] is taken, an empty, invalid or out-of-range value and no line give defV. deciding (may
 // be null): set when a line of the key exists. RendererValue is OptionValue(text, "ServerRenderer", 0, 1, 0, deciding).
@@ -135,7 +135,7 @@ const int kVisualAdditionsMin = 0;
 const int kVisualAdditionsMax = 1;
 
 // The options file for a config.ini path: SP64_OPTIONS=<path> when set (as the proxy, options/src/sp64_options.cpp
-// DefaultPath), else VP64Options.ini beside config.ini (the proxy's Documents folder is config.ini's).
+// DefaultPath), else SP64Options.ini beside config.ini (the proxy's Documents folder is config.ini's).
 std::wstring OptionsIniPath(const std::wstring& configIni);
 
 // The side file's path for an options file: the same folder, vp64-options-side.ini.

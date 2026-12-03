@@ -12,7 +12,7 @@
 //                          config and view masks, the EXE's build stamp, the activated mods with versions, Windows
 //                          version, GPU and driver, memory, display mode, and the list of the attachments
 //     <log>.tail.txt       the last kTailBytes of each log (vpproxy.log, the server's logs)
-//     <file>               small text files copied whole (manifest.json, sp64proxy.ini, VP64Options.ini)
+//     <file>               small text files copied whole (manifest.json, sp64proxy.ini, SP64Options.ini)
 // The folder's root is the folder of the game's config.ini (ProxySession::ConfigIniPath, which honours
 // VPPROXY_TEST_CONFIG_INI; config.ini itself is neither read nor written here) + \VP64\reports.
 // Left out (D83 and privacy): the Steam id, the computer name and the user name (every text is scrubbed: the profile

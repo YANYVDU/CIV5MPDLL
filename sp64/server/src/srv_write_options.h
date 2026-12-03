@@ -2,7 +2,7 @@
 //
 //   server.exe --write-options <ini path> --write-options-schema <tsv path>     (either verb alone, or both)
 //
-// --write-options writes exactly Sp64Opt::DefaultFileText (the text the proxy creates a missing VP64Options.ini with:
+// --write-options writes exactly Sp64Opt::DefaultFileText (the text the proxy creates a missing SP64Options.ini with:
 // CRLF, ASCII). --write-options-schema writes the option table, one row per option with a non-empty key, in table
 // order, UTF-8 with LF line ends and no header:
 //   id <TAB> section <TAB> key <TAB> default <TAB> min <TAB> max <TAB> category <TAB> needsKey or '-' <TAB> title <TAB>

@@ -25,7 +25,7 @@
 // Lifetime: installed from ProxyShell::OnBoot (the mode=on boot, before the front end loads any save). Ticket 0635:
 // also with the patch switched off (BootOff in proxy_rt.cpp: mode=off, failed=1 and the pack fallback, where the
 // player's own 32-bit Vox Populi DLL answers), by InstallWhenOff after that DLL's first DllGetGameContext, unless
-// VP64Options.ini says [Proxy] GuardsWhenOff = 0. There the proxy never hooks on top of another hook: when the
+// SP64Options.ini says [Proxy] GuardsWhenOff = 0. There the proxy never hooks on top of another hook: when the
 // slot no longer holds KERNEL32's own function (the -ia test DLL brings its own guard, research
 // 03-dll-engine-boundary/ui-queue-guard-product.md section 8), the guard stays off and says which module holds it. At an unload (FreeLibrary: the EXE unloads the game DLL at a mod-set change, and the proxy may boot again,
 // issue 3308) the slot is given its previous value back if it still holds the thunk. If another module has hooked the

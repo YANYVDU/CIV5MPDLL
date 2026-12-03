@@ -456,7 +456,7 @@ ProxyThreadStop::Result Unload(bool loaderLock, DWORD* waitedMs)
 
 namespace ProxyKbHook
 {
-// Ticket 0745 (D255 gap G2): [Proxy] KeyboardHookThread of VP64Options.ini, set by proxy_rt.cpp after the options load
+// Ticket 0745 (D255 gap G2): [Proxy] KeyboardHookThread of SP64Options.ini, set by proxy_rt.cpp after the options load
 // and before ProxyShell::OnBoot (declared there and in rt_tests/kbhook_unit.cpp, as ProxyRtInt::Log is declared here,
 // so that the offline unit test needs no options code). 1 (the default, ticket 0720's behaviour) = Install moves the
 // hook and switches ghosting off; 0 = Install does nothing: the EXE's own hook on its main thread, as stock.

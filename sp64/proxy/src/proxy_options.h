@@ -2,7 +2,7 @@
 // release's option set (VP64\release-options.txt of an i3 payload, ticket 0574), the text of an options file created
 // with it, and the renderer guard's rule. Hand-written. SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Why (ticket 0624, research/07-architecture-decisions/options-file.md section 7): a player who deleted VP64Options.ini
+// Why (ticket 0624, research/07-architecture-decisions/options-file.md section 7): a player who deleted SP64Options.ini
 // got it re-created at the table's defaults, ServerRenderer = 0, while config.ini still held the patch's configuration
 // (a D33 session): the EXE's fog of war, forests, decals and yield icons off and the server drawing nothing (the
 // EXE's terrain itself is drawn: Terrain is no D33 key; live 2026-11-20). Now, in a D33 session, a missing file is

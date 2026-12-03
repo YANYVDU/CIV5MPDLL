@@ -1609,7 +1609,7 @@ void FallbackFail(const char* code, const std::string& why)
 	                " beside the patch's DLL), could not be loaded (fallback-dll: " + code + ").";
 }
 
-// Ticket 0635 (D224): [Proxy] GuardsWhenOff of VP64Options.ini, read by BootOff, where the 64-bit side does not
+// Ticket 0635 (D224): [Proxy] GuardsWhenOff of SP64Options.ini, read by BootOff, where the 64-bit side does not
 // start and OptionsBoot never runs. The file is only read, never created; its warnings are not logged here (the next
 // mode=on boot names them). Returns the option's value (1 = the guard, the default) and in *how where it came from.
 // Ticket 0680: *titlePrefix (may be NULL) gets [Shell] WindowTitlePrefix from the same read, for the notice (a title
@@ -2243,7 +2243,7 @@ ICvGameContext1* Boot()
 		for (size_t i = 0; i < g_strictAllow.keys.size(); ++i)
 			Log("boot: strict allow-list: %s   %s", g_strictAllow.keys[i].c_str(), g_strictAllow.reasons[i].c_str());
 	}
-	// One-off 9042: the player's options file (VP64Options.ini); the server reads the same file (options_file=).
+	// One-off 9042: the player's options file (SP64Options.ini); the server reads the same file (options_file=).
 	// Ticket 0624: the session's kind decides how a missing file is created; then the renderer guard, its one place: a D33
 	// session with ServerRenderer = 0 is a boot failure (pack=1: NO PLAY, the report, sp64helper failed; D118, D125).
 	std::string optSessionWhy;
@@ -2255,7 +2255,7 @@ ICvGameContext1* Boot()
 		{
 			SetFail("server-start", "options-renderer-off", refused);
 			g_failSummary = "The 64-bit part of the patch failed (server-start: options-renderer-off): the patch is switched "
-			                "on, but its options file VP64Options.ini says ServerRenderer = 0 (or was deleted and could not "
+			                "on, but its options file SP64Options.ini says ServerRenderer = 0 (or was deleted and could not "
 			                "be re-created with the release's options), so the game would show a degraded world (no fog of "
 			                "war, no forests). The game was ended. To play with the patch, run sp64helper.exe on (it sets "
 			                "ServerRenderer = 1).";

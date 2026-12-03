@@ -90,7 +90,7 @@ std::string Apply(HMODULE hDll, bool remote)
 		f.codeName = "none (not a crash: the game goes on)";
 		f.summary = "The option DeferAIDiplomacy is on, but the patch's game DLL does not have that feature. The game goes on, "
 		            "and the AI's leader screens open during its turn as before. The 64-bit server wrote this report.";
-		f.intro = "VP64Options.ini sets [Extras] DeferAIDiplomacy = 1 and EnableGameplayChanges = 1, but the game DLL the\n"
+		f.intro = "SP64Options.ini sets [Extras] DeferAIDiplomacy = 1 and EnableGameplayChanges = 1, but the game DLL the\n"
 		          "64-bit server loaded does not have the feature (a DLL from another build of the patch?). Nothing else is\n"
 		          "wrong: the game goes on, and the AI players' leader screens open during their turns as in the normal\n"
 		          "game. Please send this folder in.\n";

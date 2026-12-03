@@ -18,7 +18,7 @@
 // D144), only after the known-EXE check and every read-only cross-check below pass; (2) every failure is non-fatal and
 // loud (D118, D125): one "uidraw: FAILED: <why>" line, the D119 report with the non-fatal stage "uidraw" and the
 // helper's popup once per session (the glue does both, proxy_ui_bridge_rt.cpp), then the game goes on with the stock
-// buffers; a growth still pending after kPendingFrames frames is a failure; (3) VP64Options.ini [Renderer]
+// buffers; a growth still pending after kPendingFrames frames is a failure; (3) SP64Options.ini [Renderer]
 // UiDrawListGrowth, default 1 (a crash fix, not an Extras flag); 0 = the stock buffers. Since one-off 9081 (the owner, in
 // person, 2026-11-22) no longer an option: the proxy always configures 1; Configure(0) remains for the tests.
 //

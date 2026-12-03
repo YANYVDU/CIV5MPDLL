@@ -32,7 +32,7 @@
 //
 // Nothing here runs unless the 9 byte patterns match (LandmarkBox_CheckPatterns) on a build the composite validated; a
 // mismatch leaves the EXE's own boxes and publishes no box (one LOUD line). Keys ([composite] of shell_composite.ini, a
-// test switch; D255: a parity fix, no VP64Options key): landmark_box = 1 (0: the node keeps the EXE's own listener, the box
+// test switch; D255: a parity fix, no SP64Options key): landmark_box = 1 (0: the node keeps the EXE's own listener, the box
 // is still read and published), landmark_box_sweep = 16 (strips after a load; 0 = no sweep), landmark_box_lead = 64,
 // landmark_box_gain = 1.5, landmark_box_cap = 2048 (world units).
 #pragma once

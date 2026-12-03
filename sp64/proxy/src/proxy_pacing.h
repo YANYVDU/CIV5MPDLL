@@ -5,7 +5,7 @@
 // adds each frame's time to an accumulator and compares it with ICvEngineUtility1::getSecsPerTurn() (slot 102 of the
 // engine utility object, 0.1 s). Between two AI players the frame accepts the next player and then waits for that tick
 // (T_tick, research/02-exe-internals/game-core-thread.md section 6, research/08-performance/turn-time-study.md "What
-// paces an AI turn in the client (D165)"). With VP64Options.ini [Performance] AiUpdateTickMs = 0..100 the proxy points
+// paces an AI turn in the client (D165)"). With SP64Options.ini [Performance] AiUpdateTickMs = 0..100 the proxy points
 // the engine utility object's vptr (heap data) at a copy of the EXE's vftable whose slot 102 answers the option's tick
 // only when all of these hold, and the EXE's own function otherwise:
 //   - the return address is the frame's call site (VA 0x7258C1, after its "call edx" at 0x7258BF): every other

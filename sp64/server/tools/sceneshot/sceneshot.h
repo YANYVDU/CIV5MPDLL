@@ -9,7 +9,7 @@
 //                 [--tolerance PIXELS:DELTA] [--allow-other-exe] [--allow-other-assets]
 //                 [--mods DIR (the decals' mods folder; default render_config's render_decal_mods: issue 0364)]
 //                 [--set render_KEY=VALUE (diagnostics, not P1)] [--units-no-history (issue 0440, diagnostics, not P1)]
-//                 [--option KEY=VALUE (ticket 4938: an [Extras] line of VP64Options.ini, repeatable; an extra on is not P1)]
+//                 [--option KEY=VALUE (ticket 4938: an [Extras] line of SP64Options.ini, repeatable; an extra on is not P1)]
 //                 [--asset-root DIR (ticket 0614; else the environment's C5_SCENE_ASSET_ROOT): the install and the mods'
 //                  folders from a frozen asset root made by assetroot.py, checked against its asset-root.txt; not with
 //                  --install or --mods]

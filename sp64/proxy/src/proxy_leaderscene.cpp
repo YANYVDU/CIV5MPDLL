@@ -198,7 +198,7 @@ const char* ModeName(int m)
 
 // sp64proxy.ini's leader_scenes: -2 when no line that is not a comment sets it, -1 for a value other than 0, 1, 2 (raw = the
 // value as written), else the mode. The last occurrence wins, as in ParseSettings. Ticket 0745: DecideOnce asks it to
-// know whether the ini's test switch is there before it takes [Proxy] LeaderScenes of VP64Options.ini.
+// know whether the ini's test switch is there before it takes [Proxy] LeaderScenes of SP64Options.ini.
 int IniValue(const char* iniText, std::string& raw)
 {
 	int found = -2;
@@ -523,7 +523,7 @@ void DecideOnce()
 	int mode;
 	if (!envValue && ProxyLeaderScene::IniValue(haveIni ? ini.c_str() : NULL, raw) == -2)
 	{
-		// ticket 0745 (D255 G4): neither test switch is set: [Proxy] LeaderScenes of VP64Options.ini decides (0 = off,
+		// ticket 0745 (D255 G4): neither test switch is set: [Proxy] LeaderScenes of SP64Options.ini decides (0 = off,
 		// the default, as before the key; its range 0..2 is the table's, sp64_options.cpp)
 		const Sp64Opt::Options& o = ProxyRtInt::ProxyOptions();
 		mode = o.LeaderScenes();

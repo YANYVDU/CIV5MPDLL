@@ -147,7 +147,7 @@ struct UnitsOptions
 	bool props = false;                  // ticket 0795 (fallback B of 0784): TriggerStreamConfig::props, the units'
 	                                     // model-effect props drawn at the server's figures (srv_walk_effects.h);
 	                                     // render_units_props (internal, default 0 until the owner's D237 check, lead-0673
-	                                     // #18177) with VP64Options.ini [Renderer] HideTreadEffect = 1. The EXE's effects
+	                                     // #18177) with SP64Options.ini [Renderer] HideTreadEffect = 1. The EXE's effects
 	                                     // either way: no server pixel (the shell draws them), so no bundle key
 	bool walkHomeNearest = true;         // ticket 5069 (rule A): CombatParams::walk_home_nearest (AnimRunner::
 	                                     // setWalkHomeNearest; render_units_walk_home_nearest; sceneshot: absent = false)

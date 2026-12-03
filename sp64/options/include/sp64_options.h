@@ -1,6 +1,6 @@
 // sp64_options.h - the options file of the 64-bit patch (one-off 9042, decisions D89 and D88).
 //
-// One plain INI file, VP64Options.ini, read by every part of the patch that has user-facing options. The same code is
+// One plain INI file, SP64Options.ini, read by every part of the patch that has user-facing options. The same code is
 // built into the x86 proxy (clang-cl -m32, VC9 headers, msvcr90) and the x64 server (MSVC 14.4x STL), so the API uses
 // no STL type and no C++11 library header: plain integers, char/wchar_t buffers and a warning callback. Nothing here
 // allocates on the heap except LoadFile's file buffer (freed before it returns).
@@ -433,13 +433,13 @@ enum CreateStatus
 CreateStatus CreateDefaultFile(const wchar_t* path, unsigned long* error);
 
 // The file name and where it lives.
-#define VP64OPT_FILE_NAME L"VP64Options.ini"
-#define VP64OPT_ENV_VAR L"SP64_OPTIONS"
+#define SP64OPT_FILE_NAME L"SP64Options.ini"
+#define SP64OPT_ENV_VAR L"SP64_OPTIONS"
 enum PathSource
 {
 	kPathNone = 0,       // no path (buffer too small, no Documents folder)
 	kPathEnv = 1,        // the environment variable SP64_OPTIONS (a full path; tests and players who want another place)
-	kPathDocuments = 2   // <Documents>\My Games\Sid Meier's Civilization 5\VP64Options.ini, beside the game's config.ini
+	kPathDocuments = 2   // <Documents>\My Games\Sid Meier's Civilization 5\SP64Options.ini, beside the game's config.ini
 };
 // Resolves the path. Documents is asked of SHGetFolderPathW(CSIDL_PERSONAL) through shell32.dll loaded by name (the
 // proxy adds no import; the test instances' Documents redirection hooks that function, so every instance has its own

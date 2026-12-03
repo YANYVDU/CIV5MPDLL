@@ -4,7 +4,7 @@
 // The DLL built with SP64_HIDDEN_EMBARK (fork branches hidden-embark-x64 / hidden-embark-i0) does not post
 // GameplayUnitEmbark for a unit that no watching human can see and sends the unit's true state when it comes into view.
 // The DLL learns the switch through its export VP64HiddenEmbarkControl(set, stats); this file calls it once, right after
-// DllGetGameContext, with VP64Options.ini [Performance] HiddenEmbarks (SrvOptions()), and reads its counters for the
+// DllGetGameContext, with SP64Options.ini [Performance] HiddenEmbarks (SrvOptions()), and reads its counters for the
 // report. A DLL without the export and the key at 1: one LOUD line and, in remote mode, the D118 report (the popup is
 // sp64helper's, not blocking); the game goes on with every embark shown (MC #6536 answer 2).
 #pragma once

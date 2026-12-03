@@ -258,7 +258,7 @@ def test_gpu_budget_limits_the_background(srv, exe, tmp_path):
 def test_radius_keeps_rings_and_evicts(srv, exe, tmp_path, radius):
     """Radius 0 keeps only the visible tiles, 5 the tiles within 5 rings; a camera move across the map evicts the
     tiles left behind; the radius comes from the options file."""
-    ini = tmp_path / "VP64Options.ini"
+    ini = tmp_path / "SP64Options.ini"
     ini.write_text("[Renderer]\nBakedTileCameraRadius = %d\n" % radius)
 
     def move(f):

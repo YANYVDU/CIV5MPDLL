@@ -1899,7 +1899,7 @@ def settings_files(ctx, user, js, out, undo):
     if not ok:
         raise RuntimeError(f'{g.name} or {u.name} lacks WindowResX/Y, SinglePlayerAutoEndTurnEnabled or AutoUnitCycle')
     out['window'] = [ww, hh]
-    opt = user / 'VP64Options.ini'
+    opt = user / 'SP64Options.ini'
     out['vp64options_sha256'] = sha256_file(opt) if opt.is_file() else None
 
 

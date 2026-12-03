@@ -6,7 +6,7 @@
 // block). Render thread only. What it does, once per poll():
 //   1. the first time: a LiveTerrain when the scene has a residency (render_tiles=bake), a section (the live server; the
 //      offline player replays the field generations through the bundle, live-terrain.md 6.5) and the switch
-//      C5_RENDER_LIVE_TERRAIN is not "0" (a test and tool switch, as C5_RENDER_HELD_BAKE; no VP64Options option: K4);
+//      C5_RENDER_LIVE_TERRAIN is not "0" (a test and tool switch, as C5_RENDER_HELD_BAKE; no SP64Options option: K4);
 //   2. a field of a load the hook has not seen: the producer's inputs (the field copied, the bake's plot table, the EXE's
 //      grid constants block read as data from the EXE's process) to LiveTerrain::onField; inputs that cannot be had are
 //      one LOUD line (onFieldUnavailable) and the load stays as stock draws it;

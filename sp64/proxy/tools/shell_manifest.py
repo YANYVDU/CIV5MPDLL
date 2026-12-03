@@ -3,7 +3,7 @@
     python proxy/tools/shell_manifest.py write --proxy <CvGameCore_Expansion2.dll> --composite <shell_composite.dll> [--out FILE]
     python proxy/tools/shell_manifest.py check <folder>
 
-The proxy (proxy/src/proxy_shell.cpp) loads <its folder>\\shell_composite.dll only when VP64Options.ini [Renderer]
+The proxy (proxy/src/proxy_shell.cpp) loads <its folder>\\shell_composite.dll only when SP64Options.ini [Renderer]
 ServerRenderer = 1 and <its folder>\\shell_composite.sha256 names the proxy's own SHA-256 and the composite's:
 
     # comment

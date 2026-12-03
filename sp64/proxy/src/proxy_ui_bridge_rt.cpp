@@ -25,7 +25,7 @@
 //     Reveal All) goes to the server's fog as kind 9 (research/05-graphics-composition/fog-of-war.md 13.5); with no server
 //     attached there is no ui channel thread, so nothing is armed;
 //   - ticket 0487: the growth of the EXE's UI draw buffers (proxy_uidraw.h), always on since one-off 9081 (the owner,
-//     2026-11-22; it was VP64Options.ini [Renderer] UiDrawListGrowth, default 1): its frame hook is the bridge's drain (installed alone when ui_bridge=0), and its
+//     2026-11-22; it was SP64Options.ini [Renderer] UiDrawListGrowth, default 1): its frame hook is the bridge's drain (installed alone when ui_bridge=0), and its
 //     failure is reported here as the D119 report with the non-fatal stage "uidraw" and the helper's popup, once per
 //     session, on the game-core thread (never on the main thread inside a Lua listener); the game goes on.
 //     Interim form (MC 2026-11-17, #0487 thread): the report is built from ProxyIniSettings(); a shared

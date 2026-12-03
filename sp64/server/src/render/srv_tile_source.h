@@ -9,7 +9,7 @@
 //   * the EXE-cache tap (epic 3200's bake tap, VPShellBakeTap in shell_shared.h): the caches the EXE baked, opened as
 //     shared textures (3301 ports shell_server.cpp's BakePoll; the test reference of D81 point 3);
 //   * the server's own baker and residency (epic 3400: c5r::bake::TileBaker, all land tiles resident by default, the
-//     BakedTileCameraRadius option of VP64Options.ini, re-bake on content change). Team 3400 writes it in render/ as a
+//     BakedTileCameraRadius option of SP64Options.ini, re-bake on content change). Team 3400 writes it in render/ as a
 //     library, so the same code serves shell_server.exe and server.exe without a second copy.
 // Every call is made on the render thread, with the render thread's device and immediate context. No DLL access.
 #pragma once

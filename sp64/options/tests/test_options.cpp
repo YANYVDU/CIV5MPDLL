@@ -273,10 +273,10 @@ void TestFiles()
 	o.value[0] = 77;
 	CHECK(LoadFile(path, o, Collect, &s, &nw) == kMissing && nw == 0 && s.n == 0 && o.BakedTileCameraRadius() == kDef);
 	wchar_t deep[MAX_PATH];
-	PathIn(deep, L"no-such-folder\\VP64Options.ini");
+	PathIn(deep, L"no-such-folder\\SP64Options.ini");
 	CHECK(LoadFile(deep, o, Collect, &s, NULL) == kMissing);
 	// create: written once, then never overwritten
-	PathIn(path, L"VP64Options.ini");
+	PathIn(path, L"SP64Options.ini");
 	DeleteFileW(path);
 	unsigned long err = 1;
 	CHECK(CreateDefaultFile(path, &err) == kCreated && err == 0);
@@ -357,7 +357,7 @@ void TestFiles()
 	wchar_t back[MAX_PATH];
 	CHECK(WideToUtf8(path, u8, sizeof(u8)) && Utf8ToWide(u8, back, MAX_PATH) && wcscmp(back, path) == 0);
 	DeleteFileW(path);
-	PathIn(path, L"VP64Options.ini");
+	PathIn(path, L"SP64Options.ini");
 	DeleteFileW(path);
 }
 
@@ -377,24 +377,24 @@ void TestDefaultPath()
 {
 	wchar_t buf[1024];
 	wchar_t saved[1024];
-	const DWORD had = GetEnvironmentVariableW(VP64OPT_ENV_VAR, saved, 1024);
+	const DWORD had = GetEnvironmentVariableW(SP64OPT_ENV_VAR, saved, 1024);
 	// the environment variable wins
-	SetEnvironmentVariableW(VP64OPT_ENV_VAR, L"X:\\somewhere\\opts.ini");
+	SetEnvironmentVariableW(SP64OPT_ENV_VAR, L"X:\\somewhere\\opts.ini");
 	CHECK(DefaultPath(buf, 1024) == kPathEnv && wcscmp(buf, L"X:\\somewhere\\opts.ini") == 0);
 	// set but longer than the buffer: refused, not silently replaced by Documents
 	wchar_t tiny[8];
 	CHECK(DefaultPath(tiny, 8) == kPathNone && tiny[0] == 0);
 	// empty: Documents (shape only; nothing is created or read there)
-	SetEnvironmentVariableW(VP64OPT_ENV_VAR, L"");
+	SetEnvironmentVariableW(SP64OPT_ENV_VAR, L"");
 	CHECK(DefaultPath(buf, 1024) == kPathDocuments);
-	const wchar_t* tail = L"\\My Games\\Sid Meier's Civilization 5\\VP64Options.ini";
+	const wchar_t* tail = L"\\My Games\\Sid Meier's Civilization 5\\SP64Options.ini";
 	const size_t bl = wcslen(buf), tl = wcslen(tail);
 	CHECK(bl > tl && wcscmp(buf + bl - tl, tail) == 0);
-	SetEnvironmentVariableW(VP64OPT_ENV_VAR, NULL);
+	SetEnvironmentVariableW(SP64OPT_ENV_VAR, NULL);
 	CHECK(DefaultPath(buf, 1024) == kPathDocuments);
 	CHECK(DefaultPath(buf, 10) == kPathNone);  // buffer too small for the Documents path
 	CHECK(DefaultPath(NULL, 10) == kPathNone && DefaultPath(buf, 0) == kPathNone);
-	if (had && had < 1024) SetEnvironmentVariableW(VP64OPT_ENV_VAR, saved);
+	if (had && had < 1024) SetEnvironmentVariableW(SP64OPT_ENV_VAR, saved);
 }
 
 // Issue 3305: [Renderer] ServerRenderer, 0 (default) or 1; everything else gives the default with one warning.
@@ -2935,7 +2935,7 @@ void TestDocs(const char* docsPath)
 		if (!hasLine || !hasSection) printf("  docs: %s or [%s] missing in %s\n", d.key, d.section, docsPath);
 		CHECK(hasLine && hasSection);
 	}
-	CHECK(strstr(doc, "VP64Options.ini") != NULL);
+	CHECK(strstr(doc, "SP64Options.ini") != NULL);
 	// ticket 4931: the Extras section of the document, and an entry for each switch
 	CHECK(strstr(doc, "\n## Extras") != NULL && strstr(doc, "### [Extras] EnableBugfixes") != NULL &&
 	      strstr(doc, "### [Extras] EnableVisualAdditions") != NULL && strstr(doc, "EnableGameplayChanges") != NULL &&

@@ -6,7 +6,7 @@ Research: research/07-architecture-decisions/options-file.md section 7 (7.1-7.5)
       fix): a deleted file is re-created at the table's defaults, ServerRenderer 0 and every server feature 0, no LOUD
       line; an existing file that lacks the set's keys gives their defaults without a word. 2/2 (describing the gap).
     live [L, 2026-11-20 19:52-20:06 EST, c5h-f, old build 0x546CD0A8, MC-B's grant]: rc0b's TEST installer laid,
-      VP64Options.ini deleted, C5H-0366-TINY_0008 loaded with rc0b's proxy: "did not exist: created with every option at
+      SP64Options.ini deleted, C5H-0366-TINY_0008 loaded with rc0b's proxy: "did not exist: created with every option at
       its default", ServerRenderer 0, ServerUnits/HiddenEmbarks/AiSkipVisualDrain/AiDrainUnordered 0, no render key, no
       LOUD line, config mask 0xffec3f67 (D33). The player sees the EXE's own terrain, water, rivers and relief, but no
       fog of war (unexplored tiles flat gray), no forests, decals or yield icons, none of the server's features.

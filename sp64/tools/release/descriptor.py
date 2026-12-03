@@ -27,7 +27,7 @@ and d.shell_configuration "thin". The pack stage passes it to pack.py (--shell-c
 manifest.json and refuses a build whose configuration disagrees (tools/release/README.md sections 1 and 5).
 
 shell_config "i3" (ticket 0574, D195, release 0.1b): the build and files of "i2" (the compositor), plus the optional
-field options: the VP64Options.ini values the installer writes for the player, {"<Section>": {"<Key>": <int>, ...}, ...}
+field options: the SP64Options.ini values the installer writes for the player, {"<Section>": {"<Key>": <int>, ...}, ...}
 (section and key names as in docs/OPTIONS.md; integers; [Renderer] ServerRenderer is refused: sp64helper on owns it).
 options is allowed only with "i3"; d.options is then a dict of dicts (empty when absent), else None.
 
@@ -64,7 +64,7 @@ _HEX40 = re.compile(r'^[0-9a-f]{40}$')
 _HEX64 = re.compile(r'^[0-9a-f]{64}$')
 _GUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 _TAG = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
-_OPTNAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,63}$')   # ticket 0574: a VP64Options.ini section or key name
+_OPTNAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,63}$')   # ticket 0574: a SP64Options.ini section or key name
 
 
 class DescriptorError(Exception):

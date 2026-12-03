@@ -1,6 +1,6 @@
 # options/ - the patch's options file (one-off 9042, decisions D89 and D88)
 
-The loader of `VP64Options.ini`, shared by the x86 proxy and the x64 server. Players' description: `docs/OPTIONS.md`.
+The loader of `SP64Options.ini`, shared by the x86 proxy and the x64 server. Players' description: `docs/OPTIONS.md`.
 Design, rules with reasons and the census of older settings: `research/07-architecture-decisions/options-file.md`.
 
 | Path | What |

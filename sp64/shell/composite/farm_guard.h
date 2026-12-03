@@ -30,7 +30,7 @@
 //
 // Keys: farm_guard = 1 (default) | 0 in [composite] of shell_composite.ini (Config::farmGuard of shell_composite.cpp,
 // re-read when the ini changes): 0 puts the builder's own address back into a swapped node (not after a bad result).
-// farm_builder = 1 (default) | 0 (ticket 4853, epic 0528 D; the proxy sets VPSHELL_FARM_BUILDER=0 with VP64Options.ini
+// farm_builder = 1 (default) | 0 (ticket 4853, epic 0528 D; the proxy sets VPSHELL_FARM_BUILDER=0 with SP64Options.ini
 // [Renderer] ServerFarmFields = 1, when the server lays out its own farm fields): with 0 FgHook returns before the builder
 // call (counted skipServer, event line "skipped-server") and the hook stays in the node whatever farm_guard says, so the
 // EXE's farm layout never runs and its graph keeps only what other writers put there.

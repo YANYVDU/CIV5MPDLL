@@ -88,7 +88,7 @@ std::string Apply(HMODULE hDll, bool remote)
 		f.codeName = "none (not a crash: the game goes on)";
 		f.summary = "The option HiddenEmbarks is on, but the patch's game DLL does not have that feature. The game goes on and "
 		            "shows every embark as before. The 64-bit server wrote this report.";
-		f.intro = "VP64Options.ini sets [Performance] HiddenEmbarks = 1, but the game DLL the 64-bit server loaded does not\n"
+		f.intro = "SP64Options.ini sets [Performance] HiddenEmbarks = 1, but the game DLL the 64-bit server loaded does not\n"
 		          "have the feature (a DLL from another build of the patch?). Nothing else is wrong: the game goes on and\n"
 		          "shows every embark and disembark as the normal game does. Please send this folder in.\n";
 		f.failure = d.line + "\n";

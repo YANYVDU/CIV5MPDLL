@@ -9,7 +9,7 @@
 |---|---|
 | 文件名 | `sp64_options.h/.cpp`（已完成）、`sp64helper.cpp`（已完成） |
 | C++ 符号 | `Vp64Opt` → `Sp64Opt`（✅ 已完成，420 行 / 70 文件） |
-| 用户文件名 | `sp64proxy.ini`（已完成，旧名 `vpproxy.ini` 回退）、`sp64helper.exe`（已完成）；`VP64Options.ini`（150 处，待做） |
+| 用户文件名 | `sp64proxy.ini`（已完成，旧名 `vpproxy.ini` 回退）、`sp64helper.exe`（已完成）；`SP64Options.ini`（150 处，待做） |
 | 宏 / 环境变量 | `SP64_RENDER_EVENTS` 19、`SP64_FARM_GUARD` 13、`SP64_TURN_BUDGET` 12、`SP64_HIDDEN_EMBARK` 11、`SP64_LLVM_BIN` 5 等 |
 | 目录名 | `VP64\`（13 个文件引用，`x64_dir=VP64`） |
 | 共享内存 / 日志 | `VP64Shell_<pid>`（12）、`Logs\VP64\` |
@@ -22,7 +22,7 @@
 | `vp64helper.cpp/.exe` | `sp64helper.cpp/.exe`（已完成） |
 | `vpproxy.ini` | `sp64proxy.ini`（已完成） |
 | `Vp64Opt` | `Sp64Opt`（已完成） |
-| `VP64Options.ini` | `SP64Options.ini` |
+| `SP64Options.ini` | `SP64Options.ini` |
 | 部署目录 `VP64\` | `SP64\` |
 | `VP64Shell_<pid>` | `SP64Shell_<pid>` |
 | `Logs\VP64\` | `Logs\SP64\` |
@@ -40,7 +40,7 @@
 
 - 部署目录 `VP64\` → `SP64\`：代理里有硬编码假设，改目录名必须重编 **proxy + composite + server**（复合器按 `VP64Shell_<pid>` 共享内存名找段）；
 - 共享内存 `VP64Shell_<pid>` → `SP64Shell_<pid>`：proxy、server、composite 三处同时改，否则互相找不到；
-- `VP64Options.ini` → `SP64Options.ini`：加载器先读 `SP64Options.ini`，不存在时读旧 `VP64Options.ini` 并写一份新的（避免用户设置丢失）。
+- `SP64Options.ini` → `SP64Options.ini`：加载器先读 `SP64Options.ini`，不存在时读旧 `SP64Options.ini` 并写一份新的（避免用户设置丢失）。
 - 验证：构建 + 部署 + 真实进游戏（读档、开档、领袖画面、拖动镜头）+ 检查 `Logs\SP64\`。
 
 ### 第 4 批剩余：宏 / 环境变量 / 文档文本
@@ -50,6 +50,6 @@
 
 ## 兼容底线
 
-1. 用户已有的 `VP64Options.ini`、`vpproxy.ini`、`Logs\VP64\` 不能直接失效：先读新名，再回退旧名。
+1. 用户已有的 `SP64Options.ini`、`vpproxy.ini`、`Logs\VP64\` 不能直接失效：先读新名，再回退旧名。
 2. `VP64\` 目录名改动必须三件套一起重编，不能只换一边。
 3. 每批独立提交，任何一批失败都能单独回滚。

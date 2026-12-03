@@ -316,12 +316,12 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     c = Case(root, 'options', unit, fake, run_pattern=False)
     p2 = c.d / 'player2'
     p2.mkdir()
-    (p2 / 'VP64Options.ini').write_text('[Renderer]\nBakedTileCameraRadius = -1\n', encoding='ascii')
-    c.cfg['options_file'] = str(p2 / 'VP64Options.ini')
+    (p2 / 'SP64Options.ini').write_text('[Renderer]\nBakedTileCameraRadius = -1\n', encoding='ascii')
+    c.cfg['options_file'] = str(p2 / 'SP64Options.ini')
     rc, out = peer(c, [], E())
     dirs = c.report_dirs(p2 / 'VP64' / 'reports')
-    check('%s options: the player folder from server.cfg options_file; VP64Options.ini copied' % tag,
-          rc == 3 and len(dirs) == 1 and 'VP64Options.ini' in files(dirs[0]), '%s %s' % (rc, dirs))
+    check('%s options: the player folder from server.cfg options_file; SP64Options.ini copied' % tag,
+          rc == 3 and len(dirs) == 1 and 'SP64Options.ini' in files(dirs[0]), '%s %s' % (rc, dirs))
 
     # the switches
     for name, kw, over, why in (('pack-off', {'pack': '0'}, {}, 'says pack=0'),

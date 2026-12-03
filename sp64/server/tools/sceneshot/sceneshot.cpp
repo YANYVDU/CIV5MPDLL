@@ -471,7 +471,7 @@ struct Args
 	int tolDelta = 0;                          // each by at most DELTA in any channel; depth always byte-equal (default 0:0)
 	std::map<std::string, std::string> sets;   // --set KEY=VALUE: a render_config value replaced (diagnostics: not P1)
 	bool unitsNoHistory = false;               // issue 0440: --units-no-history (diagnostic: units_history.bin not replayed)
-	std::vector<std::string> options;          // ticket 4938: --option KEY=VALUE, an [Extras] line of VP64Options.ini
+	std::vector<std::string> options;          // ticket 4938: --option KEY=VALUE, an [Extras] line of SP64Options.ini
 	std::string assetRoot;                     // ticket 0614: --asset-root DIR, else C5_SCENE_ASSET_ROOT (see AssetRoot below)
 	std::string assetRootFrom;                 // "--asset-root" or "C5_SCENE_ASSET_ROOT"
 };
@@ -655,7 +655,7 @@ bool ParseArgs(const std::vector<std::string>& v, Args& a, std::string& why)
 			}
 			a.sets[s.substr(0, eq)] = s.substr(eq + 1);
 		}
-		else if(k == "--option")   // ticket 4938: an [Extras] line, as if VP64Options.ini held it
+		else if(k == "--option")   // ticket 4938: an [Extras] line, as if SP64Options.ini held it
 		{
 			if(!val(s))
 				return false;

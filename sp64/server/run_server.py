@@ -289,7 +289,7 @@ def main():
                     help='remote mode (issue 3301): one more render_* key of server.cfg (render_handover=ring, '
                          'render_section=..., render_exe=...); the server checks the values at start')
     ap.add_argument('--options', type=Path, metavar='INI',
-                    help="the patch's options file (VP64Options.ini format, docs/OPTIONS.md) written to server.cfg as "
+                    help="the patch's options file (SP64Options.ini format, docs/OPTIONS.md) written to server.cfg as "
                          'options_file= (one-off 9042); without it every option is at its default. The server only '
                          'reads it; a missing file means defaults')
     ap.add_argument('--quietlock-override', metavar='"WHO: WHY"',

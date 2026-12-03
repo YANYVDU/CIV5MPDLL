@@ -447,7 +447,7 @@ const char kExtrasComment[] =
 	"; gameplay changes are off until you switch them on. Every extra is described in OPTIONS.md.\r\n";
 
 const char kHeader[] =
-	"; VP64Options.ini - options of the Vox Populi 64-bit patch.\r\n"
+	"; SP64Options.ini - options of the Vox Populi 64-bit patch.\r\n"
 	";\r\n"
 	"; Edit this file with any text editor (Notepad is fine) while the game is closed;\r\n"
 	"; the patch reads it when the game starts.\r\n"
@@ -1191,10 +1191,14 @@ PathSource DefaultPath(wchar_t* buf, size_t cap)
 {
 	if (!buf || !cap) return kPathNone;
 	buf[0] = 0;
-	const DWORD n = GetEnvironmentVariableW(VP64OPT_ENV_VAR, buf, (DWORD)cap);
+	const DWORD n = GetEnvironmentVariableW(SP64OPT_ENV_VAR, buf, (DWORD)cap);
 	if (n > 0 && n < cap) return kPathEnv;
 	buf[0] = 0;
-	if (n >= cap) return kPathNone;  // set but longer than the buffer: refuse rather than fall back silently
+	if (n >= cap) return kPathNone;
+	// 旧环境变量名 VP64_OPTIONS（老脚本）仍可用。
+	const DWORD nOld = GetEnvironmentVariableW(L"VP64_OPTIONS", buf, (DWORD)cap);
+	if (nOld > 0 && nOld < cap) return kPathEnv;
+	buf[0] = 0;  // set but longer than the buffer: refuse rather than fall back silently
 	// SHGetFolderPathW(NULL, CSIDL_PERSONAL = 5, NULL, SHGFP_TYPE_CURRENT = 0, out) through shell32 loaded by name.
 	typedef HRESULT(WINAPI * SHGetFolderPathWFn)(HWND, int, HANDLE, DWORD, LPWSTR);
 	HMODULE shell = GetModuleHandleW(L"shell32.dll");
@@ -1203,11 +1207,23 @@ PathSource DefaultPath(wchar_t* buf, size_t cap)
 	SHGetFolderPathWFn fn = (SHGetFolderPathWFn)proc;
 	wchar_t docs[MAX_PATH] = {0};
 	if (!fn || FAILED(fn(NULL, 5, NULL, 0, docs)) || !docs[0]) return kPathNone;
-	const wchar_t* tail = L"\\My Games\\Sid Meier's Civilization 5\\" VP64OPT_FILE_NAME;
+	const wchar_t* tail = L"\\My Games\\Sid Meier's Civilization 5\\" SP64OPT_FILE_NAME;
 	const size_t dl = wcslen(docs), tl = wcslen(tail);
 	if (dl + tl + 1 > cap) return kPathNone;
 	memcpy(buf, docs, dl * sizeof(wchar_t));
 	memcpy(buf + dl, tail, (tl + 1) * sizeof(wchar_t));
+	// 旧部署的用户设置文件仍是 VP64Options.ini：新文件不存在时读旧文件。
+	if (GetFileAttributesW(buf) == INVALID_FILE_ATTRIBUTES)
+	{
+		const wchar_t* oldTail = L"\\My Games\\Sid Meier's Civilization 5\\VP64Options.ini";
+		const size_t olen = wcslen(oldTail);
+		if (dl + olen + 1 <= cap)
+		{
+			memcpy(buf + dl, oldTail, (olen + 1) * sizeof(wchar_t));
+			if (GetFileAttributesW(buf) == INVALID_FILE_ATTRIBUTES)
+				memcpy(buf + dl, tail, (tl + 1) * sizeof(wchar_t));
+		}
+	}
 	return kPathDocuments;
 }
 

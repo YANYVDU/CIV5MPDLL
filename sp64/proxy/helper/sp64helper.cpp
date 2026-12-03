@@ -2,14 +2,14 @@
 // D119, D120, D122, D125). Built by proxy/build_proxy.py step 5b (x86, static CRT, imports only kernel32, user32, gdi32,
 // shell32) and shipped beside the proxy DLL. No network code (D120).
 //
-//   sp64helper on     [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
-//   sp64helper off    [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
-//   sp64helper status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]
+//   sp64helper on     [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]
+//   sp64helper off    [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]
+//   sp64helper status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]
 //   sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>]
-//                     [--vp64-options <VP64Options.ini>] [--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]
+//                     [--vp64-options <SP64Options.ini>] [--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]
 //   sp64helper popup  --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]
-//   sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]
-//   sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]
+//   sp64helper visual-additions on|off|status [--vp64-options <SP64Options.ini>] [--config <config.ini>]
+//   sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>] [--no-ui]
 //   sp64helper                 (no argument, no console: a double-click in Explorer) asks, then makes the report
 //
 // report  (ticket 0861) the diagnostic report on demand, for a problem that is not a failure (a wrong picture, a
@@ -18,7 +18,7 @@
 //         its own) and the same files in one stored zip beside it, <that folder>.zip. It holds report.txt (the switch's
 //         state as status reads it, the run folders, the system lines of proxy_report.cpp SystemText without the EXE's
 //         own process, what was attached and what not, the server's *.dmp named but never copied) and copies of
-//         sp64proxy.ini, VP64Options.ini, GraphicsSettingsDX11.ini (beside config.ini), the pack's manifest.json (x64_dir=,
+//         sp64proxy.ini, SP64Options.ini, GraphicsSettingsDX11.ini (beside config.ini), the pack's manifest.json (x64_dir=,
 //         default VP64 beside the helper), shell_composite.log (<player>\Logs, the proxy's OutDirFor rule; also the newest
 //         shell_composite.*.log when it is newer, ticket 0385's refused-rename case), every *.log
 //         and *.txt of the newest run folder (run_root=, else <player>\Logs\VP64\run: the proxy's issue 0148 rule; the
@@ -30,29 +30,29 @@
 //         could not be written, 2 usage.
 //
 // visual-additions (ticket 4931; docs/extras/flags-and-messages-design.md 1.7): the installer's one line, [Extras]
-//         EnableVisualAdditions = 1 (on) or 0 (off) in VP64Options.ini, the player's choice: no side file, and on/off
+//         EnableVisualAdditions = 1 (on) or 0 (off) in SP64Options.ini, the player's choice: no side file, and on/off
 //         above never touch it. status prints the value the patch's parser takes and whether a line decides it. Exit 0
 //         ok, 1 failed (nothing changed), 2 usage.
 //
 // --config defaults to cfgini::ConfigIniPath() (VPPROXY_TEST_CONFIG_INI, C5_DOCUMENTS, else Documents), --options to
-// sp64proxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (SP64_OPTIONS, else VP64Options.ini beside
+// sp64proxy.ini beside this EXE, --vp64-options to cfgini::OptionsIniPath() (SP64_OPTIONS, else SP64Options.ini beside
 // config.ini: the proxy's own path rule). sp64proxy.ini is edited in place (one key's line; every other byte kept; temp +
 // rename).
 //
 // The one switch (issue 0030, the MC's ruling of 2026-11-16): on and off set the whole shell configuration, config.ini's
-// D33 keys and VP64Options.ini's [Renderer] ServerRenderer together (proxy_cfgini.h; installer-notes.md 9).
+// D33 keys and SP64Options.ini's [Renderer] ServerRenderer together (proxy_cfgini.h; installer-notes.md 9).
 //
-// on      (the installer) ServerRenderer = 1 in VP64Options.ini, config.ini's D33
+// on      (the installer) ServerRenderer = 1 in SP64Options.ini, config.ini's D33
 //         keys on in the A'' form (proxy_cfgini.cpp), then mode=on and no failed= line in sp64proxy.ini. sp64proxy.ini must
 //         exist first: config.ini is never left in D33 while the proxy would boot the 32-bit DLL. Exit 0 ok, 1 refused
 //         (nothing changed).
 // off     (the off switch; the failed popup's "Remove 64bit patch", D240) config.ini back to the player's values, then
-//         VP64Options.ini, then mode=off. A config.ini
+//         SP64Options.ini, then mode=off. A config.ini
 //         that cannot be restored leaves everything else as it is (D33 with the 32-bit DLL would draw no terrain); a
-//         VP64Options.ini that cannot be restored still gives mode=off, with exit 1. Exit 0 ok, 1 failed. Without a
+//         SP64Options.ini that cannot be restored still gives mode=off, with exit 1. Exit 0 ok, 1 failed. Without a
 //         usable side file (on never ran, or the file was lost or damaged) the file is left as it is and the output
 //         line says so (issue 0378: a key at 1 may be the player's own; nothing is reset to 0).
-// status  prints config.ini's and VP64Options.ini's states and the keys that differ, and mode / failed from sp64proxy.ini.
+// status  prints config.ini's and SP64Options.ini's states and the keys that differ, and mode / failed from sp64proxy.ini.
 //         Then (ticket 0872, K15's grey world) the game DLL lines: whether the CvGameCore_Expansion2.dll beside the
 //         helper is the proxy (shell_composite.sha256's proxy line; else the kept x86 DLL's bytes mean it is not), every
 //         other CvGameCore_Expansion2.dll under <folder of config.ini>\MODS (two levels), and, only while config.ini
@@ -63,9 +63,9 @@
 //         D33 session: waits until the EXE (--pid) has ended (S0, release-driver.md W3c.2: the EXE writes config.ini only
 //         at its start, so a restore after its end stays), then the popup. The patch STAYS ON (D240, ticket 0682):
 //         nothing is restored or set, the next start uses the 64-bit patch again, and Close keeps it so. The popup's
-//         opt-in button "Remove 64bit patch" runs off (config.ini and VP64Options.ini back, mode=off); its result is
+//         opt-in button "Remove 64bit patch" runs off (config.ini and SP64Options.ini back, mode=off); its result is
 //         added to the popup and to helper.log. Two stages keep the switch-off of before D240 (off's config.ini and
-//         VP64Options.ini parts, then failed=1 in sp64proxy.ini, which the proxy reads as mode=off), with no Remove button
+//         SP64Options.ini parts, then failed=1 in sp64proxy.ini, which the proxy reads as mode=off), with no Remove button
 //         (the patch is off already): off-switch (ticket 0635: the patch was switched off) and exe-build (ticket 0588:
 //         an EXE build this patch does not support, where every start would end with no play). Stage fallback-dll (ticket
 //         0721: the 32-bit DLL could not be loaded, so the proxy ended the game rather than hand the EXE no context; also
@@ -488,7 +488,7 @@ struct Log
 };
 
 // ---- on / off / status ---------------------------------------------------------------------------------------------
-// The one switch (issue 0030, the MC's ruling of 2026-11-16): on and off set config.ini's D33 keys AND VP64Options.ini's
+// The one switch (issue 0030, the MC's ruling of 2026-11-16): on and off set config.ini's D33 keys AND SP64Options.ini's
 // [Renderer] ServerRenderer together, so that no player reaches config.ini in D33 with ServerRenderer = 0 (a game with no
 // terrain). opt is the options file (cfgini::OptionsIniPath unless --vp64-options names it).
 //
@@ -508,7 +508,7 @@ bool DoOn(const std::wstring& cfg, const std::wstring& ini, const std::wstring& 
 	cfgini::Result ro = cfgini::RendererOn(opt);
 	if (!ro.ok)
 	{
-		*msg = L"VP64Options.ini: " + Widen(ro.error) + L"; config.ini not changed";
+		*msg = L"SP64Options.ini: " + Widen(ro.error) + L"; config.ini not changed";
 		return false;
 	}
 	cfgini::Result r = cfgini::On(cfg);
@@ -518,7 +518,7 @@ bool DoOn(const std::wstring& cfg, const std::wstring& ini, const std::wstring& 
 		if (!ro.keys.empty())
 		{
 			cfgini::Result back = cfgini::RendererOff(opt);
-			*msg += back.ok ? L"; VP64Options.ini put back" : L"; VP64Options.ini could NOT be put back: " + Widen(back.error);
+			*msg += back.ok ? L"; SP64Options.ini put back" : L"; SP64Options.ini could NOT be put back: " + Widen(back.error);
 		}
 		return false;
 	}
@@ -529,23 +529,23 @@ bool DoOn(const std::wstring& cfg, const std::wstring& ini, const std::wstring& 
 		cfgini::Result oback = cfgini::RendererOff(opt);
 		*msg = L"options file: " + err + (back.ok ? L"; config.ini put back" : L"; config.ini could NOT be put back: " +
 		                                                                        Widen(back.error)) +
-		       (oback.ok ? L"; VP64Options.ini put back" : L"; VP64Options.ini could NOT be put back: " + Widen(oback.error));
+		       (oback.ok ? L"; SP64Options.ini put back" : L"; SP64Options.ini could NOT be put back: " + Widen(oback.error));
 		return false;
 	}
-	*msg = L"config.ini " + cfg + L": keys written " + Join(r.keys) + L"; VP64Options.ini " + opt + L": " +
+	*msg = L"config.ini " + cfg + L": keys written " + Join(r.keys) + L"; SP64Options.ini " + opt + L": " +
 	       (ro.keys.empty() ? L"ServerRenderer = 1 already" : L"ServerRenderer = 1 written") + L"; " + ini +
 	       L": mode=on, failed cleared";
 	return true;
 }
 
-// off's VP64Options.ini part (issue 0030): one message part; false when the file could not be put back.
+// off's SP64Options.ini part (issue 0030): one message part; false when the file could not be put back.
 bool DoOffOptions(const std::wstring& opt, std::wstring* msg)
 {
 	cfgini::Result r = cfgini::RendererOff(opt);
-	if (!r.ok) *msg = L"VP64Options.ini: FAILED: " + Widen(r.error);
+	if (!r.ok) *msg = L"SP64Options.ini: FAILED: " + Widen(r.error);
 	else
 	{
-		*msg = L"VP64Options.ini " + opt + L": " + (r.keys.empty() ? std::wstring(L"nothing to put back") :
+		*msg = L"SP64Options.ini " + opt + L": " + (r.keys.empty() ? std::wstring(L"nothing to put back") :
 		                                            L"put back " + Join(r.keys));
 		if (!r.note.empty()) *msg += L" (" + Widen(r.note) + L")";
 	}
@@ -573,7 +573,7 @@ int CmdOn(const std::wstring& cfg, const std::wstring& ini, const std::wstring& 
 }
 
 // off: config.ini first; if it cannot be restored nothing else changes (D33 with the 32-bit DLL would draw no terrain).
-// Then VP64Options.ini; if that fails, mode=off is still written (ServerRenderer means nothing to a mode=off start) and
+// Then SP64Options.ini; if that fails, mode=off is still written (ServerRenderer means nothing to a mode=off start) and
 // the result is a failure. *msg is the whole message without a head; *untouched as DoOffConfig's (may be null). True ok.
 // Used by the off verb and by the failed popup's "Remove 64bit patch" (D240, ticket 0682).
 bool DoOff(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt, std::wstring* msg,
@@ -582,7 +582,7 @@ bool DoOff(const std::wstring& cfg, const std::wstring& ini, const std::wstring&
 	std::wstring m;
 	if (!DoOffConfig(cfg, &m, untouched))
 	{
-		*msg = m + L"; VP64Options.ini and the options file are left as they are";
+		*msg = m + L"; SP64Options.ini and the options file are left as they are";
 		return false;
 	}
 	std::wstring om;
@@ -843,14 +843,14 @@ int CmdStatus(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	std::string otext;
 	bool odec = false;
 	int ov = ReadSmallFile(opt, &otext, false) ? cfgini::RendererValue(otext, &odec) : 0;
-	Out(std::wstring(L"status: VP64Options.ini ") + names[(int)ost] + L" (" + opt + L"): ServerRenderer = " + Num(ov) +
+	Out(std::wstring(L"status: SP64Options.ini ") + names[(int)ost] + L" (" + opt + L"): ServerRenderer = " + Num(ov) +
 	    (odec ? L"" : L" (default)"));
-	if (!od.error.empty()) Out(L"status: VP64Options.ini note: " + Widen(od.error));
+	if (!od.error.empty()) Out(L"status: SP64Options.ini note: " + Widen(od.error));
 	// the switch as a whole: on or off only when both files agree
 	cfgini::State st = cst == cfgini::State::NoFile ? cst
 	                   : cst == ost                 ? cst
 	                                                : cfgini::State::Partial;
-	if (st != cst) Out(std::wstring(L"status: switch ") + names[(int)st] + L" (config.ini and VP64Options.ini differ)");
+	if (st != cst) Out(std::wstring(L"status: switch ") + names[(int)st] + L" (config.ini and SP64Options.ini differ)");
 	std::string mode, failed;
 	bool have = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
 	if (!have) Out(L"status: options file: none at " + ini);
@@ -926,7 +926,7 @@ struct Popup
 	bool reportExists;
 	bool remove;              // "Remove 64bit patch" offered (D240, ticket 0682: failed, the patch stayed on)
 	bool removed;             // it was pressed and off succeeded
-	std::wstring cfg, ini, opt;  // for remove (opt: VP64Options.ini, issue 0030)
+	std::wstring cfg, ini, opt;  // for remove (opt: SP64Options.ini, issue 0030)
 	Log log;                  // failed: <report>\helper.log (the remove's line goes there too)
 	std::vector<std::wstring> lines;
 	Popup() : reportExists(false), remove(false), removed(false) {}
@@ -1207,7 +1207,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 	else if (!switchOff)
 	{
 		// D240 (ticket 0682): nothing restored or set; "Remove 64bit patch" is the opt-in off switch, Close keeps it on.
-		log(L"nothing restored, nothing set: the patch stays on (config.ini, VP64Options.ini and " + ini +
+		log(L"nothing restored, nothing set: the patch stays on (config.ini, SP64Options.ini and " + ini +
 		    L" as they are); the next start uses the 64-bit patch again");
 		// Ticket 0681: a save made with other mods: its own plain first line, then the same D240 choice
 		p.lines.push_back(std::wstring(stage == kStageSaveMods
@@ -1764,7 +1764,7 @@ std::string CrlfA(const std::string& s)
 }
 
 // The report verb. cfg: config.ini (its folder holds GraphicsSettingsDX11.ini, VP64\reports, and in the modpack form
-// the Logs folder); ini: sp64proxy.ini (x64_dir=, run_root=, log=, handin=); opt: VP64Options.ini. noUi: print the lines
+// the Logs folder); ini: sp64proxy.ini (x64_dir=, run_root=, log=, handin=); opt: SP64Options.ini. noUi: print the lines
 // only (the tests; COMMON rule 14); box: a message box at the end (started without a console: a double-click).
 int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt, bool noUi, bool box)
 {
@@ -1855,7 +1855,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	} add = {dir, &files, &attached, &notAttached};
 
 	add.Add(ini, L"sp64proxy.ini", "the proxy's settings");
-	add.Add(opt, L"VP64Options.ini", "the patch's options");
+	add.Add(opt, L"SP64Options.ini", "the patch's options");
 	add.Add(cfgDir + L"\\GraphicsSettingsDX11.ini", L"GraphicsSettingsDX11.ini", "the game's graphics settings");
 	add.Add(x64Dir + L"\\manifest.json", L"manifest.json", "the pack's manifest");
 	add.Add(compositeLog, L"shell_composite.log", "the compositor's log of the last game");
@@ -1973,7 +1973,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		const int ov = ReadSmallFile(opt, &otext, false) ? cfgini::RendererValue(otext, &odec) : 0;
 		cfgini::Result od;
 		const cfgini::State ost = cfgini::RendererStatus(opt, &od);
-		r += std::string("VP64Options.ini: ") + names[(int)ost] + ", ServerRenderer = " + FmtA("%d", ov) +
+		r += std::string("SP64Options.ini: ") + names[(int)ost] + ", ServerRenderer = " + FmtA("%d", ov) +
 		     (odec ? "" : " (default)") + "\n";
 		std::string mode, failed;
 		r += "sp64proxy.ini mode: " + (IniGet(ini, "mode", &mode) ? mode : std::string("(not set)")) + "\n";
@@ -2086,13 +2086,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 int Usage()
 {
-	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>]");
+	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]");
 	Out(L"usage: sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>] "
-	    L"[--vp64-options <VP64Options.ini>] "
+	    L"[--vp64-options <SP64Options.ini>] "
 	    L"[--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]");
 	Out(L"usage: sp64helper popup --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]");
-	Out(L"usage: sp64helper visual-additions on|off|status [--vp64-options <VP64Options.ini>] [--config <config.ini>]");
-	Out(L"usage: sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <VP64Options.ini>] [--no-ui]");
+	Out(L"usage: sp64helper visual-additions on|off|status [--vp64-options <SP64Options.ini>] [--config <config.ini>]");
+	Out(L"usage: sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>] [--no-ui]");
 	return 2;
 }
 

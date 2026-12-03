@@ -59,7 +59,7 @@ that disagrees with it is refused (exit 1), nothing written. A shell_composite.s
 compositor must name that compositor and the build's proxy (<build>/proxy/bin/CvGameCore_Expansion2.dll).
 
 --shell-config i3 [--options FILE] (ticket 0574, D195, release 0.1b): the build of i2 (the compositor, checked as for
-i2) and an option set, the VP64Options.ini values the installer writes for the player: FILE is JSON {"<Section>":
+i2) and an option set, the SP64Options.ini values the installer writes for the player: FILE is JSON {"<Section>":
 {"<Key>": <int>, ...}, ...}, checked as the descriptor's "options" field (descriptor.parse_options; [Renderer]
 ServerRenderer is refused, sp64helper on sets it) and written into the manifest as "options" (always present for i3,
 {} without --options). --options without --shell-config i3 is refused (exit 2). thin and i2 packs are unchanged.
@@ -384,7 +384,7 @@ def main(argv=None):
                          'the manifest; refused when the build disagrees (i2 and i3 need the compositor in the build)')
     ap.add_argument('--options', metavar='FILE',
                     help='i3 only (ticket 0574): a JSON file with the option set {"Section": {"Key": int}} the '
-                         'installer writes into VP64Options.ini; recorded as the manifest key "options"')
+                         'installer writes into SP64Options.ini; recorded as the manifest key "options"')
     a = ap.parse_args(argv)
     if a.options and a.shell_config != 'i3':
         ap.error('--options needs --shell-config i3')

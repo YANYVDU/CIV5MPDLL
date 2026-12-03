@@ -80,8 +80,8 @@
 //     --game-dir DIR     the install root for --bake pipeline (default C5R_GAME_DIR); read-only
 //     --cache-arrays 1|0 t0 / t8 in BC1 texture arrays (default 1) or one texture per cache
 //     --bake-memory-mb F the arrays' video memory cap (0 = none; beyond it: out of memory, the radius drops)
-//     --bake-radius N    BakedTileCameraRadius -1..128 for this run (default: VP64Options.ini through options/)
-//     --options-file P   the options file (default: SP64_OPTIONS, else Documents\My Games\...\VP64Options.ini);
+//     --bake-radius N    BakedTileCameraRadius -1..128 for this run (default: SP64Options.ini through options/)
+//     --options-file P   the options file (default: SP64_OPTIONS, else Documents\My Games\...\SP64Options.ini);
 //                        never created by the server; a missing or bad file gives the defaults (logged)
 //     --bake-rate F      background bakes per second (default 400); --bake-burst N visible tiles baked before a draw
 //                        (default 16); --bake-pump-ms F CPU cap of one bake call (default 4)
@@ -1209,7 +1209,7 @@ static bool EnsureDepth(Server& s, TerrainState& t, const wchar_t* baseName)
 static void ResLog(const char* line) { Log("%s", line); }
 static void OptWarn(void*, const char* line) { Log("options: %s", line); }
 
-// issue 3407: BakedTileCameraRadius from --bake-radius, else from VP64Options.ini through options/ (the proxy creates the
+// issue 3407: BakedTileCameraRadius from --bake-radius, else from SP64Options.ini through options/ (the proxy creates the
 // file; the server only reads it: a missing, unreadable or bad file gives the default, logged, never an exit).
 static int ResolveRadius(const TerrainOpts& o)
 {

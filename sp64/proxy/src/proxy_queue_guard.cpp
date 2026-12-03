@@ -11,7 +11,7 @@
 // and their operand cross-checks are not carried; the time stamp, the slot found by name at its RVA and data checks of
 // the queue take their place) and covers the DX11 build only (the product's EXE); the log goes to vpproxy.log; the
 // slot is given back at an unload, or the image pinned when another hook sits on top; no BIN_HOOKS option and no
-// VP_QUEUEGUARD switch (the proxy's boot is the switch; with the patch switched off, VP64Options.ini [Proxy]
+// VP_QUEUEGUARD switch (the proxy's boot is the switch; with the patch switched off, SP64Options.ini [Proxy]
 // GuardsWhenOff, ticket 0635). The layout numbers are those of
 // research/02-exe-internals/message-queue-and-fixed-buffers.md section 1 and ui-queue-guard-product.md section 4.
 // Toolchain: clang-cl -m32, VC9 headers. x86 only (pointers are DWORDs).

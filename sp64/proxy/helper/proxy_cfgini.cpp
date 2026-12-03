@@ -699,7 +699,7 @@ State Status(const std::wstring& configIni, Result* detail)
 	return (ours == kNumKeys && p.dupes.empty() && !former) ? State::On : State::Partial;
 }
 
-// ---- VP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling, 2026-11-16) ---------------
+// ---- SP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling, 2026-11-16) ---------------
 // The contract is in proxy_cfgini.h. The reading rules mirror options/src/sp64_options.cpp Parse (LF, CRLF or CR line
 // ends; a UTF-8 byte-order mark skipped; ; and # comments; keys without regard to case; an inline comment after a space;
 // one pair of quotes; the last line of a key decides; an empty, invalid or out-of-range value gives the default 0);
@@ -722,7 +722,7 @@ const OptSpec kRendererSpec = {kOptKey, kOptSection, 0, 1, 0};  // [Renderer] Se
 const size_t kOptMaxBytes = 64 * 1024;  // Sp64Opt::kMaxFileBytes: a larger file is not read by the proxy
 const char* const kOptSideMagic = "[OptionsBefore]";
 const char* const kOptNewFile =
-	"; VP64Options.ini - options of the Vox Populi 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
+	"; SP64Options.ini - options of the Vox Populi 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
 	"; described in OPTIONS.md, shipped with the patch).\r\n";
 
 std::vector<Line> SplitAnyLines(const std::string& t)  // LF, CRLF or CR, as Sp64Opt::Parse
@@ -905,7 +905,7 @@ struct OptSide
 
 std::string OptSideText(const OptSide& s)
 {
-	return "; vp64-options-side.ini: VP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
+	return "; vp64-options-side.ini: SP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
 	       "; (the Vox Populi 64-bit patch's one switch, issue 0030). Written by the patch; read by \"sp64helper off\".\r\n"
 	       "; Do not edit. The files are written as hexadecimal bytes.\r\n" +
 	       std::string(kOptSideMagic) + "\r\nexisted=" + (s.existed ? "1" : "0") + "\r\nbefore=" + Hex(s.before) +
@@ -977,19 +977,19 @@ int ReadOptions(const std::wstring& path, std::string* t, std::string* err)
 	if (r) return r;
 	if (t->size() > kOptMaxBytes)
 	{
-		*err = "VP64Options.ini is larger than 64 KB (the patch does not read such a file): " + Narrow(path);
+		*err = "SP64Options.ini is larger than 64 KB (the patch does not read such a file): " + Narrow(path);
 		return 2;
 	}
 	if (t->size() >= 2 && ((unsigned char)(*t)[0] == 0xFF && (unsigned char)(*t)[1] == 0xFE ||
 	                       (unsigned char)(*t)[0] == 0xFE && (unsigned char)(*t)[1] == 0xFF))
 	{
-		*err = "VP64Options.ini is saved as UTF-16 (\"Unicode\"); save it as UTF-8 or ANSI so that the switch can edit it: " +
+		*err = "SP64Options.ini is saved as UTF-16 (\"Unicode\"); save it as UTF-8 or ANSI so that the switch can edit it: " +
 		       Narrow(path);
 		return 2;
 	}
 	if (t->find('\0') != std::string::npos)
 	{
-		*err = "VP64Options.ini holds NUL bytes; not a text file: " + Narrow(path);
+		*err = "SP64Options.ini holds NUL bytes; not a text file: " + Narrow(path);
 		return 2;
 	}
 	return 0;
@@ -1052,7 +1052,7 @@ Result SetOptionLine(const std::wstring& optionsIni, const char* section, const 
 	std::string out;
 	if (!exists)
 	{
-		out = "; VP64Options.ini - options of the Vox Populi 64-bit patch (written by sp64helper; every option is\r\n"
+		out = "; SP64Options.ini - options of the Vox Populi 64-bit patch (written by sp64helper; every option is\r\n"
 		      "; described in OPTIONS.md, shipped with the patch).\r\n\r\n[" +
 		      std::string(section) + "]\r\n" + line + "\r\n";
 	}
@@ -1075,12 +1075,12 @@ Result SetOptionLine(const std::wstring& optionsIni, const char* section, const 
 	}
 	if (exists && ReadOnly(optionsIni))
 	{
-		res.error = "VP64Options.ini is read-only: " + Narrow(optionsIni) + "; nothing changed";
+		res.error = "SP64Options.ini is read-only: " + Narrow(optionsIni) + "; nothing changed";
 		return res;
 	}
 	if (!WriteAtomic(optionsIni, out, &err))
 	{
-		res.error = "cannot write VP64Options.ini: " + err + "; nothing changed";
+		res.error = "cannot write SP64Options.ini: " + err + "; nothing changed";
 		return res;
 	}
 	res.keys.push_back(key);
@@ -1093,8 +1093,19 @@ std::wstring OptionsIniPath(const std::wstring& configIni)
 	wchar_t env[MAX_PATH * 4];
 	DWORD n = GetEnvironmentVariableW(L"SP64_OPTIONS", env, MAX_PATH * 4);
 	if (n > 0 && n < MAX_PATH * 4) return env;
+	// 旧环境变量名 VP64_OPTIONS（老脚本）仍可用。
+	n = GetEnvironmentVariableW(L"VP64_OPTIONS", env, MAX_PATH * 4);
+	if (n > 0 && n < MAX_PATH * 4) return env;
 	size_t s = configIni.find_last_of(L"\\/");
-	return (s == std::wstring::npos ? std::wstring() : configIni.substr(0, s + 1)) + L"VP64Options.ini";
+	const std::wstring dir = (s == std::wstring::npos ? std::wstring() : configIni.substr(0, s + 1));
+	const std::wstring fresh = dir + L"SP64Options.ini";
+	// 旧部署的用户设置文件仍是 VP64Options.ini：新文件不存在时读旧文件。
+	if (GetFileAttributesW(fresh.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::wstring legacy = dir + L"VP64Options.ini";
+		if (GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES) return legacy;
+	}
+	return fresh;
 }
 
 std::wstring OptionsSidePath(const std::wstring& optionsIni)
@@ -1120,7 +1131,7 @@ Result RendererOn(const std::wstring& optionsIni)
 	if (sr == 2)
 	{
 		res.error = "the side file " + Narrow(side) + " cannot be used (" + err +
-		            "); nothing changed. Run \"sp64helper off\" first (it leaves VP64Options.ini as it is and moves the "
+		            "); nothing changed. Run \"sp64helper off\" first (it leaves SP64Options.ini as it is and moves the "
 		            "side file aside) or delete it";
 		return res;
 	}
@@ -1167,7 +1178,7 @@ Result RendererOn(const std::wstring& optionsIni)
 	const bool change = out != t || !exists;
 	if (change && ReadOnly(optionsIni))
 	{
-		res.error = "VP64Options.ini is read-only: " + Narrow(optionsIni) + "; nothing changed";
+		res.error = "SP64Options.ini is read-only: " + Narrow(optionsIni) + "; nothing changed";
 		return res;
 	}
 	if (!WriteAtomic(side, OptSideText(rec), &err))
@@ -1179,7 +1190,7 @@ Result RendererOn(const std::wstring& optionsIni)
 	{
 		if (sr == 1) DeleteFileW(side.c_str());
 		else WriteAtomic(side, OptSideText(old), &err);  // the earlier record back
-		res.error = "cannot write VP64Options.ini: " + err + "; nothing changed";
+		res.error = "cannot write SP64Options.ini: " + err + "; nothing changed";
 		return res;
 	}
 	if (change) res.keys.push_back(kOptKey);
@@ -1200,10 +1211,10 @@ Result RendererOff(const std::wstring& optionsIni)
 		std::string cur, e2;
 		bool one = ReadOptions(optionsIni, &cur, &e2) == 0 && RendererValue(cur, NULL) == 1;
 		if (sr == 1)
-			res.note = "no side file " + Narrow(side) + ": VP64Options.ini left as it is";
+			res.note = "no side file " + Narrow(side) + ": SP64Options.ini left as it is";
 		else
 		{
-			res.note = "side file " + Narrow(side) + " unusable (" + err + "): VP64Options.ini left as it is";
+			res.note = "side file " + Narrow(side) + " unusable (" + err + "): SP64Options.ini left as it is";
 			const std::wstring aside = side + L".unusable";
 			if (MoveFileExW(side.c_str(), aside.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 				res.note += "; the side file moved to " + Narrow(aside);
@@ -1240,7 +1251,7 @@ Result RendererOff(const std::wstring& optionsIni)
 	else if (r == 1)
 	{
 		res.keys.push_back(std::string("kept:") + kOptKey);  // the file was removed after On: the default 0 holds
-		res.note = "VP64Options.ini was removed after on: nothing to put back";
+		res.note = "SP64Options.ini was removed after on: nothing to put back";
 	}
 	else
 	{
@@ -1253,7 +1264,7 @@ Result RendererOff(const std::wstring& optionsIni)
 			else out = t.substr(0, b) + t.substr(s.lines[s.decLine].next);
 			write = out != t;
 			res.keys.push_back(kOptKey);
-			res.note = "VP64Options.ini was changed after on: only its ServerRenderer line put back, the other changes kept";
+			res.note = "SP64Options.ini was changed after on: only its ServerRenderer line put back, the other changes kept";
 		}
 		else
 		{
@@ -1265,14 +1276,14 @@ Result RendererOff(const std::wstring& optionsIni)
 	{
 		res.keys.clear();
 		res.note.clear();
-		res.error = "VP64Options.ini is read-only: " + Narrow(optionsIni) + "; the side file is kept";
+		res.error = "SP64Options.ini is read-only: " + Narrow(optionsIni) + "; the side file is kept";
 		return res;
 	}
 	if (write && !WriteAtomic(optionsIni, out, &err))
 	{
 		res.keys.clear();
 		res.note.clear();
-		res.error = "cannot write VP64Options.ini: " + err + "; the side file is kept";
+		res.error = "cannot write SP64Options.ini: " + err + "; the side file is kept";
 		return res;
 	}
 	if (remove && !DeleteFileW(optionsIni.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND)
@@ -1280,7 +1291,7 @@ Result RendererOff(const std::wstring& optionsIni)
 		DWORD e = GetLastError();
 		res.keys.clear();
 		res.note.clear();
-		res.error = WinErr("cannot remove VP64Options.ini (on created it)", e) + ": " + Narrow(optionsIni) +
+		res.error = WinErr("cannot remove SP64Options.ini (on created it)", e) + ": " + Narrow(optionsIni) +
 		            "; the side file is kept";
 		return res;
 	}
@@ -1289,7 +1300,7 @@ Result RendererOff(const std::wstring& optionsIni)
 		DWORD e = GetLastError();
 		if (e != ERROR_FILE_NOT_FOUND)
 		{
-			res.error = WinErr("VP64Options.ini restored, but the side file cannot be removed", e) + ": " + Narrow(side);
+			res.error = WinErr("SP64Options.ini restored, but the side file cannot be removed", e) + ": " + Narrow(side);
 			return res;
 		}
 	}

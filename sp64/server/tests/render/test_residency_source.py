@@ -66,7 +66,7 @@ def res_totals(text):
 
 
 def options_file(tmp, radius):
-    p = Path(tmp) / "VP64Options.ini"
+    p = Path(tmp) / "SP64Options.ini"
     p.write_text("[Renderer]\nBakedTileCameraRadius = %s\n" % radius, encoding="utf-8")
     return p
 

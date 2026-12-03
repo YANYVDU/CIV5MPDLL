@@ -76,7 +76,7 @@ void CountUnsupported(const char* luaType);
 uint8_t* CopyRest(const vpipc::Reader& src, vpipc::Reader& dst);
 
 // ---- one-off 9042: the options file (proxy_options.cpp, options/include/sp64_options.h) ---------------------------
-// At a mode=on boot, after the log is open: finds VP64Options.ini (SP64_OPTIONS, else the Documents folder), creates it
+// At a mode=on boot, after the log is open: finds SP64Options.ini (SP64_OPTIONS, else the Documents folder), creates it
 // with the commented defaults when missing, reads it, logs warnings and values. Returns its path in UTF-8 for the
 // server.cfg line options_file= ("" when there is no path). Ticket 0624: in a D33 session (d33, sessionWhy from
 // ProxySession::SessionKind) a missing file is created with the release's option set <x64Dir>\release-options.txt and

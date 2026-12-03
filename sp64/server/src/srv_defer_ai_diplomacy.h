@@ -5,7 +5,7 @@
 // The DLL built with SP64_DEFER_AI_DIPLOMACY (fork branches vp64-defer-ai-diplomacy / x64-vp55-defer-ai-diplomacy) queues
 // every contact an AI starts toward a human for that human's turn start instead of holding the AI's turn on a leader
 // screen. It learns the switch through its export VP64DeferAIDiplomacyControl(set, stats); this file calls it once, right
-// after DllGetGameContext and before any game starts or loads, with the state of VP64Options.ini [Extras]
+// after DllGetGameContext and before any game starts or loads, with the state of SP64Options.ini [Extras]
 // DeferAIDiplomacy (Sp64Opt::Extra: in effect only with EnableGameplayChanges = 1 as well). The DLL reads the switch
 // whenever an AI turn runs, and the server's options are read once per process (srv_options.h), so the value holds for
 // every game started or loaded in that process; it is not saved ("read at load", spec 1). The call is made with 0 too,

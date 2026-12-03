@@ -5,7 +5,7 @@
 // The seam's calls are forwarded one to one (onField, onPlotsChanged, beforeDraw, idle, release, statsLine); the
 // residency wants the EXE's tile of one 64-sample plot (wantedTilePlots() = 1). The baker's inputs come from the player's
 // install (TerrainDef.csv, layer textures; c5r::gamefs) and the EXE's shader section, both read-only (D83); the radius is
-// [Renderer] BakedTileCameraRadius of VP64Options.ini through SrvOptions() (srv_render_options.cpp), unless server.cfg
+// [Renderer] BakedTileCameraRadius of SP64Options.ini through SrvOptions() (srv_render_options.cpp), unless server.cfg
 // render_bake_radius names one. The same calls shell_server.exe --scene terrain --bake makes (shell/server/shell_server.cpp
 // TerrainInit / ApplyField / TerrainFrame / TerrainPump at 9a2a63e, team 3400's; that file is unchanged).
 // Every call on the render thread, with its device and immediate context. No DLL access.

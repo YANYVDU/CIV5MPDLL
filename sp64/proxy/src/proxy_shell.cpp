@@ -11,7 +11,7 @@
 // EXE code byte is touched (decision D4).
 //
 // Product form (issue 3305, research/05-graphics-composition/proxy-route-compositor.md section 4):
-//   - switch: VP64Options.ini [Renderer] ServerRenderer (0 = nothing at all, as the proxy before 9040);
+//   - switch: SP64Options.ini [Renderer] ServerRenderer (0 = nothing at all, as the proxy before 9040);
 //   - the composite: <proxy folder>\shell_composite.dll, loaded only when <proxy folder>\shell_composite.sha256 names
 //     the proxy's own SHA-256 (the build it was packaged with) and the composite's SHA-256; the file is held open
 //     without write sharing from the check to LoadLibrary, so the bytes checked are the bytes loaded;

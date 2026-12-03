@@ -144,7 +144,7 @@ Case Prepare(const char* name, bool withSet, const char* setText = kSet)
 	Case c;
 	c.dir = g_root + "\\" + name;
 	CreateDirectoryA(c.dir.c_str(), NULL);
-	c.opt = c.dir + "\\VP64Options.ini";
+	c.opt = c.dir + "\\SP64Options.ini";
 	c.x64 = c.dir + "\\VP64";
 	CreateDirectoryA(c.x64.c_str(), NULL);
 	DeleteFileA(c.opt.c_str());
@@ -528,7 +528,7 @@ void TestBoot()
 	Check("CreateWithText: an existing file is never replaced (1, bytes kept)",
 	      ProxyOptions::CreateWithText(W(c.opt).c_str(), "new", &err) == 1 && ReadAll(c.opt) == "x");
 	Check("CreateWithText: a missing folder fails (2, an error code)",
-	      ProxyOptions::CreateWithText(W(c.dir + "\\no-such-folder\\VP64Options.ini").c_str(), "new", &err) == 2 && err != 0);
+	      ProxyOptions::CreateWithText(W(c.dir + "\\no-such-folder\\SP64Options.ini").c_str(), "new", &err) == 2 && err != 0);
 	// 10. a set file over 64 KB is refused, a folder in its place cannot be read
 	c = Prepare("set-too-large", true, "");
 	WriteAll(c.x64 + "\\" SP64_RELEASE_SET_FILE, std::string(70000, '#'));

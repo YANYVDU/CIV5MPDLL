@@ -3,7 +3,7 @@
 //
 // The guard of ticket 0527 with 4855's rule 2 (shell/composite/farm_guard.{h,cpp}, compiled into the proxy as well;
 // research/02-exe-internals/farm-builder-guard.md) is owned by the proxy, which is loaded on every 64-bit start, so a game
-// without the composite (VP64Options.ini [Renderer] ServerRenderer = 0, or the composite refused by its SHA-256 check) is
+// without the composite (SP64Options.ini [Renderer] ServerRenderer = 0, or the composite refused by its SHA-256 check) is
 // guarded too. One owner per process: the proxy attaches the guard's shared page before the composite's LoadLibrary, and the
 // composite's copy then installs nothing (it hands its Presents to the proxy's guard; farm_guard.h, ticket 0535).
 //
@@ -17,7 +17,7 @@
 // Ticket 0657: farm_edge (1 default; VPSHELL_FARM_EDGE first, then [composite]), the test switch of the edge placement
 // (farm_guard.h): 0 = no pass-through on the farm manager's listeners, every farm building at its plot centre (as 0655).
 // Ticket 0784 (D268): tread_filter (0 default; VPSHELL_TREAD_FILTER first, then [composite]); proxy_shell.cpp sets
-// VPSHELL_TREAD_FILTER=1 from VP64Options.ini [Renderer] HideTreadEffect = 1 with ServerUnits = 1. It acts only while the
+// VPSHELL_TREAD_FILTER=1 from SP64Options.ini [Renderer] HideTreadEffect = 1 with ServerUnits = 1. It acts only while the
 // composite is loaded (the server draws the units): the main Particle object's type-0x28 node gets the tread filter, which
 // drops the EXE's two landship tread effects (farm_guard.h).
 //

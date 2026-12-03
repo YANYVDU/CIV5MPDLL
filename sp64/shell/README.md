@@ -345,7 +345,7 @@ instead of reading the EXE's through the bake tap. Since wave 3 (2026-11-13) the
 `c5r::bake::Residency` in `render/` (`render/include/c5r/bake/residency.h`, shared with server.exe through epic 3300's
 TileCacheSource seam); `shell_server.cpp` only calls it. Bakers: `pipeline` (3404's `PipelineBaker`, `--game-dir` or
 `C5R_GAME_DIR`, the EXE's shaders from `--exe`) or `standin` (`render/include/c5r/bake/standin.h`). Options:
-`--bake-radius`, `--options-file` (else `VP64Options.ini` through `options/`, compiled in from `options/src`),
+`--bake-radius`, `--options-file` (else `SP64Options.ini` through `options/`, compiled in from `options/src`),
 `--bake-rate`, `--bake-burst`, `--bake-pump-ms`, `--bake-gpu-ms-per-s`, `--bake-trace`, `--cache-arrays`,
 `--bake-memory-mb`, `--tilegen NAME` (the tile content-generation block and its header-only reader,
 `server/tilegen_block.h`), test seams `--standin-fail`, `--standin-vram-mb`, `--standin-ms`. Counters in the log: `residency 1s:` and `residency totals:` (gray frames =

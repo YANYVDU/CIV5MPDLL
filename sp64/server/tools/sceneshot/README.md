@@ -38,7 +38,7 @@ sceneshot.exe --bundle DIR (--frame ID | --span FIRST:LAST | --camera NAME | --d
 - `--tolerance PIXELS:DELTA` (default `0:0`, equal bytes): a frame passes when its depth is byte-equal and at most PIXELS
   colour pixels differ, each by at most DELTA in any channel. The tolerance in force is the one the MC accepted (contract
   section 16); `--set render_KEY=VALUE` replaces a `render_config` value for a diagnosis (not P1, said in the output).
-- `--option KEY=VALUE` (ticket 4938, repeatable): one `[Extras]` line of `VP64Options.ini` for the player's `SrvOptions()`,
+- `--option KEY=VALUE` (ticket 4938, repeatable): one `[Extras]` line of `SP64Options.ini` for the player's `SrvOptions()`,
   as if the file held it (every other option at its default, as before). A key that is not an `[Extras]` option, or a
   value the options loader would warn about, exits 2 (Usage). Each line is printed. It is how an extra's on and off
   pictures are drawn (rule E9 of the contribution guide for extras): `--option EnableVisualAdditions=1 --option

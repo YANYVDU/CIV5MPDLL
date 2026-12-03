@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // At a mode=on boot the proxy, the only part of the patch inside the EXE and so the only one that sees the player's own
-// Documents folder (the EXE's, redirected per test instance by the harness's shim), finds VP64Options.ini, creates it
+// Documents folder (the EXE's, redirected per test instance by the harness's shim), finds SP64Options.ini, creates it
 // with the commented defaults when it is missing, reads it, logs every warning and every value in vpproxy.log, and
 // hands the file's path to the server as the server.cfg line options_file=<UTF-8 path>. The server reads the same
 // file with the same code (server/src/srv_options.cpp). Loader and rules: options/include/sp64_options.h; design:
@@ -258,7 +258,7 @@ std::string GuardWhy(bool d33, const std::string& sessionWhy, bool writesServerC
                      bool serverRendererFromFile, const std::string& createNote)
 {
 	if (!d33 || !writesServerCfg || helperMarker || serverRenderer != 0) return std::string();
-	std::string why = "VP64Options.ini gives [Renderer] ServerRenderer = 0 (" +
+	std::string why = "SP64Options.ini gives [Renderer] ServerRenderer = 0 (" +
 	                  std::string(serverRendererFromFile ? "set in the file" : "the table's default: the file does not set it") +
 	                  ") in a D33 session (" + sessionWhy + "): config.ini keeps the game's own fog of war, forests, "
 	                  "decals and yield icons off and the server would draw none of them, a degraded world (ticket 0624)";
@@ -353,7 +353,7 @@ std::string OptionsBoot(const std::string& x64Dir, bool d33, const std::string& 
 	if (src == Sp64Opt::kPathNone)
 	{
 		Log("options: no options file: %s; every option takes its default",
-		    GetEnvironmentVariableW(VP64OPT_ENV_VAR, NULL, 0) ? "SP64_OPTIONS is longer than 1023 characters"
+		    GetEnvironmentVariableW(SP64OPT_ENV_VAR, NULL, 0) ? "SP64_OPTIONS is longer than 1023 characters"
 		                                                       : "the Documents folder could not be found");
 		if (d33) g_createNote = "there is no options file to read (no path)";
 		LogAll();

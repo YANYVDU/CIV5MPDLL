@@ -321,7 +321,7 @@ def player_descriptor_missing(desc) -> list:
     opts = raw.get('options')
     if not isinstance(opts, dict) or not any(isinstance(v, dict) and v for v in opts.values()):
         out.append(f'options: {"absent" if opts is None else "empty"} in {src} (the option set the installer writes '
-                   'into VP64Options.ini; a release for players names every option it ships, '
+                   'into SP64Options.ini; a release for players names every option it ships, '
                    'research/06-tooling-and-workflows/release-builds.md "The shipped option set")')
     return out
 

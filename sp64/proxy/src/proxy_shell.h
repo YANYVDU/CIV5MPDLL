@@ -5,7 +5,7 @@
 // The proxy is the only module of the patch inside the EXE on the shipped route, so it does the two things the shell
 // needs from inside the EXE's process (research/05-graphics-composition/proxy-route-compositor.md section 4):
 //   - loads the composite DLL from the patch's own folder (the proxy's folder, beside VP64\), switched by
-//     VP64Options.ini [Renderer] ServerRenderer, after checking its SHA-256 and the proxy's own SHA-256 against the
+//     SP64Options.ini [Renderer] ServerRenderer, after checking its SHA-256 and the proxy's own SHA-256 against the
 //     manifest shell_composite.sha256 beside it; hands the product names to both sides: server.cfg render=1 and
 //     render_section=Local\VP64Shell_<EXE pid>, and the composite VPSHELL_SECTION=<the same> in the EXE's environment,
 //     and VPSHELL_OUT_DIR=<user folder>\Logs, outside the MODS tree the EXE watches (issue 0148);
@@ -13,7 +13,7 @@
 //     composite is loaded, with every check of the origin; re-checked at the top of each ICvGame1::Update and by a
 //     watcher thread every 10 ms, so that the Terrain bit that GVS::StartupGame sets back at each load does not stay
 //     set until the first Update;
-//   - issue 0172, switched by VP64Options.ini [Renderer] WhiteFogMask (1 = on, the default since D136; 0 = off): with
+//   - issue 0172, switched by SP64Options.ini [Renderer] WhiteFogMask (1 = on, the default since D136; 0 = off): with
 //     FluidFOW off, loads the map editor's White.dds once with the EXE's texture loader, writes its handle into the EXE's
 //     FOW mask global and into the mask slot of the EXE's draw objects built before the proxy loaded (and once a second
 //     from the Update hook), so that buildings, wonders, improvements, resources and trees keep their textures

@@ -244,7 +244,7 @@ int g_unitsAttackFromStance = 1;
 int g_unitsRushRideThrough = 1;
 int g_unitsDefenderWaitsFirstLanding = 1;
 // ticket 5053 (rule A, W112, design W72; default ON by the MC's word 2026-11-25, a parity fix back to stock's fight-end
-// timing, no VP64Options key): render_test_units_death_by_variant (TEST ONLY, diagnosis; 1 default: a dying figure
+// timing, no SP64Options key): render_test_units_death_by_variant (TEST ONLY, diagnosis; 1 default: a dying figure
 // lasts the death clip its machine plays, A or B, CombatParams::death_by_variant | 0: every dying figure is removed
 // after its 1200 clip, the rule before 5053) and render_test_units_end_after_dying (TEST ONLY, diagnosis; 1 default:
 // the standing figures wait for the dying and a land defender leaves 1280 with a 1450 shuffle,
@@ -311,7 +311,7 @@ int g_unitsProjectilePose = 1;
 // projectiles are the EXE's effects, no pixel of the server's).
 int g_unitsCityVolley = 1;
 // ticket 0795 (fallback B of 0784): render_units_props (0 default, internal until the owner's D237 check, lead-0673 #18177:
-// no player key | 1: with VP64Options.ini [Renderer] HideTreadEffect = 1 the units' model-effect props of
+// no player key | 1: with SP64Options.ini [Renderer] HideTreadEffect = 1 the units' model-effect props of
 // shell/common/vp_walk_effects.h are drawn at the server's figures and the shell drops the EXE's copy); unit-server-scene.md
 // 19.16. Into every bundle's render_config; no server pixel depends on it (the shell draws the props).
 int g_unitsProps = 0;
@@ -364,7 +364,7 @@ float g_unitsTestOffset[2] = {0, 0};   // ticket 4785: render_test_units_offset=
 // ticket 0796 (rule A; Quick Combat Animations T1, D270, quick-combat-extra.md 11): render_test_units_quick_combat (TEST
 // ONLY; 0 default: every fight at real time | 1: V2, the run-up at 2x, the first strike at 1x, the rest at 3x;
 // UnitsOptions::quickCombat). Written to render_config; sceneshot reads it (absent = 0, a bundle before 0796). Last parse
-// wins. Ticket 0797 (T2, D270): the value starts from the player's key, VP64Options.ini [Extras] QuickCombatAnimations as
+// wins. Ticket 0797 (T2, D270): the value starts from the player's key, SP64Options.ini [Extras] QuickCombatAnimations as
 // Sp64Opt::QuickCombatAnimationsState gives it (EnableVisualAdditions, ServerRenderer, ServerUnits and ServerCombat = 1, else
 // 0 with its reason); the test key, when server.cfg names it, wins. So render_config records the value in force and the
 // offline player replays it (rule A). g_unitsQuickCombatWhy: the host start's one line ("render host: quick combat ...").
@@ -2704,7 +2704,7 @@ bool ParseHostConfig(const std::function<std::string(const char*)>& get, const s
 			return bad("render_test_models_draw_all", v, "0 or 1");
 		g_models.drawAll = v == "1";
 	}
-	// ticket 0789 (D269, D255): the model store, VP64Options.ini [Renderer] ModelStore (default 1); render_models_store
+	// ticket 0789 (D269, D255): the model store, SP64Options.ini [Renderer] ModelStore (default 1); render_models_store
 	// (0 | 1) overrides it (a test switch); render_models_store_refute (1..16, R3's complete taps) and
 	// render_models_store_max_entries (1024..4194304 per pass) are test keys
 	g_models.store = SrvOptions().ModelStore() != 0;
