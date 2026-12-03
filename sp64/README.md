@@ -17,11 +17,12 @@
 | `exebuild/` | EXE 地址表与符号模式 |
 | `tools/` | 构建工具：`x64-dll`（闭源库桩与 x64 DLL 构建）、`exebuild`、`d10`、`harness`、`export` |
 | `deps/` | 锁文件（`dll.lock` 等，阶段 2 换成 SP 自己的） |
+| `interfaces/` | server/proxy 的接口模型源：VP 头文件 + 导入库（无 .cpp），从 VP fork 精简而来 |
 
-## 当前阶段（模型源暂时回退到 VP fork）
+## 当前阶段（模型源：sp64/interfaces）
 
 - 本目录是 `64bit/` 的复制，没有带过来的是 `research/`、`docs/`、`.github/`、`CONTRIBUTING*`；`tools/release/` 因 `settings.py`、`descriptor.py` 被构建引用而暂时保留。
-- server/proxy 的接口模型暂时来自 `vp64/dll-src`（VP fork，已恢复）；用本仓库根源码生成模型的版本在加载模组时会崩，见下方“2026-12-04 回归”。`build_sp64.cmd` 的 `DLLSRC` 已指回 `vp64/dll-src`。
+- server/proxy 的接口模型与编译头来自 `sp64/interfaces`（从 VP fork 剥掉 .cpp 实现后只留 323 个头 + 10 个导入库）；`vp64/` 已删除，构建不再引用它。
 - 根目录入口是 `build_sp64.cmd`；`build_x64.cmd` 优先使用本目录的 `tools/x64-dll`。
 - 旧的 `64bit/` 保留到运行时验证通过。
 
