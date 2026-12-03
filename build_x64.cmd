@@ -36,6 +36,7 @@ if not defined VP64_NO_PAUSE pause
 exit /b 2
 
 :paths
+if "%VP64_TOOLCHAIN%"=="" if exist "%REPO%\sp64\tools\x64-dll\build.py" set "VP64_TOOLCHAIN=%REPO%\sp64"
 if "%VP64_TOOLCHAIN%"=="" if exist "%REPO%\64bit\tools\x64-dll\build.py" set "VP64_TOOLCHAIN=%REPO%"
 if "%VP64_TOOLCHAIN%"=="" set "VP64_TOOLCHAIN=%TEMP%\vp64src1"
 if /i "%CFG%"=="release" (
@@ -47,7 +48,8 @@ if /i "%CFG%"=="release" (
   set "OUTDIR=%REPO%\BuildOutput\VS2022_Debugx64"
 )
 if "%VP64_X64_TMP%"=="" set "VP64_X64_TMP=%TEMP%\mpdll-x64-%CFG%-vs"
-set "BUILD_PY=%VP64_TOOLCHAIN%\64bit\tools\x64-dll\build.py"
+set "BUILD_PY=%VP64_TOOLCHAIN%\tools\x64-dll\build.py"
+if not exist "%BUILD_PY%" set "BUILD_PY=%VP64_TOOLCHAIN%\64bit\tools\x64-dll\build.py"
 if not exist "%BUILD_PY%" (
   echo build_x64.cmd: no build.py at "%BUILD_PY%": set VP64_TOOLCHAIN to the 64bit toolchain root
   if not defined VP64_NO_PAUSE pause
@@ -83,10 +85,12 @@ exit /b 0
 :depsdebug
 rem The debug DLL is compiled without VPDEBUG in its own sources, but the stubs are: FAutoVariableBase grows
 rem members under VPDEBUG, so a debug DLL must link debug stubs (a mismatch is a silent layout difference).
+if "%VP64_TOOLCHAIN%"=="" if exist "%REPO%\sp64\tools\x64-dll\build_stubs.py" set "VP64_TOOLCHAIN=%REPO%\sp64"
 if "%VP64_TOOLCHAIN%"=="" set "VP64_TOOLCHAIN=%TEMP%\vp64src1"
 if "%VP64_DEPS_DBG%"=="" set "VP64_DEPS_DBG=%TEMP%\vp64build-dbg"
 set "STUBS=%VP64_DEPS_DBG%\stubs"
-set "TDIR=%VP64_TOOLCHAIN%\64bit\tools\x64-dll"
+set "TDIR=%VP64_TOOLCHAIN%\tools\x64-dll"
+if not exist "%TDIR%\closedlib-stubs\build_stubs.py" set "TDIR=%VP64_TOOLCHAIN%\64bit\tools\x64-dll"
 if not exist "%TDIR%\closedlib-stubs\build_stubs.py" (
   echo build_x64.cmd: no toolchain at "%VP64_TOOLCHAIN%": set VP64_TOOLCHAIN
   if not defined VP64_NO_PAUSE pause
