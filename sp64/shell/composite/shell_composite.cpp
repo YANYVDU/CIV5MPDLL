@@ -70,6 +70,7 @@
 #include "frame_source.h"    // issue 3304: the hand-over behind vpframe::FrameSource (v3 here, ring in shell/frame)
 #include "ring_source.h"     // issue 3302's ring source, selected by handover=ring
 #include "lk_late.h"         // issue 0150: late starts and overruns of the lockstep wait
+#include "lk_hung.h"         // VP64 ticket 0997: the exact wait's hung rules, counted only over time the composite ran
 #include "vp_pacing.h"       // ticket 0688: the frame-pacing instruments (epic 0686 P1)
 #include "VSFullscreen.h"
 #include "PSComposite.h"
@@ -998,9 +999,20 @@ static void PublishClient()
 	}
 }
 
+// VP64 ticket 0997 (lk_hung.h): the main thread's clock reads (each Present, each poll of the section); a gap over 1 s
+// marks a thaw, and the stale rule counts a heartbeat's age from max(heartbeat, thaw)
+static lkhung::Thaw g_thaw;
+static void ThawNote(int64_t now, const char* where)
+{
+	if (!g_thaw.Note(now, g_freq.QuadPart) || g_thaw.count > 20) return;
+	Log("thaw: the main thread read no clock for %.1f s before %s (a freeze of the process such as a system sleep, or a long EXE "
+		"frame): the heartbeat's stale clocks count from here (thaw %lld; ticket 0997)", g_thaw.lastGapMs / 1000.0, where, g_thaw.count);
+}
+
 static void PollServer()
 {
 	int64_t now = Qpc();
+	ThawNote(now, "a poll of the section");   // ticket 0997
 	if (!EnsureSection(now)) return;
 	g_hdr->clientPid = GetCurrentProcessId();
 	g_hdr->clientLuid = g_clientLuid;
@@ -1008,7 +1020,7 @@ static void PollServer()
 
 	int64_t hb = InterlockedCompareExchange64(&g_hdr->heartbeatQpc, 0, 0);
 	char why[64]; _snprintf_s(why, _TRUNCATE, "heartbeat age %.0f ms", QpcToMs(now - hb));
-	SetStale(QpcToMs(now - hb) > g_cfg.staleMs, why);
+	SetStale(QpcToMs(lkhung::AgeFrom(now, hb, g_thaw.at)) > g_cfg.staleMs, why);   // 0997: from max(heartbeat, the last thaw)
 
 	if (g_hdr->serverPid != g_openPid || g_hdr->generation != g_openGen)
 	{
@@ -3445,6 +3457,8 @@ static void DrawSourceOn(ID3D11DeviceContext* c, ID3D11RenderTargetView* rtv, co
 // PM_QS_POSTMESSAGE) every 500 ms was tried: it did not prevent the mark and it ran a cross-thread SendMessage's
 // window procedure mid-frame (research/05-graphics-composition/renderer-in-server-design.md, 0691 section).
 enum { LKX_READY = 0, LKX_DEAD = 1, LKX_HUNG_HB = 2, LKX_HUNG_NOPROG = 3 };
+static int64_t g_lkxFreezes;   // VP64 ticket 0997: freezes inside a wait not counted
+static int g_lkxFreezeLogs;    // ticket 0997: their lines written (up to 20 per process)
 typedef void(__cdecl* VPShellHungSink)(const char* reason);
 static PVOID volatile g_lkxSink;           // set by the proxy (any thread)
 static volatile LONG g_lkxSinkState;       // 1 = the one call of this process is claimed
@@ -3497,12 +3511,32 @@ template <class Pred> static int LkExactWait(Pred ready, HANDLE ev, HANDLE timer
 	const int64_t f = g_freq.QuadPart, slice = f / 4000, checkEvery = f / 100;
 	const int64_t hung = (int64_t)g_cfg.hungMs * f / 1000;
 	const int64_t t0 = Qpc();
-	int64_t lastCheck = 0, progQpc = t0, seen = g_src->newest();
+	// VP64 ticket 0997 (lk_hung.h): the hung rules count only time the composite ran. `from` is the wait's start moved
+	// past the freezes inside it (a gap between two passes over 1 s), `progQpc` the last progress moved the same way; the
+	// heartbeat's age comes from max(heartbeat, from), so a heartbeat already old at the wait's start still gets the full
+	// lockstep_hung_ms of waiting.
+	int64_t lastCheck = 0, progQpc = t0, seen = g_src->newest(), from = t0, prevPass = t0;
 	uint32_t pid0 = 0;
 	for (bool first = true;; first = false)
 	{
 		if (ready()) return LKX_READY;
 		int64_t now = Qpc();
+		{
+			const int64_t gap = now - prevPass;
+			prevPass = now;
+			if (gap > lkhung::MsTicks(lkhung::kFreezeGapMs, f))
+			{
+				from += gap;
+				progQpc += gap;
+				g_lkxFreezes++;
+				if (g_lkxFreezeLogs < 20)
+				{
+					g_lkxFreezeLogs++;
+					Log("lockstep: exact: the wait was not run for %.1f s (a freeze of the process: a system sleep, a suspend); not counted "
+						"against lockstep_hung_ms=%d (ticket 0997)", QpcToMs(gap) / 1000.0, g_cfg.hungMs);
+				}
+			}
+		}
 		if (first || now - lastCheck >= checkEvery)   // the slow checks every 10 ms
 		{
 			lastCheck = now;
@@ -3518,8 +3552,8 @@ template <class Pred> static int LkExactWait(Pred ready, HANDLE ev, HANDLE timer
 			const int64_t n = g_src->newest();
 			if (n != seen) { seen = n; progQpc = now; }
 			stallMs = QpcToMs(now - progQpc);
-			hbAgeMs = hb ? QpcToMs(now - hb) : -1.0;
-			if (hb && now - hb > hung) return LKX_HUNG_HB;
+			hbAgeMs = hb ? QpcToMs(lkhung::AgeFrom(now, hb, from)) : -1.0;   // ticket 0997
+			if (hb && lkhung::AgeFrom(now, hb, from) > hung) return LKX_HUNG_HB;
 			if (now - progQpc > hung && (!hb || now - hb < f)) return LKX_HUNG_NOPROG;
 		}
 		LARGE_INTEGER due; due.QuadPart = -std::max<int64_t>(1, slice * 10000000 / f);
@@ -5392,6 +5426,7 @@ static void OnPresent(IDXGISwapChain* sc)
 	ApplyConfigIfChanged();
 	if (g_cfg.mode == MODE_OFF) return;
 	int64_t now = Qpc();
+	ThawNote(now, "a Present");   // ticket 0997
 	// Issue 0141: read the pointer, then its creation number (the creating thread writes them in the other order). A
 	// pending chain at the target's own address is a new chain that got the released target's address: it is a
 	// different chain when its creation number differs, and goes through the same rule as any new chain.
