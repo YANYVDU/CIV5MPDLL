@@ -2117,6 +2117,175 @@ bool ParseUlong(const std::wstring& s, unsigned long* v)
 	*v = n;
 	return true;
 }
+// ---- the double-click window: language choice, the log button and the status/switch button ------------------------
+struct MainGuiState
+{
+    int lang;  // 0 简体中文, 1 English
+    HWND hwnd, combo, label, status, btnLog, btnSwitch;
+    std::wstring cfg, ini, opt;
+};
+
+static const wchar_t* const kGuiWindowTitle[2] = {L"Super Power 64 位补丁", L"Super Power 64-bit patch"};
+static const wchar_t* const kGuiLangLabel[2] = {L"语言：", L"Language:"};
+static const wchar_t* const kGuiLogLabel[2] = {L"生成日志（诊断报告）", L"Generate log (diagnostic report)"};
+static const wchar_t* const kGuiSwitchLabel[2] = {L"检测状态 / 开或关补丁", L"Check status / switch on or off"};
+static const wchar_t* const kGuiBusy[2] = {L"正在处理…", L"Working…"};
+static const wchar_t* const kGuiLogDone[2] = {L"日志已生成。", L"Log generated."};
+static const wchar_t* const kGuiOn[2] = {L"当前状态：已开启", L"Status: on"};
+static const wchar_t* const kGuiOff[2] = {L"当前状态：已关闭", L"Status: off"};
+static const wchar_t* const kGuiPartial[2] = {L"当前状态：部分开启", L"Status: partial"};
+static const wchar_t* const kGuiNoFile[2] = {L"当前状态：未安装", L"Status: not installed"};
+
+static std::wstring GuiStatusText(const MainGuiState& g)
+{
+    cfgini::Result d, od;
+    const cfgini::State cst = cfgini::Status(g.cfg, &d);
+    const cfgini::State ost = cfgini::RendererStatus(g.opt, &od);
+    const cfgini::State st = cst == cfgini::State::NoFile ? cst : (cst == ost ? cst : cfgini::State::Partial);
+    switch (st)
+    {
+    case cfgini::State::On: return kGuiOn[g.lang];
+    case cfgini::State::Off: return kGuiOff[g.lang];
+    case cfgini::State::Partial: return kGuiPartial[g.lang];
+    default: return kGuiNoFile[g.lang];
+    }
+}
+
+static void GuiApplyText(MainGuiState& g)
+{
+    SetWindowTextW(g.hwnd, kGuiWindowTitle[g.lang]);
+    SetWindowTextW(g.label, kGuiLangLabel[g.lang]);
+    SetWindowTextW(g.btnLog, kGuiLogLabel[g.lang]);
+    SetWindowTextW(g.btnSwitch, kGuiSwitchLabel[g.lang]);
+    SetWindowTextW(g.status, GuiStatusText(g).c_str());
+}
+
+static void GuiGenerateLog(MainGuiState& g)
+{
+    SetWindowTextW(g.status, kGuiBusy[g.lang]);
+    SetWindowTextW(g.btnLog, kGuiBusy[g.lang]);
+    CmdReport(g.cfg, g.ini, g.opt, false, true);
+    SetWindowTextW(g.btnLog, kGuiLogLabel[g.lang]);
+    SetWindowTextW(g.status, kGuiLogDone[g.lang]);
+}
+
+static void GuiSwitch(MainGuiState& g)
+{
+    cfgini::Result d;
+    const cfgini::State cst = cfgini::Status(g.cfg, &d);
+    const bool on = cst == cfgini::State::On || cst == cfgini::State::Partial;
+    SetWindowTextW(g.status, kGuiBusy[g.lang]);
+    SetWindowTextW(g.btnSwitch, kGuiBusy[g.lang]);
+    if (on) CmdOff(g.cfg, g.ini, g.opt);
+    else CmdOn(g.cfg, g.ini, g.opt);
+    SetWindowTextW(g.btnSwitch, kGuiSwitchLabel[g.lang]);
+    SetWindowTextW(g.status, GuiStatusText(g).c_str());
+}
+
+static LRESULT CALLBACK GuiProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    MainGuiState* g = (MainGuiState*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    switch (msg)
+    {
+    case WM_CREATE:
+    {
+        CREATESTRUCTW* cs = (CREATESTRUCTW*)lp;
+        g = (MainGuiState*)cs->lpCreateParams;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)g);
+        g->hwnd = hwnd;
+        HINSTANCE inst = (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE);
+        HFONT font = NULL;
+        NONCLIENTMETRICSW ncm;
+        ncm.cbSize = sizeof(ncm);
+        if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) font = CreateFontIndirectW(&ncm.lfMessageFont);
+        if (!font) font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+        UINT dpi = 96;
+        HDC dc = GetDC(NULL);
+        if (dc) { dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); }
+        const int m = MulDiv(12, dpi, 96), bh = MulDiv(34, dpi, 96);
+        g->combo = CreateWindowExW(0, L"COMBOBOX", NULL, WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
+                                   MulDiv(70, dpi, 96), m, MulDiv(150, dpi, 96), MulDiv(200, dpi, 96),
+                                   hwnd, (HMENU)(INT_PTR)1001, inst, NULL);
+        SendMessageW(g->combo, CB_ADDSTRING, 0, (LPARAM)L"简体中文");
+        SendMessageW(g->combo, CB_ADDSTRING, 0, (LPARAM)L"English");
+        SendMessageW(g->combo, CB_SETCURSEL, (WPARAM)g->lang, 0);
+        g->label = CreateWindowExW(0, L"STATIC", kGuiLangLabel[g->lang], WS_CHILD | WS_VISIBLE,
+                                   m, m + MulDiv(6, dpi, 96), MulDiv(50, dpi, 96), MulDiv(20, dpi, 96),
+                                   hwnd, NULL, inst, NULL);
+        g->status = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
+                                    m, m + MulDiv(46, dpi, 96), MulDiv(400, dpi, 96), MulDiv(40, dpi, 96),
+                                    hwnd, (HMENU)(INT_PTR)1002, inst, NULL);
+        g->btnLog = CreateWindowExW(0, L"BUTTON", kGuiLogLabel[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                    m, m + MulDiv(98, dpi, 96), MulDiv(190, dpi, 96), bh,
+                                    hwnd, (HMENU)(INT_PTR)1003, inst, NULL);
+        g->btnSwitch = CreateWindowExW(0, L"BUTTON", kGuiSwitchLabel[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                       m + MulDiv(200, dpi, 96), m + MulDiv(98, dpi, 96), MulDiv(190, dpi, 96), bh,
+                                       hwnd, (HMENU)(INT_PTR)1004, inst, NULL);
+        SendMessageW(g->combo, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(g->label, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(g->status, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(g->btnLog, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(g->btnSwitch, WM_SETFONT, (WPARAM)font, TRUE);
+        SetWindowTextW(g->status, GuiStatusText(*g).c_str());
+        return 0;
+    }
+    case WM_COMMAND:
+    {
+        if (!g) return 0;
+        const int id = LOWORD(wp), code = HIWORD(wp);
+        if (id == 1001 && code == CBN_SELCHANGE)
+        {
+            g->lang = (int)SendMessageW(g->combo, CB_GETCURSEL, 0, 0);
+            GuiApplyText(*g);
+        }
+        else if (id == 1003) GuiGenerateLog(*g);
+        else if (id == 1004) GuiSwitch(*g);
+        return 0;
+    }
+    case WM_CLOSE: DestroyWindow(hwnd); return 0;
+    case WM_DESTROY: PostQuitMessage(0); return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static int ShowMainGui(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt)
+{
+    MainGuiState g;
+    g.lang = 0;
+    g.hwnd = g.combo = g.label = g.status = g.btnLog = g.btnSwitch = NULL;
+    g.cfg = cfg;
+    g.ini = ini;
+    g.opt = opt;
+    WNDCLASSW wc;
+    ZeroMemory(&wc, sizeof(wc));
+    wc.lpfnWndProc = GuiProc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512));
+    wc.hIcon = LoadIconW(NULL, MAKEINTRESOURCEW(32512));
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = L"Sp64HelperGui";
+    RegisterClassW(&wc);
+    UINT dpi = 96;
+    HDC dc = GetDC(NULL);
+    if (dc) { dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); }
+    const int W = MulDiv(430, dpi, 96), H = MulDiv(180, dpi, 96);
+    RECT r = {0, 0, W, H};
+    AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU, FALSE);
+    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, kGuiWindowTitle[g.lang],
+                                WS_CAPTION | WS_SYSMENU | WS_POPUP, 100, 100, r.right - r.left, r.bottom - r.top,
+                                NULL, NULL, wc.hInstance, &g);
+    if (!hwnd) return 1;
+    ShowWindow(hwnd, SW_SHOWNORMAL);
+    SetForegroundWindow(hwnd);
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0)
+    {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (release-driver.md W3c.3); CommandLineToArgvW
@@ -2138,20 +2307,13 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 	{
 		std::wstring cfg;
 		LocalFree(argv);
-		if (MessageBoxW(NULL,
-		                L"要为 Super Power 64 位补丁生成诊断报告吗？\r\n\r\n它会收集补丁最近一局游戏的日志、补丁设置、"
-		                L"游戏的图形设置和系统信息（Windows 版本、显卡与驱动、内存），保存到 My Games\\Sid Meier's Civilization "
-		                L"5\\SP64\\reports 下的一个文件夹和一个 zip 文件，用于报告画面错误、卡顿或其他问题。报告不含存档、"
-		                L"用户名、计算机名和 Steam id。请先关闭游戏。",
-		                L"Super Power 64 位补丁：诊断报告", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
-			return 0;
 		if (!cfgini::ConfigIniPath(&cfg))
 		{
-			MessageBoxW(NULL, L"找不到 Documents 文件夹，因此没有生成报告。",
-			            L"Super Power 64 位补丁：诊断报告", MB_OK | MB_ICONWARNING);
+			MessageBoxW(NULL, L"找不到 Documents 文件夹，因此无法打开界面。",
+			            L"Super Power 64 位补丁", MB_OK | MB_ICONWARNING);
 			return 2;
 		}
-		return CmdReport(cfg, FullPath(ExeDir() + L"\\sp64proxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)), false, true);
+		return ShowMainGui(cfg, FullPath(ExeDir() + L"\\sp64proxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)));
 	}
 	if (!argv || argc < 2) return Usage();
 	std::wstring verb = argv[1];
