@@ -1,0 +1,92 @@
+﻿method ICvFeatureInfo1::IsNaturalWonder(): not located at the audit: CvInfos.cpp:6955-6958: text at e9d0c4837 not found at 855476ed7
+method ICvCity1::GetIDInfo() const: not located at the audit: CvCity.cpp:16177-16181: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvGameCoreDLLUtil/include/CvAssert.h:96-112: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::CountNumHumanGameTurnActive(): not located at the audit: CvGame.cpp:5170-5189: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlayer.cpp:9776-9776: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPreGame.cpp:1172-1177: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::GetActiveTeam(): not located at the audit: CvGame.cpp:4674-4685: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlayer.h:1732-1735: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::GetFOW(): not located at the audit: CvGame.cpp:6089-6092: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::GetGameDeals(): not located at the audit: CvDllGame.cpp:191-194: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvGame.cpp:11599-11602: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvDllGameDeals.cpp:14-22: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::GetPlayer(const PlayerTypes): not located at the audit: CvPlayerAI.cpp:49-55: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvDllPlayer.cpp:21-27: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::UpdateTestEndTurn(): not located at the audit: CvGame.cpp:2306-2306: text at e9d0c4837 not found at 855476ed7
+method ICvGameAsynch1::GetActiveTeam(): not located at the audit: CvGame.cpp:4674-4685: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetBuildingInfo(BuildingTypes): not located at the audit: CvGlobals.cpp:4467-4475: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetCivilizationInfo(CivilizationTypes): not located at the audit: CvGlobals.cpp:3840-3846: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetColorInfo(ColorTypes): not located at the audit: CvGlobals.cpp:3628-3636: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetEraInfo(EraTypes): not located at the audit: CvGlobals.cpp:5350-5355: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetFeatureInfo(FeatureTypes): not located at the audit: CvGlobals.cpp:3810-3818: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetGame(): not located at the audit: CvDllGame.cpp:21-27: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetGameAsynch(): not located at the audit: CvDllGameAsynch.cpp:12-22: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetImprovementInfo(ImprovementTypes): not located at the audit: CvGlobals.cpp:4277-4285: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetPlayerColorInfo(PlayerColorTypes): not located at the audit: CvGlobals.cpp:3649-3657: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetResourceInfo(ResourceTypes): not located at the audit: CvGlobals.cpp:3790-3798: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetTeam(TeamTypes): not located at the audit: CvTeam.cpp:44-44: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetTerrainInfo(TerrainTypes): not located at the audit: CvGlobals.cpp:3749-3757: text at e9d0c4837 not found at 855476ed7
+method ICvGameContext1::GetUnitInfo(UnitTypes): not located at the audit: CvGlobals.cpp:3929-3937: text at e9d0c4837 not found at 855476ed7
+method ICvGameDeals1::HasMadeProposal(PlayerTypes): not located at the audit: CvDealClasses.cpp:5393-5403: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPreGame.cpp:1153-1164: text at e9d0c4837 not found at 855476ed7
+method ICvMap1::GetPlot(int, int) const: not located at the audit: CvMap.h:315-324: text at e9d0c4837 not found at 855476ed7
+method ICvMap1::PlotNum(int, int) const: not located at the audit: CvMap.h:247-252: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer1::GetID() const: not located at the audit: CvPlayer.h:1727-1730: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer1::GetTeam() const: not located at the audit: CvPlayer.h:1732-1735: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer1::GetUnit(int): not located at the audit: CvPlayer.cpp:42593-42598: text at a2627c8ac not found at 855476ed7 | not located at the audit: TContainer.h:129-154: file not in the DLL source | not located at the audit: CvPlayer.h:3779-3779: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvDllUnit.cpp:15-24: text at a2627c8ac not found at 855476ed7
+method ICvPlayer1::IsHuman() const: not located at the audit: CvPlayer.cpp:9776-9830: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer1::IsMinorCiv() const: not located at the audit: CvPlayer.cpp:33286-33289: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvTeam.cpp:2951-2954: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer2::IsOptionKey(PlayerOptionTypes) const: not located at the audit: CvPlayer.cpp:38189-38197: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::GetActiveFogOfWarMode() const: not located at the audit: CvPlot.cpp:479-497: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvGame.cpp:4674-4674: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlot.h:638-645: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlot.cpp:4673-4687: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlot.h:610-617: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::GetFeatureType() const: not located at the audit: CvPlot.h:466-469: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::GetPlotIndex() const: not located at the audit: CvPlot.cpp:14391-14394: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::GetTeam() const: not located at the audit: CvPlot.h:269-280: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPreGame.h:311-322: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::GetTerrainType() const: not located at the audit: CvPlot.h:462-465: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::IsMountain() const: not located at the audit: CvPlot.h:447-451: text at e9d0c4837 not found at 855476ed7
+method ICvPlot1::IsRevealed(TeamTypes, bool) const: not located at the audit: CvPlot.h:638-645: text at e9d0c4837 not found at 855476ed7
+method ICvTeam1::GetTechs(TechTypes *, uint) const: not located at the audit: CvTechClasses.cpp:2322-2335: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::CanMoveImpassable() const: not located at the audit: CvUnit.cpp:19115-19126: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetCivilizationType() const: not located at the audit: CvUnit.cpp:14478-14482: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetDomainType() const: not located at the audit: CvUnit.cpp:14652-14656: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetFacingDirection(bool) const: not located at the audit: CvDllUnit.cpp:154-163: text at 1b87dd185 not found at 855476ed7 | not located at the audit: CvUnit.cpp:25362-25373: text at 1b87dd185 not found at 855476ed7 | not located at the audit: VP64HiddenEmbark.inl:404-418: file not in the DLL source | not located at the audit: VP64HiddenEmbark.inl:40-44: file not in the DLL source | not located at the audit: VP64HiddenEmbark.inl:70-70: file not in the DLL source | not located at the audit: CvUnit.h:1848-1851: text at 1b87dd185 not found at 855476ed7 | not located at the audit: VP64HiddenEmbark.inl:155-162: file not in the DLL source
+method ICvUnit1::GetPlot() const: not located at the audit: CvUnit.cpp:21300-21304: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetUnitCombatType(): not located at the audit: CvUnit.cpp:14545-14549: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetUnitInfo() const: not located at the audit: CvUnit.cpp:25753-25757: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetUnitType() const: not located at the audit: CvUnit.cpp:25746-25750: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsBusy() const: not located at the audit: CvUnit.cpp:30047-30061: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsCombatUnit() const: not located at the audit: CvUnit.cpp:31425-31428: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsDelayedDeathExported() const: not located at the audit: CvUnit.cpp:25558-25562: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsGarrisoned() const: not located at the audit: CvUnit.cpp:22179-22184: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsHoveringUnit() const: not located at the audit: CvUnit.cpp:19068-19078: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::IsInvisible(TeamTypes, bool) const: not located at the audit: CvUnit.cpp:19395-19431: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvUnit.cpp:23956-23993: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlot.cpp:12992-13006: text at e9d0c4837 not found at 855476ed7 | not located at the audit: CvPlot.cpp:13069-13088: text at e9d0c4837 not found at 855476ed7
+method ICvUnknown::Destroy(): not located at the audit: CvDllGame.cpp:55-77: text at e9d0c4837 not found at 855476ed7
+method ICvGame1::IsOption(GameOptionTypes) const: not located at the audit: CvPreGame.cpp:955-985: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetDamage() const: not located at the audit: CvUnit.h:1370-1374: text at e9d0c4837 not found at 855476ed7
+method ICvUnit1::GetMaxHitPoints() const: not located at the audit: CvUnit.h:931-939: text at e9d0c4837 not found at 855476ed7
+method ICvPlayer1::GetMinorCivType() const: not located at the audit: CvMinorCivAI.cpp:4723-4726: text at e9d0c4837 not found at 855476ed7
+method ICvCombatInfo1::GetUnit(BattleUnitTypes) const: not located at the audit: CvGameCoreStructs.cpp:234-238: file not in the DLL source
+method ICvCombatInfo1::GetCity(BattleUnitTypes) const: not located at the audit: CvGameCoreStructs.cpp:246-257: file not in the DLL source
+method ICvCombatInfo1::GetPlot() const: not located at the audit: CvGameCoreStructs.cpp:266-269: file not in the DLL source
+method ICvCombatInfo1::GetAttackerAdvances() const: not located at the audit: CvGameCoreStructs.cpp:275-278: file not in the DLL source
+method ICvCombatInfo1::GetVisualizeCombat() const: not located at the audit: CvGameCoreStructs.cpp:462-465: file not in the DLL source
+method ICvCombatInfo1::GetDefenderRetaliates() const: not located at the audit: CvGameCoreStructs.cpp:295-298: file not in the DLL source
+method ICvCombatInfo1::GetNuclearDamageLevel() const: not located at the audit: CvGameCoreStructs.cpp:487-490: file not in the DLL source
+method ICvCombatInfo1::GetAttackIsRanged() const: not located at the audit: CvGameCoreStructs.cpp:310-313: file not in the DLL source
+method ICvCombatInfo1::GetAttackIsBombingMission() const: not located at the audit: CvGameCoreStructs.cpp:320-323: file not in the DLL source
+method ICvCombatInfo1::GetAttackIsAirSweep() const: not located at the audit: CvGameCoreStructs.cpp:330-333: file not in the DLL source
+method ICvCombatInfo1::GetDefenderCaptured() const: not located at the audit: CvGameCoreStructs.cpp:340-343: file not in the DLL source
+method ICvCombatInfo1::GetFinalDamage(BattleUnitTypes) const: not located at the audit: CvGameCoreStructs.cpp:396-400: file not in the DLL source
+method ICvCombatInfo1::GetDamageMemberCount() const: not located at the audit: CvGameCoreStructs.cpp:514-517: file not in the DLL source
+method ICvCombatInfo1::GetMaxDamageMemberCount() const: not located at the audit: CvDllCombatInfo.cpp:139-142: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvGameCoreStructs.cpp:524-527: file not in the DLL source
+method ICvCombatInfo1::GetDamageMember(int) const: not located at the audit: CvDllCombatInfo.cpp:127-132: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvGameCoreStructs.cpp:514-517: file not in the DLL source | not located at the audit: CvGameCoreStructs.cpp:524-527: file not in the DLL source
+method ICvTeam1::CanEmbarkAllWaterPassage() const: not located at the audit: CvTeam.cpp:3991-3994: text at e9d0c4837 not found at 855476ed7
+lua Unit.IsHasPromotion: not located at the audit: CvUnit.cpp:27833-27837: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvGameCoreDLLUtil/include/CvAssert.h:96-112: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvPromotionClasses.cpp:3751-3759: text at c43ea1b9f not found at 855476ed7
+lua City.IsHasBuilding: not located at the audit: CvBuildingClasses.cpp:5544-5555: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvBuildingClasses.cpp:5946-5951: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvBuildingClasses.cpp:6240-6245: text at c43ea1b9f not found at 855476ed7
+lua City.IsFranchised: not located at the audit: Lua/CvLuaCity.cpp:5924-5931: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvCorporationClasses.cpp:1703-1706: file not in the DLL source | not located at the audit: CvCity.cpp:25720-25749: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvCorporationClasses.cpp:1734-1746: file not in the DLL source | not located at the audit: CvCity.cpp:34391-34405: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvBuildingClasses.cpp:5577-5590: text at c43ea1b9f not found at 855476ed7
+lua Game.GetCorporationFounder: not located at the audit: Lua/CvLuaGame.cpp:2582-2588: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvGame.cpp:14238-14245: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvCorporationClasses.cpp:1734-1746: file not in the DLL source
+lua Game.GetResourceUsageType: not located at the audit: Lua/CvLuaGame.cpp:2026-2039: text at c43ea1b9f not found at 855476ed7
+lua Map.GetPlot: not located at the audit: Lua/CvLuaMap.cpp:201-210: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvMap.h:315-324: text at a2627c8ac not found at 855476ed7
+lua Player.GetTeam: not located at the audit: Lua/CvLuaPlayer.cpp:10299-10302: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvPlayer.h:1762-1762: text at c43ea1b9f not found at 855476ed7
+lua Player.IsMinorCiv: not located at the audit: CvPlayer.cpp:33286-33289: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvPlayer.h:1762-1762: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvTeam.cpp:2951-2954: text at c43ea1b9f not found at 855476ed7
+lua Player.IsMinorCivDisplayedQuestForPlayer: not located at the audit: Lua/CvLuaPlayer.cpp:9360-9374: text at 79e4e8100 not found at 855476ed7 | not located at the audit: Lua/CvLuaPlayer.cpp:9088-9111: text at 79e4e8100 not found at 855476ed7 | not located at the audit: CvMinorCivAI.cpp:7549-7568: text at 79e4e8100 not found at 855476ed7 | not located at the audit: CvMinorCivAI.cpp:2391-2394: text at 79e4e8100 not found at 855476ed7
+lua Plot.GetPlotCity: not located at the audit: Lua/CvLuaPlot.cpp:1688-1694: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvPlot.cpp:9904-9910: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvPlayer.cpp:42209-42212: text at a2627c8ac not found at 855476ed7 | not located at the audit: TContainer.h:129-154: file not in the DLL source
+lua Plot.IsRevealed: not located at the audit: Lua/CvLuaPlot.cpp:1959-1971: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvPlot.h:638-652: text at c43ea1b9f not found at 855476ed7
+lua Unit.GetDomainType: not located at the audit: CvUnit.cpp:14652-14656: text at c43ea1b9f not found at 855476ed7
+lua Unit.GetDamage: not located at the audit: CvUnit.h:1372-1376: text at c43ea1b9f not found at 855476ed7
+lua Unit.GetBaseCombatStrength: not located at the audit: CvUnit.cpp:16216-16219: text at c43ea1b9f not found at 855476ed7
+lua Plot.GetIndex: not located at the audit: CvPlot.cpp:14391-14394: text at c43ea1b9f not found at 855476ed7
+lua City.IsCapital: not located at the audit: CvCity.cpp:15306-15310: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvPlayer.cpp:31719-31722: text at c43ea1b9f not found at 855476ed7
+lua City.GetMaxHitPoints: not located at the audit: CvCity.cpp:34215-34229: text at c43ea1b9f not found at 855476ed7 | not located at the audit: CvCity.cpp:16538-16542: text at c43ea1b9f not found at 855476ed7
+lua Player.GetCapitalCity: not located at the audit: Lua/CvLuaPlayer.cpp:8653-8660: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvPlayer.cpp:32239-32242: text at a2627c8ac not found at 855476ed7 | not located at the audit: CvPlayer.cpp:42209-42212: text at a2627c8ac not found at 855476ed7 | not located at the audit: TContainer.h:129-154: file not in the DLL source

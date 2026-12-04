@@ -79,3 +79,13 @@ build_sp64.cmd
 
 - proxy 的共享内存前缀 `Local\VP64Shell_` / `Local\VP64ShellWorld_` → `Local\SP64Shell_` / `Local\SP64ShellWorld_`；复合器经 `SP64SHELL_SECTION` 跟随。
 - 部署后进游戏读档跑过回合、正常退出（sp64proxy.log 的 orderly shutdown，无异常）。
+
+## purity 重审计（2026-12-04）
+
+- `derive_purity.py --make-baseline` 新增 `--audit-src`（审计一个 git 检出，而不是 fork 的 commit）。基线按本仓库源码重建：**77/169**（自动可达，原 51）。
+- 其余 92 条需要在 MPDLL 源码里人工重新定位/复核，清单在 `purity-todo.txt`。
+- `build_sp64.cmd` 的 derive 改用完整源码树（`sp64/interfaces` 只有头文件，会让 derive 保留 0 条）。
+
+## 第 4 批内部命名（2026-12-04）
+
+- `VPSHELL_*` 环境变量/开关 → `SP64SHELL_*`；`vpproxy.log` → `sp64proxy.log`；默认窗口标题前缀 `[SP64]`。
