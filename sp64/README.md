@@ -103,3 +103,29 @@ build_sp64.cmd
 - sp64helper 的弹窗（标题、说明、按钮、各类失败/提示）、`status` 输出、`usage`，以及诊断报告的标题与说明段改为中文；
 - proxy 与 server 的错误报告首行改为中文；技术值、路径、键名与报告正文保持原样。
 - 构建通过，`sp64helper status` 已验证中文输出。
+
+
+## VP64 0.1b6 → 0.1b6h1 合入（2026-12-05）
+
+上游 `artemigkh/Community-Patch-DLL` 从本仓库钉的 0.1b6（`de35a9a9`）到 0.1b6h1（`dacbb5167`）之间有 4 个提交、65 个文件。按功能合入，命名、段布局与集成点都换成本仓库的：
+
+| 合入内容 | 本仓库落点 | 要点 |
+|---|---|---|
+| 引擎 Lua 调用保留全部返回值（上游 `5e8146626`、`dd3f37f27`） | `proxy/src/proxy_luamultret.h`、`proxy_lua.cpp` 的 ServeLuaCall；测试 `proxy/tests/luamultret` | 引擎的 `CallFunction` 对 `LUA_MULTRET` 按 `-1 - nRet` 摘错误处理器，等于丢掉最后一个返回值：地图脚本 `GetMapInitData` 的表到不了 DLL，Huge 图按世界尺寸自己的网格生成 |
+| 世界建造者地图相对路径（上游 ticket 5100） | `server/src/remote/srv_remote_wbpath.cpp`、`srv_remote_lua.cpp` 的 WbServe；测试 `server/tests/wbpath` | 服务器的工作目录是 run 目录，相对 `.Civ5Map` 名找不到文件：1×1 空图，`Init2` 崩。绝对路径与 UNC 不变 |
+| EXE 模态框时间不计入安装等待（上游 ticket 5109） | `shell_shared.h` 的新块（`SP64SHELL_EXEBOX_OFFSET` 384，在 376 B 头与 512 的 mode 块之间）、`shell/common/vp_exe_box.h`、`proxy/src/proxy_exe_box.*`、`proxy_rt.cpp`、`server/src/render/srv_exe_box.h`、`srv_fow_scene.cpp` 的雾钟 | 缺美术的模组弹「Texture Load Error」会卡住 EXE 主线程，雾的安装等待按墙钟超时结束游戏。代理只读地监视 EXE 主线程的 `#32770` 窗口并发布到共享段，服务器雾钟先扣掉这段时间再套 0429 的 stall 上限 |
+| 冻结守卫（上游 ticket 0997） | `shell/composite/lk_hung.h`、`shell_composite.cpp` | 系统睡眠/Modern Standby 的整机冻结不再被锁步等待误判成服务器挂死（此前唤醒后当场以 `LKX_HUNG_HB` 结束）；只取冻结规则，未带上游 0922 的 busy 规则（本仓库 shell 早于该提交） |
+
+未合入及原因：
+
+- `4e7e9face` 的 x64 DLL 源与 `64bit/` 文件夹增量：本仓库 x64 DLL 源在 `Vp64` 分叉模型下自有版本，编译修复/存档宽度等要按本仓库源逐条核对，未整块合入。
+- `CvLuaPlayer.cpp` 的市民玩家索引保护：本仓库已有 2026-12-01 的同类改动（`39c71344`）。
+- 组合器的模型迷雾等待（5109 的另一个消费者）与单位滤镜的 thaw：属 `fow_models.cpp`/`unit_filter.cpp` 的旧版环境结构，需先与上游 0922 的 shell 同步。
+- `deps/dll.lock`、`model/*.json`、`tools/release/*`：本仓库的 pin、生成物与发布流程不同；构建里 `derive_purity` 已按本仓库源码重推（167 条）。
+
+验证（2026-12-05）：
+
+- `build_sp64.cmd` 全链路通过（server、proxy、shell、x64 DLL、kit）。
+- `python -I sp64/proxy/tests/luamultret/test_luamultret.py --scratch DIR --no-asan`：24/24 通过。ASan 部分在本机初始化即失败（`AddressSanitizer: CHECK failed: interception_win.cpp:172`），与本次改动无关。
+- `python -I sp64/server/tests/wbpath/run_wbpath_test.py --out DIR`：34/34 通过。
+- 模态框与冻结守卫没有单元测试：需要带 EXE 的实机场景（`shell/tests/test_lockstep.py` 与进游戏弹框），留待实机验收。
