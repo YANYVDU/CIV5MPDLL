@@ -26993,9 +26993,6 @@ void CvDiplomacyAI::DoAidPointDenounceSpend(PlayerTypes eMajor, bool* pabPoolUse
 		if (iChance <= 0)
 			continue;
 
-		if (GC.getGame().getJonRandNum(100, "AI considering an aid-point city-state denounce") >= iChance)
-			continue;
-
 		// Buying at several city-states in the same turn is the point of this action: each purchase
 		// costs a full pool's worth of aid points and takes 5% of the target's influence there, so
 		// a burst is short-lived pressure at a high price. A Define can cap the number of pools.
@@ -27024,6 +27021,10 @@ void CvDiplomacyAI::DoAidPointDenounceSpend(PlayerTypes eMajor, bool* pabPoolUse
 			// Annexation outranks every other purchase, so its reserve stays untouched
 			const int iReserved = GetAidPointAnnexReserve(eMinor);
 			if (pMinorAI->GetEconomicAidPoints(eMajor) < iCost + iReserved)
+				continue;
+
+			// 每一次购买（同一敌对玩家的剩余次数）都重新过判定，而不是第一次通过后整批直接购买
+			if (GC.getGame().getJonRandNum(100, "AI considering an aid-point city-state denounce") >= iChance)
 				continue;
 
 			if (GC.getGame().DoMinorCivDenounceWithAidPoints(eMajor, eMinor, eTarget, /*bRequirePayerDenounce*/ false))
