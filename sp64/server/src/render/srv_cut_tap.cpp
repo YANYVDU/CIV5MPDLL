@@ -113,14 +113,14 @@ uint32_t CheckCutImage(const uint8_t* p, size_t n, const VPShellCutTapControl* b
 	}
 	VPShellCutImage h;
 	memcpy(&h, p, sizeof(h));
-	if(h.magic != VPSHELL_CUT_MAGIC)
+	if(h.magic != SP64SHELL_CUT_MAGIC)
 	{
-		why = Fmt("image magic 0x%08X, expected 0x%08X", h.magic, VPSHELL_CUT_MAGIC);
+		why = Fmt("image magic 0x%08X, expected 0x%08X", h.magic, SP64SHELL_CUT_MAGIC);
 		return CREF_MAGIC;
 	}
-	if(h.version != VPSHELL_CUT_VERSION || h.headerBytes != sizeof(VPShellCutImage))
+	if(h.version != SP64SHELL_CUT_VERSION || h.headerBytes != sizeof(VPShellCutImage))
 	{
-		why = Fmt("image version %u header %u bytes, expected version %u header %zu", h.version, h.headerBytes, VPSHELL_CUT_VERSION,
+		why = Fmt("image version %u header %u bytes, expected version %u header %zu", h.version, h.headerBytes, SP64SHELL_CUT_VERSION,
 		          sizeof(VPShellCutImage));
 		return CREF_VERSION;
 	}
@@ -146,10 +146,10 @@ uint32_t CheckCutImage(const uint8_t* p, size_t n, const VPShellCutTapControl* b
 		why = Fmt("the image says %llu bytes, %zu given", (unsigned long long)h.imageBytes, n);
 		return h.imageBytes > n ? CREF_TRUNCATED : CREF_DISAGREE;
 	}
-	if(h.tilesX == 0 || h.tilesY == 0 || h.tilesX > VPSHELL_CUT_MAX_TILES || h.tilesY > VPSHELL_CUT_MAX_TILES ||
-	   h.widthCells != h.tilesX * VPSHELL_CUT_TILE || h.heightCells != h.tilesY * VPSHELL_CUT_TILE)
+	if(h.tilesX == 0 || h.tilesY == 0 || h.tilesX > SP64SHELL_CUT_MAX_TILES || h.tilesY > SP64SHELL_CUT_MAX_TILES ||
+	   h.widthCells != h.tilesX * SP64SHELL_CUT_TILE || h.heightCells != h.tilesY * SP64SHELL_CUT_TILE)
 	{
-		why = Fmt("%u x %u tiles (1..%u), %u x %u cells (tiles x 16)", h.tilesX, h.tilesY, VPSHELL_CUT_MAX_TILES, h.widthCells,
+		why = Fmt("%u x %u tiles (1..%u), %u x %u cells (tiles x 16)", h.tilesX, h.tilesY, SP64SHELL_CUT_MAX_TILES, h.widthCells,
 		          h.heightCells);
 		return CREF_SIZES;
 	}
@@ -165,7 +165,7 @@ uint32_t CheckCutImage(const uint8_t* p, size_t n, const VPShellCutTapControl* b
 		return CREF_SIZES;
 	}
 	const uint64_t tiles = (uint64_t)h.tilesX * h.tilesY;
-	if(h.dirBytes != tiles * VPSHELL_CUT_DIR_ENTRY || h.poolBytes != (uint64_t)h.poolBlocks * VPSHELL_CUT_BLOCK || h.poolBlocks > tiles ||
+	if(h.dirBytes != tiles * SP64SHELL_CUT_DIR_ENTRY || h.poolBytes != (uint64_t)h.poolBlocks * SP64SHELL_CUT_BLOCK || h.poolBlocks > tiles ||
 	   h.pooledTiles > h.poolBlocks)
 	{
 		why = Fmt("directory %u bytes (tiles x 8 = %llu), pool %u bytes for %u blocks, %u pooled tiles, %llu tiles", h.dirBytes,
@@ -255,7 +255,7 @@ struct CutTapReader::Impl
 		ctl = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, controlName.c_str());
 		if(!ctl)
 			return false;
-		block = (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_CUTTAP_CONTROL_BYTES);
+		block = (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_CUTTAP_CONTROL_BYTES);
 		if(!block)
 		{
 			CloseHandle(ctl);
@@ -292,7 +292,7 @@ CutTapReader::CutTapReader(uint32_t exePid) : m_impl(new Impl)
 {
 	m_impl->pid = exePid;
 	wchar_t n[64];
-	_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_CUTTAP_CONTROL_FMT, exePid);
+	_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_CUTTAP_CONTROL_FMT, exePid);
 	m_impl->controlName = n;
 	m_impl->loudOut = &loudLines;
 }
@@ -330,7 +330,7 @@ bool CutTapReader::poll()
 		return false;
 	}
 	tb.imageName[63] = 0;
-	tb.failText[VPSHELL_CUT_FAILTEXT - 1] = 0;
+	tb.failText[SP64SHELL_CUT_FAILTEXT - 1] = 0;
 	if(tb.state != I.loggedState || tb.failReason != I.loggedFail)
 	{
 		RNote("cut: tap state %s (generation %u, load %u, %u x %u tiles, %u blocks, %llu bytes, fail reason %u%s%s)",
@@ -367,22 +367,22 @@ bool CutTapReader::poll()
 	const int64_t q0 = Qpc();
 	uint32_t reason = CREF_NONE;
 	std::string why;
-	if(tb.magic != VPSHELL_CUT_MAGIC || tb.version != VPSHELL_CUT_VERSION || tb.headerBytes != sizeof(VPShellCutTapControl))
+	if(tb.magic != SP64SHELL_CUT_MAGIC || tb.version != SP64SHELL_CUT_VERSION || tb.headerBytes != sizeof(VPShellCutTapControl))
 	{
 		reason = CREF_BLOCK_MAGIC;
 		why = Fmt("control block magic 0x%08X version %u header %u, expected 0x%08X version %u header %zu", tb.magic, tb.version,
-		          tb.headerBytes, VPSHELL_CUT_MAGIC, VPSHELL_CUT_VERSION, sizeof(VPShellCutTapControl));
+		          tb.headerBytes, SP64SHELL_CUT_MAGIC, SP64SHELL_CUT_VERSION, sizeof(VPShellCutTapControl));
 	}
 	if(!reason)
 	{
 		wchar_t expect[64];
-		_snwprintf_s(expect, _countof(expect), _TRUNCATE, VPSHELL_CUT_IMAGE_FMT, I.pid, tb.generation);
-		if(tb.exePid != I.pid || tb.imageBytes < sizeof(VPShellCutImage) || tb.imageBytes > VPSHELL_CUT_MAX_BYTES ||
+		_snwprintf_s(expect, _countof(expect), _TRUNCATE, SP64SHELL_CUT_IMAGE_FMT, I.pid, tb.generation);
+		if(tb.exePid != I.pid || tb.imageBytes < sizeof(VPShellCutImage) || tb.imageBytes > SP64SHELL_CUT_MAX_BYTES ||
 		   wcscmp(expect, tb.imageName) != 0)
 		{
 			reason = CREF_BLOCK;
 			why = Fmt("control block: pid %u (expected %u), %llu bytes (limit %llu), image '%ls' (expected '%ls')", tb.exePid, I.pid,
-			          (unsigned long long)tb.imageBytes, (unsigned long long)VPSHELL_CUT_MAX_BYTES, tb.imageName, expect);
+			          (unsigned long long)tb.imageBytes, (unsigned long long)SP64SHELL_CUT_MAX_BYTES, tb.imageName, expect);
 		}
 	}
 	if(!reason && I.imageGeneration && tb.generation <= I.imageGeneration)

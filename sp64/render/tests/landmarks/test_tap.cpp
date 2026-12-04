@@ -75,7 +75,7 @@ C5R_TEST(tap_round_trip) {
     const TapFrame f = sample();
     std::vector<uint8_t> b = image(f);
     CHECK_EQ(b.size() % 16, 0u);
-    CHECK_EQ(hdr(b).magic, VPSHELL_MODELTAP_MAGIC);
+    CHECK_EQ(hdr(b).magic, SP64SHELL_MODELTAP_MAGIC);
     TapFrame g;
     CHECK_OK(readTap(b.data(), b.size(), g));
     CHECK_EQ(g.frameSeq, 7u);
@@ -139,7 +139,7 @@ C5R_TEST(tap_negative_file_form) {
     }
     {
         auto c = b;
-        hdr(c).drawCount = VPSHELL_MODELTAP_MAX_DRAWS + 1;
+        hdr(c).drawCount = SP64SHELL_MODELTAP_MAX_DRAWS + 1;
         CHECK_ERR(readTap(c.data(), c.size(), g), Err::BadLayout);
     }
     {
@@ -199,7 +199,7 @@ C5R_TEST(tap_negative_frame_checks) {
     };
     bad([](TapFrame& f) { f.draws[0].target = 2; });
     bad([](TapFrame& f) { f.draws[0].instanceCount = 0; });
-    bad([](TapFrame& f) { f.draws[0].instanceCount = VPSHELL_MODELTAP_MAX_INSTANCES + 1; });
+    bad([](TapFrame& f) { f.draws[0].instanceCount = SP64SHELL_MODELTAP_MAX_INSTANCES + 1; });
     bad([](TapFrame& f) { f.draws[1].instanceCount = 2; });   // a single model with two instances
     bad([](TapFrame& f) { f.draws[2].instRows = 4; });        // skinned: 96 per instance
     bad([](TapFrame& f) { f.draws[2].instRow = 100; });       // rows past the block
@@ -210,9 +210,9 @@ C5R_TEST(tap_negative_frame_checks) {
     bad([](TapFrame& f) { f.consts[0].rows = 0; });
     bad([](TapFrame& f) {
         f.rows.resize(400);
-        f.consts[0].rows = 257;   // 4,112 bytes: above VPSHELL_MODELTAP_CB_MAX_BYTES
+        f.consts[0].rows = 257;   // 4,112 bytes: above SP64SHELL_MODELTAP_CB_MAX_BYTES
     });
-    bad([](TapFrame& f) { f.targets.resize(VPSHELL_MODELTAP_MAX_TARGETS + 1); });
+    bad([](TapFrame& f) { f.targets.resize(SP64SHELL_MODELTAP_MAX_TARGETS + 1); });
 }
 
 C5R_TEST(wire_hashes) {

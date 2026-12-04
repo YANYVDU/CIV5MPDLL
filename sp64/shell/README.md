@@ -189,7 +189,7 @@ path; before: all off); with `lockstep=0 handover=v3 depth_write=0` the composit
 | `lockstep_giveup` | 8 | `bounded` only: misses in a row before the composite stops waiting (until a frame is ready at the insertion without a wait), 1..1000 |
 | `handover` | `ring` (was `v3`) | `v3`: keyed mutex + copy (the server must write the depth block's `camFrameStamp`: `shell_server.exe --depth 1`); `ring`: issue 3302's ring source (`frame/ring_source.cpp`, linked in), `ring_slots` 2..4 (4), `ring_sync` fence/cpu (fence) |
 | `depth_write` | 1 (was 0) | 1 = the server's depth of the drawn frame (R32F NDC z) into the depth view the scene-clear list cleared, in the colour pass (`PSCompositeDepth`: SV_Depth, func ALWAYS, write on, stencil off); `tag_rule=after` only |
-| `lockstep_csv` | 0 | 1 = one row per Present in `shell_composite.lockstep.csv` in the output folder (`VPSHELL_OUT_DIR`, else next to the DLL; issue 0148) (frame, published F and its source, publish / deadline / insertion / wait QPC, taken id, kind exact/older/none/nopub/noins, age, slot, wait_off, depth, camera compare, the server's times, camera position) |
+| `lockstep_csv` | 0 | 1 = one row per Present in `shell_composite.lockstep.csv` in the output folder (`SP64SHELL_OUT_DIR`, else next to the DLL; issue 0148) (frame, published F and its source, publish / deadline / insertion / wait QPC, taken id, kind exact/older/none/nopub/noins, age, slot, wait_off, depth, camera compare, the server's times, camera position) |
 | `lockstep_check` | 0 | 1 = premise 3: the camera globals read again at Present and compared with the UpdateViews read per field (`cmp` in the rows, `cmp_n`/`cmp_diff` in the 1 s line) |
 
 - **Publish.** F = max(previous F + 1, presentCount + 1): it only grows, and frameStamp stays the presentCount of the
@@ -250,7 +250,7 @@ that exist only for these tests: test_host `--fake-exe-bad`, `--fake-cam-bad`, `
 | EXE TimeDateStamp is not 0x546CD0A8 | REFUSED, never read | camera `test_refused_exe_never_read[tds]`, `[real-host]` |
 | a byte pattern differs | REFUSED, never read | camera `test_refused_exe_never_read[sig]` |
 | no MZ / e_lfanew past 4 KB | REFUSED | test_errors `test_refused_image[mz]`, `[pe]` |
-| module base 0 (`VPSHELL_EXE_BASE` 0 or not hex) | REFUSED with the reason (empty before 3013) | test_errors `test_refused_image[base0]` |
+| module base 0 (`SP64SHELL_EXE_BASE` 0 or not hex) | REFUSED with the reason (empty before 3013) | test_errors `test_refused_image[base0]` |
 | validation itself faults (base in unmapped memory) | caught, REFUSED | test_errors `test_refused_image[unmapped]` |
 | a pattern that does not parse | REFUSED | not at run time: the patterns are constants; camera `test_signatures_match_exe_on_disk` expands every one |
 | g_Civ5App null / GVS vptr not FCamera / g_NumViews 0 or > 4 / a wrap view not a +-period copy | NO_GVS / BAD_GVS / INCONSISTENT, grid hidden | test_errors `test_camera_bad_state[null-app, bad-vptr, views0, views9, wrap]` |
@@ -277,7 +277,7 @@ that exist only for these tests: test_host `--fake-exe-bad`, `--fake-cam-bad`, `
 | AcquireSync WAIT_ABANDONED (server died holding the mutex) | texture closed, re-opened on the next publish | test_errors `test_abandoned_keyed_mutex` |
 | ResizeBuffers on the target | everything released first, new size requested, new generation opened | test_errors `test_resize_releases_and_reopens` |
 | bad ini values (mode, insert, nth, tag_rule, stats_ms, timeout_ms) | defaults / limits (timeout_ms: see above) | test_errors `test_bad_ini_values_fall_back` |
-| ini missing, unreadable (held without sharing) or without `[composite]` (ticket 0490) | CONFIG ERROR once per state with the path and error, every key not set by `VPSHELL_<KEY>` takes its built-in default (= the shipped ini's), "values used" logged; "readable again" when it comes back | test_config_defaults `test_without_ini_...`, `test_unreadable_ini_...`, `test_no_composite_section_...` |
+| ini missing, unreadable (held without sharing) or without `[composite]` (ticket 0490) | CONFIG ERROR once per state with the path and error, every key not set by `SP64SHELL_<KEY>` takes its built-in default (= the shipped ini's), "values used" logged; "readable again" when it comes back | test_config_defaults `test_without_ini_...`, `test_unreadable_ini_...`, `test_no_composite_section_...` |
 | the built-in defaults against the shipped ini (ticket 0490) | at load and each re-read: "the ini's values equal the built-in defaults" or the keys that differ, `key=ini (default x)`; then "values used i/N" with every key | test_config_defaults (fails when the ini or a default changes alone) |
 | tag_match / tag_anchor with an unknown token or matching nothing | logged, matches nothing, missed insertions counted | tagged `test_wrong_rule_is_caught[dsv_fmt=999, bogus_tag]` |
 | tag_match / tag_anchor present but no token after parsing (`" , "`), or a character outside printable ASCII (ini saved as UTF-8) (issue 3016, 2026-11-13; before: matched EVERY list, 55-62 % of insertions outside the window) | matches nothing, CONFIG ERROR logged once per config load; converted without the C locale | verification_defects `test_unusable_tag_rule_matches_nothing[3 cases]` |
@@ -536,7 +536,7 @@ the shared and local textures and its own back-buffer RTV) before calling the
 original, then re-reads buffer 0 and asks the server for the new size.
 
 **Config and live switching.** `shell_composite.ini` next to the DLL, every key
-overridable by an environment variable `VPSHELL_<KEY>`. The control thread
+overridable by an environment variable `SP64SHELL_<KEY>`. The control thread
 re-reads the ini when its timestamp changes, so `mode` / `insert` / `nth` can
 be switched while the host runs; `mode=off` unpatches every slot, switching
 back re-patches. Trigger files next to the DLL: `shell_composite.shot` dumps
@@ -546,11 +546,11 @@ logs every clear / OMSetRenderTargets / ExecuteCommandList of the next frames
 frames after adopting a swap chain and after every `ResizeBuffers` are always
 traced.
 
-**Log** (`shell_composite.log` in the output folder, or `VPSHELL_LOG`; the output folder is `VPSHELL_OUT_DIR` when set,
-else the DLL's folder. On the product path the proxy sets `VPSHELL_OUT_DIR=<user folder>\Logs`, so the log and the
+**Log** (`shell_composite.log` in the output folder, or `SP64SHELL_LOG`; the output folder is `SP64SHELL_OUT_DIR` when set,
+else the DLL's folder. On the product path the proxy sets `SP64SHELL_OUT_DIR=<user folder>\Logs`, so the log and the
 CSVs are in `Documents\My Games\Sid Meier's Civilization 5\Logs`, not beside the DLL: the EXE watches the whole
 `<user folder>\MODS` tree and stalls ~150 ms on every write under it, issue 0148. Ticket 0385: a previous log is kept as
-`shell_composite.<yyyymmdd-hhmmss>[-n].log`; ticket 0747: only the newest `VPSHELL_KEEP_LOGS` (1 to 100, else 10; the
+`shell_composite.<yyyymmdd-hhmmss>[-n].log`; ticket 0747: only the newest `SP64SHELL_KEEP_LOGS` (1 to 100, else 10; the
 proxy sets it from `[Logs] KeepRuns`) of those stay, older ones are deleted at the start, never another name): one `stats`
 line per second with frames, Present-to-Present frame time (mean / p99 /
 max), CPU cost inside the insertion (`comp_*`), `AcquireSync` CPU time
@@ -765,8 +765,8 @@ time (main menu), read `<My Games>\Sid Meier's Civilization 5\crashlogs\shell.he
 * Dependencies: `d3d11.dll`, `user32.dll`, `kernel32.dll` only (static CRT;
   `dumpbin /dependents`). Never call `FreeLibrary` on it (it pins itself
   regardless: the hooks point into it).
-* `shell_composite.ini` lives next to the DLL, and so does `shell_composite.log` unless `VPSHELL_OUT_DIR` or
-  `VPSHELL_LOG` names another place (issue 0148; never a folder under `MODS`), so put
+* `shell_composite.ini` lives next to the DLL, and so does `shell_composite.log` unless `SP64SHELL_OUT_DIR` or
+  `SP64SHELL_LOG` names another place (issue 0148; never a folder under `MODS`), so put
   the DLL in a writable folder outside the Steam install (for example a
   `shell\` folder in the worktree, or next to the marker in `crashlogs\`).
 * Log the `LoadLibraryW` result and `GetLastError()` in the game DLL; a NULL

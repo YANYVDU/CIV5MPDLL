@@ -37,17 +37,17 @@ std::string Fmt(const char* fmt, ...)
 int32_t CheckImage(const uint8_t* view, size_t viewBytes, const VPShellWaterTap& tb, std::vector<WaterTapRecordCopy>& out,
                    VPShellWaterImage& img, std::string& why)
 {
-	if(tb.imageBytes < sizeof(VPShellWaterImage) || tb.imageBytes > viewBytes || tb.imageBytes > VPSHELL_WATER_MAX_BYTES)
+	if(tb.imageBytes < sizeof(VPShellWaterImage) || tb.imageBytes > viewBytes || tb.imageBytes > SP64SHELL_WATER_MAX_BYTES)
 	{
 		why = Fmt("image %llu bytes, section view %llu bytes (limit %llu)", (unsigned long long)tb.imageBytes,
-		          (unsigned long long)viewBytes, (unsigned long long)VPSHELL_WATER_MAX_BYTES);
+		          (unsigned long long)viewBytes, (unsigned long long)SP64SHELL_WATER_MAX_BYTES);
 		return (int32_t)c5r::Err::Truncated;
 	}
 	memcpy(&img, view, sizeof(img));
-	if(img.magic != VPSHELL_WATER_MAGIC || img.version != VPSHELL_WATER_IMAGE_VERSION)
+	if(img.magic != SP64SHELL_WATER_MAGIC || img.version != SP64SHELL_WATER_IMAGE_VERSION)
 	{
-		why = Fmt("magic 0x%08X version %u, expected 0x%08X version %u", img.magic, img.version, VPSHELL_WATER_MAGIC,
-		          VPSHELL_WATER_IMAGE_VERSION);
+		why = Fmt("magic 0x%08X version %u, expected 0x%08X version %u", img.magic, img.version, SP64SHELL_WATER_MAGIC,
+		          SP64SHELL_WATER_IMAGE_VERSION);
 		return WTACK_VERSION;
 	}
 	if(img.headerBytes != sizeof(VPShellWaterImage) || img.recordBytes != sizeof(VPShellWaterRecord))
@@ -64,9 +64,9 @@ int32_t CheckImage(const uint8_t* view, size_t viewBytes, const VPShellWaterTap&
 		          (unsigned long long)tb.imageBytes, tb.recordCount, tb.loadSeq, tb.exePid);
 		return (int32_t)c5r::Err::BadLayout;
 	}
-	if(img.recordCount > VPSHELL_WATER_MAX_RECORDS)
+	if(img.recordCount > SP64SHELL_WATER_MAX_RECORDS)
 	{
-		why = Fmt("%u records, at most %u", img.recordCount, VPSHELL_WATER_MAX_RECORDS);
+		why = Fmt("%u records, at most %u", img.recordCount, SP64SHELL_WATER_MAX_RECORDS);
 		return (int32_t)c5r::Err::BadLayout;
 	}
 	const uint64_t recEnd = (uint64_t)img.headerBytes + (uint64_t)img.recordCount * img.recordBytes;
@@ -186,10 +186,10 @@ int32_t CheckBlock(const VPShellWaterTap& tb, bool haveCam, uint32_t camGridSeq,
 		why = Fmt("stale: the camera block's grid seq is %u, the tap's load seq %u", camGridSeq, tb.loadSeq);
 		return WTACK_STALE;
 	}
-	if(tb.recordCount > VPSHELL_WATER_MAX_RECORDS || tb.imageBytes > VPSHELL_WATER_MAX_BYTES)
+	if(tb.recordCount > SP64SHELL_WATER_MAX_RECORDS || tb.imageBytes > SP64SHELL_WATER_MAX_BYTES)
 	{
 		why = Fmt("the block announces %u records and %llu bytes (limits %u, %llu)", tb.recordCount,
-		          (unsigned long long)tb.imageBytes, VPSHELL_WATER_MAX_RECORDS, (unsigned long long)VPSHELL_WATER_MAX_BYTES);
+		          (unsigned long long)tb.imageBytes, SP64SHELL_WATER_MAX_RECORDS, (unsigned long long)SP64SHELL_WATER_MAX_BYTES);
 		return (int32_t)c5r::Err::BadLayout;
 	}
 	return WTACK_OK;
@@ -210,7 +210,7 @@ int32_t CheckMapSize(const VPShellWaterImage& img, bool haveCam, uint32_t sample
 
 void WaterTapReader::writeAck(uint32_t loadSeq, uint32_t copySeq, int32_t result)
 {
-	VPShellWaterTap* t = VPSHELL_WATERTAP(m_hdr);
+	VPShellWaterTap* t = SP64SHELL_WATERTAP(m_hdr);
 	t->ackServerPid = GetCurrentProcessId();
 	InterlockedExchange((volatile LONG*)&t->ackResult, result);
 	InterlockedExchange((volatile LONG*)&t->ackCopySeq, (LONG)copySeq);
@@ -223,7 +223,7 @@ bool WaterTapReader::poll()
 	if(!m_hdr)
 		return false;
 	VPShellWaterTap tb;
-	if(!SnapBlock(VPSHELL_WATERTAP(m_hdr), tb))
+	if(!SnapBlock(SP64SHELL_WATERTAP(m_hdr), tb))
 		return false;
 	if(tb.state != m_loggedState)
 	{
@@ -239,7 +239,7 @@ bool WaterTapReader::poll()
 		VPShellCamera c;
 		if(SnapCamera(m_hdr, c) && c.gridValid == 1 && c.gridSeq == tb.loadSeq)
 		{
-			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&VPSHELL_WATERTAP(m_hdr)->requestSeq);
+			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&SP64SHELL_WATERTAP(m_hdr)->requestSeq);
 			m_requested = true;
 			m_reqLoad = tb.loadSeq;
 			m_reqCopy = tb.copySeq;

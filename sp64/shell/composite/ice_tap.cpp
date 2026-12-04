@@ -21,7 +21,7 @@
 // (EXCEPTION); a failed pattern check refuses the EXE for good (PATTERN, with the pattern's name in failText for D125); a
 // refused buffer description (DESC) or another layout check (LAYOUT) fails this mesh only. It calls no EXE function.
 //
-// Test seam (as water_test): ice_test=<mode> (ini or VPSHELL_ICE_TEST) builds a synthetic EXE (the Ice object, a chunk
+// Test seam (as water_test): ice_test=<mode> (ini or SP64SHELL_ICE_TEST) builds a synthetic EXE (the Ice object, a chunk
 // array, draw records, the renderer's tables, IMMUTABLE D3D11 buffers of known content) in this DLL's memory and runs the
 // same code on it; ice_test=patterns checks the real pattern list against a synthetic image (ice_test_pattern=k breaks
 // pattern k). A file `shell_composite.iceload` next to the DLL simulates an Ice_Reload in test mode (deleted when seen).
@@ -116,7 +116,7 @@ static wchar_t g_imgName[64];
 static uint64_t g_imgBytes, g_imgFnv;
 static uint32_t g_imgLoad, g_imgChunks, g_imgVb, g_imgIb;
 static Buf g_vb, g_ib;
-static unsigned char g_fields[VPSHELL_ICE_FIELDS_BYTES];
+static unsigned char g_fields[SP64SHELL_ICE_FIELDS_BYTES];
 static unsigned char* g_chunkSnap; static uint32_t g_chunkSnapBytes;
 static unsigned char* g_recSnap;            // count x 0x80 bytes (the chunks' draw records)
 static VPShellIceChunk* g_chunks; static uint32_t g_nChunks;
@@ -131,7 +131,7 @@ static int g_test, g_testPattern = -1;
 static uint32_t g_testReload;
 static wchar_t g_dir[MAX_PATH];
 static uint32_t g_settleFrames = 30;
-static uint64_t g_maxBytes = VPSHELL_ICE_MAX_BYTES;
+static uint64_t g_maxBytes = SP64SHELL_ICE_MAX_BYTES;
 static uint32_t g_ackLogged;
 static bool g_dirty = true;
 static char g_why[256];
@@ -289,8 +289,8 @@ static bool BuildTestWorld(ID3D11Device* dev)
 	TestWorld& w = *g_tw;
 	w.ice = (unsigned char*)calloc(1, 0x10100);
 	if (!w.ice) return false;
-	for (uint32_t i = 0; i < VPSHELL_ICE_FIELDS_BYTES; ++i) w.ice[VPSHELL_ICE_FIELDS_BASE + i] = (unsigned char)((7 * i + 3) & 0xFF);
-	for (uint32_t off = VPSHELL_ICE_FIELDS_BASE; off < VPSHELL_ICE_FIELDS_BASE + VPSHELL_ICE_FIELDS_BYTES; off += 4)
+	for (uint32_t i = 0; i < SP64SHELL_ICE_FIELDS_BYTES; ++i) w.ice[SP64SHELL_ICE_FIELDS_BASE + i] = (unsigned char)((7 * i + 3) & 0xFF);
+	for (uint32_t off = SP64SHELL_ICE_FIELDS_BASE; off < SP64SHELL_ICE_FIELDS_BASE + SP64SHELL_ICE_FIELDS_BYTES; off += 4)
 	{
 		bool is; float v = TestFloat(off, &is);
 		if (is) PutF(w.ice, off, v);
@@ -416,11 +416,11 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"ice_settle_frames", L"VPSHELL_ICE_SETTLE_FRAMES", v, 96); if (v[0]) g_settleFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
-	get(L"ice_max_kb", L"VPSHELL_ICE_MAX_KB", v, 96);
-	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(VPSHELL_ICE_MAX_BYTES / 1024)) * 1024;
-	get(L"ice_unread_ms", L"VPSHELL_ICE_UNREAD_MS", v, 96); g_unreadMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 3600000) : 10000;
-	get(L"ice_worker", L"VPSHELL_ICE_WORKER", v, 96); g_useWorker = v[0] ? _wtoi(v) != 0 : 1;
+	get(L"ice_settle_frames", L"SP64SHELL_ICE_SETTLE_FRAMES", v, 96); if (v[0]) g_settleFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
+	get(L"ice_max_kb", L"SP64SHELL_ICE_MAX_KB", v, 96);
+	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(SP64SHELL_ICE_MAX_BYTES / 1024)) * 1024;
+	get(L"ice_unread_ms", L"SP64SHELL_ICE_UNREAD_MS", v, 96); g_unreadMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 3600000) : 10000;
+	get(L"ice_worker", L"SP64SHELL_ICE_WORKER", v, 96); g_useWorker = v[0] ? _wtoi(v) != 0 : 1;
 }
 
 static void ReadTestKeys()
@@ -428,13 +428,13 @@ static void ReadTestKeys()
 	ReadKeys();
 	wchar_t ini[MAX_PATH]; _snwprintf_s(ini, _TRUNCATE, L"%sshell_composite.ini", g_dir);
 	wchar_t v[96] = L"";
-	if (!GetEnvironmentVariableW(L"VPSHELL_ICE_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"ice_test", L"", v, 96, ini);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_ICE_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"ice_test", L"", v, 96, ini);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
 	if (a[0] && !g_test) ILOG("ice_tap: ice_test=%s is not a known mode - ignored", a);
 	v[0] = 0;
-	if (!GetEnvironmentVariableW(L"VPSHELL_ICE_TEST_PATTERN", v, 96)) GetPrivateProfileStringW(L"composite", L"ice_test_pattern", L"-1", v, 96, ini);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_ICE_TEST_PATTERN", v, 96)) GetPrivateProfileStringW(L"composite", L"ice_test_pattern", L"-1", v, 96, ini);
 	g_testPattern = _wtoi(v);
 }
 
@@ -442,10 +442,10 @@ static void ReadTestKeys()
 static bool OpenControl()
 {
 	if (g_blk) return true;
-	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, VPSHELL_ICETAP_CONTROL_FMT, GetCurrentProcessId());
-	g_ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, VPSHELL_ICETAP_CONTROL_BYTES, name);
+	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, SP64SHELL_ICETAP_CONTROL_FMT, GetCurrentProcessId());
+	g_ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, SP64SHELL_ICETAP_CONTROL_BYTES, name);
 	if (!g_ctl) { ILOG("ice_tap: CreateFileMapping('%ls') failed, error %lu - the tap cannot publish", name, GetLastError()); return false; }
-	g_blk = (VPShellIceTapControl*)MapViewOfFile(g_ctl, FILE_MAP_WRITE, 0, 0, VPSHELL_ICETAP_CONTROL_BYTES);
+	g_blk = (VPShellIceTapControl*)MapViewOfFile(g_ctl, FILE_MAP_WRITE, 0, 0, SP64SHELL_ICETAP_CONTROL_BYTES);
 	if (!g_blk) { ILOG("ice_tap: MapViewOfFile('%ls') failed, error %lu", name, GetLastError()); CloseHandle(g_ctl); g_ctl = nullptr; return false; }
 	return true;
 }
@@ -456,7 +456,7 @@ static void Publish()
 	VPShellIceTapControl* t = g_blk;
 	InterlockedIncrement((volatile LONG*)&t->seq);
 	MemoryBarrier();
-	t->magic = VPSHELL_ICE_MAGIC; t->version = VPSHELL_ICE_VERSION; t->headerBytes = sizeof(VPShellIceTapControl);
+	t->magic = SP64SHELL_ICE_MAGIC; t->version = SP64SHELL_ICE_VERSION; t->headerBytes = sizeof(VPShellIceTapControl);
 	t->state = g_state; t->failReason = g_fail; t->exePid = GetCurrentProcessId();
 	t->generation = g_img ? g_gen : 0; t->loadSeq = g_img ? g_imgLoad : g_runKey.load; t->chunkCount = g_img ? g_imgChunks : 0;
 	t->imageBytes = g_img ? g_imgBytes : 0; t->fnv1a64 = g_img ? g_imgFnv : 0; t->readyQpc = g_readyQpc;
@@ -577,7 +577,7 @@ static uint32_t TakeBuffer(const IceTapEnv& env, uint32_t h, bool ib, Buf* out, 
 	{
 		if (fmtOrId != IT_VFMT) bad = "vertex format not 0x16";
 		else if (!SafeRead(A.stride + 4u * IT_VFMT, &stride, 4, fault)) bad = "stride table unreadable";
-		else if (stride != VPSHELL_ICE_STRIDE || bd.ByteWidth % stride) bad = "stride not 8 or size not whole vertices";
+		else if (stride != SP64SHELL_ICE_STRIDE || bd.ByteWidth % stride) bad = "stride not 8 or size not whole vertices";
 	}
 	if (bad)
 	{
@@ -603,9 +603,9 @@ static uint32_t Gather(const IceTapEnv& env, const Key& k)
 	bool fault = false;
 #define IT_FAULT(what) do { _snprintf_s(g_why, _TRUNCATE, "%s%s", what, fault ? " (fault)" : " (address out of range)"); \
 		return fault ? VPICEF_EXCEPTION : VPICEF_LAYOUT; } while (0)
-	if (!SafeRead(A.ice + VPSHELL_ICE_FIELDS_BASE, g_fields, VPSHELL_ICE_FIELDS_BYTES, &fault)) IT_FAULT("reading the Ice object's fields");
-	if (k.count > VPSHELL_ICE_MAX_CHUNKS || !k.chunks)
-	{ _snprintf_s(g_why, _TRUNCATE, "chunk array out of range: %u chunks at 0x%08X (at most %u)", k.count, k.chunks, VPSHELL_ICE_MAX_CHUNKS); return VPICEF_LAYOUT; }
+	if (!SafeRead(A.ice + SP64SHELL_ICE_FIELDS_BASE, g_fields, SP64SHELL_ICE_FIELDS_BYTES, &fault)) IT_FAULT("reading the Ice object's fields");
+	if (k.count > SP64SHELL_ICE_MAX_CHUNKS || !k.chunks)
+	{ _snprintf_s(g_why, _TRUNCATE, "chunk array out of range: %u chunks at 0x%08X (at most %u)", k.count, k.chunks, SP64SHELL_ICE_MAX_CHUNKS); return VPICEF_LAYOUT; }
 	g_chunkSnapBytes = k.count * IT_CHUNK_BYTES;
 	g_chunkSnap = (unsigned char*)malloc(g_chunkSnapBytes);
 	g_recSnap = (unsigned char*)malloc((size_t)k.count * IT_REC_BYTES);
@@ -748,12 +748,12 @@ static DWORD WINAPI BuildImage(LPVOID)
 	VPShellIceImage h = {};
 	if (!j.fail)
 	{
-		h.magic = VPSHELL_ICE_MAGIC; h.version = VPSHELL_ICE_VERSION; h.headerBytes = sizeof(h); h.chunkBytes = sizeof(VPShellIceChunk);
+		h.magic = SP64SHELL_ICE_MAGIC; h.version = SP64SHELL_ICE_VERSION; h.headerBytes = sizeof(h); h.chunkBytes = sizeof(VPShellIceChunk);
 		h.generation = j.generation; h.loadSeq = j.load; h.exePid = GetCurrentProcessId(); h.chunkCount = g_nChunks;
-		h.fieldsBase = VPSHELL_ICE_FIELDS_BASE; h.fieldsBytes = VPSHELL_ICE_FIELDS_BYTES; h.vbStride = VPSHELL_ICE_STRIDE;
-		h.ibFormat = VPSHELL_ICE_INDEX_FORMAT; h.vbBytes = g_vb.bytes; h.ibBytes = g_ib.bytes;
+		h.fieldsBase = SP64SHELL_ICE_FIELDS_BASE; h.fieldsBytes = SP64SHELL_ICE_FIELDS_BYTES; h.vbStride = SP64SHELL_ICE_STRIDE;
+		h.ibFormat = SP64SHELL_ICE_INDEX_FORMAT; h.vbBytes = g_vb.bytes; h.ibBytes = g_ib.bytes;
 		h.fieldsOffset = sizeof(h);
-		h.chunkOffset = (h.fieldsOffset + VPSHELL_ICE_FIELDS_BYTES + 15) & ~15u;
+		h.chunkOffset = (h.fieldsOffset + SP64SHELL_ICE_FIELDS_BYTES + 15) & ~15u;
 		h.vbOffset = (uint32_t)((h.chunkOffset + (uint64_t)g_nChunks * sizeof(VPShellIceChunk) + 15) & ~15ull);
 		h.ibOffset = (h.vbOffset + g_vb.bytes + 15) & ~15u;
 		h.imageBytes = (uint64_t)h.ibOffset + g_ib.bytes;
@@ -772,7 +772,7 @@ static DWORD WINAPI BuildImage(LPVOID)
 	if (!j.fail)
 	{
 		memcpy(img, &h, sizeof(h));
-		memcpy(img + h.fieldsOffset, g_fields, VPSHELL_ICE_FIELDS_BYTES);
+		memcpy(img + h.fieldsOffset, g_fields, SP64SHELL_ICE_FIELDS_BYTES);
 		memcpy(img + h.chunkOffset, g_chunks, (size_t)g_nChunks * sizeof(VPShellIceChunk));
 		memcpy(img + h.vbOffset, j.vb, g_vb.bytes);
 		memcpy(img + h.ibOffset, j.ib, g_ib.bytes);
@@ -780,7 +780,7 @@ static DWORD WINAPI BuildImage(LPVOID)
 		j.imageBytes = h.imageBytes;
 		// the section, written through short views
 		if (j.badSection) _snwprintf_s(j.name, _TRUNCATE, L"Local\\VPShellIce\\no\\such\\%u", h.generation);
-		else _snwprintf_s(j.name, _TRUNCATE, VPSHELL_ICE_IMAGE_FMT, GetCurrentProcessId(), h.generation);
+		else _snwprintf_s(j.name, _TRUNCATE, SP64SHELL_ICE_IMAGE_FMT, GetCurrentProcessId(), h.generation);
 		const uint64_t secBytes = (h.imageBytes + 0xFFFF) & ~0xFFFFull;
 		HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, (DWORD)(secBytes >> 32), (DWORD)secBytes, j.name);
 		DWORD err = GetLastError();

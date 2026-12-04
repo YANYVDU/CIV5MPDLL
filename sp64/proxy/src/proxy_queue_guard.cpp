@@ -9,7 +9,7 @@
 //   CvGameCoreDLL_Expansion2/EngineQueueGuard.cpp, EngineQueueGuard.h
 // Changed for the proxy: the EXE check is pattern-free (MC decision 2026-11-17, D83: the origin's four code byte patterns
 // and their operand cross-checks are not carried; the time stamp, the slot found by name at its RVA and data checks of
-// the queue take their place) and covers the DX11 build only (the product's EXE); the log goes to vpproxy.log; the
+// the queue take their place) and covers the DX11 build only (the product's EXE); the log goes to sp64proxy.log; the
 // slot is given back at an unload, or the image pinned when another hook sits on top; no BIN_HOOKS option and no
 // VP_QUEUEGUARD switch (the proxy's boot is the switch; with the patch switched off, SP64Options.ini [Proxy]
 // GuardsWhenOff, ticket 0635). The layout numbers are those of

@@ -64,7 +64,7 @@
 //                              Present reports DXGI_STATUS_OCCLUDED, to run at full rate)
 // Issue 3007 (a fake EXE camera for shell_composite.dll's camera read; see FakeExeInit):
 //   --fake-exe                 lay out a fake CivilizationV_DX11.exe image (patterns, camera globals, GVS, Tiny-map grid
-//                              constants) and pass its base to the DLL in VPSHELL_EXE_BASE
+//                              constants) and pass its base to the DLL in SP64SHELL_EXE_BASE
 //   --fake-cam-x X --fake-cam-y Y   camera target in world units (default 0, 0)
 //   --fake-cam-pan U           pan speed in +x, units per second (default 0)
 //   --fake-cam-views N         g_NumViews 1..3 (2: one wrap copy toward the nearer seam, 3: both)
@@ -665,7 +665,7 @@ static void GameRelease()
 // base: a PE header with the EXE's TimeDateStamp, the byte patterns of exe_camera.h at their RVAs (relocated
 // immediates rebased on this base), the camera globals, a Civ5App and a GameViewState on the heap, and the grid
 // constants of the Tiny ground-truth map (56 x 36, D:/c5-64bit-work/i2-ground-truth/tiny, read live 2026-11-11). Its
-// base goes to the DLL in VPSHELL_EXE_BASE (set in this process before the DLL loads). The camera looks down at 45 deg
+// base goes to the DLL in SP64SHELL_EXE_BASE (set in this process before the DLL loads). The camera looks down at 45 deg
 // from 600 units like the game's default zoom; it pans, freezes, changes view mode or is written from another thread on
 // request, so the DLL's read path, wrap views, stale detection and kill switch can be tested without the game.
 struct FakeOpts
@@ -837,7 +837,7 @@ static bool FakeExeInit()
 	g_fakeStart = Qpc();
 	FakeCamWrite(0);
 	wchar_t hex[16]; _snwprintf_s(hex, _TRUNCATE, L"%08X", base);
-	SetEnvironmentVariableW(L"VPSHELL_EXE_BASE", hex);
+	SetEnvironmentVariableW(L"SP64SHELL_EXE_BASE", hex);
 	Log("fake EXE: %s image at 0x%08X (%zu bytes reserved), camera target (%.1f, %.1f) pan %.1f/s views %d writer %s freeze-at %.1f mode-at %.1f:%d bad %d",
 		VpExeBuildLabel(build), base, span, FO.x, FO.y, FO.pan, FO.views, FO.writerThread ? "thread" : "frame", FO.freezeAt, FO.modeAt, FO.mode, FO.bad);
 	if (FO.writerThread) g_fakeThread = CreateThread(nullptr, 0, FakeWriter, nullptr, 0, nullptr);

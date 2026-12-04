@@ -24,7 +24,7 @@ bool ModelGeomReader::open()
 	if(m_view)
 		return true;
 	wchar_t n[64];
-	_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_MODELGEOM_FMT, m_pid);
+	_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_MODELGEOM_FMT, m_pid);
 	m_map = OpenFileMappingW(FILE_MAP_READ, FALSE, n);
 	if(!m_map)
 		return false;   // the compositor makes it when it first sees a CPU-built mesh
@@ -54,7 +54,7 @@ bool ModelGeomReader::poll(ModelLayer& layer)
 	m_c.polls++;
 	if(!open())
 		return false;
-	if(m_size < VPSHELL_MODELGEOM_DATA_OFFSET)
+	if(m_size < SP64SHELL_MODELGEOM_DATA_OFFSET)
 		return false;
 	const VPModelGeomHeader* h = (const VPModelGeomHeader*)m_view;
 	const uint32_t seq0 = h->seq;
@@ -63,9 +63,9 @@ bool ModelGeomReader::poll(ModelLayer& layer)
 		return false;
 	VPModelGeomHeader hd;
 	memcpy(&hd, h, sizeof(hd));
-	if(hd.magic != VPSHELL_MODELGEOM_MAGIC || hd.version != VPSHELL_MODELGEOM_VERSION || hd.headerBytes != sizeof(VPModelGeomHeader) ||
-	   hd.entryBytes != sizeof(VPModelGeomEntry) || hd.maxEntries != VPSHELL_MODELGEOM_MAX_ENTRIES ||
-	   hd.dataOffset != VPSHELL_MODELGEOM_DATA_OFFSET || (uint64_t)hd.dataOffset + hd.dataBytes > m_size)
+	if(hd.magic != SP64SHELL_MODELGEOM_MAGIC || hd.version != SP64SHELL_MODELGEOM_VERSION || hd.headerBytes != sizeof(VPModelGeomHeader) ||
+	   hd.entryBytes != sizeof(VPModelGeomEntry) || hd.maxEntries != SP64SHELL_MODELGEOM_MAX_ENTRIES ||
+	   hd.dataOffset != SP64SHELL_MODELGEOM_DATA_OFFSET || (uint64_t)hd.dataOffset + hd.dataBytes > m_size)
 	{
 		if(m_note.empty())
 			m_note = "the geometry section's header does not hold (magic, version, sizes): nothing read";
@@ -73,7 +73,7 @@ bool ModelGeomReader::poll(ModelLayer& layer)
 		m_lastGen = hd.generation;
 		return false;
 	}
-	std::vector<VPModelGeomEntry> es(VPSHELL_MODELGEOM_MAX_ENTRIES);
+	std::vector<VPModelGeomEntry> es(SP64SHELL_MODELGEOM_MAX_ENTRIES);
 	memcpy(es.data(), m_view + sizeof(VPModelGeomHeader), es.size() * sizeof(VPModelGeomEntry));
 	MemoryBarrier();
 	if(h->seq != seq0)

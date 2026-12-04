@@ -126,7 +126,7 @@ def unit_cases(s, unit, standin, fake, tag, env_base=None):
               'The DLL writes its own crashlogs\\crashes.log and a minidump into ' in r and
               'the DLL stopped on a failed check, ticket 0422)' in r, '')
         names = files(folder)
-        for t in ('server.log', 'vpproxy.log', 'render.log', 'Lua.log'):
+        for t in ('server.log', 'sp64proxy.log', 'render.log', 'Lua.log'):
             check('%s %s: %s.tail.txt attached' % (tag, name, t), (t + '.tail.txt') in names, str(names))
         summ = text(folder / 'popup-summary.txt')
         check('%s %s: popup-summary.txt names the check and its place' % (tag, name),

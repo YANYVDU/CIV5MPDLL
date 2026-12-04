@@ -11,7 +11,7 @@
 //                          the 32-bit DLL, the x64 DLL, the proxy and server.exe (found and expected), the session's
 //                          config and view masks, the EXE's build stamp, the activated mods with versions, Windows
 //                          version, GPU and driver, memory, display mode, and the list of the attachments
-//     <log>.tail.txt       the last kTailBytes of each log (vpproxy.log, the server's logs)
+//     <log>.tail.txt       the last kTailBytes of each log (sp64proxy.log, the server's logs)
 //     <file>               small text files copied whole (manifest.json, sp64proxy.ini, SP64Options.ini)
 // The folder's root is the folder of the game's config.ini (ProxySession::ConfigIniPath, which honours
 // VPPROXY_TEST_CONFIG_INI; config.ini itself is neither read nor written here) + \VP64\reports.
@@ -58,7 +58,7 @@ struct Input
 	std::string stage;                // "pack", "server-start", "handshake", "server-death"
 	std::string code;                 // the stage's code (a status name, "server-missing", ...)
 	std::vector<std::string> details; // one line each
-	std::string patch;                // the proxy's build line (vpproxy.log's first line)
+	std::string patch;                // the proxy's build line (sp64proxy.log's first line)
 	std::string packRelease;          // the manifest's release ("" when no manifest was read)
 	std::vector<Hashed> hashes;
 	std::vector<std::string> tails;   // log files (ANSI paths)

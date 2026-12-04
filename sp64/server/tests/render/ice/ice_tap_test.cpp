@@ -43,22 +43,22 @@ struct Spec
 
 std::vector<uint8_t> MakeImage(const Spec& s)
 {
-	std::vector<uint8_t> fields(VPSHELL_ICE_FIELDS_BYTES), vb(320), ib(60);
+	std::vector<uint8_t> fields(SP64SHELL_ICE_FIELDS_BYTES), vb(320), ib(60);
 	for(uint32_t i = 0; i < fields.size(); ++i)
 		fields[i] = (uint8_t)((7 * i + 3) & 0xFF);
 	const uint32_t offs[] = {0xFF0C, 0xFF14, 0xFF38, 0xFF3C, 0xFF40, 0xFF44, 0xFF48, 0xFF4C, 0xFFC0, 0xFFC4, 0xFFD8, 0xFFDC,
 	                         0xFFE0, 0xFFE4, 0xFFE8, 0xFFEC, 0xFFF0, 0xFFF4, 0xFFF8, 0xFFFC, 0x10000, 0x10004, 0x10008,
 	                         0x1000C, 0x10010, 0x10014, 0x10018, 0x1001C};
 	for(uint32_t o : offs)
-		PutF(fields, o - VPSHELL_ICE_FIELDS_BASE, 0.25f);
-	PutF(fields, 0xFF1C - VPSHELL_ICE_FIELDS_BASE, -1793.0f);
-	PutF(fields, 0xFF20 - VPSHELL_ICE_FIELDS_BASE, -1098.5f);
-	PutF(fields, 0xFF24 - VPSHELL_ICE_FIELDS_BASE, 1823.9f);
-	PutF(fields, 0xFF28 - VPSHELL_ICE_FIELDS_BASE, 1043.1f);
-	fields[0xFEA5 - VPSHELL_ICE_FIELDS_BASE] = 1;
-	Put32(fields, 0xFEE4 - VPSHELL_ICE_FIELDS_BASE, 7);
-	Put32(fields, 0xFEE8 - VPSHELL_ICE_FIELDS_BASE, 9);
-	Put32(fields, 0xFF30 - VPSHELL_ICE_FIELDS_BASE, 2);
+		PutF(fields, o - SP64SHELL_ICE_FIELDS_BASE, 0.25f);
+	PutF(fields, 0xFF1C - SP64SHELL_ICE_FIELDS_BASE, -1793.0f);
+	PutF(fields, 0xFF20 - SP64SHELL_ICE_FIELDS_BASE, -1098.5f);
+	PutF(fields, 0xFF24 - SP64SHELL_ICE_FIELDS_BASE, 1823.9f);
+	PutF(fields, 0xFF28 - SP64SHELL_ICE_FIELDS_BASE, 1043.1f);
+	fields[0xFEA5 - SP64SHELL_ICE_FIELDS_BASE] = 1;
+	Put32(fields, 0xFEE4 - SP64SHELL_ICE_FIELDS_BASE, 7);
+	Put32(fields, 0xFEE8 - SP64SHELL_ICE_FIELDS_BASE, 9);
+	Put32(fields, 0xFF30 - SP64SHELL_ICE_FIELDS_BASE, 2);
 	for(uint32_t j = 0; j < vb.size(); ++j)
 		vb[j] = (uint8_t)((31 * j + 22) & 0xFF);
 	for(uint32_t i = 0; i < 30; ++i)
@@ -73,9 +73,9 @@ std::vector<uint8_t> MakeImage(const Spec& s)
 	memcpy(chunks[1].box, b1, 16);
 	chunks[1].triangles = 4; chunks[1].startIndex = 18; chunks[1].baseVertex = 20; chunks[1].recordHandle = 6;
 	VPShellIceImage h = {};
-	h.magic = VPSHELL_ICE_MAGIC; h.version = VPSHELL_ICE_VERSION; h.headerBytes = sizeof(h); h.chunkBytes = sizeof(VPShellIceChunk);
+	h.magic = SP64SHELL_ICE_MAGIC; h.version = SP64SHELL_ICE_VERSION; h.headerBytes = sizeof(h); h.chunkBytes = sizeof(VPShellIceChunk);
 	h.generation = s.generation; h.loadSeq = s.loadSeq; h.exePid = s.pid ? s.pid : GetCurrentProcessId();
-	h.fieldsBase = VPSHELL_ICE_FIELDS_BASE; h.fieldsBytes = VPSHELL_ICE_FIELDS_BYTES; h.vbStride = 8; h.ibFormat = 57;
+	h.fieldsBase = SP64SHELL_ICE_FIELDS_BASE; h.fieldsBytes = SP64SHELL_ICE_FIELDS_BYTES; h.vbStride = 8; h.ibFormat = 57;
 	h.vbHandle = 7; h.ibHandle = 9;
 	if(s.mutate)
 		s.mutate(h, fields, chunks, vb, ib);
@@ -83,7 +83,7 @@ std::vector<uint8_t> MakeImage(const Spec& s)
 	if(!h.vbBytes) h.vbBytes = (uint32_t)vb.size();
 	if(!h.ibBytes) h.ibBytes = (uint32_t)ib.size();
 	if(!h.fieldsOffset) h.fieldsOffset = sizeof(h);
-	if(!h.chunkOffset) h.chunkOffset = (h.fieldsOffset + VPSHELL_ICE_FIELDS_BYTES + 15) & ~15u;
+	if(!h.chunkOffset) h.chunkOffset = (h.fieldsOffset + SP64SHELL_ICE_FIELDS_BYTES + 15) & ~15u;
 	if(!h.vbOffset) h.vbOffset = (uint32_t)((h.chunkOffset + chunks.size() * sizeof(VPShellIceChunk) + 15) & ~15ull);
 	if(!h.ibOffset) h.ibOffset = (h.vbOffset + (uint32_t)vb.size() + 15) & ~15u;
 	const uint64_t natural = (uint64_t)h.ibOffset + ib.size();
@@ -113,7 +113,7 @@ struct FakeProducer
 		wchar_t n[96];
 		_snwprintf_s(n, _countof(n), _TRUNCATE, L"Local\\VPShellIceTapTest.%u.%hs", pid, tag);
 		ctlName = n;
-		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_ICETAP_CONTROL_BYTES, n);
+		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_ICETAP_CONTROL_BYTES, n);
 		blk = ctl ? (VPShellIceTapControl*)MapViewOfFile(ctl, FILE_MAP_WRITE, 0, 0, 0) : nullptr;
 	}
 	~FakeProducer()
@@ -128,7 +128,7 @@ struct FakeProducer
 	             bool tornSeq = false, uint64_t sectionBytes = 0)
 	{
 		wchar_t nm[64];
-		_snwprintf_s(nm, _countof(nm), _TRUNCATE, VPSHELL_ICE_IMAGE_FMT, pid, generation);
+		_snwprintf_s(nm, _countof(nm), _TRUNCATE, SP64SHELL_ICE_IMAGE_FMT, pid, generation);
 		if(img)
 		{
 			const uint64_t sb = sectionBytes ? sectionBytes : img->size();
@@ -138,7 +138,7 @@ struct FakeProducer
 			if(s) images.push_back(s);
 		}
 		InterlockedIncrement((volatile LONG*)&blk->seq);
-		blk->magic = VPSHELL_ICE_MAGIC; blk->version = VPSHELL_ICE_VERSION; blk->headerBytes = sizeof(*blk);
+		blk->magic = SP64SHELL_ICE_MAGIC; blk->version = SP64SHELL_ICE_VERSION; blk->headerBytes = sizeof(*blk);
 		blk->state = state; blk->failReason = fail; blk->exePid = pid; blk->generation = img ? generation : 0;
 		blk->loadSeq = loadSeq;
 		VPShellIceImage h = {};
@@ -158,7 +158,7 @@ bool SameMesh(const c5r::ice::Mesh& m, const std::vector<uint8_t>& img)
 	memcpy(&h, img.data(), sizeof(h));
 	if(m.vb.size() != h.vbBytes || memcmp(m.vb.data(), img.data() + h.vbOffset, h.vbBytes)) return false;
 	if(m.ib.size() != h.ibBytes || memcmp(m.ib.data(), img.data() + h.ibOffset, h.ibBytes)) return false;
-	if(!m.fields.valid || memcmp(m.fields.raw, img.data() + h.fieldsOffset, VPSHELL_ICE_FIELDS_BYTES)) return false;
+	if(!m.fields.valid || memcmp(m.fields.raw, img.data() + h.fieldsOffset, SP64SHELL_ICE_FIELDS_BYTES)) return false;
 	if(m.chunks.size() != h.chunkCount) return false;
 	for(uint32_t c = 0; c < h.chunkCount; ++c)
 	{
@@ -173,7 +173,7 @@ bool SameMesh(const c5r::ice::Mesh& m, const std::vector<uint8_t>& img)
 
 using Mut = std::function<void(VPShellIceImage&, std::vector<uint8_t>&, std::vector<VPShellIceChunk>&, std::vector<uint8_t>&,
                                std::vector<uint8_t>&)>;
-const uint32_t F0 = VPSHELL_ICE_FIELDS_BASE;
+const uint32_t F0 = SP64SHELL_ICE_FIELDS_BASE;
 
 struct Bad { const char* name; Mut mut; uint32_t reason; const char* text; };
 
@@ -303,7 +303,7 @@ void CaseRefusals(const std::string&)
 	    {"hash", [&]() { gen++; p.publish(VPICE_READY, mk(gen), gen, 3, nullptr, 0x5555); }, IREF_HASH, -1, "image FNV-1a 64"},
 	    {"nohash", [&]() { gen++; p.publish(VPICE_READY, mk(gen), gen, 3, nullptr, 0); }, IREF_HASH, -1, "no image hash"},
 	    {"name", [&]() { gen++; p.publish(VPICE_READY, mk(gen), gen, 3, L"Local\\VPShellIce.1.1"); }, IREF_BLOCK, (int32_t)c5r::Err::BadLayout, "image 'Local\\VPShellIce.1.1'"},
-	    {"open", [&]() { gen++; wchar_t nm[64]; _snwprintf_s(nm, _countof(nm), _TRUNCATE, VPSHELL_ICE_IMAGE_FMT, p.pid, gen);
+	    {"open", [&]() { gen++; wchar_t nm[64]; _snwprintf_s(nm, _countof(nm), _TRUNCATE, SP64SHELL_ICE_IMAGE_FMT, p.pid, gen);
 	                     p.publish(VPICE_READY, nullptr, gen, 3); p.blk->generation = gen; p.blk->imageBytes = 1000;
 	                     p.blk->fnv1a64 = 1; wcsncpy_s(p.blk->imageName, nm, _TRUNCATE); }, IREF_OPEN, -2, "cannot open the image section"},
 	    {"disagree", [&]() { gen++; Spec x = s; x.generation = gen; x.loadSeq = 9; next = MakeImage(x); p.publish(VPICE_READY, &next, gen, 3); },

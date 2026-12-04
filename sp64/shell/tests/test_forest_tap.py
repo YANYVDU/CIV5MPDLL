@@ -96,8 +96,8 @@ class Host:
         if asan.exists():
             shutil.copy(asan, tmp / asan.name)
         self.log = tmp / "host.log"
-        e = {k: v for k, v in os.environ.items() if not k.startswith("VPSHELL_FOREST")}
-        e.update({"VPSHELL_FOREST_POLL_MS": "20", "VPSHELL_FOREST_MIN_WRITE_MS": "0"})
+        e = {k: v for k, v in os.environ.items() if not k.startswith("SP64SHELL_FOREST")}
+        e.update({"SP64SHELL_FOREST_POLL_MS": "20", "SP64SHELL_FOREST_MIN_WRITE_MS": "0"})
         e.update({k: str(v) for k, v in env.items()})
         self.p = subprocess.Popen([str(self.exe), "--seconds", str(seconds), "--log", str(self.log), "--out",
                                    str(self.out), *args], env=e, creationflags=0x08000000)
@@ -165,7 +165,7 @@ def check_file(f, flipped=False, load=1, generation=1, pid=None):
 
 
 def test_ok_one_file_per_set(host):
-    h = host({"VPSHELL_FOREST_TEST": "ok"}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "ok"}, seconds=3.0)
     h.wait(lambda: h.files(), what="the first file")
     h.finish()
     fs = h.files()
@@ -179,7 +179,7 @@ def test_ok_one_file_per_set(host):
 
 def test_change_new_generation_and_new_load(host):
     # the host lives long enough for three waits under load (a 4 s host failed once while the machine built)
-    h = host({"VPSHELL_FOREST_TEST": "ok"}, seconds=9.0)
+    h = host({"SP64SHELL_FOREST_TEST": "ok"}, seconds=9.0)
     h.wait(lambda: len(h.files()) == 1, what="the first file")
     h.trigger("shell_composite.forestchange")
     h.wait(lambda: len(h.files()) == 2, what="the second generation")
@@ -195,7 +195,7 @@ def test_change_new_generation_and_new_load(host):
 
 
 def test_min_write_spacing_and_file_limit(host):
-    h = host({"VPSHELL_FOREST_TEST": "ok", "VPSHELL_FOREST_MIN_WRITE_MS": "60000", "VPSHELL_FOREST_MAX_FILES": "1"},
+    h = host({"SP64SHELL_FOREST_TEST": "ok", "SP64SHELL_FOREST_MIN_WRITE_MS": "60000", "SP64SHELL_FOREST_MAX_FILES": "1"},
              seconds=3.0)
     h.wait(lambda: len(h.files()) == 1, what="the first file")
     h.trigger("shell_composite.forestchange")
@@ -203,7 +203,7 @@ def test_min_write_spacing_and_file_limit(host):
     assert len(h.files()) == 1        # the spacing holds the second generation back
     h.finish()
     assert len(h.files()) == 1
-    h2 = host({"VPSHELL_FOREST_TEST": "ok", "VPSHELL_FOREST_MAX_FILES": "1"}, seconds=6.0)
+    h2 = host({"SP64SHELL_FOREST_TEST": "ok", "SP64SHELL_FOREST_MAX_FILES": "1"}, seconds=6.0)
     h2.wait(lambda: len(h2.files()) == 1, what="the first file")
     h2.trigger("shell_composite.forestchange")
     h2.wait_log(r"LOUD: forest_max_files \(1\) reached")
@@ -212,7 +212,7 @@ def test_min_write_spacing_and_file_limit(host):
 
 
 def test_shutdown_rebuilds_without_a_second_file(host):
-    h = host({"VPSHELL_FOREST_TEST": "ok"}, seconds=6.0)
+    h = host({"SP64SHELL_FOREST_TEST": "ok"}, seconds=6.0)
     h.wait(lambda: len(h.files()) == 1, what="the first file")
     h.trigger("forest_tap.shutdown")
     h.wait_log(r"forest_tap: shutdown \(host: forest_tap.shutdown\)")
@@ -229,7 +229,7 @@ def test_shutdown_rebuilds_without_a_second_file(host):
     ("short", r"LOUD: load 1: a check failed .*the list holds 10 records, its length says 11"),
 ])
 def test_bad_layouts_write_nothing(host, mode, loud):
-    h = host({"VPSHELL_FOREST_TEST": mode}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": mode}, seconds=3.0)
     h.wait_log(loud)
     h.finish()
     assert h.files() == []
@@ -238,7 +238,7 @@ def test_bad_layouts_write_nothing(host, mode, loud):
 
 
 def test_not_ready_writes_nothing(host):
-    h = host({"VPSHELL_FOREST_TEST": "notready"}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "notready"}, seconds=3.0)
     h.wait_log(r"load 1: the Forest system is not ready")
     h.finish()
     assert h.files() == []
@@ -246,7 +246,7 @@ def test_not_ready_writes_nothing(host):
 
 
 def test_fault_turns_the_tap_off(host):
-    h = host({"VPSHELL_FOREST_TEST": "fault"}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "fault"}, seconds=3.0)
     h.wait_log(r"LOUD: a read of EXE memory faulted \(record 3 at 0x[0-9A-F]+ is not readable\): the tap is off")
     h.finish()
     assert h.files() == []
@@ -282,7 +282,7 @@ def pattern_symbols():
 @pytest.mark.parametrize("build", BUILDS)
 def test_patterns_all_match_in_an_image_that_holds_them(host, build):
     """A fake image of each known build: its header and every pattern at that build's addresses (the build table)."""
-    h = host({"VPSHELL_FOREST_TEST": "patterns", "VPSHELL_FOREST_TEST_PATTERN": "-1", "VPSHELL_FOREST_TEST_BUILD": build}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "patterns", "SP64SHELL_FOREST_TEST_PATTERN": "-1", "SP64SHELL_FOREST_TEST_BUILD": build}, seconds=3.0)
     h.wait_log(r"forest_tap: test image of Steam build %s " % build)
     h.wait_log(r"forest_tap: 12 byte patterns match \(test world\)")
     h.finish()
@@ -293,14 +293,14 @@ def test_patterns_all_match_in_an_image_that_holds_them(host, build):
 @pytest.mark.parametrize("build", BUILDS)
 @pytest.mark.parametrize("k", [0, 7, 11])
 def test_a_broken_pattern_is_refused(host, build, k):
-    h = host({"VPSHELL_FOREST_TEST": "patterns", "VPSHELL_FOREST_TEST_PATTERN": str(k), "VPSHELL_FOREST_TEST_BUILD": build}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "patterns", "SP64SHELL_FOREST_TEST_PATTERN": str(k), "SP64SHELL_FOREST_TEST_BUILD": build}, seconds=3.0)
     h.wait_log(r"LOUD: refused for good: pattern '.+?' at %s does not match on Steam build %s " % (pattern_symbols()[k], build))
     h.finish()
     assert h.files() == []
 
 
 def test_an_image_of_no_known_build_is_refused(host):
-    h = host({"VPSHELL_FOREST_TEST": "patterns", "VPSHELL_FOREST_TEST_BUILD": "0"}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "patterns", "SP64SHELL_FOREST_TEST_BUILD": "0"}, seconds=3.0)
     h.wait_log(r"LOUD: refused for good: not an EXE build the patch knows \(PE timestamp 0x[0-9A-F]{8}, SizeOfImage 0x06519000\)")
     h.finish()
     assert h.files() == []
@@ -312,19 +312,19 @@ def test_an_image_of_no_known_build_is_refused(host):
     ("forest_tree", r"pattern '.+?': symbol forest_tree is not carried to Steam build %s "),
 ])
 def test_a_symbol_not_carried_is_refused(host, build, sym, text):
-    h = host({"VPSHELL_FOREST_TEST": "patterns", "VPSHELL_FOREST_TEST_BUILD": build, "VPSHELL_FOREST_TEST_DROP": sym}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "patterns", "SP64SHELL_FOREST_TEST_BUILD": build, "SP64SHELL_FOREST_TEST_DROP": sym}, seconds=3.0)
     h.wait_log(r"LOUD: refused for good: " + text % build)
     h.finish()
     assert h.files() == []
 
 
 def test_switch_off_and_no_map(host, tmp_path):
-    h = host({"VPSHELL_FOREST_TEST": "ok"}, seconds=3.0)
+    h = host({"SP64SHELL_FOREST_TEST": "ok"}, seconds=3.0)
     (h.dir / "forest_tap.off").write_text("")   # the host reads it at every call; written before the first poll is due
     h.finish()
     # the file may have been written by a first call before the switch file existed: the switch then stops the rest
     assert len(h.files()) <= 1
-    h2 = host({"VPSHELL_FOREST_TEST": "ok"}, args=("--grid", "0"), seconds=3.0)
+    h2 = host({"SP64SHELL_FOREST_TEST": "ok"}, args=("--grid", "0"), seconds=3.0)
     h2.finish()
     assert h2.files() == []
     assert not any("forest_tap: load" in ln for ln in h2.lines())
@@ -340,7 +340,7 @@ def test_switch_off_from_the_start(tmp_path):
     d = tmp_path / "off"
     d.mkdir()
     (d / "forest_tap.off").write_text("")
-    h = Host(d, {"VPSHELL_FOREST_TEST": "ok"}, seconds=1.0)
+    h = Host(d, {"SP64SHELL_FOREST_TEST": "ok"}, seconds=1.0)
     try:
         h.finish()
         assert h.files() == []

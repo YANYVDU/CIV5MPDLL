@@ -208,8 +208,8 @@ WaterParts MakeWater(uint32_t load, uint32_t copy)
 	WaterParts w;
 	memset(&w.block, 0, sizeof(w.block));
 	VPShellWaterImage img = {};
-	img.magic = VPSHELL_WATER_MAGIC;
-	img.version = VPSHELL_WATER_IMAGE_VERSION;
+	img.magic = SP64SHELL_WATER_MAGIC;
+	img.version = SP64SHELL_WATER_IMAGE_VERSION;
 	img.headerBytes = sizeof(VPShellWaterImage);
 	img.recordBytes = sizeof(VPShellWaterRecord);
 	img.recordCount = 1;

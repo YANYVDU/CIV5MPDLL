@@ -20,7 +20,7 @@
 //   vertices, changed) inside the image after the header (Truncated), 16-byte aligned and not overlapping (BadLayout);
 //   world rectangle finite and min <= max; every record: rectangle finite, min <= max, inside the world rectangle with a
 //   margin of 1 sample, priority finite, flags only bit 0, 1 <= triangles <= 21,844 (3 x triangles <= 0xFFFE), the vertex
-//   range inside the vertex block, texture indices < nameCount or VPSHELL_DECAL_NO_TEXTURE; every name zero-terminated
+//   range inside the vertex block, texture indices < nameCount or SP64SHELL_DECAL_NO_TEXTURE; every name zero-terminated
 //   and not empty; every changed rectangle finite, min <= max, inside the world rectangle with the margin (BadLayout);
 //   4111: the area block (optional: offset and both tile counts 0 = none, an image of 4102's tap): its grid equal to the
 //   world rectangle's tiles (floor(max / 64) - floor(min / 64) + 1 per axis, at most 1024), inside the image after the

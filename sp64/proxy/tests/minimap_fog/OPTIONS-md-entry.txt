@@ -8,7 +8,7 @@ not affected (the minimap draws both alike). Display only: the game's rules and 
 hides tiles again only in its debug mode, so without such a mod or script this line changes nothing.
 
 It works on the game's own minimap, with or without the patch's server renderer. If the patch does not recognise the
-game's version, or the minimap's data are not as expected, the fix switches itself off with one line in `vpproxy.log`
+game's version, or the minimap's data are not as expected, the fix switches itself off with one line in `sp64proxy.log`
 (`minimap fog: OFF, ...`) and the minimap behaves as in the stock game.
 
 | Value | Meaning |

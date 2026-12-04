@@ -7,7 +7,7 @@ namespace ProxyGuard
 {
 // Called by the boot once the server has attached. Only when CIVBG_GUARD=1 is in this process' environment (the server
 // inherits it and must then have installed its guard, server/src/srv_guard.cpp): reads Local\CivBgGuard_<serverPid>
-// and returns false, with the reason in vpproxy.log, when the server has exited (its guard exit codes 0xC5F00030,
+// and returns false, with the reason in sp64proxy.log, when the server has exited (its guard exit codes 0xC5F00030,
 // 0xC5F00032, 0xC5F00033 are named), the section is missing or not complete (magic), guard_state (1276) != 1 or a
 // thread's veto has failed (win_veto_failed, 1272). The boot then fails like every other boot failure
 // (DllGetGameContext returns NULL). Returns true when the guard is complete or not requested.

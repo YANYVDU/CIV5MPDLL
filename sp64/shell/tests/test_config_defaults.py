@@ -111,7 +111,7 @@ def test_shipped_ini_equals_the_built_in_defaults(plain):
     # (absent = the tag rule's own default anchor, which no written value expresses for every rule)
     unwritten = sorted(set(used) - set(ini) - {"tag_anchor"})
     assert not unwritten, "keys the DLL reads that the shipped ini does not carry: %s" % unwritten
-    # the values as the ini spells them (tag_match empty = the rule's default; section from VPSHELL_SECTION here)
+    # the values as the ini spells them (tag_match empty = the rule's default; section from SP64SHELL_SECTION here)
     for k, v in ini.items():
         if k in ("tag_match", "tag_anchor", "section", "shot_dir"):
             continue
@@ -128,7 +128,7 @@ def test_without_ini_the_values_are_the_shipped_ini_values(plain, tmp_path, hidd
     bare = shellrun.Run(tmp_path / "bare", hidden_desktop, "bare_" + str(int(time.time()) % 100000))
     try:
         bare.ini.unlink()
-        bare.section = plain.section          # the same VPSHELL_SECTION as the first run (it is in the values)
+        bare.section = plain.section          # the same SP64SHELL_SECTION as the first run (it is in the values)
         bare.start_host(*HOST, seconds=4)
         bare.wait_log(r"\bconfig: values used \d+/\d+ .*\bmodel_fow=", timeout_s=15)
         finish(bare)
@@ -140,7 +140,7 @@ def test_without_ini_the_values_are_the_shipped_ini_values(plain, tmp_path, hidd
         without = first_values(bare)
     finally:
         bare.stop()
-    # shot_dir comes from VPSHELL_SHOT_DIR, which is each run's own folder
+    # shot_dir comes from SP64SHELL_SHOT_DIR, which is each run's own folder
     diff = {k: (with_ini.get(k), without.get(k)) for k in set(with_ini) | set(without)
             if k != "shot_dir" and with_ini.get(k) != without.get(k)}
     assert not diff, "the built-in defaults differ from the shipped ini: %s" % diff
@@ -174,8 +174,8 @@ def test_an_ini_value_that_differs_is_named(plain):
 
 
 def test_an_environment_override_is_not_an_ini_difference(plain):
-    """VPSHELL_<KEY> wins over the ini for the values used, but the ini-against-defaults line reads the ini alone."""
-    plain.start_host(*HOST, seconds=4, env={"VPSHELL_TAP": "0"})
+    """SP64SHELL_<KEY> wins over the ini for the values used, but the ini-against-defaults line reads the ini alone."""
+    plain.start_host(*HOST, seconds=4, env={"SP64SHELL_TAP": "0"})
     plain.wait_log(r"\bconfig: values used \d+/\d+ .*\bmodel_fow=", timeout_s=15)
     finish(plain)
     assert plain.wait_log(r"\bconfig: the ini's values equal the built-in defaults", timeout_s=1)

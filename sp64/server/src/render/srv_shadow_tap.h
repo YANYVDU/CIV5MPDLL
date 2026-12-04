@@ -37,12 +37,12 @@ struct ShadowFrame
 	uint32_t format = 0;                       // DXGI_FORMAT: 56 R16_UNORM (q 3, 2), 10 R16G16B16A16_FLOAT (q 1), 0 (q 0)
 	uint32_t width = 0, height = 0;
 	uint32_t numViews = 0;                     // ShadowMatrix0 matrices below (the EXE's g_NumViews of that frame)
-	float matrices[VPSHELL_SHADOW_MAX_VIEWS][16] = {};   // row-major as the EXE stores them (0xDA1790 + 0x40 v)
+	float matrices[SP64SHELL_SHADOW_MAX_VIEWS][16] = {};   // row-major as the EXE stores them (0xDA1790 + 0x40 v)
 	float strength = 0;                        // [0xD90FA8] of that frame (TerrainFrame.Arg6, WaterFrame 0x220); 0 at q 0
 	uint64_t presentCount = 0;                 // the camera block's presentCount of the EXE Present the copy was made at
 	uint32_t generation = 0;
 	uint32_t quality = 0;                      // [0xD90F9C] of that frame
-	uint32_t slot = VPSHELL_SHADOW_NO_SLOT;
+	uint32_t slot = SP64SHELL_SHADOW_NO_SLOT;
 	// ticket 4785: the slot's VPSHD_SLOT_UNIT_MASK_DROPPED (the EXE's unit mask draws were dropped from this frame: the server
 	// adds its own units' mask, srv_unit_shadow.h) and ShadowRaw's size of that Present (0 from an older producer)
 	bool unitMaskDropped = false;

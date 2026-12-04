@@ -203,7 +203,7 @@ int wmain(int argc, wchar_t** argv)
 		HRESULT hr = dev->CreateTexture2D(&d, nullptr, &crafted);
 		IDXGIResource1* r = nullptr;
 		wchar_t name[96];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_SHADOW_TEXTURE_FMT, pid, cslot, cepoch);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_SHADOW_TEXTURE_FMT, pid, cslot, cepoch);
 		if(SUCCEEDED(hr))
 			hr = crafted->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 		if(SUCCEEDED(hr))
@@ -295,7 +295,7 @@ int wmain(int argc, wchar_t** argv)
 		if(section)
 			wcsncpy_s(nm, section, _TRUNCATE);
 		else
-			_snwprintf_s(nm, _TRUNCATE, VPSHELL_SHADOWTAP_SECTION_FMT, pid);
+			_snwprintf_s(nm, _TRUNCATE, SP64SHELL_SHADOWTAP_SECTION_FMT, pid);
 		HANDLE sh = OpenFileMappingW(FILE_MAP_READ, FALSE, nm);
 		const VPShellShadowTap* sb = sh ? (const VPShellShadowTap*)MapViewOfFile(sh, FILE_MAP_READ, 0, 0, 0) : nullptr;
 		if(sb)

@@ -8,13 +8,13 @@
 // into the EXE (D132 R2). What it reads and why: research/05-graphics-composition/terrain-decals.md sections 1, 5, 6
 // and 8 (the names), section 9 (the tap as built).
 //
-// Keys it reads itself from [composite] of shell_composite.ini (or VPSHELL_<KEY>):
+// Keys it reads itself from [composite] of shell_composite.ini (or SP64SHELL_<KEY>):
 //   decal_budget_ms (2)        the time a Present may spend on reading, building and writing a generation: a step runs
 //                              only while its estimated cost still fits (issue 4110; at least one step per Present)
 //   decal_settle_frames (2)    Presents with an unchanged change signal before a moved batch is read
 //   decal_max_wait_ms (500)    ... but a change waits at most this long (P13: a road reaches the image within ~1 s)
 //   decal_net_ms (1000)        the safety net: every this many ms the live records of every batch are hashed
-//   decal_max_kb (VPSHELL_DECAL_MAX_BYTES / 1024)  image size limit (tests lower it)
+//   decal_max_kb (SP64SHELL_DECAL_MAX_BYTES / 1024)  image size limit (tests lower it)
 //   decal_test=<mode>          test only: a synthetic EXE in this DLL's memory (decal_tap.cpp, kTestNames; huge = the
 //                              huge save's size)
 //   decal_test_midbuild=N      test only (huge): one batch changes during each of the next N builds

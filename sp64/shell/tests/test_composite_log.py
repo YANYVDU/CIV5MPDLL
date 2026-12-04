@@ -1,9 +1,9 @@
-"""Ticket 0385: shell_composite.dll's default log (<VPSHELL_OUT_DIR or the DLL's folder>/shell_composite.log) starts per EXE
+"""Ticket 0385: shell_composite.dll's default log (<SP64SHELL_OUT_DIR or the DLL's folder>/shell_composite.log) starts per EXE
 process. A log left by an earlier process is renamed to shell_composite.<its last write, yyyymmdd-hhmmss>[-n].log before
 the new process opens the name; when the rename is refused (another process has the file open), the new process logs to
-shell_composite.<pid>.log and says why; an empty old log is removed; VPSHELL_LOG (a path the caller names) still appends.
+shell_composite.<pid>.log and says why; an empty old log is removed; SP64SHELL_LOG (a path the caller names) still appends.
 
-test_host.exe with the composite on the hidden desktop (rule 14), without VPSHELL_LOG unless a test sets it.
+test_host.exe with the composite on the hidden desktop (rule 14), without SP64SHELL_LOG unless a test sets it.
 Needs C5_SHELL_BUILD (shell/build.cmd). Written 2026-11-16 for this repository (GPL-3.0-or-later).
 """
 import os
@@ -19,11 +19,11 @@ BANNER = re.compile(r"==== shell_composite\.dll \(inline hooks, MinHook [\d.]+\)
 
 
 def start(run, out, extra_env=None, seconds=3):
-    env = {"VPSHELL_OUT_DIR": str(out), "VPSHELL_SECTION": run.section, "VPSHELL_SHOT_DIR": str(run.dir)}
+    env = {"SP64SHELL_OUT_DIR": str(out), "SP64SHELL_SECTION": run.section, "SP64SHELL_SHOT_DIR": str(run.dir)}
     env.update(extra_env or {})
     args = [str(shellrun.bin_dir() / "test_host.exe"), "--dll", str(run.dll), "--seconds", str(seconds),
             "--log", str(run.host_log), "--pos", "0,0", *HOST]
-    unset = () if extra_env and "VPSHELL_LOG" in extra_env else ("VPSHELL_LOG",)
+    unset = () if extra_env and "SP64SHELL_LOG" in extra_env else ("SP64SHELL_LOG",)
     run.host = shellrun.launch(args, run.desktop, env=env, unset=unset)
     assert run.host.wait(seconds + 30) == 0, shellrun.tail(run.host_log, 10)
     pid = run.host.pid
@@ -139,7 +139,7 @@ def stamped(out):
 
 
 def test_kept_logs_limited_to_vpshell_keep_logs(run):
-    """Ticket 0747 (D255 G5b): with VPSHELL_KEEP_LOGS=3 only the newest 3 stamped logs stay, the one this start kept
+    """Ticket 0747 (D255 G5b): with SP64SHELL_KEEP_LOGS=3 only the newest 3 stamped logs stay, the one this start kept
     among them; the older ones are deleted, the foreign names (a pid log, the CSV, malformed stamps, other files) stay."""
     out = run.dir / "out"
     out.mkdir()
@@ -148,19 +148,19 @@ def test_kept_logs_limited_to_vpshell_keep_logs(run):
     old.write_text("the last process's line\n", encoding="utf-8")
     t = time.mktime((2026, 11, 20, 8, 0, 0, 0, 0, -1))   # newer than every planted one
     os.utime(old, (t, t))
-    pid = start(run, out, extra_env={"VPSHELL_KEEP_LOGS": "3"})
+    pid = start(run, out, extra_env={"SP64SHELL_KEEP_LOGS": "3"})
     want = sorted(names[-2:] + ["shell_composite.20261120-080000.log"])
     assert stamped(out) == want, stamped(out)
     for n in FOREIGN:
         assert (out / n).read_text(encoding="utf-8") == "foreign\n", n
     text = old.read_text(encoding="utf-8")
     assert banners(old) == [pid]
-    assert re.search(r"log: older logs: %d deleted, 0 could not be deleted; the newest 3 kept \(VPSHELL_KEEP_LOGS; "
+    assert re.search(r"log: older logs: %d deleted, 0 could not be deleted; the newest 3 kept \(SP64SHELL_KEEP_LOGS; "
                      r"ticket 0747\)$" % (len(names) + 1 - 3), text, re.M), text[:900]
 
 
 def test_kept_logs_default_ten(run):
-    """Ticket 0747: without VPSHELL_KEEP_LOGS the limit is 10 (the proxy's default); a bad value gives 10 as well."""
+    """Ticket 0747: without SP64SHELL_KEEP_LOGS the limit is 10 (the proxy's default); a bad value gives 10 as well."""
     out = run.dir / "out"
     out.mkdir()
     names = plant_kept(out, 14)   # 18 names
@@ -170,10 +170,10 @@ def test_kept_logs_default_ten(run):
     assert re.search(r"log: older logs: 8 deleted, 0 could not be deleted; the newest 10 kept \(the default; "
                      r"ticket 0747\)$", text, re.M), text[:900]
     for bad in ("0", "101", "x"):
-        start(run, out, extra_env={"VPSHELL_KEEP_LOGS": bad})
+        start(run, out, extra_env={"SP64SHELL_KEEP_LOGS": bad})
         text = (out / "shell_composite.log").read_text(encoding="utf-8")
         assert len(stamped(out)) == 10, (bad, stamped(out))
-        assert "VPSHELL_KEEP_LOGS is not a whole number from 1 to 100" in text, (bad, text[:900])
+        assert "SP64SHELL_KEEP_LOGS is not a whole number from 1 to 100" in text, (bad, text[:900])
 
 
 def test_kept_logs_under_the_limit_untouched(run):
@@ -181,19 +181,19 @@ def test_kept_logs_under_the_limit_untouched(run):
     out = run.dir / "out"
     out.mkdir()
     names = plant_kept(out, 2)   # 2 names
-    start(run, out, extra_env={"VPSHELL_KEEP_LOGS": "2"})
+    start(run, out, extra_env={"SP64SHELL_KEEP_LOGS": "2"})
     assert stamped(out) == sorted(names), stamped(out)
     text = (out / "shell_composite.log").read_text(encoding="utf-8")
-    assert re.search(r"log: older logs: 2 kept, at most 2 \(VPSHELL_KEEP_LOGS; ticket 0747\)$", text, re.M), text[:900]
+    assert re.search(r"log: older logs: 2 kept, at most 2 \(SP64SHELL_KEEP_LOGS; ticket 0747\)$", text, re.M), text[:900]
 
 
 def test_vpshell_log_still_appends(run):
-    """VPSHELL_LOG names a file the caller owns (the tests' per-run log): it is appended to, never renamed."""
+    """SP64SHELL_LOG names a file the caller owns (the tests' per-run log): it is appended to, never renamed."""
     out = run.dir / "out"
     out.mkdir()
     own = run.dir / "mine.log"
     own.write_text("caller's line\n", encoding="utf-8")
-    pid = start(run, out, extra_env={"VPSHELL_LOG": str(own)})
+    pid = start(run, out, extra_env={"SP64SHELL_LOG": str(own)})
     text = own.read_text(encoding="utf-8")
     assert text.startswith("caller's line\n") and banners(own) == [pid], text[:300]
     assert list(out.glob("shell_composite*.log")) == []

@@ -197,9 +197,9 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 	CreateDirectoryW(scratch.c_str(), NULL);
 	const std::wstring ini = scratch + L"\\shell_composite.ini";
 	const std::wstring noIni = scratch + L"\\missing.ini";
-	SetEnvironmentVariableW(L"VPSHELL_FARM_GUARD", NULL);
-	SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", NULL);
-	SetEnvironmentVariableW(L"VPSHELL_FARM_END_POST", NULL);   // ticket 0655
+	SetEnvironmentVariableW(L"SP64SHELL_FARM_GUARD", NULL);
+	SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", NULL);
+	SetEnvironmentVariableW(L"SP64SHELL_FARM_END_POST", NULL);   // ticket 0655
 	SetEnvironmentVariableW(FG_SHARED_ENV, NULL);
 	// ---- the owner's EXE check (epic 0590, 2026-11-20): every known build passes, by PE stamp AND SizeOfImage; a stamp of
 	// no known build, a known stamp with another SizeOfImage and a non-image do not. Until then only build 4390913 passed,
@@ -260,20 +260,20 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		CHECK(!LogHas("LOUD"));
 	}
 
-	// ---- 2. the kill switch: VPSHELL_FARM_GUARD=0 puts the builder back, 1 swaps again; farm_builder=0 only with a composite --
+	// ---- 2. the kill switch: SP64SHELL_FARM_GUARD=0 puts the builder back, 1 swaps again; farm_builder=0 only with a composite --
 	{
 		const FgShared* sh = (const FgShared*)page;
-		SetEnvironmentVariableW(L"VPSHELL_FARM_GUARD", L"0");
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_GUARD", L"0");
 		WAIT_FOR(g_nodes[0].fn == BUILDER(), 3000);
 		CHECK(g_nodes[0].fn == BUILDER() && St().restored == 1 && LogHas("farm_guard=0 (env)"));
 		const LONG before = g_builderCalls;
 		Walk(pay);
 		CHECK(g_builderCalls == before + 1 && St().builderCalls == 2);      // the builder's own word: not through the guard
-		SetEnvironmentVariableW(L"VPSHELL_FARM_GUARD", NULL);              // the default again: 1
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_GUARD", NULL);              // the default again: 1
 		WAIT_FOR(g_nodes[0].fn == sh->hookStub, 3000);
 		CHECK(g_nodes[0].fn == sh->hookStub && St().swaps == 2);
 		// farm_builder=0 without the composite: the builder is still called (as before 0535: no composite = no skip)
-		SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", L"0");
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", L"0");
 		WAIT_FOR(LogHas("farm_builder=0 (env), composite not loaded"), 3000);
 		int fg = -1, fb = -1, skip = -1;
 		ProxyFarmGuard::Test::Keys(&fg, &fb, &skip);
@@ -289,7 +289,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		Walk(pay);
 		CHECK(g_builderCalls == b0 && St().skipServer == 1);
 		ProxyFarmGuard::SetComposite(false);
-		SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", NULL);
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", NULL);
 		WAIT_FOR(LogHas("farm_guard: farm_builder=1: the EXE's farm builder is called again"), 3000);
 		CHECK(LogHas("farm_guard: farm_builder=1: the EXE's farm builder is called again"));
 	}
@@ -366,7 +366,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		CHECK(g_nodes[bi].fn == FarmGuard_HookWord() && LogHas("farm_guard: proxy keys: farm_guard=1 (ini)"));
 		ProxyFarmGuard::Test::Unload();
 	}
-	SetEnvironmentVariableW(L"VPSHELL_FARM_GUARD", NULL);
+	SetEnvironmentVariableW(L"SP64SHELL_FARM_GUARD", NULL);
 
 	// ---- 6. ticket 0655: the farm-end post through the proxy's stub; the switch farm_end_post by environment and by ini ------
 	{
@@ -376,7 +376,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		g_w.artName = (uintptr_t)g_fakeArtName;
 		const uint32_t bi = Register(OBJ(), BUILDER());
 		WriteIni(ini, "[composite]\r\nfarm_guard=1\r\n");
-		SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", L"0");
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", L"0");
 		LogClear();
 		ProxyFarmGuard::Test::InstallWorld(&g_w, scratch.c_str(), ini.c_str());
 		ProxyFarmGuard::SetComposite(true);
@@ -393,12 +393,12 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		fp[0x1C] = 0; Walk(fp); fp[0x1C] = 1;                               // the builder's flag test: no post
 		CHECK(St().posts == 1 && St().postFailFlag == 1 && g_posterCalls == 1 && g_espBad == e0);
 		// the switch by environment (a beta report bisected on the shipped layout): no post, counted
-		SetEnvironmentVariableW(L"VPSHELL_FARM_END_POST", L"0");
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_END_POST", L"0");
 		WAIT_FOR(LogHas("farm_guard: farm_end_post=0: no farm-end post"), 3000);
 		CHECK(ProxyFarmGuard::Test::FarmEndPost() == 0 && LogHas("farm_end_post=0 (env): no farm-end post, no farm building"));
 		Walk(fp);
 		CHECK(St().posts == 1 && St().postSwitchedOff == 1 && g_posterCalls == 1);
-		SetEnvironmentVariableW(L"VPSHELL_FARM_END_POST", NULL);
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_END_POST", NULL);
 		WAIT_FOR(LogHas("farm_guard: farm_end_post=1: the farm-end post is made again"), 3000);
 		Walk(fp);
 		CHECK(St().posts == 2 && g_posterCalls == 2);
@@ -409,7 +409,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		Walk(fp);
 		CHECK(St().posts == 2 && St().postSwitchedOff == 2 && g_posterCalls == 2 && g_espBad == e0);
 		ProxyFarmGuard::SetComposite(false);
-		SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", NULL);
+		SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", NULL);
 		ProxyFarmGuard::Test::Unload();
 		printf("farm_guard_proxy_test: the farm-end post (ticket 0655): done\n");
 	}
@@ -437,7 +437,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		tw.builderObj = (uintptr_t)tobj;
 		ResetWorld();
 		WriteIni(ini, "[composite]\r\nfarm_guard=1\r\n");
-		SetEnvironmentVariableW(L"VPSHELL_TREAD_FILTER", L"1");
+		SetEnvironmentVariableW(L"SP64SHELL_TREAD_FILTER", L"1");
 		g_propsOnStub = 0;
 		LogClear();
 		ProxyFarmGuard::Test::InstallWorld(&g_w, scratch.c_str(), ini.c_str());
@@ -456,7 +456,7 @@ int main(int argc, char** argv)   // (not wmain: VC9's libcmt and lld-link pull 
 		ProxyFarmGuard::SetComposite(false);                                     // no composite: the filter off altogether
 		WAIT_FOR(St().treadMode == 0, 3000);
 		CHECK(St().treadMode == 0);
-		SetEnvironmentVariableW(L"VPSHELL_TREAD_FILTER", NULL);
+		SetEnvironmentVariableW(L"SP64SHELL_TREAD_FILTER", NULL);
 		ProxyFarmGuard::Test::Unload();
 		FarmGuard_TestUseTread(NULL);
 		printf("farm_guard_proxy_test: the tread filter's mode follows the prop route (ticket 0795): done\n");

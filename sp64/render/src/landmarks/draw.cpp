@@ -363,7 +363,7 @@ Status ModelRenderer::init(ID3D11Device* dev, BuildingPrograms& programs, ModelL
         C5R_TRY(idProgram(dev, *programs.vsBytes(m), &idPs_[static_cast<int>(m)]));
     C5R_TRY(makeBuffer(dev, nullptr, 256, D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, &cb0_));
     C5R_TRY(makeBuffer(dev, nullptr, 16, D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, &idCb_));
-    std::vector<uint32_t> seq(VPSHELL_MODELTAP_MAX_INSTANCES);
+    std::vector<uint32_t> seq(SP64SHELL_MODELTAP_MAX_INSTANCES);
     for (uint32_t i = 0; i < seq.size(); ++i) seq[i] = i;
     C5R_TRY(makeBuffer(dev, seq.data(), seq.size() * 4, D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_IMMUTABLE, &ids_));
     return Status::Ok();
@@ -747,7 +747,7 @@ Status ModelRenderer::drawItems(ID3D11DeviceContext* ctx, const ModelScene& scen
             calls += 3;
         } else if (m == Material::Skinned) {
             // t27: the instances' palettes (96 rows each, ids 0 .. n-1); split when they exceed the EXE's 16,384 rows
-            const uint32_t perCall = 16384u / VPSHELL_MODELTAP_PALETTE_ROWS;
+            const uint32_t perCall = 16384u / SP64SHELL_MODELTAP_PALETTE_ROWS;
             ID3D11Buffer* vbs[2] = {vb0, ids_};
             const UINT strides[2] = {stride0, 4};
             const UINT offs[2] = {0, 0};
@@ -758,8 +758,8 @@ Status ModelRenderer::drawItems(ID3D11DeviceContext* ctx, const ModelScene& scen
                 D3D11_SHADER_RESOURCE_VIEW_DESC vd = {};
                 vd.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
                 vd.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
-                vd.Buffer.FirstElement = it.instRow + first * VPSHELL_MODELTAP_PALETTE_ROWS;
-                vd.Buffer.NumElements = n * VPSHELL_MODELTAP_PALETTE_ROWS;
+                vd.Buffer.FirstElement = it.instRow + first * SP64SHELL_MODELTAP_PALETTE_ROWS;
+                vd.Buffer.NumElements = n * SP64SHELL_MODELTAP_PALETTE_ROWS;
                 ID3D11ShaderResourceView* pal = nullptr;
                 if (FAILED(dev_->CreateShaderResourceView(rows, &vd, &pal)))
                     return Status::fail(Err::Device, "the palette view");

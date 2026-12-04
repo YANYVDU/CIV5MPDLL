@@ -27,7 +27,7 @@
 // a check that fails at the first install of a proxy load writes the D118 error report and starts the helper's popup;
 // a check that fails later (the vptr no longer ours, an access fault, the app's pointer changed) writes the report and
 // a loud log line, without a popup; in both cases the game goes on with the EXE's own pacing (the identical game).
-// Every change of state is one line in vpproxy.log starting "pacing:"; counters every 60 s while active and at unload.
+// Every change of state is one line in sp64proxy.log starting "pacing:"; counters every 60 s while active and at unload.
 //
 // D165 option 2 (ticket 4665), [Performance] AiSkipVisualDrain = 1: after each outermost ICvGame1::Update of an AI turn
 // the proxy writes the player the frame's gate will look for into the heap field GameViewState+0x8CC (the player the

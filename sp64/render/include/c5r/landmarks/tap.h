@@ -116,8 +116,8 @@ struct TapFrame {
 };
 
 // Consistency of a parsed frame [BadLayout]: counts within the header's bounds (draws, consts, targets); every draw's
-// target, rows and constant references in range; instance count 1 .. VPSHELL_MODELTAP_MAX_INSTANCES; instRows =
-// rowsPerInstance x instances; every constant inside the rows and at most VPSHELL_MODELTAP_CB_MAX_BYTES.
+// target, rows and constant references in range; instance count 1 .. SP64SHELL_MODELTAP_MAX_INSTANCES; instRows =
+// rowsPerInstance x instances; every constant inside the rows and at most SP64SHELL_MODELTAP_CB_MAX_BYTES.
 Status checkFrame(const TapFrame& f);
 
 // .mtap (the frame image): read, with magic [BadMagic], version [Unsupported], header and record sizes, counts and

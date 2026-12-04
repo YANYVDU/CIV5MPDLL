@@ -30,7 +30,7 @@
 
 namespace srvmodels {
 
-// Ticket 0791: the kept buffers' bound. The section itself holds at most 32 MB by default (VPSHELL_MODELGEOM_KB_DEFAULT);
+// Ticket 0791: the kept buffers' bound. The section itself holds at most 32 MB by default (SP64SHELL_MODELGEOM_KB_DEFAULT);
 // a walled city and the Great Wall were 636 KB live (city-renderer.md 13.7), so 256 MB holds every CPU-built mesh of a
 // huge map several times over [I]. In the server's 64-bit process only (and its device copies, made at first draw).
 static const uint64_t kGeomKeepBytesDefault = 256ull << 20;

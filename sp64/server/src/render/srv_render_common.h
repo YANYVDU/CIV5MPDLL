@@ -116,7 +116,7 @@ template <class T> inline bool SnapBlock(const T* src, T& out)
 
 inline bool SnapCamera(const VPShellHeader* hdr, VPShellCamera& out)
 {
-	return SnapBlock(VPSHELL_CAMERA(hdr), out);
+	return SnapBlock(SP64SHELL_CAMERA(hdr), out);
 }
 
 std::string Narrow(const std::wstring& w);

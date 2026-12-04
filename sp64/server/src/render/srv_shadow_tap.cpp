@@ -103,7 +103,7 @@ struct ShadowTapReader::Impl
 		ID3D11ShaderResourceView* srv = nullptr;
 		uint32_t epoch = 0;
 		uint32_t pid = 0;
-	} tex[VPSHELL_SHADOW_SLOTS];
+	} tex[SP64SHELL_SHADOW_SLOTS];
 	ShadowFrame bound;             // srv not referenced here: tex[bound.slot].srv owns it (null at quality 0)
 	bool haveBound = false;
 	uint32_t lastBlockState = 0xFFFFFFFFu;
@@ -138,11 +138,11 @@ struct ShadowTapReader::Impl
 	}
 	~Impl()
 	{
-		for(uint32_t i = 0; i < VPSHELL_SHADOW_SLOTS; ++i)
+		for(uint32_t i = 0; i < SP64SHELL_SHADOW_SLOTS; ++i)
 			dropTex(i);
 		SafeRelease(staging);
-		if(sec && blk()->inUseSlot != VPSHELL_SHADOW_NO_SLOT)
-			InterlockedExchange((volatile LONG*)&blk()->inUseSlot, (LONG)VPSHELL_SHADOW_NO_SLOT);
+		if(sec && blk()->inUseSlot != SP64SHELL_SHADOW_NO_SLOT)
+			InterlockedExchange((volatile LONG*)&blk()->inUseSlot, (LONG)SP64SHELL_SHADOW_NO_SLOT);
 		closeSection();
 		SafeRelease(dev1);
 	}
@@ -151,7 +151,7 @@ struct ShadowTapReader::Impl
 ShadowTapReader::ShadowTapReader(uint32_t exePid, VPShellHeader* hdr, ID3D11Device* dev) : m_pid(exePid), m_hdr(hdr), m_dev(dev)
 {
 	wchar_t name[64];
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_SHADOWTAP_SECTION_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_SHADOWTAP_SECTION_FMT, exePid);
 	m_name = name;
 }
 
@@ -196,12 +196,12 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 		}
 		MEMORY_BASIC_INFORMATION mbi = {};
 		const size_t bytes = VirtualQuery(im.sec, &mbi, sizeof(mbi)) ? mbi.RegionSize : 0;
-		if(bytes < VPSHELL_SHADOWTAP_SECTION_BYTES)
+		if(bytes < SP64SHELL_SHADOWTAP_SECTION_BYTES)
 		{
 			im.closeSection();
 			m_failReason = VPSHDF_VERSION;
 			m_lastWhy = Fmt("the shadow tap's section '%ls' is %llu bytes, the layout needs %u (refused by the server)",
-			                m_name.c_str(), (unsigned long long)bytes, VPSHELL_SHADOWTAP_SECTION_BYTES);
+			                m_name.c_str(), (unsigned long long)bytes, SP64SHELL_SHADOWTAP_SECTION_BYTES);
 			m_state = State::Failed;
 			RNote("shadow: LOUD: %s (VPSHDF_VERSION)", m_lastWhy.c_str());
 			release();
@@ -214,7 +214,7 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 		if(im.haveBound && m_state == State::Active)
 		{
 			out = im.bound;
-			out.srv = im.bound.slot < VPSHELL_SHADOW_SLOTS ? im.tex[im.bound.slot].srv : nullptr;
+			out.srv = im.bound.slot < SP64SHELL_SHADOW_SLOTS ? im.tex[im.bound.slot].srv : nullptr;
 			if(im.bound.quality == 0)
 				out.srv = nullptr;
 			return true;
@@ -230,14 +230,14 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 	// the layout (checked on a published block: the producer fills the header before its first publication)
 	{
 		std::string why;
-		if(tb.magic != VPSHELL_SHADOW_MAGIC || tb.version != VPSHELL_SHADOW_VERSION)
-			why = Fmt("magic 0x%08X version %u, expected 0x%08X version %u", tb.magic, tb.version, VPSHELL_SHADOW_MAGIC,
-			          VPSHELL_SHADOW_VERSION);
-		else if(tb.headerBytes != sizeof(VPShellShadowTap) || tb.slotOffset != VPSHELL_SHADOW_SLOT_OFFSET ||
-		        tb.slotBytes != sizeof(VPShellShadowSlot) || tb.slotCount != VPSHELL_SHADOW_SLOTS)
+		if(tb.magic != SP64SHELL_SHADOW_MAGIC || tb.version != SP64SHELL_SHADOW_VERSION)
+			why = Fmt("magic 0x%08X version %u, expected 0x%08X version %u", tb.magic, tb.version, SP64SHELL_SHADOW_MAGIC,
+			          SP64SHELL_SHADOW_VERSION);
+		else if(tb.headerBytes != sizeof(VPShellShadowTap) || tb.slotOffset != SP64SHELL_SHADOW_SLOT_OFFSET ||
+		        tb.slotBytes != sizeof(VPShellShadowSlot) || tb.slotCount != SP64SHELL_SHADOW_SLOTS)
 			why = Fmt("header %u bytes, slots %u x %u bytes at %u, expected %u, %u x %u at %u", tb.headerBytes, tb.slotCount,
-			          tb.slotBytes, tb.slotOffset, (unsigned)sizeof(VPShellShadowTap), VPSHELL_SHADOW_SLOTS,
-			          (unsigned)sizeof(VPShellShadowSlot), VPSHELL_SHADOW_SLOT_OFFSET);
+			          tb.slotBytes, tb.slotOffset, (unsigned)sizeof(VPShellShadowTap), SP64SHELL_SHADOW_SLOTS,
+			          (unsigned)sizeof(VPShellShadowSlot), SP64SHELL_SHADOW_SLOT_OFFSET);
 		else if(tb.exePid != m_pid)
 			why = Fmt("section pid %u, expected the EXE's %u", tb.exePid, m_pid);
 		if(!why.empty())
@@ -263,7 +263,7 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 	}
 	if(tb.state == VPSHD_FAILED)
 	{
-		tb.failText[VPSHELL_SHADOW_FAILTEXT - 1] = 0;
+		tb.failText[SP64SHELL_SHADOW_FAILTEXT - 1] = 0;
 		m_failReason = tb.failReason;
 		m_lastWhy = Fmt("the shadow tap could not install: VPSHD_FAILED %s (reason %u: %s)", FailName(tb.failReason),
 		                tb.failReason, tb.failText[0] ? tb.failText : "shell_composite.log names the detail");
@@ -279,10 +279,10 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 			RNote("shadow: tap %s: the bound triple (generation %u) is dropped", s == State::Off ? "OFF" : "not active",
 			      im.bound.generation);
 		m_state = s;
-		if(im.haveBound || live->inUseSlot != VPSHELL_SHADOW_NO_SLOT)
+		if(im.haveBound || live->inUseSlot != SP64SHELL_SHADOW_NO_SLOT)
 		{
 			im.haveBound = false;
-			InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)VPSHELL_SHADOW_NO_SLOT);
+			InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)SP64SHELL_SHADOW_NO_SLOT);
 		}
 		return false;
 	}
@@ -300,7 +300,7 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 		m_state = im.haveBound ? State::Active : State::Waiting;
 
 	// ---- staleness in map frames (the overlay's rule, issue 0194) ----
-	const int64_t presents = m_hdr ? VPSHELL_CAMERA(m_hdr)->presentCount : 0;
+	const int64_t presents = m_hdr ? SP64SHELL_CAMERA(m_hdr)->presentCount : 0;
 	const uint64_t mapFrames = tb.copiesTotal + (uint64_t)live->missedTotal;
 	if(tb.generation != im.lastGen)
 	{
@@ -350,7 +350,7 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 		}
 	}
 
-	if(tb.generation == 0 || tb.newestSlot == VPSHELL_SHADOW_NO_SLOT ||
+	if(tb.generation == 0 || tb.newestSlot == SP64SHELL_SHADOW_NO_SLOT ||
 	   (im.haveBound && tb.generation == im.bound.generation))
 		return keepBound();
 	const uint32_t s = tb.newestSlot;
@@ -361,24 +361,24 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 			RNote("shadow: LOUD: slot %u generation %u refused: %s%s", s, tb.generation, why.c_str(),
 			      im.haveBound ? " (the last triple stays bound)" : "");
 		im.lastRefusal = why;
-		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : VPSHELL_SHADOW_NO_SLOT));
+		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : SP64SHELL_SHADOW_NO_SLOT));
 		return keepBound();
 	};
-	if(s >= VPSHELL_SHADOW_SLOTS)
-		return refuse(Fmt("newest slot %u of %u", s, VPSHELL_SHADOW_SLOTS));
+	if(s >= SP64SHELL_SHADOW_SLOTS)
+		return refuse(Fmt("newest slot %u of %u", s, SP64SHELL_SHADOW_SLOTS));
 
 	// the hand-over: name the slot, then check it is still the published copy
 	InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)s);
 	MemoryBarrier();
 	VPShellShadowSlot sl;
-	if(!SnapSlot(VPSHELL_SHADOWSLOT(im.sec, s), sl) || !sl.valid || sl.generation != tb.generation)
+	if(!SnapSlot(SP64SHELL_SHADOWSLOT(im.sec, s), sl) || !sl.valid || sl.generation != tb.generation)
 	{
 		// torn or moved on (a newer copy, or the producer is writing this slot): never taken; the last triple this time
-		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : VPSHELL_SHADOW_NO_SLOT));
+		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : SP64SHELL_SHADOW_NO_SLOT));
 		return keepBound();
 	}
-	if(sl.numViews == 0 || sl.numViews > VPSHELL_SHADOW_MAX_VIEWS)
-		return refuse(Fmt("numViews %u (1..%u)", sl.numViews, VPSHELL_SHADOW_MAX_VIEWS));
+	if(sl.numViews == 0 || sl.numViews > SP64SHELL_SHADOW_MAX_VIEWS)
+		return refuse(Fmt("numViews %u (1..%u)", sl.numViews, SP64SHELL_SHADOW_MAX_VIEWS));
 	for(uint32_t v = 0; v < sl.numViews; ++v)
 		for(int k = 0; k < 16; ++k)
 			if(!isfinite(sl.shadowMatrix0[v][k]))
@@ -405,7 +405,7 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 				im.haveBound = false;   // its SRV goes now
 			im.dropTex(s);
 			wchar_t name[96];
-			_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_SHADOW_TEXTURE_FMT, tb.exePid, s, sl.texEpoch);
+			_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_SHADOW_TEXTURE_FMT, tb.exePid, s, sl.texEpoch);
 			ID3D11Texture2D* t = nullptr;
 			VPSharedOpen how;
 			HRESULT hr = VPOpenSharedTexture(im.dev1, tb.exePid, sl.ntHandle, name, DXGI_SHARED_RESOURCE_READ, &t, &how);
@@ -415,12 +415,12 @@ bool ShadowTapReader::acquire(ShadowFrame& out)
 				return refuse(VPSharedFailText(why, sizeof(why), how, name, tb.exePid, sl.ntHandle));
 			}
 			VPShellShadowSlot again;
-			if(how.via == VPSHARED_HANDLE && (!SnapSlot(VPSHELL_SHADOWSLOT(im.sec, s), again) || again.texEpoch != sl.texEpoch ||
+			if(how.via == VPSHARED_HANDLE && (!SnapSlot(SP64SHELL_SHADOWSLOT(im.sec, s), again) || again.texEpoch != sl.texEpoch ||
 			                                  again.ntHandle != sl.ntHandle))
 			{
 				// the DLL made the slot's texture again while we opened it: the value may name the new one; next frame
 				t->Release();
-				InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : VPSHELL_SHADOW_NO_SLOT));
+				InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : SP64SHELL_SHADOW_NO_SLOT));
 				return keepBound();
 			}
 			D3D11_TEXTURE2D_DESC d;

@@ -200,15 +200,15 @@ std::string Hex32(DWORD v) { return Fmt("0x%08lX", v); }
 
 // Ticket 0858 (upstream issue 13695): the compositor's log of this process, the only file that names the overlay
 // target's description (and every tap's install line), which the reports before 0858 left out. The compositor
-// (shell/composite/shell_composite.cpp, DllMain) writes VPSHELL_LOG when set, else <out>shell_composite.log, or
-// <out>shell_composite.<pid>.log when the rename of an older log was refused (ticket 0385); <out> is VPSHELL_OUT_DIR
+// (shell/composite/shell_composite.cpp, DllMain) writes SP64SHELL_LOG when set, else <out>shell_composite.log, or
+// <out>shell_composite.<pid>.log when the rename of an older log was refused (ticket 0385); <out> is SP64SHELL_OUT_DIR
 // (the proxy sets it, proxy_shell.cpp OutDirFor), else the folder of shell_composite.dll. "" when no compositor is
 // loaded in this process and none of these is set (the pack and boot stages before the composite).
 std::wstring ShellCompositeLog()
 {
-	const std::wstring log = EnvW(L"VPSHELL_LOG");
+	const std::wstring log = EnvW(L"SP64SHELL_LOG");
 	if (!log.empty()) return log;
-	std::wstring dir = EnvW(L"VPSHELL_OUT_DIR");
+	std::wstring dir = EnvW(L"SP64SHELL_OUT_DIR");
 	if (dir.empty())
 	{
 		HMODULE m = GetModuleHandleW(L"shell_composite.dll");

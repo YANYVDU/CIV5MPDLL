@@ -371,8 +371,8 @@ std::vector<uint8_t> Image(uint32_t load, uint32_t pid, int waveChunks, uint32_t
 	}
 	std::vector<uint8_t> img((size_t)off, 0);
 	VPShellWaterImage h = {};
-	h.magic = VPSHELL_WATER_MAGIC;
-	h.version = VPSHELL_WATER_IMAGE_VERSION;
+	h.magic = SP64SHELL_WATER_MAGIC;
+	h.version = SP64SHELL_WATER_IMAGE_VERSION;
 	h.headerBytes = sizeof(h);
 	h.recordBytes = sizeof(VPShellWaterRecord);
 	h.recordCount = (uint32_t)bl.size();

@@ -66,7 +66,7 @@ const char* OverlayFailName(uint32_t reason);
 // (within 0.5; the EXE's wrap views: wrapPeriod = 0xD90FE4 = 64 W - 1) -> copy k, taken as the EXE wrote it; a copy that
 // no EXE view shows (the EXE does not draw it) takes view 0's matrix moved by k * wrapPeriod, marked derived; a view that
 // fits no copy is counted in unmatchedViews. wrapPeriod not finite or <= 0 (no wrap): every copy is view 0's.
-// False (why): numViews 0 or above VPSHELL_OVERLAY_MAX_VIEWS, a matrix not finite, view 0's x or y scale 0.
+// False (why): numViews 0 or above SP64SHELL_OVERLAY_MAX_VIEWS, a matrix not finite, view 0's x or y scale 0.
 struct OverlayCopies
 {
 	float proj[3][16] = {};
@@ -131,7 +131,7 @@ const char* ShadowStateName(ShadowTapReader::State s);
 // copy 0 = view 0; a view v > 0 equal to view 0 but for row 3 moved by k * wrapPeriod times row 0 (terrain-surface.md 11
 // S3: within 1e-5 of the matrix's largest element) -> copy k, as the EXE wrote it; a copy no EXE view shows takes view 0's
 // matrix moved, marked derived; a view that fits no copy is counted. wrapPeriod not finite or <= 0: every copy is view 0's.
-// False (why): numViews 0 or above VPSHELL_SHADOW_MAX_VIEWS, a matrix not finite.
+// False (why): numViews 0 or above SP64SHELL_SHADOW_MAX_VIEWS, a matrix not finite.
 struct ShadowCopies
 {
 	float matrix[3][16] = {};
@@ -532,7 +532,7 @@ public:
 	}
 	// issue 4753: the mode word's writer (srv_units_mode.h), made (srvunits::MakeModeWriter) and turned on with the unit
 	// scene (configureUnits / setUnits), off and kept without it; null before the first unit scene and in a program without
-	// server/src/units/. Its block is the attached section's VPSHELL_MODE (tests may attach their own). unitsFrameDone() is
+	// server/src/units/. Its block is the attached section's SP64SHELL_MODE (tests may attach their own). unitsFrameDone() is
 	// its step after each drawn frame (draw() calls it after the units' scene pass; public for the tests, which draw no frame).
 	srvunits::ModeWriter* unitsMode() { return m_unitsMode.get(); }
 	const srvunits::ModeWriter* unitsMode() const { return m_unitsMode.get(); }

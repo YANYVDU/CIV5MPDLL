@@ -298,15 +298,15 @@ static int g_mfault;
 static volatile LONG g_mfaultFired;
 static bool g_mSetAll;                      // model_filter_set=all (TEST ONLY)
 // ticket 4879, model_geom_test (TEST ONLY): "full" = the geometry section never has room; "oversize:<bytes>" = a buffer
-// over <bytes> is refused as oversize (the product's bound is VPSHELL_MODELGEOM_MAX_BUFFER); "changed" = every copy reads
+// over <bytes> is refused as oversize (the product's bound is SP64SHELL_MODELGEOM_MAX_BUFFER); "changed" = every copy reads
 // as differing from its creation hash (the refusal of a write after the hash); ticket 0597: "bytes:<n>" = the section's
 // data is <n> bytes (below model_geom_kb's minimum: the full section with the stand-in's small buffers)
 static bool g_geomTestFull, g_geomTestChanged;
 static uint32_t g_geomTestMaxBytes, g_geomTestBytes;
-// ticket 0597: the geometry section's data size, from model_geom_kb (KB, VPSHELL_MODELGEOM_KB_MIN..MAX, default
-// VPSHELL_MODELGEOM_KB_DEFAULT; a value out of range is clamped, one that is not a number is the default, both noted in
+// ticket 0597: the geometry section's data size, from model_geom_kb (KB, SP64SHELL_MODELGEOM_KB_MIN..MAX, default
+// SP64SHELL_MODELGEOM_KB_DEFAULT; a value out of range is clamped, one that is not a number is the default, both noted in
 // the section's line), or the test's bytes:<n>
-static uint32_t g_geomDataBytes = VPSHELL_MODELGEOM_KB_DEFAULT * 1024u;
+static uint32_t g_geomDataBytes = SP64SHELL_MODELGEOM_KB_DEFAULT * 1024u;
 static char g_geomSizeNote[96] = "default";
 static volatile LONG g_exc;                 // an exception in any detour: the unit and the model filter are both off
 static volatile LONG g_moff;               // the model filter is off for the process (its path 2 refused, the test table, the tap)
@@ -367,7 +367,7 @@ static bool Sha256(const void* p, size_t n, uint8_t out[32])
 static void ReadKey(const wchar_t* key, wchar_t* out, DWORD n)
 {
 	out[0] = 0;
-	wchar_t env[64] = L"VPSHELL_";
+	wchar_t env[64] = L"SP64SHELL_";
 	for (const wchar_t* k = key; *k && wcslen(env) < 63; ++k) { size_t l = wcslen(env); env[l] = (wchar_t)towupper(*k); env[l + 1] = 0; }
 	if (GetEnvironmentVariableW(env, out, n)) return;
 	wchar_t dir[MAX_PATH] = L"";
@@ -408,16 +408,16 @@ static void GeomSizeFromKey()
 {
 	wchar_t v[64];
 	ReadKey(L"model_geom_kb", v, 64);
-	uint32_t kb = VPSHELL_MODELGEOM_KB_DEFAULT;
+	uint32_t kb = SP64SHELL_MODELGEOM_KB_DEFAULT;
 	if (v[0])
 	{
 		wchar_t* end = nullptr;
 		const unsigned long x = wcstoul(v, &end, 10);
 		if (end == v || *end) _snprintf_s(g_geomSizeNote, _TRUNCATE, "model_geom_kb=%ls is not a number: the default", v);
-		else if (x < VPSHELL_MODELGEOM_KB_MIN || x > VPSHELL_MODELGEOM_KB_MAX)
+		else if (x < SP64SHELL_MODELGEOM_KB_MIN || x > SP64SHELL_MODELGEOM_KB_MAX)
 		{
-			kb = x < VPSHELL_MODELGEOM_KB_MIN ? VPSHELL_MODELGEOM_KB_MIN : VPSHELL_MODELGEOM_KB_MAX;
-			_snprintf_s(g_geomSizeNote, _TRUNCATE, "model_geom_kb=%lu out of %u..%u: clamped", x, VPSHELL_MODELGEOM_KB_MIN, VPSHELL_MODELGEOM_KB_MAX);
+			kb = x < SP64SHELL_MODELGEOM_KB_MIN ? SP64SHELL_MODELGEOM_KB_MIN : SP64SHELL_MODELGEOM_KB_MAX;
+			_snprintf_s(g_geomSizeNote, _TRUNCATE, "model_geom_kb=%lu out of %u..%u: clamped", x, SP64SHELL_MODELGEOM_KB_MIN, SP64SHELL_MODELGEOM_KB_MAX);
 		}
 		else { kb = (uint32_t)x; _snprintf_s(g_geomSizeNote, _TRUNCATE, "model_geom_kb=%u", kb); }
 	}
@@ -1497,7 +1497,7 @@ struct MList
 	float (*r)[4]; uint32_t nr, capr;
 	MRef* ref; uint32_t nref, capref;
 	VPModelTapConst* k; uint64_t* kh; uint32_t nk, capk, capkh;
-	VPModelTapTarget t[VPSHELL_MODELTAP_MAX_TARGETS]; uint32_t nt;
+	VPModelTapTarget t[SP64SHELL_MODELTAP_MAX_TARGETS]; uint32_t nt;
 	uint32_t dropped[2], passedTapped, lost;
 };
 
@@ -1525,7 +1525,7 @@ static int ListTarget(MList* l, const uint32_t t6[6])
 {
 	for (uint32_t i = 0; i < l->nt; ++i)
 		if (!memcmp(&l->t[i], t6, 24)) { l->t[i].draws++; return (int)i; }
-	if (l->nt >= VPSHELL_MODELTAP_MAX_TARGETS) return -1;
+	if (l->nt >= SP64SHELL_MODELTAP_MAX_TARGETS) return -1;
 	VPModelTapTarget& t = l->t[l->nt];
 	memset(&t, 0, sizeof(t));
 	memcpy(&t, t6, 24);
@@ -1769,10 +1769,10 @@ static bool GeomNote(ID3D11Resource* r, uint32_t kind, uint64_t hash, uint32_t s
 static bool GeomEnsureSection()
 {
 	if (g_geomHdr || g_geomOff) return g_geomHdr != nullptr;
-	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELGEOM_FMT, GetCurrentProcessId());
-	const uint64_t total = (uint64_t)VPSHELL_MODELGEOM_DATA_OFFSET + g_geomDataBytes;
+	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELGEOM_FMT, GetCurrentProcessId());
+	const uint64_t total = (uint64_t)SP64SHELL_MODELGEOM_DATA_OFFSET + g_geomDataBytes;
 	g_geomMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, (DWORD)(total >> 32), (DWORD)total, n);
-	if (g_geomMap) g_geomHdr = (VPModelGeomHeader*)MapViewOfFile(g_geomMap, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_MODELGEOM_DATA_OFFSET);
+	if (g_geomMap) g_geomHdr = (VPModelGeomHeader*)MapViewOfFile(g_geomMap, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_MODELGEOM_DATA_OFFSET);
 	if (!g_geomHdr)
 	{
 		ULOG("model_filter: LOUD: the geometry section %ls cannot be made (%u): the CPU-built meshes (walls, the Great Wall, bridges) stay "
@@ -1784,12 +1784,12 @@ static bool GeomEnsureSection()
 	VPModelGeomHeader* h = g_geomHdr;
 	InterlockedIncrement((volatile LONG*)&h->seq);
 	MemoryBarrier();
-	h->magic = VPSHELL_MODELGEOM_MAGIC; h->version = VPSHELL_MODELGEOM_VERSION; h->headerBytes = sizeof(VPModelGeomHeader);
-	h->entryBytes = sizeof(VPModelGeomEntry); h->maxEntries = VPSHELL_MODELGEOM_MAX_ENTRIES; h->dataOffset = VPSHELL_MODELGEOM_DATA_OFFSET;
+	h->magic = SP64SHELL_MODELGEOM_MAGIC; h->version = SP64SHELL_MODELGEOM_VERSION; h->headerBytes = sizeof(VPModelGeomHeader);
+	h->entryBytes = sizeof(VPModelGeomEntry); h->maxEntries = SP64SHELL_MODELGEOM_MAX_ENTRIES; h->dataOffset = SP64SHELL_MODELGEOM_DATA_OFFSET;
 	h->dataBytes = g_geomDataBytes; h->exePid = GetCurrentProcessId(); h->generation = 1;
 	MemoryBarrier();
 	InterlockedIncrement((volatile LONG*)&h->seq);
-	ULOG("model_filter: geometry section %ls (%u entries, %u KB of data, %u B; %s) for the CPU-built meshes", n, VPSHELL_MODELGEOM_MAX_ENTRIES,
+	ULOG("model_filter: geometry section %ls (%u entries, %u KB of data, %u B; %s) for the CPU-built meshes", n, SP64SHELL_MODELGEOM_MAX_ENTRIES,
 	     g_geomDataBytes / 1024, g_geomDataBytes, g_geomSizeNote);
 	return true;
 }
@@ -1801,8 +1801,8 @@ static uint32_t GeomFit(uint32_t bytes, uint32_t* slot)
 {
 	if (g_geomTestFull) return 0xFFFFFFFFu;
 	VPModelGeomEntry* e = GeomEntries();
-	uint32_t used[VPSHELL_MODELGEOM_MAX_ENTRIES][2]; uint32_t n = 0; *slot = 0xFFFFFFFFu;
-	for (uint32_t i = 0; i < VPSHELL_MODELGEOM_MAX_ENTRIES; ++i)
+	uint32_t used[SP64SHELL_MODELGEOM_MAX_ENTRIES][2]; uint32_t n = 0; *slot = 0xFFFFFFFFu;
+	for (uint32_t i = 0; i < SP64SHELL_MODELGEOM_MAX_ENTRIES; ++i)
 	{
 		if (e[i].kind == VPMGEOM_KIND_FREE) { if (*slot == 0xFFFFFFFFu) *slot = i; continue; }
 		uint32_t j = n++;
@@ -1818,7 +1818,7 @@ static uint32_t GeomFit(uint32_t bytes, uint32_t* slot)
 
 static void GeomFreeEntry(GeomRec& g, bool count)
 {
-	if (g.entry < VPSHELL_MODELGEOM_MAX_ENTRIES)
+	if (g.entry < SP64SHELL_MODELGEOM_MAX_ENTRIES)
 	{
 		VPModelGeomHeader* h = g_geomHdr;
 		InterlockedIncrement((volatile LONG*)&h->seq);
@@ -1857,7 +1857,7 @@ static bool GeomEvictOne(uint32_t now)
 static uint8_t* GeomView(uint64_t off, uint64_t bytes, uint8_t** at)   // a view of the data's [off, off + bytes)
 {
 	const DWORD gran = 65536u;
-	const uint64_t abs = (uint64_t)VPSHELL_MODELGEOM_DATA_OFFSET + off, base = abs / gran * gran;
+	const uint64_t abs = (uint64_t)SP64SHELL_MODELGEOM_DATA_OFFSET + off, base = abs / gran * gran;
 	uint8_t* v = (uint8_t*)MapViewOfFile(g_geomMap, FILE_MAP_ALL_ACCESS, (DWORD)(base >> 32), (DWORD)base, (SIZE_T)(abs - base + bytes));
 	*at = v ? v + (abs - base) : nullptr;
 	return v;
@@ -1897,11 +1897,11 @@ static uint64_t GeomCompact(uint32_t need, bool* ok)
 {
 	*ok = true;
 	VPModelGeomEntry* e = GeomEntries();
-	GeomRec* recOf[VPSHELL_MODELGEOM_MAX_ENTRIES] = {};
+	GeomRec* recOf[SP64SHELL_MODELGEOM_MAX_ENTRIES] = {};
 	for (unsigned i = 0; i < kGeoms; ++i)
-		if (g_geom[i].state == GS_HELD && g_geom[i].entry < VPSHELL_MODELGEOM_MAX_ENTRIES) recOf[g_geom[i].entry] = &g_geom[i];
-	uint32_t order[VPSHELL_MODELGEOM_MAX_ENTRIES]; uint32_t n = 0;
-	for (uint32_t i = 0; i < VPSHELL_MODELGEOM_MAX_ENTRIES; ++i)
+		if (g_geom[i].state == GS_HELD && g_geom[i].entry < SP64SHELL_MODELGEOM_MAX_ENTRIES) recOf[g_geom[i].entry] = &g_geom[i];
+	uint32_t order[SP64SHELL_MODELGEOM_MAX_ENTRIES]; uint32_t n = 0;
+	for (uint32_t i = 0; i < SP64SHELL_MODELGEOM_MAX_ENTRIES; ++i)
 	{
 		if (e[i].kind == VPMGEOM_KIND_FREE) continue;
 		uint32_t j = n++;
@@ -1961,7 +1961,7 @@ static void GeomRefuse(GeomRec& g, uint32_t why, uint32_t now)
 		     "entries, %ld of %u B in use, no entry unnamed for %u Presents to evict (every held mesh drawn by the EXE lately: "
 		     "in view, or on a small map anywhere); the EXE draws this mesh (not lost); tried again every %u Presents; model_geom_kb sets the section (%s)",
 		     g.kind == VPMGEOM_KIND_INDEX32 ? "index" : "vertex", g.bytes, (unsigned long long)g.hash, h ? h->entriesUsed : 0u,
-		     VPSHELL_MODELGEOM_MAX_ENTRIES, (long)g_gUsedBytes, g_geomDataBytes, kGeomMinAge, kGeomRetry, g_geomSizeNote);
+		     SP64SHELL_MODELGEOM_MAX_ENTRIES, (long)g_gUsedBytes, g_geomDataBytes, kGeomMinAge, kGeomRetry, g_geomSizeNote);
 	}
 	if (g.staging) { g.staging->Release(); g.staging = nullptr; }
 	if (g.res) { g.res->Release(); g.res = nullptr; }
@@ -1987,7 +1987,7 @@ static void GeomPresent(ID3D11Device* dev, uint32_t now)
 	dev->GetImmediateContext(&ctx);
 	if (!ctx) return;
 	uint32_t started = 0; uint64_t bytes = 0;
-	const uint32_t maxBytes = g_geomTestMaxBytes ? g_geomTestMaxBytes : VPSHELL_MODELGEOM_MAX_BUFFER;
+	const uint32_t maxBytes = g_geomTestMaxBytes ? g_geomTestMaxBytes : SP64SHELL_MODELGEOM_MAX_BUFFER;
 	AcquireSRWLockExclusive(&g_geomLock);
 	for (unsigned i = 0; i < kGeoms; ++i)
 	{
@@ -2025,7 +2025,7 @@ static void GeomPresent(ID3D11Device* dev, uint32_t now)
 			while (off == 0xFFFFFFFFu && !g_geomTestFull)
 			{
 				const uint32_t need = (g.bytes + 15u) & ~15u;
-				if (!compacted && g_geomHdr->entriesUsed < VPSHELL_MODELGEOM_MAX_ENTRIES && g_geomDataBytes - (uint32_t)g_gUsedBytes >= need)
+				if (!compacted && g_geomHdr->entriesUsed < SP64SHELL_MODELGEOM_MAX_ENTRIES && g_geomDataBytes - (uint32_t)g_gUsedBytes >= need)
 				{
 					compacted = true;
 					const uint32_t freeB = g_geomDataBytes - (uint32_t)g_gUsedBytes;
@@ -2047,7 +2047,7 @@ static void GeomPresent(ID3D11Device* dev, uint32_t now)
 			if (off == 0xFFFFFFFFu) { ctx->Unmap(g.staging, 0); GeomRefuse(g, GR_FULL, now); continue; }
 			// the data through a short view (no address space kept in the 32-bit process), then the entry
 			const DWORD gran = 65536u;
-			const uint64_t abs = (uint64_t)VPSHELL_MODELGEOM_DATA_OFFSET + off, base = abs / gran * gran;
+			const uint64_t abs = (uint64_t)SP64SHELL_MODELGEOM_DATA_OFFSET + off, base = abs / gran * gran;
 			uint8_t* v = (uint8_t*)MapViewOfFile(g_geomMap, FILE_MAP_ALL_ACCESS, (DWORD)(base >> 32), (DWORD)base, (SIZE_T)(abs - base + g.bytes));
 			if (!v) { ctx->Unmap(g.staging, 0); InterlockedIncrement(&g_gMapFail); continue; }   // tried again at the next Present
 			VPModelGeomHeader* h = g_geomHdr;
@@ -2077,7 +2077,7 @@ static void GeomPresent(ID3D11Device* dev, uint32_t now)
 			if (g.fullCount)
 				ULOG("model_filter: geometry section: the CPU-built %s buffer %016llx refused full %u time(s) is held now (%u of %u "
 				     "entries, %ld of %u B in use)", g.kind == VPMGEOM_KIND_INDEX32 ? "index" : "vertex", (unsigned long long)g.hash,
-				     g.fullCount, h->entriesUsed, VPSHELL_MODELGEOM_MAX_ENTRIES, (long)ub, g_geomDataBytes);
+				     g.fullCount, h->entriesUsed, SP64SHELL_MODELGEOM_MAX_ENTRIES, (long)ub, g_geomDataBytes);
 			g.fullCount = 0;
 		}
 	}
@@ -2200,8 +2200,8 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 		MList* l = s->deferred == 1 ? s->list : g_immList;
 		if (!l) { l = ListNew(); if (!l) { s->mc[MC_NOMEM]++; wantDrop = false; break; } if (s->deferred == 1) s->list = l; else g_immList = l; }
 		uint32_t inst = a.instanceCount ? a.instanceCount : 1;
-		if (inst > VPSHELL_MODELTAP_MAX_INSTANCES) { s->mc[MC_BOUND]++; wantDrop = false; break; }
-		const uint32_t rowsPer = cls == VPMODEL_CLASS_SKINNED ? VPSHELL_MODELTAP_PALETTE_ROWS : VPSHELL_MODELTAP_INST_ROWS;
+		if (inst > SP64SHELL_MODELTAP_MAX_INSTANCES) { s->mc[MC_BOUND]++; wantDrop = false; break; }
+		const uint32_t rowsPer = cls == VPMODEL_CLASS_SKINNED ? SP64SHELL_MODELTAP_PALETTE_ROWS : SP64SHELL_MODELTAP_INST_ROWS;
 		const uint32_t instRows = inst * rowsPer;   // total; the record carries rowsPer (per instance)
 		// the instance source
 		void* instRes = nullptr; uint32_t instOff = 0, instBytes = 0; const uint8_t* instSrc = nullptr; bool instPend = false;
@@ -2237,7 +2237,7 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 		c->PSGetConstantBuffers(1, 1, &g.pcb1);
 		const uint32_t vsCbBytes = BufBytes(g.cb[1]), psCbBytes = BufBytes(g.pcb1);
 		InterestAdd(g.cb[1], vsCbBytes); InterestAdd(g.pcb1, psCbBytes); InterestNeed(g.cb[1], vsCbBytes); InterestNeed(g.pcb1, psCbBytes);
-		if (vsCbBytes > VPSHELL_MODELTAP_CB_MAX_BYTES || psCbBytes > VPSHELL_MODELTAP_CB_MAX_BYTES || vsCbBytes % 16 || psCbBytes % 16) { s->mc[MC_BOUND]++; complete = false; }
+		if (vsCbBytes > SP64SHELL_MODELTAP_CB_MAX_BYTES || psCbBytes > SP64SHELL_MODELTAP_CB_MAX_BYTES || vsCbBytes % 16 || psCbBytes % 16) { s->mc[MC_BOUND]++; complete = false; }
 		if (complete)
 		{
 			instSrc = Source(s, instRes, instOff + instBytes, instPend);
@@ -2256,7 +2256,7 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 			for (uint32_t i = 0; i < inst; ++i)
 			{
 				uint32_t id; memcpy(&id, instSrc + instOff + 4 * i, 4);
-				const uint64_t e = ((uint64_t)palFirst + (uint64_t)VPSHELL_MODELTAP_PALETTE_ROWS * id + VPSHELL_MODELTAP_PALETTE_ROWS) * 16;
+				const uint64_t e = ((uint64_t)palFirst + (uint64_t)SP64SHELL_MODELTAP_PALETTE_ROWS * id + SP64SHELL_MODELTAP_PALETTE_ROWS) * 16;
 				if (e > palEnd) palEnd = e;
 			}
 			InterestNeed(palRes, palEnd > 0xFFFFFFF0ull ? 0xFFFFFFF0u : (uint32_t)palEnd);
@@ -2314,12 +2314,12 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 				for (uint32_t i = 0; i < inst; ++i)
 				{
 					uint32_t id; memcpy(&id, instSrc + instOff + 4 * i, 4);
-					memcpy(l->r[l->nr + i * VPSHELL_MODELTAP_PALETTE_ROWS], palSrc + (size_t)(palFirst + VPSHELL_MODELTAP_PALETTE_ROWS * id) * 16,
-					       VPSHELL_MODELTAP_PALETTE_ROWS * 16);
+					memcpy(l->r[l->nr + i * SP64SHELL_MODELTAP_PALETTE_ROWS], palSrc + (size_t)(palFirst + SP64SHELL_MODELTAP_PALETTE_ROWS * id) * 16,
+					       SP64SHELL_MODELTAP_PALETTE_ROWS * 16);
 					if (g_mapCache == 2)   // ticket 0719, TEST ONLY
 					{
 						VerifyRead(instSrc + instOff + 4 * i, 4);
-						VerifyRead(palSrc + (size_t)(palFirst + VPSHELL_MODELTAP_PALETTE_ROWS * id) * 16, VPSHELL_MODELTAP_PALETTE_ROWS * 16);
+						VerifyRead(palSrc + (size_t)(palFirst + SP64SHELL_MODELTAP_PALETTE_ROWS * id) * 16, SP64SHELL_MODELTAP_PALETTE_ROWS * 16);
 					}
 				}
 			}
@@ -2330,7 +2330,7 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 			}
 		}
 		else if (cls == VPMODEL_CLASS_SINGLE)   // one cb0 block (rows 0-3) for every instance: instRows is per instance
-			for (uint32_t i = 0; i < inst; ++i) PutRows(l, l->nr + i * VPSHELL_MODELTAP_INST_ROWS, instSrc, instPend, instRes, 0, 64);
+			for (uint32_t i = 0; i < inst; ++i) PutRows(l, l->nr + i * SP64SHELL_MODELTAP_INST_ROWS, instSrc, instPend, instRes, 0, 64);
 		else PutRows(l, l->nr, instSrc, instPend, instRes, instOff, instBytes);
 		l->nr += instRows;
 		if (g.cb[1])
@@ -2389,18 +2389,18 @@ static void ResolveRefs(MList* l)
 		const Shadow* pal = ShadowFind(f.res2, g_immCi);
 		for (uint32_t k = 0; k < f.count; ++k)
 		{
-			float (*dst)[4] = &l->r[f.row + k * VPSHELL_MODELTAP_PALETTE_ROWS];
+			float (*dst)[4] = &l->r[f.row + k * SP64SHELL_MODELTAP_PALETTE_ROWS];
 			uint32_t id = 0;
 			const bool idOk = sh && sh->data && (uint64_t)f.srcOff + 4ull * (k + 1) <= sh->bytes;
 			if (idOk) memcpy(&id, sh->data + f.srcOff + 4 * k, 4);
-			const uint64_t at = ((uint64_t)f.first + (uint64_t)VPSHELL_MODELTAP_PALETTE_ROWS * id) * 16;
+			const uint64_t at = ((uint64_t)f.first + (uint64_t)SP64SHELL_MODELTAP_PALETTE_ROWS * id) * 16;
 			if (idOk && g_mapCache == 2) VerifyRead(sh->data + f.srcOff + 4 * k, 4);   // ticket 0719, TEST ONLY
-			if (idOk && pal && pal->data && at + VPSHELL_MODELTAP_PALETTE_ROWS * 16 <= pal->bytes)
+			if (idOk && pal && pal->data && at + SP64SHELL_MODELTAP_PALETTE_ROWS * 16 <= pal->bytes)
 			{
-				memcpy(dst, pal->data + at, VPSHELL_MODELTAP_PALETTE_ROWS * 16);
-				if (g_mapCache == 2) VerifyRead(pal->data + at, VPSHELL_MODELTAP_PALETTE_ROWS * 16);
+				memcpy(dst, pal->data + at, SP64SHELL_MODELTAP_PALETTE_ROWS * 16);
+				if (g_mapCache == 2) VerifyRead(pal->data + at, SP64SHELL_MODELTAP_PALETTE_ROWS * 16);
 			}
-			else { memset(dst, 0, VPSHELL_MODELTAP_PALETTE_ROWS * 16); InterlockedIncrement(&g_placeMiss); }
+			else { memset(dst, 0, SP64SHELL_MODELTAP_PALETTE_ROWS * 16); InterlockedIncrement(&g_placeMiss); }
 		}
 	}
 	l->nref = 0;
@@ -2436,14 +2436,14 @@ static void Place(MList* l)
 		f.k[j].uses += k.uses;
 		if (km) km[i] = j;
 	}
-	uint32_t tmap[VPSHELL_MODELTAP_MAX_TARGETS];
+	uint32_t tmap[SP64SHELL_MODELTAP_MAX_TARGETS];
 	for (uint32_t i = 0; i < l->nt; ++i)
 	{
 		uint32_t j = 0;
 		for (; j < f.nt; ++j) if (!memcmp(&f.t[j], &l->t[i], 24)) break;
-		if (j == f.nt && f.nt < VPSHELL_MODELTAP_MAX_TARGETS) { f.t[j] = l->t[i]; f.t[j].draws = 0; f.nt++; }
+		if (j == f.nt && f.nt < SP64SHELL_MODELTAP_MAX_TARGETS) { f.t[j] = l->t[i]; f.t[j].draws = 0; f.nt++; }
 		if (j < f.nt) f.t[j].draws += l->t[i].draws;
-		tmap[i] = j < VPSHELL_MODELTAP_MAX_TARGETS ? j : 0;
+		tmap[i] = j < SP64SHELL_MODELTAP_MAX_TARGETS ? j : 0;
 	}
 	for (uint32_t i = 0; i < l->nd; ++i)
 	{
@@ -2887,19 +2887,19 @@ static void CtlWrite(void (*fill)(VPShellModelTapControl*))
 static VPShellModelTapControl* EnsureControl(const UnitFilterEnv& e)
 {
 	if (g_ctl || g_ctlMap) return g_ctl;
-	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELTAP_CONTROL_FMT, GetCurrentProcessId());
-	g_ctlMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELTAP_CONTROL_BYTES, n);
+	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELTAP_CONTROL_FMT, GetCurrentProcessId());
+	g_ctlMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELTAP_CONTROL_BYTES, n);
 	if (!g_ctlMap) { ULOG("model_filter: LOUD: the control section %ls cannot be created (%u): the model filter is OFF", n, GetLastError());
 		MTurnOff("tap section", VPMFILTER_R_TAP_FAILED); g_ctlMap = INVALID_HANDLE_VALUE; return nullptr; }
-	g_ctl = (VPShellModelTapControl*)MapViewOfFile(g_ctlMap, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_MODELTAP_CONTROL_BYTES);
+	g_ctl = (VPShellModelTapControl*)MapViewOfFile(g_ctlMap, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_MODELTAP_CONTROL_BYTES);
 	if (!g_ctl) { ULOG("model_filter: LOUD: the control section %ls cannot be mapped (%u): the model filter is OFF", n, GetLastError());
 		MTurnOff("tap section", VPMFILTER_R_TAP_FAILED); return nullptr; }
 	g_slotBytes = (uint32_t)e.modelSlotKb * 1024u;
 	static uint32_t s_slot; s_slot = g_slotBytes;
 	CtlWrite([](VPShellModelTapControl* c) {
-		c->magic = VPSHELL_MODELTAP_MAGIC; c->version = VPSHELL_MODELTAP_VERSION; c->state = VPMTAP_RUNNING; c->failReason = VPMTAP_FAIL_NONE;
-		c->exePid = GetCurrentProcessId(); c->slots = VPSHELL_MODELTAP_SLOTS; c->slotBytes = s_slot; });
-	ULOG("model_filter: tap control %ls (%u slots of %u KB in the data section, made at the first frame)", n, VPSHELL_MODELTAP_SLOTS, g_slotBytes / 1024);
+		c->magic = SP64SHELL_MODELTAP_MAGIC; c->version = SP64SHELL_MODELTAP_VERSION; c->state = VPMTAP_RUNNING; c->failReason = VPMTAP_FAIL_NONE;
+		c->exePid = GetCurrentProcessId(); c->slots = SP64SHELL_MODELTAP_SLOTS; c->slotBytes = s_slot; });
+	ULOG("model_filter: tap control %ls (%u slots of %u KB in the data section, made at the first frame)", n, SP64SHELL_MODELTAP_SLOTS, g_slotBytes / 1024);
 	return g_ctl;
 }
 
@@ -2915,7 +2915,7 @@ static void TapFail(uint32_t fail, const char* why)
 static uint32_t ApplySet(uint32_t spid, uint32_t gen)
 {
 	g_setReads++;
-	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELSET_FMT, GetCurrentProcessId());
+	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELSET_FMT, GetCurrentProcessId());
 	HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, n);
 	if (!h) return VPMSET_OPEN;
 	uint32_t res = VPMSET_OK;
@@ -2933,12 +2933,12 @@ static uint32_t ApplySet(uint32_t spid, uint32_t gen)
 		const uint32_t seq0 = hd->seq;
 		MemoryBarrier();
 		if (seq0 & 1) { res = VPMSET_TORN; break; }
-		if (hd->magic != VPSHELL_MODELSET_MAGIC) { res = VPMSET_MAGIC; break; }
-		if (hd->version != VPSHELL_MODELSET_VERSION || hd->headerBytes != sizeof(VPModelSetHeader) || hd->keyBytes != sizeof(VPModelSetKey)) { res = VPMSET_VERSION; break; }
+		if (hd->magic != SP64SHELL_MODELSET_MAGIC) { res = VPMSET_MAGIC; break; }
+		if (hd->version != SP64SHELL_MODELSET_VERSION || hd->headerBytes != sizeof(VPModelSetHeader) || hd->keyBytes != sizeof(VPModelSetKey)) { res = VPMSET_VERSION; break; }
 		if (hd->serverPid != spid) { res = VPMSET_PID; break; }
 		if (hd->generation != gen) { res = VPMSET_GENERATION; break; }
 		const uint32_t count = hd->keyCount, off = hd->keyOffset;
-		if (count > VPSHELL_MODELSET_MAX_KEYS || off < sizeof(VPModelSetHeader) || off % 16 || (uint64_t)off + (uint64_t)count * sizeof(VPModelSetKey) > size)
+		if (count > SP64SHELL_MODELSET_MAX_KEYS || off < sizeof(VPModelSetHeader) || off % 16 || (uint64_t)off + (uint64_t)count * sizeof(VPModelSetKey) > size)
 			{ res = VPMSET_BOUNDS; break; }
 		const uint64_t want = hd->fnv1a64;
 		VPModelSetKey* keys = (VPModelSetKey*)malloc((size_t)count * sizeof(VPModelSetKey) + 1);
@@ -3005,8 +3005,8 @@ static void Publish(const UnitFilterEnv& e, uint32_t latchedBits, uint32_t wantB
 	MList& f = g_frame;
 	if (!g_dataMap)
 	{
-		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELTAP_DATA_FMT, GetCurrentProcessId());
-		const uint64_t bytes = (uint64_t)VPSHELL_MODELTAP_SLOTS * g_slotBytes;
+		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELTAP_DATA_FMT, GetCurrentProcessId());
+		const uint64_t bytes = (uint64_t)SP64SHELL_MODELTAP_SLOTS * g_slotBytes;
 		g_dataMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, (DWORD)(bytes >> 32), (DWORD)bytes, n);
 		if (!g_dataMap) { char w[96]; _snprintf_s(w, _TRUNCATE, "data section: CreateFileMapping %lu", GetLastError()); TapFail(VPMTAP_FAIL_SECTION, w); return; }
 	}
@@ -3015,7 +3015,7 @@ static void Publish(const UnitFilterEnv& e, uint32_t latchedBits, uint32_t wantB
 	uint32_t constOff = rowOff + f.nr * 16u, targetOff = constOff + f.nk * (uint32_t)sizeof(VPModelTapConst);
 	uint32_t total = targetOff + f.nt * (uint32_t)sizeof(VPModelTapTarget);
 	uint32_t truncated = 0, nd = f.nd, nr = f.nr, nk = f.nk, nt = f.nt;
-	if (total > g_slotBytes || f.nd > VPSHELL_MODELTAP_MAX_DRAWS || f.nk > VPSHELL_MODELTAP_MAX_CONSTS)
+	if (total > g_slotBytes || f.nd > SP64SHELL_MODELTAP_MAX_DRAWS || f.nk > SP64SHELL_MODELTAP_MAX_CONSTS)
 	{
 		// the per-frame budget keeps this from happening; if it does, the frame goes out empty and its dropped draws are lost
 		truncated = f.nd; g_lostDropped += f.dropped[0] + f.dropped[1];
@@ -3023,13 +3023,13 @@ static void Publish(const UnitFilterEnv& e, uint32_t latchedBits, uint32_t wantB
 		if (!g_lostLogged) { g_lostLogged = true; ULOG("model_filter: LOUD: a frame of %u draws does not fit the %u-KB slot: its dropped draws have no record", f.nd, g_slotBytes / 1024); }
 	}
 	g_frameSeq++;
-	const uint32_t slot = (uint32_t)(g_frameSeq % VPSHELL_MODELTAP_SLOTS);
+	const uint32_t slot = (uint32_t)(g_frameSeq % SP64SHELL_MODELTAP_SLOTS);
 	const uint64_t at = (uint64_t)slot * g_slotBytes;
 	uint8_t* v = (uint8_t*)MapViewOfFile(g_dataMap, FILE_MAP_WRITE, (DWORD)(at >> 32), (DWORD)at, g_slotBytes);
 	if (!v) { char w[96]; _snprintf_s(w, _TRUNCATE, "data section: MapViewOfFile %lu", GetLastError()); TapFail(VPMTAP_FAIL_VIEW, w); return; }
 	VPModelTapFrame* h = (VPModelTapFrame*)v;
 	memset(h, 0, sizeof(*h));
-	h->version = VPSHELL_MODELTAP_VERSION; h->headerBytes = hdr; h->drawBytes = sizeof(VPModelTapDraw);
+	h->version = SP64SHELL_MODELTAP_VERSION; h->headerBytes = hdr; h->drawBytes = sizeof(VPModelTapDraw);
 	h->frameSeq = g_frameSeq; h->presentCount = (uint64_t)e.presentCount;
 	h->drawCount = nd; h->rowCount = nr; h->constCount = nk; h->targetCount = nt;
 	h->drawOffset = drawOff; h->rowOffset = rowOff; h->constOffset = constOff; h->targetOffset = targetOff;
@@ -3049,12 +3049,12 @@ static void Publish(const UnitFilterEnv& e, uint32_t latchedBits, uint32_t wantB
 	if (nt) memcpy(v + targetOff, f.t, (size_t)nt * sizeof(VPModelTapTarget));
 	h->fnv1a64 = VPModelHash64(v + hdr, total - hdr);
 	MemoryBarrier();
-	h->magic = VPSHELL_MODELTAP_MAGIC;
+	h->magic = SP64SHELL_MODELTAP_MAGIC;
 	const uint64_t fnv = h->fnv1a64;
 	UnmapViewOfFile(v);
 	g_published++;
 	const uint64_t ack = g_ctl->ackFrameSeq;
-	if (ack + VPSHELL_MODELTAP_SLOTS < g_frameSeq && g_ctl->ackServerPid) g_framesUnacked++;
+	if (ack + SP64SHELL_MODELTAP_SLOTS < g_frameSeq && g_ctl->ackServerPid) g_framesUnacked++;
 	static uint64_t s_seq, s_fnv, s_pc; static uint32_t s_slot, s_bytes, s_gen, s_keys, s_res, s_reads, s_trunc, s_unacked; static float s_pub;
 	s_seq = g_frameSeq; s_fnv = fnv; s_pc = (uint64_t)e.presentCount; s_slot = slot; s_bytes = total;
 	s_gen = g_set ? g_set->generation : 0; s_keys = g_set ? g_set->count : 0; s_res = g_setResult; s_reads = g_setReads;
@@ -3280,7 +3280,7 @@ static void OnPresent(const UnitFilterEnv& e)
 	if (!e.hdr) reason = UFL_NOSECTION;
 	else
 	{
-		m = VPSHELL_MODE(e.hdr);
+		m = SP64SHELL_MODE(e.hdr);
 		raw = m->word;
 		MemoryBarrier();
 		const uint32_t wpid = m->writerPid;
@@ -3307,7 +3307,7 @@ static void OnPresent(const UnitFilterEnv& e)
 		else
 		{
 			magic = e.hdr->magic;
-			magicOk = magic == VPSHELL_MAGIC;
+			magicOk = magic == SP64SHELL_MAGIC;
 			spid = e.hdr->serverPid;
 			hbAt = &e.hdr->heartbeatQpc;
 		}

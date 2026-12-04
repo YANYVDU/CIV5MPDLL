@@ -216,7 +216,7 @@ struct Config
 	int hookTest = 0;           // test only (issue 3013): 1 = also try to hook functions outside d3d11/dxgi (must be refused)
 	int testNoSceneClear = 0;   // test only (ticket 0813): 1 = no clear or bind is known as the scene's (the back buffer's are
 	                            // tagged as another target's, no scene target is taken): a frame structure the composite does not know, so
-	                            // the insertion never runs (0804's MSAA path before its fix 2). Env VPSHELL_TEST_NO_SCENE_CLEAR or
+	                            // the insertion never runs (0804's MSAA path before its fix 2). Env SP64SHELL_TEST_NO_SCENE_CLEAR or
 	                            // the ini key test_no_scene_clear; not in the shipped ini and not in "values used" (a test switch)
 	int bakeTap = 0;            // epic 3200, issue 3204: tap the EXE's baked tile caches into shared textures (bake_tap.cpp)
 	int waterTap = 1;           // epic 3600, issue 3603: copy the EXE's river and wave meshes once per load (water_tap.cpp); 1 since 3608 (was 0)
@@ -231,7 +231,7 @@ struct Config
 	int landmarkBoxLead = 64;   // ticket 0792: world units added on the side the camera moves to
 	int landmarkBoxGain = 150;  // ticket 0792: the motion's share of the margin, percent
 	int landmarkBoxCap = 2048;  // ticket 0792: the margin's bound, world units
-	int farmBuilder = 1;        // ticket 4853: 1 = the guard calls the EXE's farm builder; 0 = never (the server draws the farm fields: the proxy sets VPSHELL_FARM_BUILDER=0 with [Renderer] ServerFarmFields = 1)
+	int farmBuilder = 1;        // ticket 4853: 1 = the guard calls the EXE's farm builder; 0 = never (the server draws the farm fields: the proxy sets SP64SHELL_FARM_BUILDER=0 with [Renderer] ServerFarmFields = 1)
 	int cutTap = 1;             // ticket 4553: copy the EXE's plot mask grid on change into a section (cut_tap.cpp); 1 since 4554 binds it (the server's trees, MC queue #2985); 0 = OFF published (a test switch)
 	int modelFow = FOW_MODELS_DEFAULT;   // ticket 0339's model_fow, read here only to log and compare it (fow_models.cpp reads its own)
 	int unitFilter = UF_MODE_AUTO;       // issue 4752: unit_filter = auto (the mode word) | on | off (TEST ONLY); unitFilterNote 1 = not a name
@@ -241,13 +241,13 @@ struct Config
 	int modelFilterNote = 0;             // 1 = not a name (auto used, CONFIG ERROR)
 	wchar_t modelFilterText[24] = L"";
 	int modelTapPassed = 0;              // ticket 4874: model_tap_passed (TEST ONLY): tap the passed family draws as well
-	int modelTapSlotKb = VPSHELL_MODELTAP_SLOT_KB_DEFAULT;   // ticket 4874: model_tap_slot_kb, a multiple of 64 in the header's range
+	int modelTapSlotKb = SP64SHELL_MODELTAP_SLOT_KB_DEFAULT;   // ticket 4874: model_tap_slot_kb, a multiple of 64 in the header's range
 	int modelTapSlotNote = 0;            // 1 = not used as given (CONFIG ERROR, the default used)
 	wchar_t modelTapSlotText[24] = L"";
 	int tap = 1;               // epic 3200, issue 3203: copy the EXE's height field once per load into a C5HF section; 1 since 0490 (the ini's since 3313)
 	int tapTest = 0;            // test only (issue 3203): TAPT_* - a synthetic or hostile grid object instead of the EXE's
 	int tapTestLoad = 0;        // test only: a change of this value (with tap_test set) simulates a new map load
-	DWORD tapAckTimeoutMs = VPSHELL_TAP_ACK_TIMEOUT_MS;
+	DWORD tapAckTimeoutMs = SP64SHELL_TAP_ACK_TIMEOUT_MS;
 	int tapDelayFrames = 30;    // Presents with camera OK and an unchanged grid seq before the copy starts
 	int tapSceneFrames = 30;    // and frames with the scene-clear list (clear_bb + clear_dsv) since the grid seq changed; 0 = not needed
 	int tapFirstLoad = 1;       // ticket 0408: on the first load in a process (the camera was never OK on a valid grid before,
@@ -275,20 +275,20 @@ struct Config
 	int ringSync = VPSYNC_FENCE;                   // handover=ring: ring_sync=fence|cpu
 	int boundNote = 0, giveupNote = 0, handoverNote = 0, ringSlotsNote = 0, ringSyncNote = 0;   // 1 = not a number/name, 2 = clamped
 	wchar_t boundText[24] = L"", giveupText[24] = L"", handoverText[24] = L"", ringSlotsText[24] = L"", ringSyncText[24] = L"";
-	wchar_t section[128] = VPSHELL_SECTION_DEFAULT;
+	wchar_t section[128] = SP64SHELL_SECTION_DEFAULT;
 	wchar_t shotDir[MAX_PATH] = L"";
 	Config() { for (int& s : hookSw) s = 1; }
 };
 
 static HMODULE g_module;
 static wchar_t g_dir[MAX_PATH];
-// Issue 0148: the folder of every file this DLL writes (the log, the per-frame CSVs, shots): VPSHELL_OUT_DIR when set (the
+// Issue 0148: the folder of every file this DLL writes (the log, the per-frame CSVs, shots): SP64SHELL_OUT_DIR when set (the
 // proxy sets it to a folder outside the game's MODS tree), else the DLL's folder. The ini and the trigger files stay in g_dir
 // (they are only read; a trigger is deleted once when a test made it). The EXE watches its MODS tree for changes and answers
 // every write under it with a stall of its main thread of ~150 ms on a huge VP game
 // (research/05-graphics-composition/renderer-in-server-design.md section 4.14).
 static wchar_t g_outDir[MAX_PATH];
-static const char* g_outNote = "the DLL's folder (VPSHELL_OUT_DIR not set)";
+static const char* g_outNote = "the DLL's folder (SP64SHELL_OUT_DIR not set)";
 static wchar_t g_logNote[MAX_PATH + 96];   // ticket 0385: where the previous log went (PrepareDefaultLog), logged at the start
 static wchar_t g_keepNote[200];            // ticket 0747: what PruneKeptLogs did, logged at the start beside g_logNote
 static wchar_t g_iniPath[MAX_PATH];
@@ -386,7 +386,7 @@ static void ReadConfig(Config& c, int sources = CFG_ALL)
 	wchar_t v[MAX_PATH];
 	auto get = [&](const wchar_t* key, wchar_t* out, DWORD n) -> bool {
 		out[0] = 0;
-		wchar_t env[64] = L"VPSHELL_";
+		wchar_t env[64] = L"SP64SHELL_";
 		for (const wchar_t* k = key; *k && wcslen(env) < 63; ++k) { size_t l = wcslen(env); env[l] = (wchar_t)towupper(*k); env[l + 1] = 0; }
 		if ((sources & CFG_ENV) && GetEnvironmentVariableW(env, out, n) > 0) return true;
 		out[0] = 0;
@@ -474,8 +474,8 @@ static void ReadConfig(Config& c, int sources = CFG_ALL)
 		wcsncpy_s(c.modelTapSlotText, v, _TRUNCATE);
 		wchar_t* end = nullptr;
 		const long k = wcstol(v, &end, 10);
-		if (end == v || *end || k < (long)VPSHELL_MODELTAP_SLOT_KB_MIN || k > (long)VPSHELL_MODELTAP_SLOT_KB_MAX || k % 64)
-			{ c.modelTapSlotKb = VPSHELL_MODELTAP_SLOT_KB_DEFAULT; c.modelTapSlotNote = 1; }
+		if (end == v || *end || k < (long)SP64SHELL_MODELTAP_SLOT_KB_MIN || k > (long)SP64SHELL_MODELTAP_SLOT_KB_MAX || k % 64)
+			{ c.modelTapSlotKb = SP64SHELL_MODELTAP_SLOT_KB_DEFAULT; c.modelTapSlotNote = 1; }
 		else c.modelTapSlotKb = (int)k;
 	}
 	if (get(L"tap", v, MAX_PATH) && v[0]) c.tap = _wtoi(v) != 0;
@@ -969,7 +969,7 @@ static bool EnsureSection(int64_t now)
 		SetStale(true, "no section");
 		return false;
 	}
-	g_hdr = (VPShellHeader*)MapViewOfFile(g_section, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_SECTION_BYTES);
+	g_hdr = (VPShellHeader*)MapViewOfFile(g_section, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_SECTION_BYTES);
 	if (!g_hdr) { CloseHandle(g_section); g_section = nullptr; return false; }
 	Log("opened section '%ls'", g_cfg.section);
 	return true;
@@ -1004,7 +1004,7 @@ static void PollServer()
 	if (!EnsureSection(now)) return;
 	g_hdr->clientPid = GetCurrentProcessId();
 	g_hdr->clientLuid = g_clientLuid;
-	if (g_hdr->magic != VPSHELL_MAGIC) { SetStale(true, "section not initialised"); return; }
+	if (g_hdr->magic != SP64SHELL_MAGIC) { SetStale(true, "section not initialised"); return; }
 
 	int64_t hb = InterlockedCompareExchange64(&g_hdr->heartbeatQpc, 0, 0);
 	char why[64]; _snprintf_s(why, _TRUNCATE, "heartbeat age %.0f ms", QpcToMs(now - hb));
@@ -1179,10 +1179,10 @@ static void CamValidate()
 {
 	wchar_t env[32] = L"";
 	uint32_t base = 0;
-	bool fake = GetEnvironmentVariableW(L"VPSHELL_EXE_BASE", env, 32) > 0 && env[0];
+	bool fake = GetEnvironmentVariableW(L"SP64SHELL_EXE_BASE", env, 32) > 0 && env[0];
 	if (fake) base = (uint32_t)wcstoul(env, nullptr, 16);
 	else base = (uint32_t)(uintptr_t)GetModuleHandleW(nullptr);
-	char why[256] = "no module base (VPSHELL_EXE_BASE is 0 or not hex)";   // issue 3013: the refusal always names a reason
+	char why[256] = "no module base (SP64SHELL_EXE_BASE is 0 or not hex)";   // issue 3013: the refusal always names a reason
 	int build = kVpExeBuildUnknown;
 	bool ok = base && CamValidateImage(base, &build, why, sizeof(why));
 	g_exeBase = base;
@@ -1192,9 +1192,9 @@ static void CamValidate()
 	InterlockedExchange(&g_camValidated, ok ? 1 : -1);
 	if (ok)
 		Log("camera: EXE image at 0x%08X%s: %s, %d byte patterns match - camera read enabled (delta 0x%08X)",
-			base, fake ? " (VPSHELL_EXE_BASE: a test host's fake image)" : "", VpExeBuildLabel(build), kVPCamNumSigs, base - VPEXE_IMAGE_BASE);
+			base, fake ? " (SP64SHELL_EXE_BASE: a test host's fake image)" : "", VpExeBuildLabel(build), kVPCamNumSigs, base - VPEXE_IMAGE_BASE);
 	else
-		Log("camera: REFUSED: image at 0x%08X%s: %s - the camera is never read in this process", base, fake ? " (VPSHELL_EXE_BASE)" : "", why);
+		Log("camera: REFUSED: image at 0x%08X%s: %s - the camera is never read in this process", base, fake ? " (SP64SHELL_EXE_BASE)" : "", why);
 }
 
 struct CamRaw
@@ -1403,7 +1403,7 @@ static void CamOnPresent()
 	int64_t now = Qpc();
 	if (!EnsureSection(now)) return;
 	PublishClient();                                        // ticket 0941: the EXE's adapter for the server's follow (ring path too)
-	VPShellCamera* cb = VPSHELL_CAMERA(g_hdr);
+	VPShellCamera* cb = SP64SHELL_CAMERA(g_hdr);
 	InterlockedExchange64(&cb->presentCount, g_camPresents);
 	if (g_cfg.cameraTest == 1) return;                      // test: a publisher that stopped while frames are presented
 	int64_t stamp = g_camPresents;
@@ -1647,7 +1647,7 @@ static void LsOnPresent(int64_t now)
 static void LsOnAcquired(int64_t fc, int64_t fq)
 {
 	if (!LsRows() || !g_hdr) return;
-	const VPShellDepth* d = VPSHELL_DEPTH(g_hdr);
+	const VPShellDepth* d = SP64SHELL_DEPTH(g_hdr);
 	uint32_t s1 = d->seq;
 	if (s1 & 1) return;
 	MemoryBarrier();
@@ -1878,7 +1878,7 @@ template <class Pred> static bool LkBoundedWait(Pred ready, int64_t deadline, HA
 static bool SnapDepth(VPShellDepth& out)
 {
 	if (!g_hdr) return false;
-	const VPShellDepth* d = VPSHELL_DEPTH(g_hdr);
+	const VPShellDepth* d = SP64SHELL_DEPTH(g_hdr);
 	for (int i = 0; i < 8; ++i)
 	{
 		uint32_t s1 = d->seq;
@@ -1904,8 +1904,8 @@ public:
 	void request(uint32_t, uint32_t) override {}   // PollServer asks for the back buffer's size (request_resize=1, as before)
 	int64_t newest() override
 	{
-		if (!g_hdr || g_hdr->magic != VPSHELL_MAGIC) return m_newest;
-		const VPShellDepth* d = VPSHELL_DEPTH(g_hdr);
+		if (!g_hdr || g_hdr->magic != SP64SHELL_MAGIC) return m_newest;
+		const VPShellDepth* d = SP64SHELL_DEPTH(g_hdr);
 		for (int i = 0; i < 4; ++i)
 		{
 			uint32_t s1 = d->seq;
@@ -2013,7 +2013,7 @@ private:
 	// The server's depth texture (only for depth_write): opened by name when the depth block names a new one.
 	void PollDepth()
 	{
-		if (!g_cfg.depthWrite || !g_hdr || g_hdr->magic != VPSHELL_MAGIC || !g_dev1) return;
+		if (!g_cfg.depthWrite || !g_hdr || g_hdr->magic != SP64SHELL_MAGIC || !g_dev1) return;
 		VPShellDepth d;
 		if (!SnapDepth(d)) return;
 		if (d.state != 1 || d.dxgiFormat != DXGI_FORMAT_R32_FLOAT || !d.width || !d.height || !d.textureName[0])
@@ -2144,7 +2144,7 @@ static void LkPublishAtUv()
 	if (!CamReadForPublish(b, t0, st)) return;
 	const int64_t F = std::max(g_lkLastF + 1, g_camPresents + 1);
 	b.frameStamp = F;
-	CamWriteBlock(VPSHELL_CAMERA(g_hdr), b);
+	CamWriteBlock(SP64SHELL_CAMERA(g_hdr), b);
 	g_lkLastF = F;
 	const bool wait = g_cfg.lockstep && st == VPCAM_OK && (g_cfg.lockstepExact || (!g_lkGaveUp && g_cfg.boundUs > 0));   // 0691
 	LkWritePublish(F, VPPUB_UPDATEVIEWS, wait, g_lkUvQpc, g_lkUvDeadline);
@@ -2734,8 +2734,8 @@ static uint32_t TapCheckObject(const uint8_t* o, bool byteLayer, TapLayer& h16, 
 	{ _snprintf_s(why, n, _TRUNCATE, "scale sx/sy/sz not finite and positive"); return VPTAPF_GRID_INVALID; }
 	const uint64_t cnt = (uint64_t)sX * sY;
 	payload = 128 + cnt * 2 + (byteLayer ? cnt : 0);
-	if (payload > VPSHELL_TAP_MAX_BYTES)
-	{ _snprintf_s(why, n, _TRUNCATE, "payload %llu bytes above the limit %llu", payload, (unsigned long long)VPSHELL_TAP_MAX_BYTES); return VPTAPF_TOO_BIG; }
+	if (payload > SP64SHELL_TAP_MAX_BYTES)
+	{ _snprintf_s(why, n, _TRUNCATE, "payload %llu bytes above the limit %llu", payload, (unsigned long long)SP64SHELL_TAP_MAX_BYTES); return VPTAPF_TOO_BIG; }
 	TapLayerFrom(o, 0x0C, h16);
 	TapLayerFrom(o, 0x4C, b8);
 	for (int k = 0; k < (byteLayer ? 2 : 1); ++k)
@@ -2936,7 +2936,7 @@ static void TapRun(const TapJob& j, VPShellTap* t)
 	if (fail) { finish(fail, why); cleanup(); return; }
 	// ---- the section ----
 	if (j.test == TAPT_BAD_SECTION) _snwprintf_s(v.sectionName, _TRUNCATE, L"Local\\VPShellTap\\no\\such\\%u", j.copySeq);
-	else _snwprintf_s(v.sectionName, _TRUNCATE, VPSHELL_TAP_SECTION_FMT, v.exePid, j.loadSeq, j.copySeq);
+	else _snwprintf_s(v.sectionName, _TRUNCATE, SP64SHELL_TAP_SECTION_FMT, v.exePid, j.loadSeq, j.copySeq);
 	sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, (DWORD)(v.sectionBytes >> 32), (DWORD)v.sectionBytes, v.sectionName);
 	DWORD cerr = GetLastError();
 	if (!sec) { _snprintf_s(why, _TRUNCATE, "CreateFileMapping('%ls', %llu bytes) failed, error %u", v.sectionName, v.sectionBytes, cerr); finish(VPTAPF_SECTION, why); cleanup(); return; }
@@ -3046,7 +3046,7 @@ static DWORD WINAPI TapWorker(LPVOID)
 {
 	TapJob j = g_tapJob;
 	HANDLE ms = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, j.mainSection);
-	VPShellHeader* hdr = ms ? (VPShellHeader*)MapViewOfFile(ms, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+	VPShellHeader* hdr = ms ? (VPShellHeader*)MapViewOfFile(ms, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 	if (!hdr)
 	{
 		Log("tap: the worker could not map the main section '%ls' (error %u): load %u not tapped", j.mainSection, GetLastError(), j.loadSeq);
@@ -3056,7 +3056,7 @@ static DWORD WINAPI TapWorker(LPVOID)
 		InterlockedExchange(&g_tapBusy, 0);
 		return 0;
 	}
-	__try { TapRun(j, VPSHELL_TAP(hdr)); }
+	__try { TapRun(j, SP64SHELL_TAP(hdr)); }
 	__except (EXCEPTION_EXECUTE_HANDLER) { AsanAfterSeh(); Log("tap: EXCEPTION 0x%08X in the tap worker (load %u): copy abandoned", GetExceptionCode(), j.loadSeq); }
 	UnmapViewOfFile(hdr);
 	CloseHandle(ms);
@@ -3139,7 +3139,7 @@ static void TapOnPresent()
 {
 	if (!g_hdr) return;
 	if (g_camValidated > 0) TapGateUpdate();
-	VPShellTap* t = VPSHELL_TAP(g_hdr);
+	VPShellTap* t = SP64SHELL_TAP(g_hdr);
 	if (!g_cfg.tap)
 	{
 		if (!g_tapBusy && t->state != VPTAP_OFF)
@@ -3475,7 +3475,7 @@ static bool LkxServerDead(uint32_t pid0, int64_t& hb, const char*& why)
 	}
 	else
 	{
-		if (!g_hdr || g_hdr->magic != VPSHELL_MAGIC) { why = "section magic 0 (not started or stopped)"; return true; }
+		if (!g_hdr || g_hdr->magic != SP64SHELL_MAGIC) { why = "section magic 0 (not started or stopped)"; return true; }
 		pid = g_hdr->serverPid; hb = InterlockedCompareExchange64(&g_hdr->heartbeatQpc, 0, 0);
 	}
 	if (!pid) { why = "no server pid"; return true; }
@@ -5513,7 +5513,7 @@ static void OnPresent(IDXGISwapChain* sc)
 	}
 	{   // ticket 0339: the server's fog mask for the EXE's model draws (fow_models.cpp guards its own EXE reads and writes)
 		// the section's camera block: its presentCount is the one the overlay tap stamps its pairs with
-		FowModelsEnv fe = { g_dev, g_ctx, g_exeBase, g_camValidated > 0 ? 1u : 0u, g_hdr ? VPSHELL_CAMERA(g_hdr) : &g_camBlk, Log,
+		FowModelsEnv fe = { g_dev, g_ctx, g_exeBase, g_camValidated > 0 ? 1u : 0u, g_hdr ? SP64SHELL_CAMERA(g_hdr) : &g_camBlk, Log,
 			g_camLastStatus == VPCAM_OK ? 1 : 0, g_sceneThisFrame ? 1 : 0 };
 		FowModels_OnPresent(fe);
 	}
@@ -6164,7 +6164,7 @@ static void LogConfig(const char* what, const Config& c)
 	if (c.modelFilterNote) Log("%s: CONFIG ERROR model_filter='%ls' is none of auto, on, off - auto used (the mode word decides)", what, c.modelFilterText);
 	if (c.modelTapSlotNote)
 		Log("%s: CONFIG ERROR model_tap_slot_kb='%ls' is not a multiple of 64 in %u..%u - %u used", what, c.modelTapSlotText,
-		    VPSHELL_MODELTAP_SLOT_KB_MIN, VPSHELL_MODELTAP_SLOT_KB_MAX, VPSHELL_MODELTAP_SLOT_KB_DEFAULT);
+		    SP64SHELL_MODELTAP_SLOT_KB_MIN, SP64SHELL_MODELTAP_SLOT_KB_MAX, SP64SHELL_MODELTAP_SLOT_KB_DEFAULT);
 	if (c.modelFilter != UF_MODE_AUTO)
 		Log("%s: model_filter=%s - TEST ONLY (%s); hook_models=%d", what, kUnitFilterModeNames[c.modelFilter],
 			c.modelFilter == UF_MODE_ON ? "the city and landmark colour draws in the identity set are dropped whatever the mode word says"
@@ -6345,7 +6345,7 @@ static void LogConfigSource(const char* what, const Config& c, int iniState, DWO
 		if (iniState != g_iniStateLogged)
 		{
 			const char* why = iniState == INI_MISSING ? "is missing" : iniState == INI_UNREADABLE ? "cannot be read" : "has no [composite] section";
-			Log("%s: CONFIG ERROR %ls %s (error %lu): every key not set by a VPSHELL_<KEY> variable takes the built-in default "
+			Log("%s: CONFIG ERROR %ls %s (error %lu): every key not set by a SP64SHELL_<KEY> variable takes the built-in default "
 				"(ticket 0490: the defaults are the shipped ini's); the values used follow", what, g_iniPath, why, iniErr);
 		}
 	}
@@ -6433,10 +6433,10 @@ static DWORD WINAPI ControlThread(LPVOID)
 			if (now - ovTick >= 2000) { OverlayTick(now - ovTick); ovTick = now; }
 		}
 		FILETIME t = IniTime();
-		// issue 3308: the proxy's second boot in this process hands out a section of its own through VPSHELL_SECTION; the
+		// issue 3308: the proxy's second boot in this process hands out a section of its own through SP64SHELL_SECTION; the
 		// composite stays loaded, so it follows the variable as it follows an ini change (the section is re-opened)
 		wchar_t envSec[128] = L"";
-		const DWORD envN = GetEnvironmentVariableW(L"VPSHELL_SECTION", envSec, 128);
+		const DWORD envN = GetEnvironmentVariableW(L"SP64SHELL_SECTION", envSec, 128);
 		const bool envChanged = envN > 0 && envN < 128 && wcscmp(envSec, c.section) != 0;
 		if (CompareFileTime(&t, &last) != 0 || envChanged)
 		{
@@ -6446,7 +6446,7 @@ static DWORD WINAPI ControlThread(LPVOID)
 			ReadConfig(c);
 			EnterCriticalSection(&g_cfgLock); g_cfgShared = c; LeaveCriticalSection(&g_cfgLock);
 			InterlockedIncrement(&g_cfgVersion);
-			const char* why = envChanged ? "VPSHELL_SECTION changed (a new boot of the proxy)" : "config file changed";
+			const char* why = envChanged ? "SP64SHELL_SECTION changed (a new boot of the proxy)" : "config file changed";
 			LogConfig(why, c);
 			LogConfigSource(why, c, iniState, iniErr);
 			if (g_mhOk && c.mode != MODE_OFF && !g_discovered) { DiscoverWithDummy(); InterlockedExchange(&g_discovered, 1); installedAt = GetTickCount(); }
@@ -6502,33 +6502,33 @@ static DWORD WINAPI ControlThread(LPVOID)
 	}
 }
 
-// Issue 0148: g_outDir from VPSHELL_OUT_DIR (the folder is created if missing, one level), else the DLL's folder. Runs in
+// Issue 0148: g_outDir from SP64SHELL_OUT_DIR (the folder is created if missing, one level), else the DLL's folder. Runs in
 // DllMain under the loader lock: kernel32 calls only.
 static void ChooseOutDir()
 {
 	wcsncpy_s(g_outDir, g_dir, _TRUNCATE);
 	wchar_t v[MAX_PATH];
-	const DWORD n = GetEnvironmentVariableW(L"VPSHELL_OUT_DIR", v, MAX_PATH - 2);
+	const DWORD n = GetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", v, MAX_PATH - 2);
 	if (n == 0) return;
-	if (n >= MAX_PATH - 2) { g_outNote = "VPSHELL_OUT_DIR too long: the DLL's folder used"; return; }
+	if (n >= MAX_PATH - 2) { g_outNote = "SP64SHELL_OUT_DIR too long: the DLL's folder used"; return; }
 	const size_t l = wcslen(v);
 	if (l && v[l - 1] != L'\\' && v[l - 1] != L'/') { v[l] = L'\\'; v[l + 1] = 0; }
 	CreateDirectoryW(v, nullptr);   // ERROR_ALREADY_EXISTS is fine
 	const DWORD a = GetFileAttributesW(v);
 	if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY))
 	{
-		g_outNote = "VPSHELL_OUT_DIR is not a folder and could not be created: the DLL's folder used";
+		g_outNote = "SP64SHELL_OUT_DIR is not a folder and could not be created: the DLL's folder used";
 		return;
 	}
 	wcsncpy_s(g_outDir, v, _TRUNCATE);
-	g_outNote = "VPSHELL_OUT_DIR";
+	g_outNote = "SP64SHELL_OUT_DIR";
 }
 
 // Ticket 0385: the default log starts per EXE process. Before this process opens <outDir>shell_composite.log, a log left by
 // an earlier process is renamed to shell_composite.<its last write, local time yyyymmdd-hhmmss>[-n].log, so no line is lost
 // and tools that read shell_composite.log see this process only. When the rename is refused (another process still has the
 // file open: the CRT opens it without FILE_SHARE_DELETE) or no free name is found, this process logs to
-// shell_composite.<pid>.log instead and says so in its first lines. VPSHELL_LOG (a path the caller chooses, the tests'
+// shell_composite.<pid>.log instead and says so in its first lines. SP64SHELL_LOG (a path the caller chooses, the tests'
 // per-run file) is opened as before, appending. Runs in DllMain under the loader lock: kernel32 and the CRT's string
 // functions only, as ChooseOutDir.
 static void PrepareDefaultLog(wchar_t* path, size_t cap)
@@ -6567,7 +6567,7 @@ static void PrepareDefaultLog(wchar_t* path, size_t cap)
 
 // Ticket 0747 (D255 G5b, research/07 options-file.md 10.4 (c)): the kept logs PrepareDefaultLog leaves had no limit (about
 // 25 MB an hour of play for good). After it, only the newest N of <outDir>shell_composite.<yyyymmdd-hhmmss>[-<n>].log stay;
-// older ones are deleted. N is VPSHELL_KEEP_LOGS (1..100; the proxy sets it from [Logs] KeepRuns, the number of run
+// older ones are deleted. N is SP64SHELL_KEEP_LOGS (1..100; the proxy sets it from [Logs] KeepRuns, the number of run
 // folders it keeps), else 10. Only names of exactly that form (n 2..99 without a leading zero, as PrepareDefaultLog
 // makes them) count or are ever deleted: never shell_composite.log, a shell_composite.<pid>.log, the CSVs or anything
 // else. Order: by the stamp, then n. Runs in DllMain under the loader lock: kernel32 and the CRT's string functions only.
@@ -6617,7 +6617,7 @@ static void PruneKeptLogs()
 	g_keepNote[0] = 0;
 	unsigned keep = 10;
 	wchar_t v[16];
-	const DWORD vl = GetEnvironmentVariableW(L"VPSHELL_KEEP_LOGS", v, _countof(v));
+	const DWORD vl = GetEnvironmentVariableW(L"SP64SHELL_KEEP_LOGS", v, _countof(v));
 	const wchar_t* from = L"the default";
 	if (vl > 0 && vl < _countof(v))
 	{
@@ -6629,11 +6629,11 @@ static void PruneKeptLogs()
 			else x = x * 10 + (unsigned)(*q - L'0');
 			if (x > 100) ok = false;
 		}
-		if (ok && x >= 1) { keep = x; from = L"VPSHELL_KEEP_LOGS"; }
-		else from = L"the default; VPSHELL_KEEP_LOGS is not a whole number from 1 to 100";
+		if (ok && x >= 1) { keep = x; from = L"SP64SHELL_KEEP_LOGS"; }
+		else from = L"the default; SP64SHELL_KEEP_LOGS is not a whole number from 1 to 100";
 	}
 	else if (vl >= _countof(v))
-		from = L"the default; VPSHELL_KEEP_LOGS is not a whole number from 1 to 100";
+		from = L"the default; SP64SHELL_KEEP_LOGS is not a whole number from 1 to 100";
 	wchar_t pattern[MAX_PATH];
 	_snwprintf_s(pattern, _TRUNCATE, L"%sshell_composite.*.log", g_outDir);
 	unsigned deleted = 0, failed = 0, total = 0;
@@ -6701,7 +6701,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID)
 		_snwprintf_s(g_iniPath, _TRUNCATE, L"%sshell_composite.ini", g_dir);
 		ChooseOutDir();
 		wchar_t logPath[MAX_PATH];
-		if (!GetEnvironmentVariableW(L"VPSHELL_LOG", logPath, MAX_PATH))
+		if (!GetEnvironmentVariableW(L"SP64SHELL_LOG", logPath, MAX_PATH))
 		{
 			_snwprintf_s(logPath, _TRUNCATE, L"%sshell_composite.log", g_outDir);
 			PrepareDefaultLog(logPath, _countof(logPath));   // ticket 0385: one process per log

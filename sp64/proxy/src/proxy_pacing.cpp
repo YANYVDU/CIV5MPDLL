@@ -1745,7 +1745,7 @@ DWORD FindMainThread()
 
 std::string Narrow(const std::wstring& w) { return U8::FromWide(w); }  // ticket 0920: UTF-8 (was CP_ACP)
 
-// The newest vpproxy.log among the places the proxy writes it (log=, the run folders under Logs\SP64\run and under
+// The newest sp64proxy.log among the places the proxy writes it (log=, the run folders under Logs\SP64\run and under
 // run_root, beside the proxy): the one this load has just written to.
 std::string FindLogFile()
 {
@@ -1768,7 +1768,7 @@ std::string FindLogFile()
 		for (size_t k = 0; k < es.size(); ++k)
 		{
 			if (!(es[k].attributes & FILE_ATTRIBUTE_DIRECTORY) || es[k].name[0] == '.') continue;
-			const std::string f = dirs[i] + "\\" + es[k].name + "\\vpproxy.log";
+			const std::string f = dirs[i] + "\\" + es[k].name + "\\sp64proxy.log";
 			WIN32_FILE_ATTRIBUTE_DATA a;
 			if (!U8::AttributesEx(f, &a)) continue;
 			const ULONGLONG t = ((ULONGLONG)a.ftLastWriteTime.dwHighDateTime << 32) | a.ftLastWriteTime.dwLowDateTime;
@@ -1779,7 +1779,7 @@ std::string FindLogFile()
 			}
 		}
 	}
-	if (best.empty()) best = s.proxyDir + "\\vpproxy.log";
+	if (best.empty()) best = s.proxyDir + "\\sp64proxy.log";
 	return best;
 }
 

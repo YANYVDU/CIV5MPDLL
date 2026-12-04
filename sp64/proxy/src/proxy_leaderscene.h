@@ -29,7 +29,7 @@
 // Gates of both modes: the DX11 EXE build 0x546CD0A8 with the cache in a writable, non-executable section (else off,
 // one log line). With the 22-major DLL every slot from 22 is a city state: mode 2 asks nothing, mode 1 never sees a
 // leader message for one (city states have no leader screen).
-// Every action is one "leaderscene:" line in vpproxy.log.
+// Every action is one "leaderscene:" line in sp64proxy.log.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

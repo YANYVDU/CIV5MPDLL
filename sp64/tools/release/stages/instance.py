@@ -266,7 +266,7 @@ def arm_verdict(arm_rc, c) -> tuple[bool, str]:
     if arm_rc != 0:
         bad.append(f'arm.py exit {arm_rc}')
     if not c['report_line']:
-        bad.append('no proxy report line in vpproxy.log')
+        bad.append('no proxy report line in sp64proxy.log')
     else:
         if not c['verified']:
             bad.append('verified 0 answers')
@@ -483,7 +483,7 @@ def _lay_and_play(ctx, b, rs, name, inst, out, undo):
                 name='set-proxy', heavy=False)
     if r.rc != 0:
         return StageResult.failed(f'provision.py set-proxy {name}: exit {r.rc}; {r.log}\n{r.tail(6)}')
-    # --runs-to: the proxy's run folders under VP64/run (vpproxy.log, server logs) move out first, else --original
+    # --runs-to: the proxy's run folders under VP64/run (sp64proxy.log, server logs) move out first, else --original
     # refuses (2026-11-14 00:34 live run)
     undo.append(('set-proxy --original', _cmd(ctx, ['set-proxy', name, '--original', '--runs-to',
                                                      new_dir(ctx, 'vp64-runs')], 'set-proxy-original')))
@@ -518,7 +518,7 @@ def _lay_and_play(ctx, b, rs, name, inst, out, undo):
             return StageResult.stop(f'a launch gate refused the game start of arm {arm} on {name} (see {alog})',
                                     'run the stage again when the quiet-machine lock is free (quietlock.py check)',
                                     **out)
-        c = count_log(ev / arm / 'vpproxy.log')
+        c = count_log(ev / arm / 'sp64proxy.log')
         ok, why = arm_verdict(r.rc if r.rc else arm_rc, c)
         arms[key] = dict(c, arm_rc=arm_rc, rc=r.rc, ok=ok, why=why, save=saves[key].name, ev=str(ev / arm))
         ctx.partial(arms=arms)
@@ -534,6 +534,6 @@ def _lay_and_play(ctx, b, rs, name, inst, out, undo):
     out['arms'] = arms
     if bad:
         return StageResult.stop(f'the live route on {name} failed: {"; ".join(bad)}',
-                                'read the arms\' vpproxy.log and arm.log (outputs.arms), file a bug, fix it and run the '
+                                'read the arms\' sp64proxy.log and arm.log (outputs.arms), file a bug, fix it and run the '
                                 'tier again', **out)
     return StageResult.ok(**out)

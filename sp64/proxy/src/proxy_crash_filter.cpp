@@ -142,7 +142,7 @@ void TimeText(Out& o)
 	o.dec(t.wMilliseconds, 3, '0');
 }
 
-// "[%10.6f] [%5u] " as vpproxy.log's lines start (proxy_rt.cpp LogV), without the CRT.
+// "[%10.6f] [%5u] " as sp64proxy.log's lines start (proxy_rt.cpp LogV), without the CRT.
 void LogHead(Out& o, DWORD tid)
 {
 	o.ch('[');

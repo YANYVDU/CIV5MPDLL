@@ -95,7 +95,7 @@ def test_proxy_reads_the_edge_switch():
     """Ticket 0657: the proxy reads farm_edge (environment first, then [composite]) and hands it to the guard; default on."""
     repo = shellrun.SHELL.parent
     pf = (repo / "proxy" / "src" / "proxy_farm_guard.cpp").read_text(encoding="utf-8")
-    assert 'ReadKey(L"farm_edge", L"VPSHELL_FARM_EDGE", 1, &fe)' in pf
+    assert 'ReadKey(L"farm_edge", L"SP64SHELL_FARM_EDGE", 1, &fe)' in pf
     assert "e.farmEdgeOff = g_farmEdge == 0 ? 1 : 0;" in pf
 
 
@@ -104,7 +104,7 @@ def test_proxy_reads_the_post_switch():
     [composite] of shell_composite.ini) and hands it to the guard; the default is on."""
     repo = shellrun.SHELL.parent
     pf = (repo / "proxy" / "src" / "proxy_farm_guard.cpp").read_text(encoding="utf-8")
-    assert 'ReadKey(L"farm_end_post", L"VPSHELL_FARM_END_POST", 1, &fp)' in pf
+    assert 'ReadKey(L"farm_end_post", L"SP64SHELL_FARM_END_POST", 1, &fp)' in pf
     assert "e.farmEndPostOff = g_farmEndPost == 0 ? 1 : 0;" in pf
 
 

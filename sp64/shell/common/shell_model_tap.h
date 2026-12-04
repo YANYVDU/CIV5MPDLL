@@ -4,7 +4,7 @@
 // writes the tap and reads the identity set, the server (x64, 4875) reads the tap and writes the identity set.
 //
 // Three sections, all named with the EXE's pid:
-//   Local\VPShellModelTap.<pid>      control block (VPSHELL_MODELTAP_CONTROL_BYTES), created by the compositor, mapped by
+//   Local\VPShellModelTap.<pid>      control block (SP64SHELL_MODELTAP_CONTROL_BYTES), created by the compositor, mapped by
 //                                    both for their life: producer fields under a seqlock, consumer fields written by the
 //                                    server (want bits, the identity set's generation, the ack).
 //   Local\VPShellModelTapData.<pid>  the frames: `slots` slots of `slotBytes`, created by the compositor. Frame n goes to
@@ -43,30 +43,30 @@
 #include <stddef.h>
 #include <string.h>
 
-#define VPSHELL_MODELTAP_CONTROL_FMT L"Local\\VPShellModelTap.%u"       /* EXE pid */
-#define VPSHELL_MODELTAP_DATA_FMT L"Local\\VPShellModelTapData.%u"      /* EXE pid */
-#define VPSHELL_MODELSET_FMT L"Local\\VPShellModelSet.%u"               /* EXE pid */
-#define VPSHELL_MODELTAP_CONTROL_BYTES 4096u
-#define VPSHELL_MODELTAP_MAGIC 0x544D3543u        /* 'C5MT' (control block, frame image and file form) */
-#define VPSHELL_MODELSET_MAGIC 0x534D3543u        /* 'C5MS' */
-#define VPSHELL_MODELTAP_VERSION 1u
-#define VPSHELL_MODELSET_VERSION 1u
+#define SP64SHELL_MODELTAP_CONTROL_FMT L"Local\\VPShellModelTap.%u"       /* EXE pid */
+#define SP64SHELL_MODELTAP_DATA_FMT L"Local\\VPShellModelTapData.%u"      /* EXE pid */
+#define SP64SHELL_MODELSET_FMT L"Local\\VPShellModelSet.%u"               /* EXE pid */
+#define SP64SHELL_MODELTAP_CONTROL_BYTES 4096u
+#define SP64SHELL_MODELTAP_MAGIC 0x544D3543u        /* 'C5MT' (control block, frame image and file form) */
+#define SP64SHELL_MODELSET_MAGIC 0x534D3543u        /* 'C5MS' */
+#define SP64SHELL_MODELTAP_VERSION 1u
+#define SP64SHELL_MODELSET_VERSION 1u
 
 // ---- bounds (city-renderer.md 10.5; a frame that would pass one is truncated: the draws beyond it are passed and
 // counted, never dropped) ----
-#define VPSHELL_MODELTAP_SLOTS 3u
-#define VPSHELL_MODELTAP_SLOT_KB_DEFAULT 4096u     /* model_tap_slot_kb */
-#define VPSHELL_MODELTAP_SLOT_KB_MIN 256u
-#define VPSHELL_MODELTAP_SLOT_KB_MAX 16384u
-#define VPSHELL_MODELTAP_MAX_DRAWS 16384u          /* per frame (3910: at most about 300 family colour draws per frame) */
-#define VPSHELL_MODELTAP_MAX_CONSTS 4096u          /* per frame */
-#define VPSHELL_MODELTAP_MAX_TARGETS 16u
-#define VPSHELL_MODELTAP_MAX_INSTANCES 4096u       /* per draw */
-#define VPSHELL_MODELTAP_CB_MAX_BYTES 4096u        /* a constant buffer bigger than this is not tapped (the draw passes) */
-#define VPSHELL_MODELTAP_PALETTE_ROWS 96u          /* rows per skinned instance id: 32 bones x 3 (4870 5.4) */
-#define VPSHELL_MODELTAP_INST_ROWS 4u              /* rows per instance of slot 1 (stride 64) and of VS cb0 rows 0-3 */
-#define VPSHELL_MODELSET_MAX_KEYS 65536u
-#define VPSHELL_MODELSET_MAX_BYTES (64u + 64u * VPSHELL_MODELSET_MAX_KEYS)
+#define SP64SHELL_MODELTAP_SLOTS 3u
+#define SP64SHELL_MODELTAP_SLOT_KB_DEFAULT 4096u     /* model_tap_slot_kb */
+#define SP64SHELL_MODELTAP_SLOT_KB_MIN 256u
+#define SP64SHELL_MODELTAP_SLOT_KB_MAX 16384u
+#define SP64SHELL_MODELTAP_MAX_DRAWS 16384u          /* per frame (3910: at most about 300 family colour draws per frame) */
+#define SP64SHELL_MODELTAP_MAX_CONSTS 4096u          /* per frame */
+#define SP64SHELL_MODELTAP_MAX_TARGETS 16u
+#define SP64SHELL_MODELTAP_MAX_INSTANCES 4096u       /* per draw */
+#define SP64SHELL_MODELTAP_CB_MAX_BYTES 4096u        /* a constant buffer bigger than this is not tapped (the draw passes) */
+#define SP64SHELL_MODELTAP_PALETTE_ROWS 96u          /* rows per skinned instance id: 32 bones x 3 (4870 5.4) */
+#define SP64SHELL_MODELTAP_INST_ROWS 4u              /* rows per instance of slot 1 (stride 64) and of VS cb0 rows 0-3 */
+#define SP64SHELL_MODELSET_MAX_KEYS 65536u
+#define SP64SHELL_MODELSET_MAX_BYTES (64u + 64u * SP64SHELL_MODELSET_MAX_KEYS)
 
 enum VPShellModelTapState
 {
@@ -115,12 +115,12 @@ typedef struct VPModelKey   // 48 bytes
 typedef struct VPModelSetHeader   // at offset 0 of Local\VPShellModelSet.<pid>; 64 bytes
 {
 	volatile uint32_t seq;        // odd while the server writes
-	uint32_t magic;               // VPSHELL_MODELSET_MAGIC
-	uint32_t version;             // VPSHELL_MODELSET_VERSION
+	uint32_t magic;               // SP64SHELL_MODELSET_MAGIC
+	uint32_t version;             // SP64SHELL_MODELSET_VERSION
 	uint32_t headerBytes;         // sizeof(VPModelSetHeader)
 	uint32_t keyBytes;            // sizeof(VPModelSetKey)
 	uint32_t generation;          // 1, 2, ...; equal to the control block's setGeneration when complete
-	uint32_t keyCount;            // <= VPSHELL_MODELSET_MAX_KEYS
+	uint32_t keyCount;            // <= SP64SHELL_MODELSET_MAX_KEYS
 	uint32_t keyOffset;           // from the section start, 16-byte aligned (64)
 	uint32_t serverPid;
 	uint32_t pad0;
@@ -142,12 +142,12 @@ typedef struct VPShellModelTapControl   // at offset 0 of Local\VPShellModelTap.
 {
 	// ---- producer (compositor), seqlock ----
 	volatile uint32_t seq;
-	uint32_t magic;               // VPSHELL_MODELTAP_MAGIC
-	uint32_t version;             // VPSHELL_MODELTAP_VERSION
+	uint32_t magic;               // SP64SHELL_MODELTAP_MAGIC
+	uint32_t version;             // SP64SHELL_MODELTAP_VERSION
 	uint32_t state;               // VPShellModelTapState
 	uint32_t failReason;          // VPShellModelTapFail
 	uint32_t exePid;
-	uint32_t slots;               // VPSHELL_MODELTAP_SLOTS
+	uint32_t slots;               // SP64SHELL_MODELTAP_SLOTS
 	uint32_t slotBytes;           // model_tap_slot_kb * 1024
 	uint64_t frameSeq;            // the last published frame (1, 2, ...); 0 = none yet
 	uint32_t slot;                // = frameSeq % slots
@@ -176,8 +176,8 @@ typedef struct VPShellModelTapControl   // at offset 0 of Local\VPShellModelTap.
 // ---- one frame image (a slot; the .mtap file form) ----
 typedef struct VPModelTapFrame   // 128 bytes
 {
-	uint32_t magic;               // VPSHELL_MODELTAP_MAGIC
-	uint32_t version;             // VPSHELL_MODELTAP_VERSION
+	uint32_t magic;               // SP64SHELL_MODELTAP_MAGIC
+	uint32_t version;             // SP64SHELL_MODELTAP_VERSION
 	uint32_t headerBytes;         // sizeof(VPModelTapFrame)
 	uint32_t drawBytes;           // sizeof(VPModelTapDraw)
 	uint64_t frameSeq;
@@ -223,9 +223,9 @@ typedef struct VPModelTapDraw   // 128 bytes, in execution order (deferred draws
 	uint32_t instanceCount;       // the draw's InstanceCount (1 for non-instanced entries)
 	uint32_t startInstance;       // StartInstanceLocation
 	uint32_t instRow;             // first row of its instances in the row block
-	uint32_t instRows;            // rows PER INSTANCE (#6146): VPSHELL_MODELTAP_INST_ROWS (blocks, landmarks: slot 1's
+	uint32_t instRows;            // rows PER INSTANCE (#6146): SP64SHELL_MODELTAP_INST_ROWS (blocks, landmarks: slot 1's
 	                              // 4 rows; single models: VS cb0 rows 0-3, the same block repeated for each instance) or
-	                              // VPSHELL_MODELTAP_PALETTE_ROWS (skinned); the draw's rows are instRows * instanceCount
+	                              // SP64SHELL_MODELTAP_PALETTE_ROWS (skinned); the draw's rows are instRows * instanceCount
 	uint32_t vsCb1, psCb1;        // index into the constant table (0xFFFFFFFF = none bound)
 	uint32_t order;               // the draw's place among this frame's family colour draws
 	uint32_t skinId0;             // skinned: the first instance's id in slot 1 (diagnostic); else 0
@@ -264,19 +264,19 @@ typedef struct VPModelTapTarget   // 32 bytes: the colour target (RTV 0) and dep
 // seq even. An entry's data is never rewritten while the entry is valid; a freed entry (kind 0) may have its range reused
 // by a later entry. Reader protocol (the server): header and entries copied with seq even and unchanged around the copy;
 // an entry's bytes copied, then seq checked unchanged again (else read again later), then the hash checked.
-#define VPSHELL_MODELGEOM_FMT L"Local\\VPShellModelGeom.%u"         /* EXE pid */
-#define VPSHELL_MODELGEOM_MAGIC 0x474D3543u      /* 'C5MG' */
-#define VPSHELL_MODELGEOM_VERSION 1u
-#define VPSHELL_MODELGEOM_MAX_ENTRIES 512u
-/* model_geom_kb: the composite's key (shell_composite.ini [composite] or VPSHELL_MODEL_GEOM_KB), read by unit_filter.cpp
+#define SP64SHELL_MODELGEOM_FMT L"Local\\VPShellModelGeom.%u"         /* EXE pid */
+#define SP64SHELL_MODELGEOM_MAGIC 0x474D3543u      /* 'C5MG' */
+#define SP64SHELL_MODELGEOM_VERSION 1u
+#define SP64SHELL_MODELGEOM_MAX_ENTRIES 512u
+/* model_geom_kb: the composite's key (shell_composite.ini [composite] or SP64SHELL_MODEL_GEOM_KB), read by unit_filter.cpp
    since ticket 0597 (clamped to MIN..MAX; not a number = the default); when the data or the entries are used up and no
    entry is unnamed for 120 Presents, a new buffer is refused `full` (logged once per buffer) and its draw passes to the EXE
    (city-renderer.md 13.10) */
-#define VPSHELL_MODELGEOM_KB_DEFAULT 32768u
-#define VPSHELL_MODELGEOM_KB_MIN 1024u
-#define VPSHELL_MODELGEOM_KB_MAX 131072u
-#define VPSHELL_MODELGEOM_MAX_BUFFER (8u << 20)  /* a buffer bigger than this is refused (oversize): the draw passes */
-#define VPSHELL_MODELGEOM_DATA_OFFSET 65536u     /* header + entries, rounded to the allocation granularity */
+#define SP64SHELL_MODELGEOM_KB_DEFAULT 32768u
+#define SP64SHELL_MODELGEOM_KB_MIN 1024u
+#define SP64SHELL_MODELGEOM_KB_MAX 131072u
+#define SP64SHELL_MODELGEOM_MAX_BUFFER (8u << 20)  /* a buffer bigger than this is refused (oversize): the draw passes */
+#define SP64SHELL_MODELGEOM_DATA_OFFSET 65536u     /* header + entries, rounded to the allocation granularity */
 #define VPMGEOM_KIND_FREE 0u
 #define VPMGEOM_KIND_INDEX32 1u
 #define VPMGEOM_KIND_VERTEX 2u
@@ -285,12 +285,12 @@ typedef struct VPModelTapTarget   // 32 bytes: the colour target (RTV 0) and dep
 typedef struct VPModelGeomHeader   // at offset 0; 64 bytes
 {
 	volatile uint32_t seq;        // odd while the compositor writes
-	uint32_t magic;               // VPSHELL_MODELGEOM_MAGIC
-	uint32_t version;             // VPSHELL_MODELGEOM_VERSION
+	uint32_t magic;               // SP64SHELL_MODELGEOM_MAGIC
+	uint32_t version;             // SP64SHELL_MODELGEOM_VERSION
 	uint32_t headerBytes;         // sizeof(VPModelGeomHeader)
 	uint32_t entryBytes;          // sizeof(VPModelGeomEntry)
-	uint32_t maxEntries;          // VPSHELL_MODELGEOM_MAX_ENTRIES; the entries follow the header
-	uint32_t dataOffset;          // VPSHELL_MODELGEOM_DATA_OFFSET
+	uint32_t maxEntries;          // SP64SHELL_MODELGEOM_MAX_ENTRIES; the entries follow the header
+	uint32_t dataOffset;          // SP64SHELL_MODELGEOM_DATA_OFFSET
 	uint32_t dataBytes;           // model_geom_kb * 1024
 	uint32_t generation;          // + 1 at every change of an entry
 	uint32_t exePid;
@@ -305,7 +305,7 @@ typedef struct VPModelGeomEntry   // 32 bytes
 	uint32_t kind;                // VPMGEOM_KIND_*
 	uint32_t stride;              // VERTEX: the stride the EXE bound; INDEX32: 4
 	uint32_t offset;              // from dataOffset
-	uint32_t bytes;               // <= VPSHELL_MODELGEOM_MAX_BUFFER
+	uint32_t bytes;               // <= SP64SHELL_MODELGEOM_MAX_BUFFER
 	uint32_t generation;          // the header's generation when the entry was written
 	uint32_t reserved;
 } VPModelGeomEntry;
@@ -314,7 +314,7 @@ typedef struct VPModelGeomEntry   // 32 bytes
 #ifdef __cplusplus
 static_assert(sizeof(VPModelGeomHeader) == 64, "layout");
 static_assert(sizeof(VPModelGeomEntry) == 32, "layout");
-static_assert(64u + VPSHELL_MODELGEOM_MAX_ENTRIES * 32u <= VPSHELL_MODELGEOM_DATA_OFFSET, "entries fit");
+static_assert(64u + SP64SHELL_MODELGEOM_MAX_ENTRIES * 32u <= SP64SHELL_MODELGEOM_DATA_OFFSET, "entries fit");
 static_assert(sizeof(VPModelKey) == 48, "layout");
 static_assert(sizeof(VPModelSetHeader) == 64, "layout");
 static_assert(sizeof(VPModelSetKey) == 64, "layout");
@@ -326,7 +326,7 @@ static_assert(sizeof(VPModelTapTarget) == 32, "layout");
 static_assert(offsetof(VPShellModelTapControl, frameSeq) == 32, "layout");
 static_assert(offsetof(VPShellModelTapControl, wantBits) == 128, "layout");
 static_assert(offsetof(VPShellModelTapControl, ackFrameSeq) == 144, "layout");
-static_assert(sizeof(VPShellModelTapControl) <= VPSHELL_MODELTAP_CONTROL_BYTES, "control block too big");
+static_assert(sizeof(VPShellModelTapControl) <= SP64SHELL_MODELTAP_CONTROL_BYTES, "control block too big");
 #endif
 
 // ---- the hash (both sides compute it the same way; the server from its repack of the .gr2 and the .dds files) ----

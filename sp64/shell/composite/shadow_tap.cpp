@@ -23,7 +23,7 @@
 // Safety: every read of EXE memory goes through SafeRead (bounds + SEH); nothing of the EXE is written and no EXE
 // function is called, only D3D11 on the EXE's own device.
 //
-// Keys from [composite] of shell_composite.ini (or VPSHELL_<KEY>), read when the tap starts:
+// Keys from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), read when the tap starts:
 //   shadow_fail_frames (30)  map frames without a resolvable texture before the install counts as failed
 //   shadow_need_scene (1)    0 = a Present with camera OK counts as a map frame without the scene-clear list (tests)
 //   shadow_idle_ms (2000)    ticket 0385: the copies pause when a published generation has waited this long for the
@@ -101,13 +101,13 @@ struct StSlot
 enum { M_INIT = 0, M_RUN = 1, M_FAILED = 2, M_OFF = 3 };
 static int g_mode = M_INIT;
 static uint32_t g_fail;
-static char g_failText[VPSHELL_SHADOW_FAILTEXT];
+static char g_failText[SP64SHELL_SHADOW_FAILTEXT];
 static bool g_installed, g_everInstalled, g_inited;
-static StSlot g_slot[VPSHELL_SHADOW_SLOTS];
+static StSlot g_slot[SP64SHELL_SHADOW_SLOTS];
 static D3D11_TEXTURE2D_DESC g_slotDesc;   // the description the slots were made for (Width 0: none)
 static D3D11_TEXTURE2D_DESC g_madeDesc;   // the last description slots were made for (kept over releases: tells a change)
 static int g_inflight = -1;
-static uint32_t g_gen, g_newest = VPSHELL_SHADOW_NO_SLOT, g_epoch, g_slotSet, g_lastQuality;
+static uint32_t g_gen, g_newest = SP64SHELL_SHADOW_NO_SLOT, g_epoch, g_slotSet, g_lastQuality;
 static HANDLE g_secH;
 static uint8_t* g_sec;
 static wchar_t g_secName[96];
@@ -241,7 +241,7 @@ struct TestWorld
 	float factor;
 	uint32_t numViews;
 	uintptr_t viewtab[3 * 64];
-	float sm[VPSHELL_SHADOW_MAX_VIEWS + 8][16];
+	float sm[SP64SHELL_SHADOW_MAX_VIEWS + 8][16];
 	TestTex blurTex, rawTex, oldTex;   // oldTex: the texture replaced in play (kept alive, as a stale object would not be)
 	void* reserved;              // reserved, uncommitted pages (T_FAULT)
 	uintptr_t fakeObj[4];        // T_BADVTBL: an object whose vtable is not D3D11's
@@ -359,7 +359,7 @@ static void TestFrame(const ShadowTapEnv& env)
 				k, ok ? "ok" : "FAILED");
 		}
 	}
-	for (uint32_t v = 0; v < VPSHELL_SHADOW_MAX_VIEWS + 8; ++v)
+	for (uint32_t v = 0; v < SP64SHELL_SHADOW_MAX_VIEWS + 8; ++v)
 	{
 		float* p = w.sm[v];
 		memset(p, 0, 64);
@@ -394,17 +394,17 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"shadow_fail_frames", L"VPSHELL_SHADOW_FAIL_FRAMES", v, 96); if (v[0]) g_failFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
-	get(L"shadow_need_scene", L"VPSHELL_SHADOW_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
-	get(L"shadow_verify", L"VPSHELL_SHADOW_VERIFY", v, 96); g_verifyEvery = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 1000000) : 0;
-	get(L"shadow_idle_ms", L"VPSHELL_SHADOW_IDLE_MS", v, 96); g_idleMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 3600000) : 2000;
-	get(L"shadow_probe_ms", L"VPSHELL_SHADOW_PROBE_MS", v, 96); g_probeMs = v[0] ? (uint32_t)clamp(_wtoi(v), 1, 600000) : 250;
-	get(L"shadow_section", L"VPSHELL_SHADOW_SECTION", v, 96);
+	get(L"shadow_fail_frames", L"SP64SHELL_SHADOW_FAIL_FRAMES", v, 96); if (v[0]) g_failFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
+	get(L"shadow_need_scene", L"SP64SHELL_SHADOW_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
+	get(L"shadow_verify", L"SP64SHELL_SHADOW_VERIFY", v, 96); g_verifyEvery = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 1000000) : 0;
+	get(L"shadow_idle_ms", L"SP64SHELL_SHADOW_IDLE_MS", v, 96); g_idleMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 3600000) : 2000;
+	get(L"shadow_probe_ms", L"SP64SHELL_SHADOW_PROBE_MS", v, 96); g_probeMs = v[0] ? (uint32_t)clamp(_wtoi(v), 1, 600000) : 250;
+	get(L"shadow_section", L"SP64SHELL_SHADOW_SECTION", v, 96);
 	if (v[0]) wcsncpy_s(g_secName, v, _TRUNCATE);
-	else _snwprintf_s(g_secName, _TRUNCATE, VPSHELL_SHADOWTAP_SECTION_FMT, GetCurrentProcessId());
-	get(L"shadow_test_frame", L"VPSHELL_SHADOW_TEST_FRAME", v, 96); g_testEventFrame = v[0] ? (uint32_t)clamp(_wtoi(v), 2, 10000000) : 40;
-	get(L"shadow_test_ms", L"VPSHELL_SHADOW_TEST_MS", v, 96); g_testEventMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 600000) : 0;
-	get(L"shadow_test", L"VPSHELL_SHADOW_TEST", v, 96);
+	else _snwprintf_s(g_secName, _TRUNCATE, SP64SHELL_SHADOWTAP_SECTION_FMT, GetCurrentProcessId());
+	get(L"shadow_test_frame", L"SP64SHELL_SHADOW_TEST_FRAME", v, 96); g_testEventFrame = v[0] ? (uint32_t)clamp(_wtoi(v), 2, 10000000) : 40;
+	get(L"shadow_test_ms", L"SP64SHELL_SHADOW_TEST_MS", v, 96); g_testEventMs = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 600000) : 0;
+	get(L"shadow_test", L"SP64SHELL_SHADOW_TEST", v, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < (int)(sizeof(kTestNames) / sizeof(kTestNames[0])); ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
@@ -413,22 +413,22 @@ static void ReadKeys()
 
 // ---- the section ----------------------------------------------------------------------------------------------------------
 static VPShellShadowTap* Blk() { return (VPShellShadowTap*)g_sec; }
-static VPShellShadowSlot* SecSlot(uint32_t i) { return VPSHELL_SHADOWSLOT(g_sec, i); }
+static VPShellShadowSlot* SecSlot(uint32_t i) { return SP64SHELL_SHADOWSLOT(g_sec, i); }
 
 static bool OpenSection()
 {
 	if (g_sec) return true;
-	g_secH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SHADOWTAP_SECTION_BYTES, g_secName);
-	if (!g_secH) { SLOG("shadow_tap: CreateFileMapping('%S', %u) failed: %lu", g_secName, VPSHELL_SHADOWTAP_SECTION_BYTES, GetLastError()); return false; }
+	g_secH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SHADOWTAP_SECTION_BYTES, g_secName);
+	if (!g_secH) { SLOG("shadow_tap: CreateFileMapping('%S', %u) failed: %lu", g_secName, SP64SHELL_SHADOWTAP_SECTION_BYTES, GetLastError()); return false; }
 	void* v = MapViewOfFile(g_secH, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, 0);
 	if (!v) { SLOG("shadow_tap: MapViewOfFile('%S') failed: %lu", g_secName, GetLastError()); CloseHandle(g_secH); g_secH = nullptr; return false; }
 	g_sec = (uint8_t*)v;
-	memset(g_sec, 0, VPSHELL_SHADOWTAP_SECTION_BYTES);
+	memset(g_sec, 0, SP64SHELL_SHADOWTAP_SECTION_BYTES);
 	VPShellShadowTap* t = Blk();
-	t->magic = VPSHELL_SHADOW_MAGIC; t->version = VPSHELL_SHADOW_VERSION; t->headerBytes = sizeof(VPShellShadowTap);
-	t->slotOffset = VPSHELL_SHADOW_SLOT_OFFSET; t->slotBytes = sizeof(VPShellShadowSlot); t->slotCount = VPSHELL_SHADOW_SLOTS;
-	t->exePid = GetCurrentProcessId(); t->newestSlot = VPSHELL_SHADOW_NO_SLOT; t->inUseSlot = VPSHELL_SHADOW_NO_SLOT;
-	SLOG("shadow_tap: section '%S' (%u bytes) created", g_secName, VPSHELL_SHADOWTAP_SECTION_BYTES);
+	t->magic = SP64SHELL_SHADOW_MAGIC; t->version = SP64SHELL_SHADOW_VERSION; t->headerBytes = sizeof(VPShellShadowTap);
+	t->slotOffset = SP64SHELL_SHADOW_SLOT_OFFSET; t->slotBytes = sizeof(VPShellShadowSlot); t->slotCount = SP64SHELL_SHADOW_SLOTS;
+	t->exePid = GetCurrentProcessId(); t->newestSlot = SP64SHELL_SHADOW_NO_SLOT; t->inUseSlot = SP64SHELL_SHADOW_NO_SLOT;
+	SLOG("shadow_tap: section '%S' (%u bytes) created", g_secName, SP64SHELL_SHADOWTAP_SECTION_BYTES);
 	return true;
 }
 
@@ -469,7 +469,7 @@ static void DropTarget()
 
 static void ReleaseSlots()
 {
-	for (uint32_t i = 0; i < VPSHELL_SHADOW_SLOTS; ++i)
+	for (uint32_t i = 0; i < SP64SHELL_SHADOW_SLOTS; ++i)
 	{
 		StSlot& s = g_slot[i];
 		if (g_sec)
@@ -487,7 +487,7 @@ static void ReleaseSlots()
 	if (g_stA) { g_stA->Release(); g_stA = nullptr; }
 	if (g_stB) { g_stB->Release(); g_stB = nullptr; }
 	memset(&g_slotDesc, 0, sizeof(g_slotDesc));
-	g_inflight = -1; g_newest = VPSHELL_SHADOW_NO_SLOT;
+	g_inflight = -1; g_newest = SP64SHELL_SHADOW_NO_SLOT;
 }
 
 static void FreeTestWorld()
@@ -523,7 +523,7 @@ static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 {
 	ReleaseSlots();
 	g_slotSet++;
-	for (uint32_t i = 0; i < VPSHELL_SHADOW_SLOTS; ++i)
+	for (uint32_t i = 0; i < SP64SHELL_SHADOW_SLOTS; ++i)
 	{
 		StSlot& s = g_slot[i];
 		D3D11_TEXTURE2D_DESC n = src;
@@ -533,7 +533,7 @@ static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 		if (FAILED(hr)) { SLOG("shadow_tap: slot %u: CreateTexture2D %ux%u fmt %u failed 0x%08X", i, n.Width, n.Height, n.Format, hr); s.tex = nullptr; ReleaseSlots(); return false; }
 		s.epoch = ++g_epoch;
 		wchar_t name[96];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_SHADOW_TEXTURE_FMT, GetCurrentProcessId(), i, s.epoch);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_SHADOW_TEXTURE_FMT, GetCurrentProcessId(), i, s.epoch);
 		IDXGIResource1* r = nullptr;
 		hr = s.tex->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 		if (SUCCEEDED(hr)) { hr = r->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, name, &s.nt); r->Release(); }
@@ -548,8 +548,8 @@ static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 	}
 	g_slotDesc = src; g_madeDesc = src;
 	SLOG("shadow_tap: %u slots of %ux%u, format %u created (NT-shared, set %u), %.1f MB of video memory",
-		VPSHELL_SHADOW_SLOTS, src.Width, src.Height, src.Format, g_slotSet,
-		VPSHELL_SHADOW_SLOTS * (double)src.Width * src.Height * BytesPerTexel(src.Format) / 1048576.0);
+		SP64SHELL_SHADOW_SLOTS, src.Width, src.Height, src.Format, g_slotSet,
+		SP64SHELL_SHADOW_SLOTS * (double)src.Width * src.Height * BytesPerTexel(src.Format) / 1048576.0);
 	return true;
 }
 
@@ -613,7 +613,7 @@ struct FrameVals
 {
 	uint32_t quality, numViews;
 	float strength;
-	float sm[VPSHELL_SHADOW_MAX_VIEWS][16];
+	float sm[SP64SHELL_SHADOW_MAX_VIEWS][16];
 };
 
 // quality, factor, g_NumViews and ShadowMatrix0 of this frame; 0 or a VPSHDF_* reason
@@ -624,7 +624,7 @@ static uint32_t ReadVals(FrameVals& f, bool* fault, char* why, size_t nwhy)
 	if (f.quality > 3) { _snprintf_s(why, nwhy, _TRUNCATE, "the shadow quality [shadow_quality] = %u (0..3)", f.quality); return VPSHDF_QUALITY; }
 	if (!SafeRead(g_aFactor, &f.strength, 4, fault)) { _snprintf_s(why, nwhy, _TRUNCATE, "the factor [shadow_factor] is unreadable"); return VPSHDF_EXCEPTION; }
 	if (!SafeRead(g_aNumViews, &f.numViews, 4, fault)) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews is unreadable"); return VPSHDF_EXCEPTION; }
-	if (f.numViews == 0 || f.numViews > VPSHELL_SHADOW_MAX_VIEWS) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews = %u (1..%u)", f.numViews, VPSHELL_SHADOW_MAX_VIEWS); return VPSHDF_VIEWS; }
+	if (f.numViews == 0 || f.numViews > SP64SHELL_SHADOW_MAX_VIEWS) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews = %u (1..%u)", f.numViews, SP64SHELL_SHADOW_MAX_VIEWS); return VPSHDF_VIEWS; }
 	if (!SafeRead(g_aSm, f.sm, 64u * f.numViews, fault)) { _snprintf_s(why, nwhy, _TRUNCATE, "ShadowMatrix0 is unreadable"); return VPSHDF_EXCEPTION; }
 	if (f.quality == 0) f.strength = 0.0f;   // stock samples a texture of zeros: no shadow (S2b)
 	return 0;
@@ -770,10 +770,10 @@ static void Installed(uint32_t slot, int64_t pc, uint32_t q, uint32_t nv)
 static int ClaimSlot()
 {
 	VPShellShadowTap* t = Blk();
-	for (uint32_t pass = 0; pass < VPSHELL_SHADOW_SLOTS; ++pass)
+	for (uint32_t pass = 0; pass < SP64SHELL_SHADOW_SLOTS; ++pass)
 	{
 		int best = -1;
-		for (uint32_t i = 0; i < VPSHELL_SHADOW_SLOTS; ++i)
+		for (uint32_t i = 0; i < SP64SHELL_SHADOW_SLOTS; ++i)
 		{
 			if (i == g_newest || (int)i == g_inflight) continue;
 			if (t->inUseSlot == i) continue;
@@ -913,7 +913,7 @@ static void Work(const ShadowTapEnv& env)
 	FrameVals f;
 	uint32_t r = ReadVals(f, &fault, why, sizeof(why));
 	if (r) { TargetProblem(r, why, fault); return; }
-	const int64_t pc = env.hdr ? VPSHELL_CAMERA(env.hdr)->presentCount : 0;
+	const int64_t pc = env.hdr ? SP64SHELL_CAMERA(env.hdr)->presentCount : 0;
 	if (f.quality == 0)
 	{
 		// no copy: a slot without texture, strength 0, with this frame's matrices (published at once)
@@ -1003,7 +1003,7 @@ static void Start(const ShadowTapEnv& env)
 		const int build = VPCamBuild();   // the build the composite validated (ticket 4964)
 		if (!env.exeBase || !CheckPatterns(build, env.exeBase))
 		{
-			char b[VPSHELL_SHADOW_FAILTEXT]; strncpy_s(b, g_failText[0] ? g_failText : "EXE refused (byte patterns)", _TRUNCATE);
+			char b[SP64SHELL_SHADOW_FAILTEXT]; strncpy_s(b, g_failText[0] ? g_failText : "EXE refused (byte patterns)", _TRUNCATE);
 			Fail(VPSHDF_PATTERN, b); return;
 		}
 		const uintptr_t e = env.exeBase;
@@ -1055,7 +1055,7 @@ void ShadowTap_OnPresent(const ShadowTapEnv& env)
 		{
 			const uint32_t before = g_gen;
 			Work(env);
-			if (g_gen != before && !g_installed && g_newest != VPSHELL_SHADOW_NO_SLOT)
+			if (g_gen != before && !g_installed && g_newest != SP64SHELL_SHADOW_NO_SLOT)
 				Installed(g_newest, (int64_t)SecSlot(g_newest)->presentCount, SecSlot(g_newest)->quality, SecSlot(g_newest)->numViews);
 		}
 		__except (EXCEPTION_EXECUTE_HANDLER)

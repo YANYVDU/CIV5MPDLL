@@ -1304,7 +1304,7 @@ void TestD255Options()
 	CHECK(Parse(buf, n, back, Collect, &s4) == 0 && back.KeyboardHookThread() == 1 && back.LeaderScenes() == 0 &&
 	      back.RenderFrameJobs() == -1 && back.fromFile[kRenderFrameJobs] == 0);
 	// G1: the text option's title is the installer page's checkbox label
-	CHECK(strcmp(TextDefinition(kWindowTitlePrefix).title, "Show [VP64] in the window title") == 0);
+	CHECK(strcmp(TextDefinition(kWindowTitlePrefix).title, "Show [SP64] in the window title") == 0);
 }
 
 // Ticket 0747 (D255 G5/G5b): [Logs] KeepRuns, id 38, 1..100, default 10 (the proxy's keep_runs before the key): every value
@@ -2380,11 +2380,11 @@ void TestTextOptions()
 {
 	Options o;
 	CHECK(kWindowTitlePrefix == 0 && kTextCount == 1 && kMaxTextBytes == 64);
-	CHECK(strcmp(o.WindowTitlePrefix(), "[VP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0);
+	CHECK(strcmp(o.WindowTitlePrefix(), "[SP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0);
 	CHECK(o.Text(kWindowTitlePrefix) == o.WindowTitlePrefix());
 	const TextDef& d = TextDefinition(kWindowTitlePrefix);
 	CHECK(strcmp(d.section, "Shell") == 0 && strcmp(d.key, "WindowTitlePrefix") == 0 &&
-	      strcmp(d.defaultValue, "[VP64] ") == 0 && d.help && d.help[0] && d.title && d.title[0]);
+	      strcmp(d.defaultValue, "[SP64] ") == 0 && d.help && d.help[0] && d.title && d.title[0]);
 	CHECK(FindTextKey("windowtitleprefix", 17) == kWindowTitlePrefix && FindTextKey("WindowTitlePrefi", 16) == kTextCount &&
 	      FindTextKey("WindowTitlePrefixx", 18) == kTextCount);
 	CHECK(FindKey("WindowTitlePrefix", 17) == kCount);   // not in the whole-number table (installer schema, kCount loops)
@@ -2394,11 +2394,11 @@ void TestTextOptions()
 		const char* value;
 	};
 	const Good good[] = {
-		{"WindowTitlePrefix = \"[VP64] \"", "[VP64] "},     // the default file's form: the space kept
+		{"WindowTitlePrefix = \"[SP64] \"", "[SP64] "},     // the default file's form: the space kept
 		{"WindowTitlePrefix = \"\"", ""},                   // empty: the EXE's title unchanged
 		{"WindowTitlePrefix =", ""},                        // empty without quotes too
 		{"WindowTitlePrefix = [VP64]", "[VP64]"},           // unquoted: trimmed
-		{"WindowTitlePrefix = [VP64]   ; a comment", "[VP64]"},
+		{"WindowTitlePrefix = [SP64]   ; a comment", "[VP64]"},
 		{"WindowTitlePrefix = \"a ; b # c \"  ; after", "a ; b # c "},  // quoted: ';' and '#' are part of it
 		{"WindowTitlePrefix = \"  two  \"# c", "  two  "},
 		{"windowtitleprefix = \"x\"", "x"},                 // the key without regard to case
@@ -2422,7 +2422,7 @@ void TestTextOptions()
 		const char* warning;
 	};
 	const Bad bad[] = {
-		{"WindowTitlePrefix = \"[VP64] ", "has no closing double quote"},
+		{"WindowTitlePrefix = \"[SP64] ", "has no closing double quote"},
 		{"WindowTitlePrefix = \"a\" b", "has text after its closing double quote"},
 		{"WindowTitlePrefix = \"12345678901234567890123456789012345678901234567890123456789012345\"", "longer than 64 bytes"},
 		{"WindowTitlePrefix = \"a\tb\"", "a control character"},
@@ -2442,13 +2442,13 @@ void TestTextOptions()
 		const unsigned n = P(text, o, sb);
 		// the earlier valid line is not kept: the line written last decides (as for the whole numbers)
 		const bool ok = n == 2 && sb.Has("is set again") && sb.Has(bad[i].warning) &&
-		                strcmp(o.WindowTitlePrefix(), "[VP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0;
+		                strcmp(o.WindowTitlePrefix(), "[SP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0;
 		if (!ok) printf("  text bad #%u: %u warnings, value '%s': %s", (unsigned)i, n, o.WindowTitlePrefix(), sb.text);
 		CHECK(ok);
 	}
 	Sink s1;  // the first bad case's exact warning names the line
-	CHECK(P("[Shell]\nWindowTitlePrefix = \"[VP64] \n", o, s1) == 1 &&
-	      s1.Has("line 2: WindowTitlePrefix = \"[VP64]: has no closing double quote; the default \"[VP64] \" is used"));
+	CHECK(P("[Shell]\nWindowTitlePrefix = \"[SP64] \n", o, s1) == 1 &&
+	      s1.Has("line 2: WindowTitlePrefix = \"[VP64]: has no closing double quote; the default \"[SP64] \" is used"));
 	Sink s2;  // another section: read with a warning; before any section too
 	CHECK(P("[Renderer]\nWindowTitlePrefix = \"r\"\n", o, s2) == 1 && strcmp(o.WindowTitlePrefix(), "r") == 0 &&
 	      s2.Has("line 2: WindowTitlePrefix belongs in [Shell], not [Renderer]; it is read anyway"));
@@ -2463,13 +2463,13 @@ void TestTextOptions()
 	CHECK(P("[Renderer]\nServerRenderer = 1\n[Shell]\nWindowTitlePrefix = \"[A] \"\n", o, s5) == 0 &&
 	      o.ServerRenderer() == 1 && strcmp(o.WindowTitlePrefix(), "[A] ") == 0);
 	o.SetDefaults();
-	CHECK(strcmp(o.WindowTitlePrefix(), "[VP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0);
+	CHECK(strcmp(o.WindowTitlePrefix(), "[SP64] ") == 0 && o.textFromFile[kWindowTitlePrefix] == 0);
 	// the default file: [Shell] with the commented default in quotes, before [Extras]; uncommented it sets the default
 	static char buf[32768];
 	const size_t n = DefaultFileText(buf, sizeof(buf));
 	CHECK(n < sizeof(buf));
 	const char* shell = strstr(buf, "\r\n[Shell]\r\n");
-	const char* line = strstr(buf, "\r\n; WindowTitlePrefix = \"[VP64] \"\r\n");
+	const char* line = strstr(buf, "\r\n; WindowTitlePrefix = \"[SP64] \"\r\n");
 	const char* extras = strstr(buf, "\r\n[Extras]\r\n");
 	CHECK(shell && line && extras && shell < line && line < extras);
 	static char edited[32768];
@@ -2480,7 +2480,7 @@ void TestTextOptions()
 	{
 		memmove(p, p + 2, strlen(p + 2) + 1);
 		Sink se;
-		CHECK(Parse(edited, strlen(edited), o, Collect, &se) == 0 && strcmp(o.WindowTitlePrefix(), "[VP64] ") == 0 &&
+		CHECK(Parse(edited, strlen(edited), o, Collect, &se) == 0 && strcmp(o.WindowTitlePrefix(), "[SP64] ") == 0 &&
 		      o.textFromFile[kWindowTitlePrefix] == 1);
 	}
 	// TextValueValid directly: NULL why is allowed

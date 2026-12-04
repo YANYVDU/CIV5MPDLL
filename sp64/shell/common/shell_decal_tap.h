@@ -7,7 +7,7 @@
 //
 // Producer: shell_composite.dll (ini decal_tap=1). After byte-pattern checks of the EXE, it reads the EXE's
 // TerrainDecalSystem (0xD165E0) with SEH-guarded data reads only (D132 R2) and keeps:
-//   - the control block `Local\VPShellDecalTap.<exe pid>` (VPSHELL_DECALTAP_CONTROL_BYTES), mapped for the process life;
+//   - the control block `Local\VPShellDecalTap.<exe pid>` (SP64SHELL_DECALTAP_CONTROL_BYTES), mapped for the process life;
 //   - one image section per generation `Local\VPShellDecal.<exe pid>.<generation>` (VPShellDecalImage + tables + vertices),
 //     written through a short-lived view (no address space kept in the 32-bit process), its handle kept until the
 //     server acks that generation or a newer one is ready.
@@ -25,16 +25,16 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_DECALTAP_CONTROL_FMT L"Local\\VPShellDecalTap.%u"       /* EXE pid */
-#define VPSHELL_DECAL_IMAGE_FMT L"Local\\VPShellDecal.%u.%u"            /* EXE pid, generation */
-#define VPSHELL_DECALTAP_CONTROL_BYTES 4096u
-#define VPSHELL_DECAL_MAGIC 0x54443543u          /* 'C5DT' (image and file form) */
-#define VPSHELL_DECAL_IMAGE_VERSION 1u
-#define VPSHELL_DECAL_MAX_BYTES (32ull * 1024 * 1024) /* huge t350: about 7.2 MB + names (terrain-decals.md 6.2) */
-#define VPSHELL_DECAL_MAX_DECALS 262144u
-#define VPSHELL_DECAL_MAX_NAMES 4096u
-#define VPSHELL_DECAL_NAME_CHARS 192u            /* bytes of one UTF-8 path, zero-terminated */
-#define VPSHELL_DECAL_NO_TEXTURE 0xFFFFFFFFu     /* the record's handle was 0: the engine's default texture (7.3) */
+#define SP64SHELL_DECALTAP_CONTROL_FMT L"Local\\VPShellDecalTap.%u"       /* EXE pid */
+#define SP64SHELL_DECAL_IMAGE_FMT L"Local\\VPShellDecal.%u.%u"            /* EXE pid, generation */
+#define SP64SHELL_DECALTAP_CONTROL_BYTES 4096u
+#define SP64SHELL_DECAL_MAGIC 0x54443543u          /* 'C5DT' (image and file form) */
+#define SP64SHELL_DECAL_IMAGE_VERSION 1u
+#define SP64SHELL_DECAL_MAX_BYTES (32ull * 1024 * 1024) /* huge t350: about 7.2 MB + names (terrain-decals.md 6.2) */
+#define SP64SHELL_DECAL_MAX_DECALS 262144u
+#define SP64SHELL_DECAL_MAX_NAMES 4096u
+#define SP64SHELL_DECAL_NAME_CHARS 192u            /* bytes of one UTF-8 path, zero-terminated */
+#define SP64SHELL_DECAL_NO_TEXTURE 0xFFFFFFFFu     /* the record's handle was 0: the engine's default texture (7.3) */
 
 enum VPShellDecalTapState
 {
@@ -52,7 +52,7 @@ struct VPShellDecalTapControl   // at offset 0 of the control section
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
-	uint32_t magic;              // VPSHELL_DECAL_MAGIC
+	uint32_t magic;              // SP64SHELL_DECAL_MAGIC
 	uint32_t state;              // VPShellDecalTapState
 	uint32_t failReason;         // VPShellDecalTapFail
 	uint32_t exePid;
@@ -90,8 +90,8 @@ struct VPShellDecalTapControl   // at offset 0 of the control section
 
 struct VPShellDecalImage   // at offset 0 of an image section and of a .dtap file
 {
-	uint32_t magic;              // VPSHELL_DECAL_MAGIC
-	uint32_t version;            // VPSHELL_DECAL_IMAGE_VERSION
+	uint32_t magic;              // SP64SHELL_DECAL_MAGIC
+	uint32_t version;            // SP64SHELL_DECAL_IMAGE_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellDecalImage)
 	uint32_t decalBytes;         // sizeof(VPShellDecalRecord)
 	uint32_t generation, loadSeq;
@@ -130,8 +130,8 @@ struct VPShellDecalImage   // at offset 0 of an image section and of a .dtap fil
 // decals sit in the spatial index TDS+0x6C (a grid of cells, each a list newest add first); the large ones in the large
 // list (add order). The draw walks the cells of the tile rectangle grown by 256 rows outer, columns inner, each list from
 // its head, takes the points inside the query, appends the large list, and sorts by priority with the library introsort.
-#define VPSHELL_DECAL_WALK_LARGE 0xFFFFFFFFu     /* VPShellDecalWalk::cell of a decal in the large list */
-#define VPSHELL_DECAL_WALK_MAX_CELLS (1u << 20)  /* cols x rows */
+#define SP64SHELL_DECAL_WALK_LARGE 0xFFFFFFFFu     /* VPShellDecalWalk::cell of a decal in the large list */
+#define SP64SHELL_DECAL_WALK_MAX_CELLS (1u << 20)  /* cols x rows */
 struct VPShellDecalWalkHeader   // 32 bytes at walkOffset
 {
 	float origin[2];             // TDS+0x6C, +0x70: the index's minimum (the world rectangle's min)
@@ -141,7 +141,7 @@ struct VPShellDecalWalkHeader   // 32 bytes at walkOffset
 };
 struct VPShellDecalWalk   // 16 bytes per record, in record order
 {
-	uint32_t cell;               // small: cy * cols + cx of the cell whose list holds it; VPSHELL_DECAL_WALK_LARGE: large
+	uint32_t cell;               // small: cy * cols + cx of the cell whose list holds it; SP64SHELL_DECAL_WALK_LARGE: large
 	uint32_t rank;               // small: its place in that cell's list from the head (0 = the newest add); large: its
 	                             // place in the large list from its head
 	float point[2];              // small: the index item's point (the rectangle's centre as AddDecal stored it); large: 0
@@ -152,7 +152,7 @@ struct VPShellDecalRecord   // one live decal (record bit 31 of +0x04); 48 bytes
 	float rect[4];               // record +0x24..+0x30: min x, min y, max x, max y (height-field samples)
 	float priority;              // record +0x20 (= the draw's register 6.x; the draw order is ascending)
 	uint32_t flags;              // bit 0: the pass bit (record +0x08 bit 1): 0 blend targets, 1 macro shadow
-	uint32_t texture[3];         // albedo, height, spec: index into the name table, or VPSHELL_DECAL_NO_TEXTURE
+	uint32_t texture[3];         // albedo, height, spec: index into the name table, or SP64SHELL_DECAL_NO_TEXTURE
 	uint32_t firstVertex;        // into the vertex block; the decal owns 3 * triangles vertices
 	uint32_t triangles;
 	uint32_t listOrder;          // the order the EXE's draw collects (terrain-decals.md 6.1 point 3); ties keep it
@@ -167,19 +167,19 @@ struct VPShellDecalName   // one texture: the EXE's handle and the file name it 
 {
 	uint32_t handle;
 	uint32_t pad0;
-	char path[VPSHELL_DECAL_NAME_CHARS];   // as the engine loaded it (e.g. "roadsandrails_new_d.dds"); resolved by c5r::gamefs
+	char path[SP64SHELL_DECAL_NAME_CHARS];   // as the engine loaded it (e.g. "roadsandrails_new_d.dds"); resolved by c5r::gamefs
 };
 
 // The vertex block holds the EXE's 8-byte vertices unchanged: half2 position normalised to the decal's rect, half2 uv.
 // The changed block holds float[4] rectangles.
 #pragma pack(pop)
 
-static_assert(sizeof(VPShellDecalTapControl) <= VPSHELL_DECALTAP_CONTROL_BYTES, "control block too big");
+static_assert(sizeof(VPShellDecalTapControl) <= SP64SHELL_DECALTAP_CONTROL_BYTES, "control block too big");
 static_assert(offsetof(VPShellDecalTapControl, imageBytes) == 32, "layout");
 static_assert(offsetof(VPShellDecalTapControl, imageName) == 80, "layout");
 static_assert(sizeof(VPShellDecalImage) == 112, "layout");
 static_assert(sizeof(VPShellDecalRecord) == 48, "layout");
-static_assert(sizeof(VPShellDecalName) == 8 + VPSHELL_DECAL_NAME_CHARS, "layout");
+static_assert(sizeof(VPShellDecalName) == 8 + SP64SHELL_DECAL_NAME_CHARS, "layout");
 static_assert(offsetof(VPShellDecalTapControl, changedSince) == 220 && sizeof(VPShellDecalTapControl) == 336, "layout (4102)");
 static_assert(offsetof(VPShellDecalImage, changedSince) == 80, "layout (4102)");
 static_assert(offsetof(VPShellDecalImage, areaOffset) == 88 && offsetof(VPShellDecalImage, areaTilesY) == 96, "layout (4111)");
@@ -188,4 +188,4 @@ static_assert(offsetof(VPShellDecalTapControl, walkSmall) == 248 && sizeof(VPShe
 static_assert(offsetof(VPShellDecalImage, walkOffset) == 100 && sizeof(VPShellDecalWalkHeader) == 32 &&
               sizeof(VPShellDecalWalk) == 16, "layout (0366)");
 static_assert(offsetof(VPShellDecalTapControl, walkHolds) == 260 && sizeof(VPShellDecalTapControl) == 336, "layout (0406)");
-#define VPSHELL_DECAL_MAX_TILES_XY 1024u         /* per axis of the area block (the EXE's grid: 128 x 84 on huge) */
+#define SP64SHELL_DECAL_MAX_TILES_XY 1024u         /* per axis of the area block (the EXE's grid: 128 x 84 on huge) */

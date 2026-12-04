@@ -1839,7 +1839,7 @@ bool EventPacing(Host& h)
 		return false;
 	VPShellHeader* hdr = h.scene.header();
 	// presentCount first, then seq: a publish between the two reads can only make the Presents look fewer
-	const int64_t pc = hdr ? InterlockedCompareExchange64(&VPSHELL_CAMERA(hdr)->presentCount, 0, 0) : -1;
+	const int64_t pc = hdr ? InterlockedCompareExchange64(&SP64SHELL_CAMERA(hdr)->presentCount, 0, 0) : -1;
 	MemoryBarrier();
 	const uint32_t seq = VPFRAME_PUBLISH(h.frame)->seq;
 	if(seq == 0)
@@ -3477,7 +3477,7 @@ bool HostStart(const HostConfig& cfg, std::string& why)
 	uint32_t other = 0;
 	if(fs->magic == VPFRAME_MAGIC && fs->serverPid != GetCurrentProcessId() && fs->state != VPFS_STOPPED)
 		other = fs->serverPid;
-	else if(h->scene.header()->magic == VPSHELL_MAGIC && h->scene.header()->serverPid != GetCurrentProcessId())
+	else if(h->scene.header()->magic == SP64SHELL_MAGIC && h->scene.header()->serverPid != GetCurrentProcessId())
 		other = h->scene.header()->serverPid;
 	if(other)
 	{

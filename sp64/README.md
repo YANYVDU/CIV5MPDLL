@@ -77,5 +77,5 @@ build_sp64.cmd
 
 ## 3b 共享内存改名（2026-12-04）
 
-- proxy 的共享内存前缀 `Local\VP64Shell_` / `Local\VP64ShellWorld_` → `Local\SP64Shell_` / `Local\SP64ShellWorld_`；复合器经 `VPSHELL_SECTION` 跟随。
-- 部署后进游戏读档跑过回合、正常退出（vpproxy.log 的 orderly shutdown，无异常）。
+- proxy 的共享内存前缀 `Local\VP64Shell_` / `Local\VP64ShellWorld_` → `Local\SP64Shell_` / `Local\SP64ShellWorld_`；复合器经 `SP64SHELL_SECTION` 跟随。
+- 部署后进游戏读档跑过回合、正常退出（sp64proxy.log 的 orderly shutdown，无异常）。

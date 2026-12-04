@@ -15,8 +15,8 @@
 //   - the composite: <proxy folder>\shell_composite.dll, loaded only when <proxy folder>\shell_composite.sha256 names
 //     the proxy's own SHA-256 (the build it was packaged with) and the composite's SHA-256; the file is held open
 //     without write sharing from the check to LoadLibrary, so the bytes checked are the bytes loaded;
-//   - names: server.cfg render=1, render_section=Local\VP64Shell_<pid>; VPSHELL_SECTION=<the same> in the EXE's
-//     environment before LoadLibrary (the composite reads every ini key overridden by VPSHELL_<KEY>);
+//   - names: server.cfg render=1, render_section=Local\VP64Shell_<pid>; SP64SHELL_SECTION=<the same> in the EXE's
+//     environment before LoadLibrary (the composite reads every ini key overridden by SP64SHELL_<KEY>);
 //   - the mask: allowed = (config | 0xFF000000) & ~Terrain (Terrain only while the composite is loaded: D7 c1; Waves
 //     with it; Arrows with ServerArc = 1, ticket 0199);
 //   - the window between GVS::StartupGame (which ORs Terrain back at every load) and the first Update after it: a
@@ -649,7 +649,7 @@ void AppendToLog(const char* szMessage)
 	CloseHandle(hLog);
 }
 
-// One line into vpproxy.log ("shell: view mask: ..."), and into crashlogs\viewmask.log under the test switch.
+// One line into sp64proxy.log ("shell: view mask: ..."), and into crashlogs\viewmask.log under the test switch.
 void Logf(const char* szFormat, ...)
 {
 	char szMessage[900];
@@ -1218,9 +1218,9 @@ const char ENV_HANDLE[] = "VP64SHELL_WHITE";  // the handle this EXE process loa
 // (compare-and-swap from 0) and into the base-layer slot of every draw object whose mask slot holds the white handle and
 // whose base slot is 0 (building family t8 +0x28, forest t7 +0x26: the builders' own copies below). A value that is not
 // the expected old one is a mismatch: VP64SHELL_FOWBASE_WHY names it and the composite takes the D125 route with it.
-// The model fog's default when neither VPSHELL_MODEL_FOW nor shell_composite.ini's model_fow says: must equal
+// The model fog's default when neither SP64SHELL_MODEL_FOW nor shell_composite.ini's model_fow says: must equal
 // shell/composite/fow_models.h FOW_MODELS_DEFAULT (the composite reads the same switch).
-#define VPSHELL_MODEL_FOW_DEFAULT 1
+#define SP64SHELL_MODEL_FOW_DEFAULT 1
 const char BASE_PATH[] = "FogCloudTile_dif_02.dds";
 const char ENV_BASE[] = "VP64SHELL_FOWBASE";       // the cloud base handle (for the composite and a later boot)
 const char ENV_BASE_WHY[] = "VP64SHELL_FOWBASE_WHY"; // the model fog is wanted but the base layer failed: why
@@ -1745,19 +1745,19 @@ void Boot(DWORD dwBase, int iOption, LoaderFn pfnTest, bool bModelFog)
 	Install(dwBase, pfnTest, bModelFog);
 }
 
-// Ticket 0339: the model fog's switch, read where the composite reads it: VPSHELL_MODEL_FOW in the EXE's environment,
+// Ticket 0339: the model fog's switch, read where the composite reads it: SP64SHELL_MODEL_FOW in the EXE's environment,
 // else [composite] model_fow of shell_composite.ini beside the composite, else the default (fow_models.h).
 bool ModelFogWanted(const wchar_t* szCompositePath)
 {
 	wchar_t v[16] = L"";
-	if (GetEnvironmentVariableW(L"VPSHELL_MODEL_FOW", v, 16) > 0 && v[0]) return _wtoi(v) != 0;
+	if (GetEnvironmentVariableW(L"SP64SHELL_MODEL_FOW", v, 16) > 0 && v[0]) return _wtoi(v) != 0;
 	wchar_t ini[MAX_PATH * 2];
 	wcsncpy_s(ini, szCompositePath, _TRUNCATE);
 	wchar_t* sl = wcsrchr(ini, L'\\');
-	if (!sl) return VPSHELL_MODEL_FOW_DEFAULT != 0;
+	if (!sl) return SP64SHELL_MODEL_FOW_DEFAULT != 0;
 	wcscpy_s(sl + 1, MAX_PATH * 2 - (sl + 1 - ini), L"shell_composite.ini");
 	GetPrivateProfileStringW(L"composite", L"model_fow", L"", v, 16, ini);
-	return v[0] ? _wtoi(v) != 0 : VPSHELL_MODEL_FOW_DEFAULT != 0;
+	return v[0] ? _wtoi(v) != 0 : SP64SHELL_MODEL_FOW_DEFAULT != 0;
 }
 }  // namespace White
 }  // namespace
@@ -1933,7 +1933,7 @@ std::string PathLines(bool writesServerCfg, bool renderLines)
 // Ticket 4853 (epic 0528 D, research/05-graphics-composition/farm-fields-layout.md 14): [Renderer] ServerFarmFields. With
 // 1, and only when this boot writes the server's render lines, server.cfg gets render_farmfields=1 (the server lays out
 // its own farm fields and tracks) and render_farmfields_keep_tap=0 (the decal tap's farm records are dropped), and OnBoot
-// sets VPSHELL_FARM_BUILDER=0 in the EXE's environment before the composite is loaded: the composite's farm listener
+// sets SP64SHELL_FARM_BUILDER=0 in the EXE's environment before the composite is loaded: the composite's farm listener
 // (shell/composite/farm_guard.cpp, ticket 0527) then never calls the EXE's farm builder. Otherwise nothing is written and
 // one line says why. With 0 (the default) nothing changes.
 namespace
@@ -1958,7 +1958,7 @@ std::string FarmLines(bool writesServerCfg, bool renderLines)
 		return std::string();
 	}
 	ProxyRtInt::Log("shell: [Renderer] ServerFarmFields = 1: server.cfg gets render_farmfields=1 "
-	                "render_farmfields_keep_tap=0; the composite is told VPSHELL_FARM_BUILDER=0 (the EXE's farm builder "
+	                "render_farmfields_keep_tap=0; the composite is told SP64SHELL_FARM_BUILDER=0 (the EXE's farm builder "
 	                "is not called once the composite is loaded)");
 	g_cfg.farm = true;
 	return std::string(kFarmLines);
@@ -2171,8 +2171,8 @@ static void InstallFarmGuard()
 	if (OwnFolder(folder, MAX_PATH * 2, self, MAX_PATH * 2))
 	{
 		_snwprintf_s(ini, MAX_PATH * 2, _TRUNCATE, L"%sshell_composite.ini", folder);
-		// the record's folder: as the composite's (VPSHELL_OUT_DIR, else <user>\Logs for a proxy under MODS, issue 0148)
-		const DWORD n = GetEnvironmentVariableW(L"VPSHELL_OUT_DIR", out, MAX_PATH * 2);
+		// the record's folder: as the composite's (SP64SHELL_OUT_DIR, else <user>\Logs for a proxy under MODS, issue 0148)
+		const DWORD n = GetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", out, MAX_PATH * 2);
 		if (n == 0 || n >= MAX_PATH * 2)
 		{
 			out[0] = 0;
@@ -2213,32 +2213,32 @@ void OnBoot()
 	{
 		wchar_t wbase[64];
 		MultiByteToWideChar(CP_ACP, 0, g_cfg.base, -1, wbase, 64);
-		if (SetEnvironmentVariableW(L"VPSHELL_SECTION", wbase))
-			ProxyRtInt::Log("shell: VPSHELL_SECTION=%s set in the EXE's environment for the composite", g_cfg.base);
+		if (SetEnvironmentVariableW(L"SP64SHELL_SECTION", wbase))
+			ProxyRtInt::Log("shell: SP64SHELL_SECTION=%s set in the EXE's environment for the composite", g_cfg.base);
 		else
-			ProxyRtInt::Log("shell: VPSHELL_SECTION could not be set (error %lu)", GetLastError());
+			ProxyRtInt::Log("shell: SP64SHELL_SECTION could not be set (error %lu)", GetLastError());
 		// ticket 4853: the server draws the farm fields, so the composite's farm listener skips the EXE's builder (the
-		// composite reads [composite] farm_builder from VPSHELL_FARM_BUILDER first)
+		// composite reads [composite] farm_builder from SP64SHELL_FARM_BUILDER first)
 		if (g_cfg.farm)
 		{
-			if (SetEnvironmentVariableW(L"VPSHELL_FARM_BUILDER", L"0"))
-				ProxyRtInt::Log("shell: VPSHELL_FARM_BUILDER=0 set in the EXE's environment: the composite does not call the "
+			if (SetEnvironmentVariableW(L"SP64SHELL_FARM_BUILDER", L"0"))
+				ProxyRtInt::Log("shell: SP64SHELL_FARM_BUILDER=0 set in the EXE's environment: the composite does not call the "
 				                "EXE's farm builder ([Renderer] ServerFarmFields = 1)");
 			else
-				ProxyRtInt::Log("shell: VPSHELL_FARM_BUILDER could not be set (error %lu): the EXE's farm builder stays on "
+				ProxyRtInt::Log("shell: SP64SHELL_FARM_BUILDER could not be set (error %lu): the EXE's farm builder stays on "
 				                "while the server draws its own fields", GetLastError());
 		}
 		// ticket 0784 (D268): [Renderer] HideTreadEffect = 1 (default) with ServerUnits = 1: the farm guard's owner drops the
-		// EXE's two landship tread effects (it reads [composite] tread_filter from VPSHELL_TREAD_FILTER first)
+		// EXE's two landship tread effects (it reads [composite] tread_filter from SP64SHELL_TREAD_FILTER first)
 		if (ProxyRtInt::ProxyOptions().ServerUnits() != 0)
 		{
 			const bool hide = ProxyRtInt::ProxyOptions().HideTreadEffect() != 0;
-			if (SetEnvironmentVariableW(L"VPSHELL_TREAD_FILTER", hide ? L"1" : L"0"))
-				ProxyRtInt::Log("shell: VPSHELL_TREAD_FILTER=%d set in the EXE's environment: [Renderer] HideTreadEffect = %d, so the "
+			if (SetEnvironmentVariableW(L"SP64SHELL_TREAD_FILTER", hide ? L"1" : L"0"))
+				ProxyRtInt::Log("shell: SP64SHELL_TREAD_FILTER=%d set in the EXE's environment: [Renderer] HideTreadEffect = %d, so the "
 				                "EXE's landship tread effect is %s", hide ? 1 : 0, hide ? 1 : 0,
 				                hide ? "dropped (ticket 0784)" : "drawn by the game");
 			else
-				ProxyRtInt::Log("shell: VPSHELL_TREAD_FILTER could not be set (error %lu): the EXE's tread effect is drawn by the game",
+				ProxyRtInt::Log("shell: SP64SHELL_TREAD_FILTER could not be set (error %lu): the EXE's tread effect is drawn by the game",
 				                GetLastError());
 		}
 	}
@@ -2249,19 +2249,19 @@ void OnBoot()
 		wchar_t have[8];
 		wchar_t dir[MAX_PATH * 2];
 		char path[MAX_PATH * 4];
-		if (GetEnvironmentVariableW(L"VPSHELL_OUT_DIR", have, 8) > 0)
-			ProxyRtInt::Log("shell: VPSHELL_OUT_DIR already set in the EXE's environment: kept");
+		if (GetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", have, 8) > 0)
+			ProxyRtInt::Log("shell: SP64SHELL_OUT_DIR already set in the EXE's environment: kept");
 		else if (!OutDirFor(g_cfg.compositePath, dir, MAX_PATH * 2))
 			ProxyRtInt::Log("shell: the composite is not under a MODS folder: it writes its log and records beside itself");
 		else
 		{
 			Narrow(dir, path, sizeof(path));
-			if (SetEnvironmentVariableW(L"VPSHELL_OUT_DIR", dir))
-				ProxyRtInt::Log("shell: VPSHELL_OUT_DIR=%s set: the composite's log and records go there, outside the MODS tree "
+			if (SetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", dir))
+				ProxyRtInt::Log("shell: SP64SHELL_OUT_DIR=%s set: the composite's log and records go there, outside the MODS tree "
 				                "the EXE watches (issue 0148)",
 				                path);
 			else
-				ProxyRtInt::Log("shell: VPSHELL_OUT_DIR could not be set (error %lu)", GetLastError());
+				ProxyRtInt::Log("shell: SP64SHELL_OUT_DIR could not be set (error %lu)", GetLastError());
 		}
 	}
 	if (g_cfg.helperMarker || (!g_cfg.configured && GetFileAttributesA(Loader::MARKER_PATH) != INVALID_FILE_ATTRIBUTES))

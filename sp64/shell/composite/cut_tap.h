@@ -18,7 +18,7 @@
 // published image and have stayed the same for cut_settle_polls polls (or the load changed).
 //
 // Sections (as the ice tap's, shell/common/shell_ice_tap.h):
-//   - the control block `Local\VPShellCutTap.<exe pid>` (VPSHELL_CUTTAP_CONTROL_BYTES), made when the tap starts (also with
+//   - the control block `Local\VPShellCutTap.<exe pid>` (SP64SHELL_CUTTAP_CONTROL_BYTES), made when the tap starts (also with
 //     cut_tap=0, to publish OFF) and kept for the process life;
 //   - one image section per generation `Local\VPShellCut.<exe pid>.<generation>` (VPShellCutImage, the directory, the pool),
 //     written through short-lived views. The producer keeps the newest generation and the one before it.
@@ -29,18 +29,18 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_CUTTAP_CONTROL_FMT L"Local\\VPShellCutTap.%u"   /* EXE pid */
-#define VPSHELL_CUT_IMAGE_FMT L"Local\\VPShellCut.%u.%u"        /* EXE pid, generation */
-#define VPSHELL_CUTTAP_CONTROL_BYTES 4096u
-#define VPSHELL_CUT_MAGIC 0x54433543u             /* 'C5CT' (control block, image) */
-#define VPSHELL_CUT_VERSION 1u                    /* the layout version: a reader refuses any other */
-#define VPSHELL_CUT_MAX_BYTES (64ull * 1024 * 1024)   /* huge: about 0.35 MB of directory plus the pool */
-#define VPSHELL_CUT_MAX_TILES 1024u               /* per axis (c5r::forest::DenseCut's limit) */
-#define VPSHELL_CUT_TILE 16u                      /* cells per tile edge */
-#define VPSHELL_CUT_BLOCK 256u                    /* bytes per pooled block */
-#define VPSHELL_CUT_DIR_ENTRY 8u                  /* bytes per directory entry */
-#define VPSHELL_CUT_GRID_HDR 0x30u                /* the grid object's header bytes copied (+0x00..+0x2F) */
-#define VPSHELL_CUT_FAILTEXT 160u
+#define SP64SHELL_CUTTAP_CONTROL_FMT L"Local\\VPShellCutTap.%u"   /* EXE pid */
+#define SP64SHELL_CUT_IMAGE_FMT L"Local\\VPShellCut.%u.%u"        /* EXE pid, generation */
+#define SP64SHELL_CUTTAP_CONTROL_BYTES 4096u
+#define SP64SHELL_CUT_MAGIC 0x54433543u             /* 'C5CT' (control block, image) */
+#define SP64SHELL_CUT_VERSION 1u                    /* the layout version: a reader refuses any other */
+#define SP64SHELL_CUT_MAX_BYTES (64ull * 1024 * 1024)   /* huge: about 0.35 MB of directory plus the pool */
+#define SP64SHELL_CUT_MAX_TILES 1024u               /* per axis (c5r::forest::DenseCut's limit) */
+#define SP64SHELL_CUT_TILE 16u                      /* cells per tile edge */
+#define SP64SHELL_CUT_BLOCK 256u                    /* bytes per pooled block */
+#define SP64SHELL_CUT_DIR_ENTRY 8u                  /* bytes per directory entry */
+#define SP64SHELL_CUT_GRID_HDR 0x30u                /* the grid object's header bytes copied (+0x00..+0x2F) */
+#define SP64SHELL_CUT_FAILTEXT 160u
 
 // The grid object's fields (trees.md 14.2), offsets into VPShellCutImage::gridHeader.
 #define VPCUT_G_MADE 0x00u        /* byte: 1 = made by CreateTerrain (the grid's make), 0 = freed (its free) */
@@ -79,8 +79,8 @@ struct VPShellCutTapControl   // at offset 0 of the control section
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
-	uint32_t magic;              // VPSHELL_CUT_MAGIC
-	uint32_t version;            // VPSHELL_CUT_VERSION
+	uint32_t magic;              // SP64SHELL_CUT_MAGIC
+	uint32_t version;            // SP64SHELL_CUT_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellCutTapControl)
 	uint32_t state;              // VPShellCutTapState
 	uint32_t failReason;         // VPShellCutTapFail
@@ -97,7 +97,7 @@ struct VPShellCutTapControl   // at offset 0 of the control section
 	float lastPollMs;            // the worker's last poll (read, checks, compare), indication (COMMON 23)
 	float maxPollMs;
 	wchar_t imageName[64];
-	char failText[VPSHELL_CUT_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
+	char failText[SP64SHELL_CUT_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
 	// ---- consumer (server) ----
 	volatile uint32_t ackGeneration;  // written last
 	volatile int32_t ackResult;       // 0 ok; > 0 a c5r::Err of the reader; -1 hash; -2 open; -3 stale; -4 version
@@ -107,8 +107,8 @@ struct VPShellCutTapControl   // at offset 0 of the control section
 
 struct VPShellCutImage   // at offset 0 of an image section
 {
-	uint32_t magic;              // VPSHELL_CUT_MAGIC
-	uint32_t version;            // VPSHELL_CUT_VERSION
+	uint32_t magic;              // SP64SHELL_CUT_MAGIC
+	uint32_t version;            // SP64SHELL_CUT_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellCutImage)
 	uint32_t generation, loadSeq, exePid;
 	uint32_t widthCells, heightCells;   // grid +0x08 / +0x0C (multiples of 16)
@@ -122,7 +122,7 @@ struct VPShellCutImage   // at offset 0 of an image section
 	uint64_t imageBytes;
 	uint32_t treeCells;                 // cells with any of bits 0-2 (information: what hides trees)
 	uint32_t setCells;                  // cells not 0 (information)
-	uint8_t gridHeader[VPSHELL_CUT_GRID_HDR];   // the grid object's +0x00..+0x2F as read (pointers are EXE addresses)
+	uint8_t gridHeader[SP64SHELL_CUT_GRID_HDR];   // the grid object's +0x00..+0x2F as read (pointers are EXE addresses)
 	uint32_t reserved[4];
 };
 #pragma pack(pop)
@@ -133,7 +133,7 @@ static_assert(offsetof(VPShellCutTapControl, imageName) == 88, "layout");
 static_assert(offsetof(VPShellCutTapControl, failText) == 216, "layout");
 static_assert(offsetof(VPShellCutTapControl, ackGeneration) == 376, "layout");
 static_assert(sizeof(VPShellCutTapControl) == 504, "layout (x86 and x64 alike)");
-static_assert(sizeof(VPShellCutTapControl) <= VPSHELL_CUTTAP_CONTROL_BYTES, "control block too big");
+static_assert(sizeof(VPShellCutTapControl) <= SP64SHELL_CUTTAP_CONTROL_BYTES, "control block too big");
 static_assert(offsetof(VPShellCutImage, imageBytes) == 80, "layout");
 static_assert(offsetof(VPShellCutImage, gridHeader) == 96, "layout");
 static_assert(sizeof(VPShellCutImage) == 160, "layout (x86 and x64 alike)");
@@ -153,7 +153,7 @@ static inline uint64_t VPCutFnv(uint64_t h, const void* p, size_t n)
 // EXE memory only through SEH-guarded loops after the byte patterns matched, calls no EXE function and writes nothing into
 // the EXE.
 //
-// Keys it reads itself from [composite] of shell_composite.ini (or VPSHELL_<KEY>), once at its start:
+// Keys it reads itself from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), once at its start:
 //   cut_poll_ms (500)       the time between two polls of the worker
 //   cut_settle_polls (2)    polls with the same bytes before a changed grid is published
 //   cut_max_kb (65536)      the largest image published (above: FAILED TOO_BIG for that image, the last one stays)

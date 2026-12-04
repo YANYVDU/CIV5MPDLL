@@ -836,7 +836,7 @@ void EffectReport(const char* check, const char* line) { PartReport(kEffect, che
 void OpenTrig()
 {
 	wchar_t base[256];
-	const DWORD n = GetEnvironmentVariableW(L"VPSHELL_SECTION", base, sizeof(base) / sizeof(base[0]));
+	const DWORD n = GetEnvironmentVariableW(L"SP64SHELL_SECTION", base, sizeof(base) / sizeof(base[0]));
 	if (n == 0 || n >= sizeof(base) / sizeof(base[0])) return;
 	wchar_t name[300];
 	_snwprintf_s(name, sizeof(name) / sizeof(name[0]), _TRUNCATE, L"%ls%ls", base, VPTRIG_SECTION_SUFFIX);

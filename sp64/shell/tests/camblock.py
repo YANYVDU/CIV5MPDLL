@@ -1,7 +1,7 @@
 """The section's camera block (shell/common/shell_shared.h VPShellCamera, issue 3007) from Python.
 
 `FIELDS` mirrors the C struct (checked against `shell_server.exe --print-layout` by test_camera.py). `Section` creates or
-opens a named section of VPSHELL_SECTION_BYTES and writes a camera block into it the way shell_composite.dll does
+opens a named section of SP64SHELL_SECTION_BYTES and writes a camera block into it the way shell_composite.dll does
 (seqlock), so the offline accuracy test can hand the server a ground-truth camera without the game or the DLL.
 """
 from __future__ import annotations

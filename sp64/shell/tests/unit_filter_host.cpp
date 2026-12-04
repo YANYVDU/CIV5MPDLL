@@ -28,7 +28,7 @@
 // digests go to the composite in a test table (unit_filter_table, written by the test from --dump's files). Recognition:
 //   default     path 1: the shaders are created after the composite's hooks are in place;
 //   --fake-exe  path 2: the shaders are created before the composite is loaded, and a fake EXE image (reserved region,
-//               VPSHELL_EXE_BASE) holds the camera validation's patterns (exe_camera.h), the filter's create sites, handle
+//               SP64SHELL_EXE_BASE) holds the camera validation's patterns (exe_camera.h), the filter's create sites, handle
 //               globals, shader level, device, renderer counts and per-stage object arrays (unit-draw-filter.md 3.2), the
 //               program blobs at their VAs; --fake-bad KIND breaks one piece (the composite must refuse, nothing marked).
 // Options: --dll P --log P --section NAME --frames N --hold-ms N --word F:W[:mid] (repeatable: at frame F write word W at
@@ -304,7 +304,7 @@ static bool FakeExe(ID3D11Device* dev)
 		}
 	}
 	wchar_t hex[16]; _snwprintf_s(hex, _TRUNCATE, L"%08X", base);
-	SetEnvironmentVariableW(L"VPSHELL_EXE_BASE", hex);
+	SetEnvironmentVariableW(L"SP64SHELL_EXE_BASE", hex);
 	Log("fake EXE: image at 0x%08X, bad=%ls", base, kBadNames[O.bad]);
 	return true;
 }
@@ -314,26 +314,26 @@ static bool FakeExe(ID3D11Device* dev)
 // ---------------------------------------------------------------------------------------------------------------------
 static HANDLE g_sec;
 static VPShellHeader* g_hdr;
-static VPShellMode* Mode() { return g_hdr ? VPSHELL_MODE(g_hdr) : nullptr; }
+static VPShellMode* Mode() { return g_hdr ? SP64SHELL_MODE(g_hdr) : nullptr; }
 static HANDLE g_fsec;                // --ring: the <section>.Frame section (issue 4761)
 static VPFrameServer* g_fsrv;
 
 static bool MakeSection()
 {
 	if (O.server == SRV_NONE) return true;
-	g_sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, O.section);
+	g_sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, O.section);
 	if (!g_sec) { Log("section: CreateFileMapping failed %u", GetLastError()); return false; }
-	g_hdr = (VPShellHeader*)MapViewOfFile(g_sec, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	g_hdr = (VPShellHeader*)MapViewOfFile(g_sec, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if (!g_hdr) return false;
 	const uint32_t pid = GetCurrentProcessId();
-	g_hdr->version = VPSHELL_VERSION;
+	g_hdr->version = SP64SHELL_VERSION;
 	g_hdr->serverPid = O.server == SRV_PID0 ? 0 : pid;
 	g_hdr->qpcFrequency = g_freq.QuadPart;
 	g_hdr->heartbeatQpc = Qpc();
 	Mode()->writerPid = O.server == SRV_PIDOTHER ? pid + 1 : O.server == SRV_ZEROBLOCK ? 0 : pid;
 	Mode()->word = 0;
 	MemoryBarrier();
-	g_hdr->magic = O.server == SRV_NOMAGIC ? 0 : VPSHELL_MAGIC;
+	g_hdr->magic = O.server == SRV_NOMAGIC ? 0 : SP64SHELL_MAGIC;
 	if (O.ring != RING_NONE)
 	{
 		// the product's ring form: nothing of the liveness in the main header (4757 #4248)
@@ -737,7 +737,7 @@ static uint32_t ServerPid() { return GetCurrentProcessId(); }
 static bool MMakeSet()
 {
 	if (O.mset == MSET_NONE) return true;
-	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELSET_FMT, GetCurrentProcessId());
+	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELSET_FMT, GetCurrentProcessId());
 	const uint32_t bytes = 64 + 64 * 8;
 	g_msetMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, bytes, n);
 	if (!g_msetMap) return false;
@@ -755,8 +755,8 @@ static bool MMakeSet()
 	}
 	g_msetGen = 1;
 	g_mset->seq = O.mset == MSET_TORN ? 1u : 0u;
-	g_mset->magic = O.mset == MSET_BADMAGIC ? 0x12345678u : VPSHELL_MODELSET_MAGIC;
-	g_mset->version = O.mset == MSET_BADVERSION ? 99u : VPSHELL_MODELSET_VERSION;
+	g_mset->magic = O.mset == MSET_BADMAGIC ? 0x12345678u : SP64SHELL_MODELSET_MAGIC;
+	g_mset->version = O.mset == MSET_BADVERSION ? 99u : SP64SHELL_MODELSET_VERSION;
 	g_mset->headerBytes = sizeof(VPModelSetHeader); g_mset->keyBytes = sizeof(VPModelSetKey);
 	g_mset->generation = O.mset == MSET_GEN ? 7u : g_msetGen;
 	g_mset->keyCount = O.mset == MSET_BOUNDS ? 100000u : nk;
@@ -773,10 +773,10 @@ static void MControl(int f)
 {
 	if (!g_mctl)
 	{
-		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELTAP_CONTROL_FMT, GetCurrentProcessId());
+		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELTAP_CONTROL_FMT, GetCurrentProcessId());
 		g_mctlMap = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, n);
 		if (!g_mctlMap) return;
-		g_mctl = (VPShellModelTapControl*)MapViewOfFile(g_mctlMap, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_MODELTAP_CONTROL_BYTES);
+		g_mctl = (VPShellModelTapControl*)MapViewOfFile(g_mctlMap, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_MODELTAP_CONTROL_BYTES);
 		if (!g_mctl) return;
 		Log("model control open at frame %d: magic %08X slots %u slot %u bytes", f, g_mctl->magic, g_mctl->slots, g_mctl->slotBytes);
 	}
@@ -961,7 +961,7 @@ static int CHeld(uint32_t& gen, char* why, size_t whyN)
 	gen = 0;
 	if (!g_cGeom)
 	{
-		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELGEOM_FMT, GetCurrentProcessId());
+		wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELGEOM_FMT, GetCurrentProcessId());
 		g_cGeomMap = OpenFileMappingW(FILE_MAP_READ, FALSE, n);
 		if (!g_cGeomMap) return 0;
 		g_cGeom = (const uint8_t*)MapViewOfFile(g_cGeomMap, FILE_MAP_READ, 0, 0, 0);
@@ -969,7 +969,7 @@ static int CHeld(uint32_t& gen, char* why, size_t whyN)
 	}
 	const VPModelGeomHeader* h = (const VPModelGeomHeader*)g_cGeom;
 	if (h->seq & 1) return 0;
-	if (h->magic != VPSHELL_MODELGEOM_MAGIC || h->version != VPSHELL_MODELGEOM_VERSION) { _snprintf_s(why, whyN, _TRUNCATE, "geom header"); return 0; }
+	if (h->magic != SP64SHELL_MODELGEOM_MAGIC || h->version != SP64SHELL_MODELGEOM_VERSION) { _snprintf_s(why, whyN, _TRUNCATE, "geom header"); return 0; }
 	gen = h->generation;
 	const VPModelGeomEntry* e = (const VPModelGeomEntry*)(g_cGeom + sizeof(VPModelGeomHeader));
 	const uint8_t* data = g_cGeom + h->dataOffset;
@@ -1011,7 +1011,7 @@ static void MReadTap(int f, const char* imm, const char* def, char* res, size_t 
 	if ((s0 & 1) || g_mctl->seq != s0) { _snprintf_s(res, resN, _TRUNCATE, "torn"); return; }
 	seqOut = seq;
 	if (!seq) { _snprintf_s(res, resN, _TRUNCATE, "noframe"); return; }
-	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, VPSHELL_MODELTAP_DATA_FMT, GetCurrentProcessId());
+	wchar_t n[64]; _snwprintf_s(n, _TRUNCATE, SP64SHELL_MODELTAP_DATA_FMT, GetCurrentProcessId());
 	HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, n);
 	if (!h) { _snprintf_s(res, resN, _TRUNCATE, "nodata"); return; }
 	const uint64_t at = (uint64_t)slot * slotBytes;
@@ -1021,7 +1021,7 @@ static void MReadTap(int f, const char* imm, const char* def, char* res, size_t 
 	CloseHandle(h);
 	if (!v || bytes < sizeof(VPModelTapFrame)) { _snprintf_s(res, resN, _TRUNCATE, "noview"); return; }
 	const VPModelTapFrame* fr = (const VPModelTapFrame*)img.data();
-	if (fr->magic != VPSHELL_MODELTAP_MAGIC || fr->version != VPSHELL_MODELTAP_VERSION || fr->frameSeq != seq || fr->imageBytes != bytes) { _snprintf_s(res, resN, _TRUNCATE, "header"); return; }
+	if (fr->magic != SP64SHELL_MODELTAP_MAGIC || fr->version != SP64SHELL_MODELTAP_VERSION || fr->frameSeq != seq || fr->imageBytes != bytes) { _snprintf_s(res, resN, _TRUNCATE, "header"); return; }
 	if (VPModelHash64(img.data() + fr->headerBytes, bytes - fr->headerBytes) != fnv || fr->fnv1a64 != fnv) { _snprintf_s(res, resN, _TRUNCATE, "hash"); return; }
 	if ((uint64_t)fr->drawOffset + (uint64_t)fr->drawCount * sizeof(VPModelTapDraw) > bytes || (uint64_t)fr->rowOffset + (uint64_t)fr->rowCount * 16 > bytes ||
 	    (uint64_t)fr->constOffset + (uint64_t)fr->constCount * 16 > bytes || (uint64_t)fr->targetOffset + (uint64_t)fr->targetCount * 32 > bytes)

@@ -8,16 +8,16 @@
 // composite's copy then installs nothing (it hands its Presents to the proxy's guard; farm_guard.h, ticket 0535).
 //
 // Keys, names unchanged (0527, 4853): [composite] farm_guard (1 default, 0 = the builder's own listener word) and
-// farm_builder (1 default) of shell_composite.ini in the proxy's folder, each overridden by VPSHELL_FARM_GUARD /
-// VPSHELL_FARM_BUILDER in the EXE's environment, re-read every second. farm_builder = 0 (VPSHELL_FARM_BUILDER=0, set by
+// farm_builder (1 default) of shell_composite.ini in the proxy's folder, each overridden by SP64SHELL_FARM_GUARD /
+// SP64SHELL_FARM_BUILDER in the EXE's environment, re-read every second. farm_builder = 0 (SP64SHELL_FARM_BUILDER=0, set by
 // proxy_shell.cpp with [Renderer] ServerFarmFields = 1) acts only while the composite is loaded, as before: without the
 // composite the server draws no fields, and the builder is called through the guard.
-// Ticket 0655: farm_end_post (1 default; VPSHELL_FARM_END_POST first, then [composite] of the same ini), the test switch of
+// Ticket 0655: farm_end_post (1 default; SP64SHELL_FARM_END_POST first, then [composite] of the same ini), the test switch of
 // the farm-end post on the skipped-server path (farm_guard.h): 0 = no post, no farm building. It works on a shipped layout too.
-// Ticket 0657: farm_edge (1 default; VPSHELL_FARM_EDGE first, then [composite]), the test switch of the edge placement
+// Ticket 0657: farm_edge (1 default; SP64SHELL_FARM_EDGE first, then [composite]), the test switch of the edge placement
 // (farm_guard.h): 0 = no pass-through on the farm manager's listeners, every farm building at its plot centre (as 0655).
-// Ticket 0784 (D268): tread_filter (0 default; VPSHELL_TREAD_FILTER first, then [composite]); proxy_shell.cpp sets
-// VPSHELL_TREAD_FILTER=1 from SP64Options.ini [Renderer] HideTreadEffect = 1 with ServerUnits = 1. It acts only while the
+// Ticket 0784 (D268): tread_filter (0 default; SP64SHELL_TREAD_FILTER first, then [composite]); proxy_shell.cpp sets
+// SP64SHELL_TREAD_FILTER=1 from SP64Options.ini [Renderer] HideTreadEffect = 1 with ServerUnits = 1. It acts only while the
 // composite is loaded (the server draws the units): the main Particle object's type-0x28 node gets the tread filter, which
 // drops the EXE's two landship tread effects (farm_guard.h).
 //
@@ -26,7 +26,7 @@
 // registration lock, the burst lines); the guard's hook runs where the EXE calls it (the main thread's queue-B pump).
 // OnUnload (DLL_PROCESS_DETACH, under the loader lock) stops the watcher in order (ticket 0812: it leaves by itself, never
 // killed) and detaches the guard: the hook
-// stub returns at once until the next proxy boot attaches again. Every line is in vpproxy.log ("farm_guard: ...").
+// stub returns at once until the next proxy boot attaches again. Every line is in sp64proxy.log ("farm_guard: ...").
 #pragma once
 
 namespace ProxyFarmGuard

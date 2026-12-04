@@ -11,7 +11,7 @@
 // This header holds no EXE address, no symbol of the EXE build table and no game name (D83, D202). It includes nothing but
 // the C standard headers, so the proxy (x86, VC9 headers), the composite (x86) and the server (x64) include it as it is.
 //
-// ---- Named object (the session's Local\ namespace; <base> = the version-3 section name, VPSHELL_SECTION) -------------
+// ---- Named object (the session's Local\ namespace; <base> = the version-3 section name, SP64SHELL_SECTION) -------------
 //   <base>.Farm   this section, VPFARM_SECTION_BYTES; created by the server (CreateFileMappingW, page file) when its farm
 //                 producer is on (render_farmfields = 1); opened read-only by the guard (OpenFileMappingW), never created
 //                 there. A fresh section is zero-filled (magic 0 = nothing published yet).

@@ -359,7 +359,7 @@ def check_image(b, decals, generation, changed_since, changed_want, area=None, w
 # the good cases
 
 def test_synthetic_copied_exactly_acked_and_closed(host):
-    h = host(dict(VPSHELL_DECAL_TEST="ok"))
+    h = host(dict(SP64SHELL_DECAL_TEST="ok"))
     c = h.wait_state("READY", generation=1)
     assert c["magic"] == MAGIC and c["exePid"] == h.p.pid and c["decalCount"] == 6 and c["failName"] == "NONE"
     assert c["imageName"] == "Local\\VPShellDecal.%d.1" % h.p.pid and c["changedSince"] == 0 and c["added"] == 6
@@ -382,7 +382,7 @@ def test_synthetic_copied_exactly_acked_and_closed(host):
 def test_change_makes_one_generation_with_its_rectangles(host):
     """After generation 1 is acknowledged, the EXE removes the river bed and adds a road piece: generation 2 within a
     second, changedSince 1, the two rectangles, every record again exact."""
-    h = host(dict(VPSHELL_DECAL_TEST="ok"), seconds=8)
+    h = host(dict(SP64SHELL_DECAL_TEST="ok"), seconds=8)
     h.wait_state("READY", generation=1)
     h.ack(1)
     h.wait(lambda c: c["heldSections"] == 0)
@@ -404,7 +404,7 @@ def test_change_makes_one_generation_with_its_rectangles(host):
 
 
 def test_grid_not_valid_reads_nothing(host):
-    h = host(dict(VPSHELL_DECAL_TEST="ok"), args=("--grid", "0"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST="ok"), args=("--grid", "0"), seconds=3)
     time.sleep(1.5)
     c = h.control()
     assert c["stateName"] == "NONE" and c["generation"] == 0
@@ -415,7 +415,7 @@ def test_kill_switch_off_then_on(tmp_path):
     d = tmp_path / "h0"
     d.mkdir()
     (d / "decal_tap.off").write_text("")
-    h = Host(d, dict(VPSHELL_DECAL_TEST="ok"), seconds=6)
+    h = Host(d, dict(SP64SHELL_DECAL_TEST="ok"), seconds=6)
     try:
         c = h.wait_state("OFF")
         assert c["generation"] == 0 and c["failName"] == "NONE"
@@ -432,7 +432,7 @@ def test_kill_switch_off_then_on(tmp_path):
 
 
 def test_refused_ack_is_counted_and_loud(host):
-    h = host(dict(VPSHELL_DECAL_TEST="ok"))
+    h = host(dict(SP64SHELL_DECAL_TEST="ok"))
     h.wait_state("READY", generation=1)
     h.ack(1, result=-1)
     c = h.wait(lambda c: c["refusedReads"] == 1, what="refused counted")
@@ -442,7 +442,7 @@ def test_refused_ack_is_counted_and_loud(host):
 
 
 def test_layout_break_keeps_the_last_good_image(host):
-    h = host(dict(VPSHELL_DECAL_TEST="ok", VPSHELL_DECAL_NET_MS="200"), seconds=8)
+    h = host(dict(SP64SHELL_DECAL_TEST="ok", SP64SHELL_DECAL_NET_MS="200"), seconds=8)
     c1 = h.wait_state("READY", generation=1)
     h.trigger("shell_composite.decalbreak")
     c = h.wait_state("FAILED", timeout_s=5)
@@ -526,7 +526,7 @@ def is_asan():
 
 def huge_run(host, budget_ms, midbuild=0, seconds=5.0):
     """One host on the huge world: generation 1's control block and image bytes, the tap's and the host's cost lines."""
-    h = host(dict(VPSHELL_DECAL_TEST="huge", VPSHELL_DECAL_BUDGET_MS=budget_ms, VPSHELL_DECAL_TEST_MIDBUILD=midbuild),
+    h = host(dict(SP64SHELL_DECAL_TEST="huge", SP64SHELL_DECAL_BUDGET_MS=budget_ms, SP64SHELL_DECAL_TEST_MIDBUILD=midbuild),
              seconds=seconds)
     c = h.wait_state("READY", generation=1, timeout_s=seconds)
     with tapcheck.Mapping(c["imageName"], write=False) as m:
@@ -603,7 +603,7 @@ def test_huge_restart_limit_publishes_the_consistent_snapshot(host):
 def test_flags_alone_make_a_generation(host):
     """A tile's +0x300 changes without a decal change (a terrain edit invalidates through 0x4387D0 too): the idle sweep
     finds it within a safety-net tick and publishes generation 2 with the same decals and the new bit; nothing more."""
-    h = host(dict(VPSHELL_DECAL_TEST="ok", VPSHELL_DECAL_NET_MS="200"), seconds=6)
+    h = host(dict(SP64SHELL_DECAL_TEST="ok", SP64SHELL_DECAL_NET_MS="200"), seconds=6)
     h.wait_state("READY", generation=1)
     h.ack(1)
     h.wait(lambda c: c["heldSections"] == 0)
@@ -627,7 +627,7 @@ def test_flags_alone_make_a_generation(host):
 def test_no_terrain_renderer_publishes_without_the_block(host):
     """TS+0x75FA4 = 0 (no TerrainRenderer): the decals are published, the area block is absent (the server keeps its own
     rule)."""
-    h = host(dict(VPSHELL_DECAL_TEST="notr"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST="notr"), seconds=3)
     c = h.wait_state("READY", generation=1)
     assert (c["areaSet"], c["areaTilesX"], c["areaTilesY"]) == (0, 0, 0)
     check_image(h.image(c), DECALS, 1, 0, [d[5] for d in expected(DECALS)], area="none")
@@ -642,7 +642,7 @@ def test_no_terrain_renderer_publishes_without_the_block(host):
 def test_bad_tile_grid_fails_without_a_generation(host, mode, text):
     """Negatives: a tile grid whose count is not x * y, a tile whose +0x300 is neither 0 nor 1: FAILED LAYOUT, no
     generation, one LOUD line, not disabled (retried)."""
-    h = host(dict(VPSHELL_DECAL_TEST=mode, VPSHELL_DECAL_NET_MS="300"), seconds=4)
+    h = host(dict(SP64SHELL_DECAL_TEST=mode, SP64SHELL_DECAL_NET_MS="300"), seconds=4)
     c = h.wait_state("FAILED")
     assert c["failName"] == "LAYOUT" and c["generation"] == 0 and c["sehCount"] == 0, c
     h.wait_log(r"decal_tap: LOUD: FAILED LAYOUT: %s - the last good image stays; retried" % text)
@@ -667,7 +667,7 @@ def test_walk_block_exact_with_ties_and_a_large_decal(host):
     """decal_test=walk: every record's cell and rank in the index (14 x 10 cells; decal 11 at the head of decal 1's cell)
     and the large decal in the large list; then a change (the river bed removed, a road added): the road at the head of
     its cell, the river bed gone, the ranks of the others unchanged."""
-    h = host(dict(VPSHELL_DECAL_TEST="walk"), seconds=6)
+    h = host(dict(SP64SHELL_DECAL_TEST="walk"), seconds=6)
     decals = DECALS + WALK_EXTRA
     c = h.wait_state("READY", generation=1)
     assert (c["walkSmall"], c["walkLarge"], c["walkMisses"]) == (8, 1, 0), c
@@ -690,7 +690,7 @@ def test_walk_block_exact_with_ties_and_a_large_decal(host):
 def test_walk_miss_publishes_without_the_block(host):
     """Negative: an index item names a slot that holds no live record (decal_test=walkmiss): the generation goes out
     without the walk block (the server keeps its own tie rule), counted in walkMisses, one log line, not FAILED."""
-    h = host(dict(VPSHELL_DECAL_TEST="walkmiss"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST="walkmiss"), seconds=3)
     c = h.wait_state("READY", generation=1)
     assert c["walkMisses"] >= 1 and (c["walkSmall"], c["walkLarge"]) == (0, 0) and c["failName"] == "NONE", c
     assert c["walkHolds"] == 0, c                  # 0406: nothing published yet, nothing to keep: no hold
@@ -706,7 +706,7 @@ def test_walk_fault_turns_off_only_the_walk(host):
     """Negative: the index's item pool pointer is unmapped (decal_test=walkfault): one LOUD line, no walk block for the
     life of the process, the decals still published (no SEH failure of the tap); a later change publishes without it
     and without a new attempt."""
-    h = host(dict(VPSHELL_DECAL_TEST="walkfault"), seconds=6)
+    h = host(dict(SP64SHELL_DECAL_TEST="walkfault"), seconds=6)
     c = h.wait_state("READY", generation=1)
     assert c["walkMisses"] == 1 and c["sehCount"] == 0 and c["failName"] == "NONE", c
     check_image(h.image(c), DECALS, 1, 0, [d[5] for d in expected(DECALS)], walk=False)
@@ -744,7 +744,7 @@ def test_walk_stale_record_holds_and_publishes_with_the_walk(host):
     changes. The build's snapshot holds the old decal 2, the index the new one: the walk check misses. The tap holds the
     build, reads batch 0 again and publishes generation 2 WITH the walk block: the rewritten decal exact, its old and new
     rectangles in the changed block; no generation without the block; walkMisses 1, walkHolds 1, both lines logged."""
-    h = host(dict(VPSHELL_DECAL_TEST="walkstale", VPSHELL_DECAL_NET_MS="60000"), seconds=6)
+    h = host(dict(SP64SHELL_DECAL_TEST="walkstale", SP64SHELL_DECAL_NET_MS="60000"), seconds=6)
     c = h.wait_state("READY", generation=1)
     check_image(h.image(c), DECALS, 1, 0, [d[5] for d in expected(DECALS)])
     h.ack(1)
@@ -770,7 +770,7 @@ def test_walk_stale_record_without_holds_publishes_without_the_walk(host):
     """Teeth of the test above: with decal_walk_holds = 0 (the tap of 0366) the same change publishes generation 2
     without the walk block (the tie rule would change on the server), the miss logged and counted; the safety net is
     off, so nothing re-reads batch 0 and the stale decal 2 stays in that generation."""
-    h = host(dict(VPSHELL_DECAL_TEST="walkstale", VPSHELL_DECAL_NET_MS="60000", VPSHELL_DECAL_WALK_HOLDS="0"), seconds=5)
+    h = host(dict(SP64SHELL_DECAL_TEST="walkstale", SP64SHELL_DECAL_NET_MS="60000", SP64SHELL_DECAL_WALK_HOLDS="0"), seconds=5)
     h.wait_state("READY", generation=1)
     h.ack(1)
     h.wait(lambda c: c["heldSections"] == 0)
@@ -789,7 +789,7 @@ def test_walk_miss_after_a_walk_holds_then_publishes_without(host):
     slot without a live record): 4 holds, each reading batch 1 again, then generation 2 without the walk block
     ("after the holds"); a later change misses again and publishes at once (the published generation has no walk
     either: the tie rule does not change, nothing to hold for). Not FAILED, no LOUD line."""
-    h = host(dict(VPSHELL_DECAL_TEST="walkmisslate", VPSHELL_DECAL_NET_MS="60000"), seconds=7)
+    h = host(dict(SP64SHELL_DECAL_TEST="walkmisslate", SP64SHELL_DECAL_NET_MS="60000"), seconds=7)
     c = h.wait_state("READY", generation=1)
     assert (c["walkMisses"], c["walkHolds"], c["walkSmall"]) == (0, 0, 6), c
     h.ack(1)
@@ -820,7 +820,7 @@ def test_huge_storm_before_the_walk_publishes_without_the_block(host):
     each of the next 4 builds). The 4th build goes on from its snapshot (by design, for progress) while the index already
     has the next change: the walk misses with a batch moved, and the generation goes out without the block at once, no
     hold (named in the log); the next build, calm, has the walk again and the world exact."""
-    h = host(dict(VPSHELL_DECAL_TEST="huge", VPSHELL_DECAL_BUDGET_MS="2", VPSHELL_DECAL_NET_MS="60000"), seconds=10)
+    h = host(dict(SP64SHELL_DECAL_TEST="huge", SP64SHELL_DECAL_BUDGET_MS="2", SP64SHELL_DECAL_NET_MS="60000"), seconds=10)
     c = h.wait_state("READY", generation=1, timeout_s=6)
     assert c["walkSmall"] == HW_N, c
     h.trigger("shell_composite.decalstorm")
@@ -854,7 +854,7 @@ def test_seam_records_are_left_out_of_the_first_set(host):
     edge (min x > max x, the clamped side exactly at the world's edge; one of them 300 high, so in the large list). The
     first set is accepted (READY generation 1, every other record exact, the walk block exact: their index item and
     large-list node take no rank), one line names the count and the first rectangle, no LOUD line; a change keeps them out."""
-    h = host(dict(VPSHELL_DECAL_TEST="seam"), seconds=6)
+    h = host(dict(SP64SHELL_DECAL_TEST="seam"), seconds=6)
     c = h.wait_state("READY", generation=1)
     assert c["decalCount"] == 6 and c["failName"] == "NONE", c
     assert (c["walkSmall"], c["walkLarge"], c["walkMisses"]) == (6, 0, 0), c
@@ -877,7 +877,7 @@ def test_seam_records_are_left_out_of_the_first_set(host):
 def test_seam_form_in_y_still_fails_the_layout_check(host):
     """Negative (decal_test=seamy): the same clamped form in y (a rectangle past the north edge) is not the seam form: the
     set is refused as before (FAILED LAYOUT, no generation, one LOUD line)."""
-    h = host(dict(VPSHELL_DECAL_TEST="seamy", VPSHELL_DECAL_NET_MS="300"), seconds=4)
+    h = host(dict(SP64SHELL_DECAL_TEST="seamy", SP64SHELL_DECAL_NET_MS="300"), seconds=4)
     c = h.wait_state("FAILED")
     assert c["failName"] == "LAYOUT" and c["generation"] == 0, c
     h.wait_log(r"decal_tap: LOUD: FAILED LAYOUT: batch 0 slot 3: rectangle \(1000, 2570, 1040, 2559\) or priority 0.7 not "
@@ -898,7 +898,7 @@ def test_seam_form_in_y_still_fails_the_layout_check(host):
 def test_bad_records_fail_without_a_generation(host, mode, fail, text):
     """A failed check publishes nothing: FAILED with its reason and one LOUD line, the host goes on, the tap is not
     disabled (it reads again once per safety-net tick and would publish once the records pass)."""
-    h = host(dict(VPSHELL_DECAL_TEST=mode, VPSHELL_DECAL_NET_MS="300"), seconds=4)
+    h = host(dict(SP64SHELL_DECAL_TEST=mode, SP64SHELL_DECAL_NET_MS="300"), seconds=4)
     c = h.wait_state("FAILED")
     assert c["failName"] == fail and c["generation"] == 0 and c["imageName"] == "" and c["sehCount"] == 0, c
     h.wait_log(r"decal_tap: LOUD: FAILED %s: %s - the last good image stays; retried" % (fail, text))
@@ -910,7 +910,7 @@ def test_bad_records_fail_without_a_generation(host, mode, fail, text):
 
 
 def test_unmapped_pointer_disables_the_tap(host):
-    h = host(dict(VPSHELL_DECAL_TEST="garbage"), seconds=4)
+    h = host(dict(SP64SHELL_DECAL_TEST="garbage"), seconds=4)
     c = h.wait_state("FAILED")
     assert c["failName"] == "SEH" and c["sehCount"] == 1 and c["generation"] == 0
     h.wait_log(r"decal_tap: LOUD: FAILED SEH: fault reading 2 batches at 0x[0-9A-F]+ - DISABLED for the life of the process")
@@ -920,7 +920,7 @@ def test_unmapped_pointer_disables_the_tap(host):
 
 
 def test_image_limit(host):
-    h = host(dict(VPSHELL_DECAL_TEST="ok", VPSHELL_DECAL_MAX_KB="1"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST="ok", SP64SHELL_DECAL_MAX_KB="1"), seconds=3)
     c = h.wait_state("FAILED")
     assert c["failName"] == "TOO_BIG" and c["generation"] == 0
     h.wait_log(r"decal_tap: LOUD: FAILED TOO_BIG: image of \d+ bytes, the limit is 1024")
@@ -930,7 +930,7 @@ def test_image_limit(host):
 def test_real_path_refuses_an_exe_of_no_known_build(host):
     """No decal_test: the real path, with the host's own image as the EXE: its header names no build the patch knows
     (ticket 4965, epic 0590): FAILED PATTERN before any read, for good."""
-    h = host(dict(VPSHELL_DECAL_TEST=""), args=("--exe", "self"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST=""), args=("--exe", "self"), seconds=3)
     c = h.wait_state("FAILED")
     assert c["failName"] == "PATTERN" and c["generation"] == 0
     h.wait_log(r"decal_tap: LOUD: FAILED PATTERN: not an EXE build the patch knows \(PE timestamp 0x[0-9A-F]{8}, SizeOfImage "
@@ -939,7 +939,7 @@ def test_real_path_refuses_an_exe_of_no_known_build(host):
 
 
 def test_real_path_refuses_an_unvalidated_exe(host):
-    h = host(dict(VPSHELL_DECAL_TEST=""), args=("--exe", "self", "--unvalidated"), seconds=3)
+    h = host(dict(SP64SHELL_DECAL_TEST=""), args=("--exe", "self", "--unvalidated"), seconds=3)
     c = h.wait_state("FAILED")
     assert c["failName"] == "PATTERN"
     h.wait_log(r"decal_tap: LOUD: FAILED PATTERN: the composite did not validate the EXE image - the tap never reads it - DISABLED")
@@ -960,7 +960,7 @@ def pattern_symbols():
 def test_patterns_all_match_in_an_image_of_each_build(host, build):
     """decal_test=patterns (ticket 4965): the real pattern check on a fake image of each known build (its header and
     every pattern at that build's addresses from the build table), then nothing is read."""
-    h = host(dict(VPSHELL_DECAL_TEST="patterns", VPSHELL_DECAL_TEST_BUILD=build), seconds=2)
+    h = host(dict(SP64SHELL_DECAL_TEST="patterns", SP64SHELL_DECAL_TEST_BUILD=build), seconds=2)
     h.wait_log(r"decal_tap: test image of Steam build %s " % build)
     h.wait_log(r"decal_tap: test: EXE patterns match \(45\) on Steam build %s .* - nothing is read" % build)
     h.finish()
@@ -971,7 +971,7 @@ def test_patterns_all_match_in_an_image_of_each_build(host, build):
 @pytest.mark.parametrize("build", BUILDS)
 @pytest.mark.parametrize("k", [0, 16, 24, 44])   # the TDS site, the farm init (two string operands), the 8 farm categories, the tile bake
 def test_a_broken_pattern_is_refused(host, build, k):
-    h = host(dict(VPSHELL_DECAL_TEST="patterns", VPSHELL_DECAL_TEST_BUILD=build, VPSHELL_DECAL_TEST_PATTERN=str(k)), seconds=2)
+    h = host(dict(SP64SHELL_DECAL_TEST="patterns", SP64SHELL_DECAL_TEST_BUILD=build, SP64SHELL_DECAL_TEST_PATTERN=str(k)), seconds=2)
     c = h.wait_state("FAILED")
     assert c["failName"] == "PATTERN" and c["generation"] == 0
     h.wait_log(r"decal_tap: LOUD: FAILED PATTERN: pattern '.+?' at %s does not match on Steam build %s .* - DISABLED"
@@ -980,7 +980,7 @@ def test_a_broken_pattern_is_refused(host, build, k):
 
 
 def test_an_image_of_no_known_build_is_refused(host):
-    h = host(dict(VPSHELL_DECAL_TEST="patterns", VPSHELL_DECAL_TEST_BUILD="0"), seconds=2)
+    h = host(dict(SP64SHELL_DECAL_TEST="patterns", SP64SHELL_DECAL_TEST_BUILD="0"), seconds=2)
     c = h.wait_state("FAILED")
     assert c["failName"] == "PATTERN"
     h.wait_log(r"decal_tap: LOUD: FAILED PATTERN: not an EXE build the patch knows \(PE timestamp 0x[0-9A-F]{8}, SizeOfImage "
@@ -994,7 +994,7 @@ def test_an_image_of_no_known_build_is_refused(host):
     ("decal_farm_cats", r"pattern '.+?': symbol decal_farm_cats is not carried to Steam build %s "),
 ])
 def test_a_symbol_not_carried_is_refused(host, build, sym, text):
-    h = host(dict(VPSHELL_DECAL_TEST="patterns", VPSHELL_DECAL_TEST_BUILD=build, VPSHELL_DECAL_TEST_DROP=sym), seconds=2)
+    h = host(dict(SP64SHELL_DECAL_TEST="patterns", SP64SHELL_DECAL_TEST_BUILD=build, SP64SHELL_DECAL_TEST_DROP=sym), seconds=2)
     c = h.wait_state("FAILED")
     assert c["failName"] == "PATTERN"
     h.wait_log(r"decal_tap: LOUD: FAILED PATTERN: " + text % build)
@@ -1002,7 +1002,7 @@ def test_a_symbol_not_carried_is_refused(host, build, sym, text):
 
 
 def test_unknown_test_mode_is_named(host):
-    h = host(dict(VPSHELL_DECAL_TEST="bogus"), args=("--exe", "self"), seconds=2)
+    h = host(dict(SP64SHELL_DECAL_TEST="bogus"), args=("--exe", "self"), seconds=2)
     h.wait_log(r"decal_tap: decal_test=bogus is not a known mode - ignored")
     h.finish()
 

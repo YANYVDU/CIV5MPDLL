@@ -26,8 +26,8 @@ int BakeFakeMain(const wchar_t* sectionName, int tilesX, int tilesY, int tilePlo
 		printf("bakefake: device failed\n");
 		return 3;
 	}
-	HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, sectionName);
-	VPShellHeader* hdr = sec ? (VPShellHeader*)MapViewOfFile(sec, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+	HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, sectionName);
+	VPShellHeader* hdr = sec ? (VPShellHeader*)MapViewOfFile(sec, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 	if(!hdr)
 	{
 		printf("bakefake: section failed %lu\n", GetLastError());
@@ -37,7 +37,7 @@ int BakeFakeMain(const wchar_t* sectionName, int tilesX, int tilesY, int tilePlo
 	const uint32_t n = (uint32_t)(tilesX * tilesY);
 	const size_t bytes = sizeof(VPShellBakeManifest) + (size_t)n * sizeof(VPShellBakeSlot);
 	wchar_t manName[64];
-	_snwprintf_s(manName, _countof(manName), _TRUNCATE, VPSHELL_BAKE_SECTION_FMT, pid);
+	_snwprintf_s(manName, _countof(manName), _TRUNCATE, SP64SHELL_BAKE_SECTION_FMT, pid);
 	HANDLE man = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)bytes, manName);
 	uint8_t* mv = man ? (uint8_t*)MapViewOfFile(man, FILE_MAP_ALL_ACCESS, 0, 0, bytes) : nullptr;
 	if(!mv)
@@ -48,7 +48,7 @@ int BakeFakeMain(const wchar_t* sectionName, int tilesX, int tilesY, int tilePlo
 	std::vector<ID3D11Texture2D*> texs;
 	std::vector<HANDLE> handles;
 	VPShellBakeManifest* mh = (VPShellBakeManifest*)mv;
-	mh->magic = VPSHELL_BAKE_MAGIC;
+	mh->magic = SP64SHELL_BAKE_MAGIC;
 	mh->version = (uint32_t)manifestVersion;
 	mh->slotCount = n;
 	mh->slotBytes = sizeof(VPShellBakeSlot);
@@ -82,7 +82,7 @@ int BakeFakeMain(const wchar_t* sectionName, int tilesX, int tilesY, int tilePlo
 				if(SUCCEEDED(hr))
 					hr = tex->QueryInterface(__uuidof(IDXGIResource1), (void**)&r1);
 				wchar_t name[96];
-				_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_BAKE_TEXTURE_FMT, pid, i, (unsigned)k);
+				_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_BAKE_TEXTURE_FMT, pid, i, (unsigned)k);
 				HANDLE h = nullptr;
 				if(SUCCEEDED(hr))
 					hr = r1->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, name, &h);
@@ -111,7 +111,7 @@ int BakeFakeMain(const wchar_t* sectionName, int tilesX, int tilesY, int tilePlo
 		sl->seq = 2;
 	}
 	ctx->Flush();
-	VPShellBakeTap* bt = VPSHELL_BAKETAP(hdr);
+	VPShellBakeTap* bt = SP64SHELL_BAKETAP(hdr);
 	InterlockedIncrement((volatile LONG*)&bt->seq);
 	MemoryBarrier();
 	bt->state = VPBAKE_ACTIVE;

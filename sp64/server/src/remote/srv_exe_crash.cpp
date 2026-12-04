@@ -687,7 +687,7 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 	else
 		SrvLog("%s: report: popup-summary.txt could not be written (error %lu)", tag, err);
 
-	// the logs: every *.log of the run folder (server.log, render.log, vpproxy.log, ...) and the game's Lua.log
+	// the logs: every *.log of the run folder (server.log, render.log, sp64proxy.log, ...) and the game's Lua.log
 	if(!LogSync(2000))   // ticket 5054: the lines queued so far are on disk first
 		SrvLog("%s: report: LOUD: the log writer did not write its queue within 2 s: the log tails may miss the last lines", tag);
 	const std::wstring run = Acp(SrvRunDir() ? SrvRunDir() : "");

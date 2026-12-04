@@ -1,7 +1,7 @@
 // forest_tap_host.cpp - test entry of the forest tap (ticket 0420): a console program that links composite/forest_tap.cpp
 // and calls ForestTap_OnPresent as the composite's Present hook does, without D3D (the tap uses none). Written 2026-11-16
 // for this repository (GPL-3.0-or-later), after decal_tap_host.cpp. Used by shell/tests/test_forest_tap.py; never loaded
-// into the game. The tap reads its keys from the environment (VPSHELL_FOREST_*) or shell_composite.ini beside this exe.
+// into the game. The tap reads its keys from the environment (SP64SHELL_FOREST_*) or shell_composite.ini beside this exe.
 //
 //   forest_tap_host.exe --seconds S --out DIR [--period-ms 5] [--exe self|none] [--unvalidated] [--grid 0|1] --log FILE
 // --exe self: the real path, with this program's own image as "the EXE" (no pattern matches: refused for good);

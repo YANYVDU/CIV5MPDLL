@@ -757,7 +757,7 @@ void SceneRecorder::takeModelTap(int64_t frameId)
 	{
 		HANDLE f = CreateFileW(tmp.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 		LARGE_INTEGER sz = {};
-		if(f == INVALID_HANDLE_VALUE || !GetFileSizeEx(f, &sz) || sz.QuadPart <= 0 || sz.QuadPart > (LONGLONG)VPSHELL_MODELTAP_SLOT_KB_MAX * 1024)
+		if(f == INVALID_HANDLE_VALUE || !GetFileSizeEx(f, &sz) || sz.QuadPart <= 0 || sz.QuadPart > (LONGLONG)SP64SHELL_MODELTAP_SLOT_KB_MAX * 1024)
 			why = Fmt("the written frame cannot be read back (error %lu, %lld bytes)", GetLastError(), (long long)sz.QuadPart);
 		else
 		{
@@ -1081,7 +1081,7 @@ void SceneRecorder::writeDecalSet(int64_t frameId)
 	{
 		HANDLE f = CreateFileW(tmp.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 		LARGE_INTEGER sz = {};
-		if(f == INVALID_HANDLE_VALUE || !GetFileSizeEx(f, &sz) || sz.QuadPart <= 0 || (uint64_t)sz.QuadPart > VPSHELL_DECAL_MAX_BYTES)
+		if(f == INVALID_HANDLE_VALUE || !GetFileSizeEx(f, &sz) || sz.QuadPart <= 0 || (uint64_t)sz.QuadPart > SP64SHELL_DECAL_MAX_BYTES)
 			why = Fmt("the written image cannot be read back (error %lu, %lld bytes)", GetLastError(), (long long)sz.QuadPart);
 		else
 		{

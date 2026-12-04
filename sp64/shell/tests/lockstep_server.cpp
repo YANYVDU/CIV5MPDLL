@@ -123,7 +123,7 @@ static bool MakeTex(Server& s, UINT w, UINT h, DXGI_FORMAT f, UINT bind, UINT mi
 static void PublishDepthBlock(Server& s, const Opts& o, int64_t frameCounter, int64_t stamp, const VPShellCamera& cam, uint32_t state)
 {
 	if (!o.depthBlock) return;
-	VPShellDepth* d = VPSHELL_DEPTH(s.hdr);
+	VPShellDepth* d = SP64SHELL_DEPTH(s.hdr);
 	InterlockedIncrement((volatile LONG*)&d->seq);
 	MemoryBarrier();
 	d->state = state; d->generation = s.gen; d->width = s.w; d->height = s.h; d->dxgiFormat = DXGI_FORMAT_R32_FLOAT;
@@ -177,7 +177,7 @@ static bool CreateTextures(Server& s, const Opts& o, UINT w, UINT h)
 
 static bool SnapCamera(VPShellHeader* hdr, VPShellCamera& out)
 {
-	const VPShellCamera* c = VPSHELL_CAMERA(hdr);
+	const VPShellCamera* c = SP64SHELL_CAMERA(hdr);
 	for (int i = 0; i < 8; ++i)
 	{
 		uint32_t s1 = c->seq;
@@ -239,15 +239,15 @@ int wmain(int argc, wchar_t** argv)
 	}
 	D3D11_QUERY_DESC qd = { D3D11_QUERY_EVENT, 0 };
 	s.dev->CreateQuery(&qd, &s.sync);
-	s.map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, o.section);
+	s.map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, o.section);
 	if (!s.map) { Log("section '%ls' failed %u", o.section, GetLastError()); return 4; }
-	s.hdr = (VPShellHeader*)MapViewOfFile(s.map, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	s.hdr = (VPShellHeader*)MapViewOfFile(s.map, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if (!s.hdr) { Log("map failed %u", GetLastError()); return 4; }
-	s.hdr->version = VPSHELL_VERSION;
+	s.hdr->version = SP64SHELL_VERSION;
 	s.hdr->qpcFrequency = g_freq;
 	if (!CreateTextures(s, o, o.w, o.h)) { Log("textures failed"); return 3; }
 	MemoryBarrier();
-	s.hdr->magic = VPSHELL_MAGIC;
+	s.hdr->magic = SP64SHELL_MAGIC;
 	wchar_t en[256]; _snwprintf_s(en, _TRUNCATE, L"%ls%ls", o.section, VPFRAME_CAM_EVENT_SUFFIX);
 	HANDLE cam = CreateEventW(nullptr, FALSE, FALSE, en);
 	if (!cam) { Log("event '%ls' failed %u", en, GetLastError()); return 4; }
@@ -309,7 +309,7 @@ int wmain(int argc, wchar_t** argv)
 		const bool snap = SnapCamera(s.hdr, c);
 		if (!inStall && o.holdAt && !holdDone && (!o.holdOn || holdArmed) && snap && c.frameStamp >= o.holdAt)   // ticket 0691: --hold-for-exe
 		{
-			const int64_t pc = InterlockedCompareExchange64(&VPSHELL_CAMERA(s.hdr)->presentCount, 0, 0);
+			const int64_t pc = InterlockedCompareExchange64(&SP64SHELL_CAMERA(s.hdr)->presentCount, 0, 0);
 			if (holdPc0 < 0) { holdPc0 = pc; Log("hold: frame %lld held from present %lld until %lld more presents (%s)", c.frameStamp, pc, o.holdPresents, o.holdReport ? "reported" : "NOT reported"); }
 			bool until = false;   // ticket 0880: --hold-until PATH ends the hold when PATH exists (looked for every 5 ms)
 			if (o.holdUntil && el >= nextUntilLook)

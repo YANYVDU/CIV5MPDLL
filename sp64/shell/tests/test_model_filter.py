@@ -78,8 +78,8 @@ class Mf:
     def go(self, *args, env=None, seconds=90, table=None, expect_code=0, hold=False):
         # ticket 0788: the tests below pin the frame a cell's drops start in, so they run with the one-frame hold of a newly
         # droppable key off (C5_SHELL_MODEL_HOLD=0, the diagnostic switch); the hold's own tests (hold=True) run the product's default
-        e = {"VPSHELL_LOG": str(self.run.composite_log), "VPSHELL_SECTION": self.run.section,
-             "VPSHELL_UNIT_FILTER_TABLE": str(table or self.table)}
+        e = {"SP64SHELL_LOG": str(self.run.composite_log), "SP64SHELL_SECTION": self.run.section,
+             "SP64SHELL_UNIT_FILTER_TABLE": str(table or self.table)}
         if not hold:
             e["C5_SHELL_MODEL_HOLD"] = "0"
         e.update(env or {})
@@ -261,7 +261,7 @@ def test_identity_set_refused(mf, kind, name):
 def test_set_all_test_key(mf):
     """model_filter_set=all (TEST ONLY, for the live P5 check without a server): every fully hashed key counts as in the
     set under its class's bit (skinned: landmarks); only the depth-view and the pass rules still pass draws."""
-    mf.go("--frames", "6", "--word", "0:6", "--mset", "none", env={"VPSHELL_MODEL_FILTER_SET": "all"})
+    mf.go("--frames", "6", "--word", "0:6", "--mset", "none", env={"SP64SHELL_MODEL_FILTER_SET": "all"})
     fr = mf.mframes()
     assert all(x["imm"] == "DDDDDDDPP" and x["def_"] == "DDDDDDDPP" for x in fr if x["f"] >= 3), fr
     assert all(x["fs2"] == fs2(CAN, CAN) for x in fr[1:]), [hex(x["fs2"]) for x in fr]
@@ -348,7 +348,7 @@ def test_kill_switch_hook_models(mf):
 @pytest.mark.parametrize("where", ["draw", "map", "create", "present", "execute"])
 def test_fault_in_a_model_detour(mf, where):
     """One access violation in a model path: LOUD once, both filters off (every draw passes), the composite goes on."""
-    mf.go("--frames", "7", "--word", "0:7", env={"VPSHELL_MODEL_FILTER_FAULT": where})
+    mf.go("--frames", "7", "--word", "0:7", env={"SP64SHELL_MODEL_FILTER_FAULT": where})
     loud = [ln for ln in mf.lines() if "unit_filter: LOUD: EXCEPTION" in ln]
     assert len(loud) == 1, [ln for ln in mf.lines() if "LOUD" in ln]
     fr = mf.mframes()

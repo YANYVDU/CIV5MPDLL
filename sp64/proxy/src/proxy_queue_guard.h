@@ -15,7 +15,7 @@
 // other caller is forwarded to the slot's previous value. Only data is written (the import slot); no EXE code byte is
 // read or written (D4, D83: the checks are pattern-free, MC decision 2026-11-17).
 //
-// Checks before the write (each refusal is one line in vpproxy.log, LOUD on the known EXE, and the guard stays off):
+// Checks before the write (each refusal is one line in sp64proxy.log, LOUD on the known EXE, and the guard stays off):
 // a build the patch knows (PE time stamp and SizeOfImage, exebuild/include/vp_exe_build.h) whose table carries the three
 // symbols (ticket 4963), the import slot of KERNEL32.dll!InterlockedExchangeAdd found by name in the import directory and
 // equal to the table's qg_iat_interlockedexchangeadd, the channel index
@@ -34,7 +34,7 @@
 //
 // Drops: counted by the thunk (no logging there: it runs on any thread, inside the EXE's writers); OnUpdate logs one
 // line per burst once two seconds have passed without a drop, and a LOUD line when a record larger than the scratch
-// area had to be passed through unguarded. The counters are in vpproxy.log's end lines and the error report
+// area had to be passed through unguarded. The counters are in sp64proxy.log's end lines and the error report
 // (StatusLine). Drops raise no popup (MC decision 2026-11-17: log and report only, D118 not raised for a bounded loss).
 #pragma once
 #include <stddef.h>
@@ -54,7 +54,7 @@ void InstallWhenOff();
 void OnUpdate();
 // From ProxyShell::OnUnload (DLL_PROCESS_DETACH by FreeLibrary, under the loader lock). Logs nothing.
 void OnUnload();
-// One line for vpproxy.log's end lines and the error report: "UI queue guard: <status>; dropped ...".
+// One line for sp64proxy.log's end lines and the error report: "UI queue guard: <status>; dropped ...".
 void StatusLine(char* out, size_t cap);
 
 // ---- for the offline tests (proxy/tools/rt_tests/queue_guard_unit.cpp); the product calls none of these ------------

@@ -42,8 +42,8 @@ inline std::vector<uint8_t> MakeImage(uint32_t generation, uint32_t loadSeq,
 	off += 16;   // one changed rectangle
 	std::vector<uint8_t> b(off, 0);
 	auto put32 = [&](size_t o, uint32_t v) { memcpy(&b[o], &v, 4); };
-	put32(0, VPSHELL_DECAL_MAGIC);
-	put32(4, VPSHELL_DECAL_IMAGE_VERSION);
+	put32(0, SP64SHELL_DECAL_MAGIC);
+	put32(4, SP64SHELL_DECAL_IMAGE_VERSION);
 	put32(8, 112);
 	put32(12, 48);
 	put32(16, generation);

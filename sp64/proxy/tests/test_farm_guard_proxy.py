@@ -8,7 +8,7 @@ the program opens no window.
             /W3, -DPROXY_FARM_GUARD_NO_SHELL); no warning in the two guard files.
 2. unit     the program: the proxy without a composite installs the guard (the watcher thread swaps the node to the shared
             page's hook stub; the builder gets the same object and argument, the stack balanced; the burst's check and
-            graph line on the calling thread, the burst line from the watcher); the kill switch (VPSHELL_FARM_GUARD=0 puts
+            graph line on the calling thread, the burst line from the watcher); the kill switch (SP64SHELL_FARM_GUARD=0 puts
             the builder's word back, 1 swaps again; farm_guard=0 in the ini from the start installs none); farm_builder=0
             only with the composite; the unload (the stub returns at once, its argument popped) and the reload (the next
             boot finds the page by SP64_FARM_GUARD and re-arms it; a later registration retires the old node); a trip kept

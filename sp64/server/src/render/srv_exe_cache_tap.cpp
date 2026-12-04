@@ -129,7 +129,7 @@ void ExeCacheTap::release()
 void ExeCacheTap::statsLine(char* out, size_t n)
 {
 	VPShellBakeTap bt = {};
-	const bool ok = m_hdr && SnapBlock(VPSHELL_BAKETAP(m_hdr), bt);
+	const bool ok = m_hdr && SnapBlock(SP64SHELL_BAKETAP(m_hdr), bt);
 	_snprintf_s(out, n, _TRUNCATE,
 	            "bake=%s slots=%zu cache_open=%lld cache_missing=%lld cache_refused=%lld manifest_err=%lld manifests=%lld plots_changed=%lld",
 	            ok && bt.state < 4 ? kBakeStateNames[bt.state] : "-", m_slots.size(), cacheOpened, cacheMissing, cacheRefused,
@@ -189,7 +189,7 @@ bool ExeCacheTap::poll(c5t::Renderer& r)
 	if(!m_hdr)
 		return false;
 	VPShellBakeTap bt;
-	if(!SnapBlock(VPSHELL_BAKETAP(m_hdr), bt))
+	if(!SnapBlock(SP64SHELL_BAKETAP(m_hdr), bt))
 		return false;
 	if(bt.state != m_loggedState)
 	{
@@ -200,7 +200,7 @@ bool ExeCacheTap::poll(c5t::Renderer& r)
 	}
 	if(bt.state != VPBAKE_ACTIVE || !m_haveField)
 		return false;
-	const uint32_t mseq = VPSHELL_BAKETAP(m_hdr)->manifestSeq;
+	const uint32_t mseq = SP64SHELL_BAKETAP(m_hdr)->manifestSeq;
 	if(m_manApplied && mseq == m_appliedManifestSeq)
 		return false;
 	auto refuse = [&](const std::string& why) {
@@ -239,13 +239,13 @@ bool ExeCacheTap::poll(c5t::Renderer& r)
 	if(m_manSize < sizeof(mh))
 		return refuse("manifest section of " + std::to_string(m_manSize) + " bytes");
 	memcpy(&mh, m_manView, sizeof(mh));
-	if(mh.magic != VPSHELL_BAKE_MAGIC)
+	if(mh.magic != SP64SHELL_BAKE_MAGIC)
 		return refuse("manifest magic " + std::to_string(mh.magic));
 	if(mh.version != 1)
 		return refuse("manifest version " + std::to_string(mh.version) + " (want 1)");
 	if(mh.slotBytes != sizeof(VPShellBakeSlot))
 		return refuse("slot size " + std::to_string(mh.slotBytes));
-	if(mh.slotCount > VPSHELL_BAKE_MAX_SLOTS || mh.slotCount != bt.slotCount ||
+	if(mh.slotCount > SP64SHELL_BAKE_MAX_SLOTS || mh.slotCount != bt.slotCount ||
 	   sizeof(mh) + (uint64_t)mh.slotCount * sizeof(VPShellBakeSlot) > m_manSize)
 		return refuse("slot count " + std::to_string(mh.slotCount) + " (block " + std::to_string(bt.slotCount) + ", section " +
 		              std::to_string(m_manSize) + " bytes)");
@@ -302,7 +302,7 @@ bool ExeCacheTap::poll(c5t::Renderer& r)
 					continue;
 				}
 				wchar_t name[96];
-				_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_BAKE_TEXTURE_FMT, bt.exePid, i, (unsigned)k);
+				_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_BAKE_TEXTURE_FMT, bt.exePid, i, (unsigned)k);
 				if(!openCacheTexture(name, me.tex[k], me.srv[k]))
 				{
 					ok = false;   // counted once per slot
@@ -351,7 +351,7 @@ bool ExeCacheTap::poll(c5t::Renderer& r)
 	m_manApplied = true;
 	m_appliedManifestSeq = mseq;
 	manifestsApplied++;
-	VPShellBakeTap* w = VPSHELL_BAKETAP(m_hdr);
+	VPShellBakeTap* w = SP64SHELL_BAKETAP(m_hdr);
 	w->ackServerPid = GetCurrentProcessId();
 	MemoryBarrier();
 	InterlockedExchange((volatile LONG*)&w->ackManifestSeq, (LONG)mseq);

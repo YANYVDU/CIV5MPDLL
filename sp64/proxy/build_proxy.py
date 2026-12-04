@@ -23,7 +23,7 @@ Steps (each logged to <out>/build-proxy.log; summary in <out>/build-proxy.json):
 3. vpipc    ipc/src/*.cpp compiled for x86 (/MD, VC9) into <out>/obj/vpipc_x86.lib.
 4. compile  <gen>/common/vp_ids.gen.cpp, <gen>/proxy/*.cpp and proxy/src/*.cpp with the DLL's flags; first
             <out>/obj/buildinfo/vp_build_info.h (proxy/gen/build_info.py: repo commit, dirty flag, DLL pin; issue
-            2704), which vpproxy.log's first line reports with the proxy's own SHA-256 (proxy/include/vp_buildid.h).
+            2704), which sp64proxy.log's first line reports with the proxy's own SHA-256 (proxy/include/vp_buildid.h).
             Issue 2801: built from a copy of this repository without .git (an archive), git cannot name the commit (and
             a parent work tree would give its own): the repo field is then "<commit> (archive)" from --repo-commit or
             the first word of <repo>/.repo-commit, else "unknown (archive: ...)" with a LOUD line in the build log.

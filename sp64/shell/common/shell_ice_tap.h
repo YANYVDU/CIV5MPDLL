@@ -5,7 +5,7 @@
 //
 // Why sections of their own: the main section VPShellSection (shell_shared.h, 4096 bytes) is full up to the overlay tap
 // (as the decal and shadow taps).
-//   - the control block `Local\VPShellIceTap.<exe pid>` (VPSHELL_ICETAP_CONTROL_BYTES), made by the producer when the
+//   - the control block `Local\VPShellIceTap.<exe pid>` (SP64SHELL_ICETAP_CONTROL_BYTES), made by the producer when the
 //     tap starts (also with ice_tap=0, to publish OFF) and kept for the process life;
 //   - one image section per generation `Local\VPShellIce.<exe pid>.<generation>` (VPShellIceImage, the fields, the chunk
 //     records, the VB and IB bytes), written through short-lived views (no address space kept in the 32-bit process).
@@ -28,18 +28,18 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_ICETAP_CONTROL_FMT L"Local\\VPShellIceTap.%u"         /* EXE pid */
-#define VPSHELL_ICE_IMAGE_FMT L"Local\\VPShellIce.%u.%u"              /* EXE pid, generation */
-#define VPSHELL_ICETAP_CONTROL_BYTES 4096u
-#define VPSHELL_ICE_MAGIC 0x43493543u            /* 'C5IC' (control block, image and file form) */
-#define VPSHELL_ICE_VERSION 1u                   /* the layout version: a reader refuses any other */
-#define VPSHELL_ICE_MAX_BYTES (64ull * 1024 * 1024)   /* huge: 4.77 MB (polar-ice.md 8); room for a bigger map */
-#define VPSHELL_ICE_MAX_CHUNKS 4096u             /* huge: 8 */
-#define VPSHELL_ICE_FIELDS_BASE 0xFE80u          /* Ice+0xFE80 .. Ice+0x1001F (polar-ice.md 7, 8) */
-#define VPSHELL_ICE_FIELDS_BYTES 0x1A0u
-#define VPSHELL_ICE_STRIDE 8u                    /* TEXCOORD0 R16G16_SNORM @0, TEXCOORD1 R8G8B8A8_UNORM @4 */
-#define VPSHELL_ICE_INDEX_FORMAT 57u             /* DXGI_FORMAT_R16_UINT */
-#define VPSHELL_ICE_FAILTEXT 160u
+#define SP64SHELL_ICETAP_CONTROL_FMT L"Local\\VPShellIceTap.%u"         /* EXE pid */
+#define SP64SHELL_ICE_IMAGE_FMT L"Local\\VPShellIce.%u.%u"              /* EXE pid, generation */
+#define SP64SHELL_ICETAP_CONTROL_BYTES 4096u
+#define SP64SHELL_ICE_MAGIC 0x43493543u            /* 'C5IC' (control block, image and file form) */
+#define SP64SHELL_ICE_VERSION 1u                   /* the layout version: a reader refuses any other */
+#define SP64SHELL_ICE_MAX_BYTES (64ull * 1024 * 1024)   /* huge: 4.77 MB (polar-ice.md 8); room for a bigger map */
+#define SP64SHELL_ICE_MAX_CHUNKS 4096u             /* huge: 8 */
+#define SP64SHELL_ICE_FIELDS_BASE 0xFE80u          /* Ice+0xFE80 .. Ice+0x1001F (polar-ice.md 7, 8) */
+#define SP64SHELL_ICE_FIELDS_BYTES 0x1A0u
+#define SP64SHELL_ICE_STRIDE 8u                    /* TEXCOORD0 R16G16_SNORM @0, TEXCOORD1 R8G8B8A8_UNORM @4 */
+#define SP64SHELL_ICE_INDEX_FORMAT 57u             /* DXGI_FORMAT_R16_UINT */
+#define SP64SHELL_ICE_FAILTEXT 160u
 
 enum VPShellIceTapState
 {
@@ -70,8 +70,8 @@ struct VPShellIceTapControl   // at offset 0 of the control section
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
-	uint32_t magic;              // VPSHELL_ICE_MAGIC
-	uint32_t version;            // VPSHELL_ICE_VERSION
+	uint32_t magic;              // SP64SHELL_ICE_MAGIC
+	uint32_t version;            // SP64SHELL_ICE_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellIceTapControl)
 	uint32_t state;              // VPShellIceTapState
 	uint32_t failReason;         // VPShellIceTapFail
@@ -88,7 +88,7 @@ struct VPShellIceTapControl   // at offset 0 of the control section
 	uint32_t vbHandle, ibHandle; // the EXE's handles of the copied buffers (Ice+0xFEE4, +0xFEE8)
 	uint32_t pad0;
 	wchar_t imageName[64];
-	char failText[VPSHELL_ICE_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
+	char failText[SP64SHELL_ICE_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
 	// ---- consumer (server) ----
 	volatile uint32_t ackGeneration;  // written last
 	volatile int32_t ackResult;       // 0 ok; > 0 a c5r::Err of the reader; -1 hash; -2 open; -3 stale; -4 version
@@ -98,16 +98,16 @@ struct VPShellIceTapControl   // at offset 0 of the control section
 
 struct VPShellIceImage   // at offset 0 of an image section and of the file form
 {
-	uint32_t magic;              // VPSHELL_ICE_MAGIC
-	uint32_t version;            // VPSHELL_ICE_VERSION
+	uint32_t magic;              // SP64SHELL_ICE_MAGIC
+	uint32_t version;            // SP64SHELL_ICE_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellIceImage)
 	uint32_t chunkBytes;         // sizeof(VPShellIceChunk)
 	uint32_t generation, loadSeq, exePid;
 	uint32_t chunkCount;
-	uint32_t fieldsBase;         // VPSHELL_ICE_FIELDS_BASE
-	uint32_t fieldsBytes;        // VPSHELL_ICE_FIELDS_BYTES
-	uint32_t vbStride;           // VPSHELL_ICE_STRIDE (the stride table's entry of vertex format 0x16)
-	uint32_t ibFormat;           // VPSHELL_ICE_INDEX_FORMAT
+	uint32_t fieldsBase;         // SP64SHELL_ICE_FIELDS_BASE
+	uint32_t fieldsBytes;        // SP64SHELL_ICE_FIELDS_BYTES
+	uint32_t vbStride;           // SP64SHELL_ICE_STRIDE (the stride table's entry of vertex format 0x16)
+	uint32_t ibFormat;           // SP64SHELL_ICE_INDEX_FORMAT
 	uint32_t vbBytes, ibBytes;   // the buffers' ByteWidth
 	uint32_t fieldsOffset, chunkOffset, vbOffset, ibOffset;   // from the image start, 16-byte aligned, in this order
 	uint64_t imageBytes;
@@ -131,7 +131,7 @@ static_assert(offsetof(VPShellIceTapControl, imageName) == 88, "layout");
 static_assert(offsetof(VPShellIceTapControl, failText) == 216, "layout");
 static_assert(offsetof(VPShellIceTapControl, ackGeneration) == 376, "layout");
 static_assert(sizeof(VPShellIceTapControl) == 504, "layout (x86 and x64 alike)");
-static_assert(sizeof(VPShellIceTapControl) <= VPSHELL_ICETAP_CONTROL_BYTES, "control block too big");
+static_assert(sizeof(VPShellIceTapControl) <= SP64SHELL_ICETAP_CONTROL_BYTES, "control block too big");
 static_assert(offsetof(VPShellIceImage, imageBytes) == 72, "layout");
 static_assert(sizeof(VPShellIceImage) == 112, "layout (x86 and x64 alike)");
 static_assert(sizeof(VPShellIceChunk) == 32, "layout");

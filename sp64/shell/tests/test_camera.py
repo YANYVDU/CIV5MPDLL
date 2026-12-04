@@ -3,7 +3,7 @@ stand-in (hidden desktop, rule 14).
 
 test_host --fake-exe lays out a fake CivilizationV_DX11.exe image (the byte patterns of shell/common/exe_camera.h, the
 camera globals, a GameViewState, the Tiny ground-truth map's grid constants) and hands its base to the DLL in
-VPSHELL_EXE_BASE. The DLL validates it, reads the camera at every Present and publishes it in the section's camera
+SP64SHELL_EXE_BASE. The DLL validates it, reads the camera at every Present and publishes it in the section's camera
 block; the server draws the grid with it (view 0 yellow, wrap view 1 cyan, STALE red). Checked from the logs and from
 back-buffer dumps: the read path (OK, first read, grid constants), map wrap, the kill switch (live), the stale detector
 (a publisher that stops while Presents continue), the server's own consistency check (a corrupted view), the DLL's
@@ -93,7 +93,7 @@ def test_layout_matches_server(tmp_path, hidden_desktop, built):
 def test_grid_drawn_with_fake_camera(run, build):
     """Ticket 4964: the same read path on a fake image of each known build (its stamp, SizeOfImage and addresses)."""
     start(run, host=("--fake-exe-build", build))
-    line = run.wait_log(r"camera: EXE image at 0x[0-9A-F]+ \(VPSHELL_EXE_BASE.*byte patterns match - camera read enabled", timeout_s=10)
+    line = run.wait_log(r"camera: EXE image at 0x[0-9A-F]+ \(SP64SHELL_EXE_BASE.*byte patterns match - camera read enabled", timeout_s=10)
     assert ("Steam build %s " % build) in line and "11 byte patterns match" in line, line
     run.wait_log(r"camera: status - -> OK", timeout_s=10)
     first = run.wait_log(r"camera: first OK read on thread", timeout_s=5)

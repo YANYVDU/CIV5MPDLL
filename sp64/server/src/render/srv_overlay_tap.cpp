@@ -80,7 +80,7 @@ struct OverlayTapReader::Impl
 		uint32_t epoch = 0;
 		uint32_t pid = 0;
 		uint32_t width = 0, mips = 0;   // of the opened texture (ticket 0858: 2048 x 12 or 1024 x 11)
-	} tex[VPSHELL_OVERLAY_SLOTS];
+	} tex[SP64SHELL_OVERLAY_SLOTS];
 	OverlayFrame bound;            // srv not referenced here: tex[bound.slot].srv owns it
 	bool haveBound = false;
 	uint32_t lastBlockState = 0xFFFFFFFFu;
@@ -115,7 +115,7 @@ struct OverlayTapReader::Impl
 	}
 	~Impl()
 	{
-		for(uint32_t i = 0; i < VPSHELL_OVERLAY_SLOTS; ++i)
+		for(uint32_t i = 0; i < SP64SHELL_OVERLAY_SLOTS; ++i)
 			dropTex(i);
 		closeSection();
 		SafeRelease(dev1);
@@ -131,7 +131,7 @@ void OverlayTapReader::release()
 {
 	if(m_hdr)
 	{
-		VPShellOverlayTap* t = VPSHELL_OVERLAYTAP(m_hdr);
+		VPShellOverlayTap* t = SP64SHELL_OVERLAYTAP(m_hdr);
 		if(t->inUseSlot != 0xFFFFFFFFu)
 			InterlockedExchange((volatile LONG*)&t->inUseSlot, (LONG)0xFFFFFFFFu);
 	}
@@ -152,7 +152,7 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 	if(!m_impl)
 		m_impl = new Impl();
 	Impl& im = *m_impl;
-	VPShellOverlayTap* live = VPSHELL_OVERLAYTAP(m_hdr);
+	VPShellOverlayTap* live = SP64SHELL_OVERLAYTAP(m_hdr);
 	VPShellOverlayTap tb;
 	if(!SnapBlock(live, tb))
 	{
@@ -206,7 +206,7 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 	if(im.sec && im.secPid != tb.exePid)
 	{
 		RNote("overlay: the tap's EXE pid changed (%u -> %u): section and textures re-opened", im.secPid, tb.exePid);
-		for(uint32_t i = 0; i < VPSHELL_OVERLAY_SLOTS; ++i)
+		for(uint32_t i = 0; i < SP64SHELL_OVERLAY_SLOTS; ++i)
 			im.dropTex(i);
 		im.closeSection();
 		im.haveBound = false;
@@ -214,7 +214,7 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 	if(!im.sec)
 	{
 		wchar_t name[64];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_OVERLAY_SECTION_FMT, tb.exePid);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_OVERLAY_SECTION_FMT, tb.exePid);
 		im.secH = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, name);
 		im.sec = im.secH ? (const uint8_t*)MapViewOfFile(im.secH, FILE_MAP_READ, 0, 0, 0) : nullptr;
 		if(!im.sec)
@@ -234,20 +234,20 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 		im.secBytes = VirtualQuery(im.sec, &mbi, sizeof(mbi)) ? mbi.RegionSize : 0;
 		im.secPid = tb.exePid;
 		VPShellOverlaySection h = {};
-		const size_t need = 64 + (size_t)VPSHELL_OVERLAY_SLOTS * sizeof(VPShellOverlaySlot);
+		const size_t need = 64 + (size_t)SP64SHELL_OVERLAY_SLOTS * sizeof(VPShellOverlaySlot);
 		if(im.secBytes >= sizeof(h))
 			memcpy(&h, im.sec, sizeof(h));
 		std::string why;
 		if(im.secBytes < need)
 			why = Fmt("the overlay section '%ls' is %llu bytes, the layout needs %llu", name, (unsigned long long)im.secBytes,
 			          (unsigned long long)need);
-		else if(h.magic != VPSHELL_OVERLAY_MAGIC || h.version != VPSHELL_OVERLAY_SECTION_VERSION)
+		else if(h.magic != SP64SHELL_OVERLAY_MAGIC || h.version != SP64SHELL_OVERLAY_SECTION_VERSION)
 			why = Fmt("overlay section magic 0x%08X version %u, expected 0x%08X version %u", h.magic, h.version,
-			          VPSHELL_OVERLAY_MAGIC, VPSHELL_OVERLAY_SECTION_VERSION);
-		else if(h.slotBytes != sizeof(VPShellOverlaySlot) || h.slotCount != VPSHELL_OVERLAY_SLOTS ||
-		        tb.slotCount != VPSHELL_OVERLAY_SLOTS)
+			          SP64SHELL_OVERLAY_MAGIC, SP64SHELL_OVERLAY_SECTION_VERSION);
+		else if(h.slotBytes != sizeof(VPShellOverlaySlot) || h.slotCount != SP64SHELL_OVERLAY_SLOTS ||
+		        tb.slotCount != SP64SHELL_OVERLAY_SLOTS)
 			why = Fmt("overlay section slots %u x %u bytes (block %u slots), expected %u x %u", h.slotCount, h.slotBytes,
-			          tb.slotCount, VPSHELL_OVERLAY_SLOTS, (unsigned)sizeof(VPShellOverlaySlot));
+			          tb.slotCount, SP64SHELL_OVERLAY_SLOTS, (unsigned)sizeof(VPShellOverlaySlot));
 		else if(h.exePid != tb.exePid)
 			why = Fmt("overlay section pid %u, the block's %u", h.exePid, tb.exePid);
 		if(!why.empty())
@@ -283,7 +283,7 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 	// the composite inserts no server frame, so a run of them is not a lag. Replaced: the threshold counted every
 	// Present of the target, and each AI leader screen (0.56-0.97 s, 293-531 Presents) was one false episode (all 43 of
 	// 3706 item 6's quiet ON arm; research/05-graphics-composition/overlay-system.md 11.1).
-	const int64_t presents = VPSHELL_CAMERA(m_hdr)->presentCount;
+	const int64_t presents = SP64SHELL_CAMERA(m_hdr)->presentCount;
 	const uint64_t mapFrames = tb.copiesTotal + (uint64_t)live->missedTotal;
 	if(tb.generation != im.lastGen)
 	{
@@ -362,8 +362,8 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : 0xFFFFFFFFu));
 		return keepOld(false);
 	};
-	if(s >= VPSHELL_OVERLAY_SLOTS)
-		return refuse(Fmt("newest slot %u of %u", s, VPSHELL_OVERLAY_SLOTS));
+	if(s >= SP64SHELL_OVERLAY_SLOTS)
+		return refuse(Fmt("newest slot %u of %u", s, SP64SHELL_OVERLAY_SLOTS));
 
 	// the hand-over: name the slot, then check it is still the published copy
 	InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)s);
@@ -376,8 +376,8 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 		InterlockedExchange((volatile LONG*)&live->inUseSlot, (LONG)(im.haveBound ? im.bound.slot : 0xFFFFFFFFu));
 		return keepOld(false);
 	}
-	if(sl.numViews == 0 || sl.numViews > VPSHELL_OVERLAY_MAX_VIEWS)
-		return refuse(Fmt("numViews %u (1..%u)", sl.numViews, VPSHELL_OVERLAY_MAX_VIEWS));
+	if(sl.numViews == 0 || sl.numViews > SP64SHELL_OVERLAY_MAX_VIEWS)
+		return refuse(Fmt("numViews %u (1..%u)", sl.numViews, SP64SHELL_OVERLAY_MAX_VIEWS));
 	for(uint32_t v = 0; v < sl.numViews; ++v)
 		for(int k = 0; k < 16; ++k)
 			if(!isfinite(sl.overlayProj[v][k]))
@@ -396,7 +396,7 @@ bool OverlayTapReader::acquire(OverlayFrame& out)
 			im.haveBound = false;   // its SRV goes now
 		im.dropTex(s);
 		wchar_t name[80];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_OVERLAY_TEXTURE_FMT, tb.exePid, s);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_OVERLAY_TEXTURE_FMT, tb.exePid, s);
 		ID3D11Texture2D* t = nullptr;
 		VPSharedOpen how;
 		HRESULT hr = VPOpenSharedTexture(im.dev1, tb.exePid, sl.ntHandle, name, DXGI_SHARED_RESOURCE_READ, &t, &how);

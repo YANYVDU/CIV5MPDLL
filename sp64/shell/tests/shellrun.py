@@ -254,7 +254,7 @@ class Run:
         return self.server
 
     def start_host(self, *extra: str, seconds: float = 8, env: Optional[Dict[str, str]] = None) -> Proc:
-        e = {"VPSHELL_LOG": str(self.composite_log), "VPSHELL_SECTION": self.section, "VPSHELL_SHOT_DIR": str(self.dir)}
+        e = {"SP64SHELL_LOG": str(self.composite_log), "SP64SHELL_SECTION": self.section, "SP64SHELL_SHOT_DIR": str(self.dir)}
         e.update(env or {})
         args = [str(bin_dir() / "test_host.exe"), "--dll", str(self.dll), "--seconds", str(seconds),
                 "--log", str(self.host_log), "--pos", "0,0", *extra]

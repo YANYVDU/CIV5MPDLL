@@ -26,9 +26,9 @@
 //     mapped staging memory to a worker thread (below-normal priority) that checks every index, builds the image, hashes
 //     it and writes the section; a later Present unmaps and publishes READY or the worker's failure. Measured cost before:
 //     one Present of 7 ms (Tiny) to 18-21 ms (huge) (polar-ice.md 9).
-// Keys it reads itself from [composite] of shell_composite.ini (or VPSHELL_<KEY>), at each copy start:
+// Keys it reads itself from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), at each copy start:
 //   ice_settle_frames (30)   map Presents with an unchanged object (built flag, handles, chunk array) before a copy
-//   ice_max_kb (VPSHELL_ICE_MAX_BYTES / 1024)   image size limit (tests lower it)
+//   ice_max_kb (SP64SHELL_ICE_MAX_BYTES / 1024)   image size limit (tests lower it)
 //   ice_unread_ms (10000)    0 = never defer for an unread image (the gate's second part off)
 //   ice_worker (1)           0 = the image built on the render thread in the map Present (the cost before 0385; the
 //                            before/after measurement's base arm, shell/evidence/0385/)

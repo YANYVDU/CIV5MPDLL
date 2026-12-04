@@ -64,19 +64,19 @@ struct FakeCompositor
 		ctlName = n;
 		_snwprintf_s(n, _countof(n), _TRUNCATE, L"Local\\C5Test4875Data.%s.%u", tag, GetCurrentProcessId());
 		dataName = n;
-		hc = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELTAP_CONTROL_BYTES, ctlName.c_str());
-		ctl = (VPShellModelTapControl*)MapViewOfFile(hc, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_MODELTAP_CONTROL_BYTES);
+		hc = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELTAP_CONTROL_BYTES, ctlName.c_str());
+		ctl = (VPShellModelTapControl*)MapViewOfFile(hc, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_MODELTAP_CONTROL_BYTES);
 		if(makeData)
 		{
-			hd = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELTAP_SLOTS * slotBytes,
+			hd = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELTAP_SLOTS * slotBytes,
 			                        dataName.c_str());
 			data = (uint8_t*)MapViewOfFile(hd, FILE_MAP_ALL_ACCESS, 0, 0, 0);
 		}
-		ctl->magic = VPSHELL_MODELTAP_MAGIC;
-		ctl->version = VPSHELL_MODELTAP_VERSION;
+		ctl->magic = SP64SHELL_MODELTAP_MAGIC;
+		ctl->version = SP64SHELL_MODELTAP_VERSION;
 		ctl->state = VPMTAP_RUNNING;
 		ctl->exePid = pid;
-		ctl->slots = VPSHELL_MODELTAP_SLOTS;
+		ctl->slots = SP64SHELL_MODELTAP_SLOTS;
 		ctl->slotBytes = slotBytes;
 	}
 	~FakeCompositor()
@@ -95,8 +95,8 @@ struct FakeCompositor
 		std::vector<uint8_t> img(sizeof(VPModelTapFrame) + extra, fill);
 		VPModelTapFrame h;
 		memset(&h, 0, sizeof(h));
-		h.magic = VPSHELL_MODELTAP_MAGIC;
-		h.version = VPSHELL_MODELTAP_VERSION;
+		h.magic = SP64SHELL_MODELTAP_MAGIC;
+		h.version = SP64SHELL_MODELTAP_VERSION;
 		h.headerBytes = sizeof(VPModelTapFrame);
 		h.drawBytes = sizeof(VPModelTapDraw);
 		h.frameSeq = frameSeq;
@@ -108,7 +108,7 @@ struct FakeCompositor
 	// publish frame n: the slot first, then the control block under its seqlock
 	void publish(const std::vector<uint8_t>& img, uint64_t n)
 	{
-		const uint32_t slot = (uint32_t)(n % VPSHELL_MODELTAP_SLOTS);
+		const uint32_t slot = (uint32_t)(n % SP64SHELL_MODELTAP_SLOTS);
 		memcpy(data + (size_t)slot * slotBytes, img.data(), img.size());
 		VPModelTapFrame h;
 		memcpy(&h, img.data(), sizeof(h));
@@ -140,7 +140,7 @@ struct Val
 		v->calls++;
 		if(v->refuse != c5r::Err::Ok)
 			return c5r::Status::fail(v->refuse, "refused by the test");
-		if(n < sizeof(VPModelTapFrame) || ((const VPModelTapFrame*)p)->magic != VPSHELL_MODELTAP_MAGIC)
+		if(n < sizeof(VPModelTapFrame) || ((const VPModelTapFrame*)p)->magic != SP64SHELL_MODELTAP_MAGIC)
 			return c5r::Status::fail(c5r::Err::BadMagic, "magic");
 		return c5r::Status::Ok();
 	}
@@ -235,7 +235,7 @@ static void CaseReaderRefusals()
 	});
 	Refusal("block slot bytes big", MREF_BLOCK, (int32_t)c5r::Err::BadLayout, [](FakeCompositor& fc) {
 		fc.next();
-		fc.editBlock([](VPShellModelTapControl& c) { c.slotBytes = (VPSHELL_MODELTAP_SLOT_KB_MAX + 1) * 1024u; });
+		fc.editBlock([](VPShellModelTapControl& c) { c.slotBytes = (SP64SHELL_MODELTAP_SLOT_KB_MAX + 1) * 1024u; });
 	});
 	Refusal("slot index", MREF_SLOT, (int32_t)c5r::Err::BadLayout, [](FakeCompositor& fc) {
 		fc.next();
@@ -443,7 +443,7 @@ struct GeomLayer : ModelLayer
 	c5r::Status addGeometry(uint32_t kind, uint64_t hash, uint32_t stride, const uint8_t* p, size_t n) override
 	{
 		adds++;
-		if(n > VPSHELL_MODELGEOM_MAX_BUFFER)
+		if(n > SP64SHELL_MODELGEOM_MAX_BUFFER)
 			return c5r::Status::fail(c5r::Err::Unsupported, "oversize");
 		if(VPModelGeomHash(kind, p, n) != hash)
 			return c5r::Status::fail(c5r::Err::BadLayout, "content differs from its hash");
@@ -489,16 +489,16 @@ struct GeomSection
 	{
 		pid = 0x7E000000u + GetCurrentProcessId();
 		wchar_t n[96];
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_MODELGEOM_FMT, pid);
-		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELGEOM_DATA_OFFSET + dataBytes, n);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_MODELGEOM_FMT, pid);
+		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELGEOM_DATA_OFFSET + dataBytes, n);
 		v = (uint8_t*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, 0);
 		VPModelGeomHeader* hd = hdr();
-		hd->magic = VPSHELL_MODELGEOM_MAGIC;
-		hd->version = VPSHELL_MODELGEOM_VERSION;
+		hd->magic = SP64SHELL_MODELGEOM_MAGIC;
+		hd->version = SP64SHELL_MODELGEOM_VERSION;
 		hd->headerBytes = sizeof(VPModelGeomHeader);
 		hd->entryBytes = sizeof(VPModelGeomEntry);
-		hd->maxEntries = VPSHELL_MODELGEOM_MAX_ENTRIES;
-		hd->dataOffset = VPSHELL_MODELGEOM_DATA_OFFSET;
+		hd->maxEntries = SP64SHELL_MODELGEOM_MAX_ENTRIES;
+		hd->dataOffset = SP64SHELL_MODELGEOM_DATA_OFFSET;
 		hd->dataBytes = dataBytes;
 		hd->exePid = pid;
 		hd->generation = 1;
@@ -513,7 +513,7 @@ struct GeomSection
 	uint64_t put(uint32_t slot, uint32_t kind, uint32_t off, const std::vector<uint8_t>& b, uint32_t stride, uint64_t hashOverride = 0)
 	{
 		hdr()->seq++;
-		memcpy(v + VPSHELL_MODELGEOM_DATA_OFFSET + off, b.data(), b.size());
+		memcpy(v + SP64SHELL_MODELGEOM_DATA_OFFSET + off, b.data(), b.size());
 		VPModelGeomEntry& x = *e(slot);
 		x.hash = hashOverride ? hashOverride : VPModelGeomHash(kind, b.data(), b.size());
 		x.stride = stride;
@@ -577,7 +577,7 @@ static void CaseGeomReader()
 	// the compositor mid-write (seq odd): nothing read, then read once it is done
 	std::vector<uint8_t> vb2(32 * 10, 5);
 	s.hdr()->seq++;
-	memcpy(s.v + VPSHELL_MODELGEOM_DATA_OFFSET + 16384, vb2.data(), vb2.size());
+	memcpy(s.v + SP64SHELL_MODELGEOM_DATA_OFFSET + 16384, vb2.data(), vb2.size());
 	VPModelGeomEntry* y = s.e(4);
 	y->hash = VPModelGeomHash(VPMGEOM_KIND_VERTEX, vb2.data(), vb2.size());
 	y->stride = 32;
@@ -698,7 +698,7 @@ static void CaseSetPublish()
 	CHECK(!pub.acked(fc.ctl));   // nothing published
 	CHECK(pub.publish(keys, fc.ctl).ok() && pub.generation() == 1 && fc.ctl->setGeneration == 1);
 	std::vector<VPModelSetKey> back;
-	CHECK(CheckModelSet(pub.view(), VPSHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), &back) == VPMSET_OK);
+	CHECK(CheckModelSet(pub.view(), SP64SHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), &back) == VPMSET_OK);
 	CHECK(back.size() == 2 && memcmp(back.data(), keys.data(), 2 * sizeof(VPModelSetKey)) == 0);
 	const VPModelSetHeader* h = (const VPModelSetHeader*)pub.view();
 	CHECK((h->seq & 1) == 0 && h->seq >= 2 && h->generation == 1 && h->keyCount == 2 && h->keyOffset == 64);
@@ -719,12 +719,12 @@ static void CaseSetPublish()
 	CHECK(!pub.acked(fc.ctl) && pub.counters().refusedBy[VPMSET_HASH] == 1 && pub.counters().lastResult == VPMSET_HASH);
 	CHECK(!pub.acked(fc.ctl) && pub.counters().refusedBy[VPMSET_HASH] == 1);   // once per generation
 	// too many keys
-	std::vector<VPModelSetKey> many(VPSHELL_MODELSET_MAX_KEYS + 1);
+	std::vector<VPModelSetKey> many(SP64SHELL_MODELSET_MAX_KEYS + 1);
 	const c5r::Status st = pub.publish(many, fc.ctl);
 	CHECK(!st.ok() && st.code == c5r::Err::BadLayout && pub.generation() == 2);
 	// an empty set is a valid generation
 	CHECK(pub.publish(std::vector<VPModelSetKey>(), fc.ctl).ok() && pub.generation() == 3);
-	CHECK(CheckModelSet(pub.view(), VPSHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), &back) == VPMSET_OK && back.empty());
+	CHECK(CheckModelSet(pub.view(), SP64SHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), &back) == VPMSET_OK && back.empty());
 	// a second publisher on the same name continues the generations
 	CHECK(pub.publish(keys, nullptr).ok() && pub.generation() == 4);
 	ModelSetPublisher pub2(fc.pid, n);
@@ -1589,17 +1589,17 @@ struct ProductCompositor
 	{
 		pid = 0x7F000000u + GetCurrentProcessId();
 		wchar_t n[96];
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_MODELTAP_CONTROL_FMT, pid);
-		hc = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELTAP_CONTROL_BYTES, n);
-		ctl = (VPShellModelTapControl*)MapViewOfFile(hc, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_MODELTAP_CONTROL_BYTES);
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_MODELTAP_DATA_FMT, pid);
-		hd = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELTAP_SLOTS * slotBytes, n);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_MODELTAP_CONTROL_FMT, pid);
+		hc = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELTAP_CONTROL_BYTES, n);
+		ctl = (VPShellModelTapControl*)MapViewOfFile(hc, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_MODELTAP_CONTROL_BYTES);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_MODELTAP_DATA_FMT, pid);
+		hd = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELTAP_SLOTS * slotBytes, n);
 		data = (uint8_t*)MapViewOfFile(hd, FILE_MAP_ALL_ACCESS, 0, 0, 0);
-		ctl->magic = VPSHELL_MODELTAP_MAGIC;
-		ctl->version = VPSHELL_MODELTAP_VERSION;
+		ctl->magic = SP64SHELL_MODELTAP_MAGIC;
+		ctl->version = SP64SHELL_MODELTAP_VERSION;
 		ctl->state = VPMTAP_RUNNING;
 		ctl->exePid = pid;
-		ctl->slots = VPSHELL_MODELTAP_SLOTS;
+		ctl->slots = SP64SHELL_MODELTAP_SLOTS;
 		ctl->slotBytes = slotBytes;
 		ctl->seq = 2;
 	}
@@ -1637,13 +1637,13 @@ struct ProductCompositor
 		if(ctl->setGeneration == ctl->setGenerationApplied || !isLive())
 			return;
 		wchar_t n[96];
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_MODELSET_FMT, pid);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_MODELSET_FMT, pid);
 		HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, n);
 		uint32_t res = VPMSET_OPEN;
 		if(h)
 		{
 			const uint8_t* v = (const uint8_t*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
-			res = v ? CheckModelSet(v, VPSHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), nullptr) : VPMSET_OPEN;
+			res = v ? CheckModelSet(v, SP64SHELL_MODELSET_MAX_BYTES, GetCurrentProcessId(), nullptr) : VPMSET_OPEN;
 			if(v)
 				UnmapViewOfFile(v);
 			CloseHandle(h);

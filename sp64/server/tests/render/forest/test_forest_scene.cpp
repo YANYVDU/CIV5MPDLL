@@ -1433,8 +1433,8 @@ struct CutProducer
 		wchar_t n[96];
 		_snwprintf_s(n, _countof(n), _TRUNCATE, L"Local\\VPShellCutTapForestTest.%u.%ls", pid, tag);
 		ctlName = n;
-		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, VPSHELL_CUTTAP_CONTROL_BYTES, n);
-		blk = ctl ? (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_WRITE, 0, 0, VPSHELL_CUTTAP_CONTROL_BYTES) : nullptr;
+		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, SP64SHELL_CUTTAP_CONTROL_BYTES, n);
+		blk = ctl ? (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_WRITE, 0, 0, SP64SHELL_CUTTAP_CONTROL_BYTES) : nullptr;
 	}
 	~CutProducer()
 	{
@@ -1449,8 +1449,8 @@ struct CutProducer
 	{
 		const uint32_t tx = 16, ty = 20;
 		VPShellCutImage h = {};
-		h.magic = VPSHELL_CUT_MAGIC;
-		h.version = VPSHELL_CUT_VERSION;
+		h.magic = SP64SHELL_CUT_MAGIC;
+		h.version = SP64SHELL_CUT_VERSION;
 		h.headerBytes = sizeof(VPShellCutImage);
 		h.generation = generation;
 		h.loadSeq = 1;
@@ -1487,7 +1487,7 @@ struct CutProducer
 	bool section(uint32_t g, const std::vector<uint8_t>& bytes)
 	{
 		wchar_t n[64];
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_CUT_IMAGE_FMT, pid, g);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_CUT_IMAGE_FMT, pid, g);
 		HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, (DWORD)bytes.size(), n);
 		if(!h)
 			return false;
@@ -1503,8 +1503,8 @@ struct CutProducer
 	{
 		VPShellCutTapControl c;
 		memcpy(&c, blk, sizeof(c));
-		c.magic = VPSHELL_CUT_MAGIC;
-		c.version = VPSHELL_CUT_VERSION;
+		c.magic = SP64SHELL_CUT_MAGIC;
+		c.version = SP64SHELL_CUT_VERSION;
 		c.headerBytes = sizeof(VPShellCutTapControl);
 		c.state = state;
 		c.failReason = fail;
@@ -1516,7 +1516,7 @@ struct CutProducer
 		c.poolBlocks = bytes.empty() ? 0 : 1;
 		c.imageBytes = bytes.size();
 		c.fnv1a64 = bytes.empty() ? 0 : VPCutFnv(VPCUT_FNV_INIT, bytes.data(), bytes.size());
-		_snwprintf_s(c.imageName, _countof(c.imageName), _TRUNCATE, g ? VPSHELL_CUT_IMAGE_FMT : L"", pid, g);
+		_snwprintf_s(c.imageName, _countof(c.imageName), _TRUNCATE, g ? SP64SHELL_CUT_IMAGE_FMT : L"", pid, g);
 		strncpy_s(c.failText, text, _TRUNCATE);
 		InterlockedIncrement((volatile LONG*)&blk->seq);
 		MemoryBarrier();

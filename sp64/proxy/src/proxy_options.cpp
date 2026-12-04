@@ -3,7 +3,7 @@
 //
 // At a mode=on boot the proxy, the only part of the patch inside the EXE and so the only one that sees the player's own
 // Documents folder (the EXE's, redirected per test instance by the harness's shim), finds SP64Options.ini, creates it
-// with the commented defaults when it is missing, reads it, logs every warning and every value in vpproxy.log, and
+// with the commented defaults when it is missing, reads it, logs every warning and every value in sp64proxy.log, and
 // hands the file's path to the server as the server.cfg line options_file=<UTF-8 path>. The server reads the same
 // file with the same code (server/src/srv_options.cpp). Loader and rules: options/include/sp64_options.h; design:
 // research/07-architecture-decisions/options-file.md. Toolchain: clang-cl -m32, VC9 headers (proxy_rt_internal.h).

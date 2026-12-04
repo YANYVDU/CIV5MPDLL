@@ -130,7 +130,7 @@ std::string ModulePath(HMODULE h) { return U8::ModulePath(h); }
 // =============================================================================================== configuration
 // sp64proxy.ini: keys, defaults and the D28 layout in proxy_rt_logic.h (Settings). Relative paths: the proxy's folder.
 ProxyLogic::Settings g_cfg;
-std::string g_logFallbackDir;  // issue 0148: where vpproxy.log goes without a run folder ("" = beside the proxy)
+std::string g_logFallbackDir;  // issue 0148: where sp64proxy.log goes without a run folder ("" = beside the proxy)
 
 void ReadConfig()
 {
@@ -164,7 +164,7 @@ void ReadConfig()
 		if (!logs.empty()) g_cfg.runRoot = logs + "\\run";
 	}
 	// the fallback log of a boot without a run folder (mode=off, server_config=), beside the proxy until 0148: the same rule
-	g_logFallbackDir = ProxyLogic::UserLogsDir(g_cfg.proxyDir + "\\vpproxy.log", cfgIni);
+	g_logFallbackDir = ProxyLogic::UserLogsDir(g_cfg.proxyDir + "\\sp64proxy.log", cfgIni);
 }
 
 // =============================================================================================== run folder (D28)
@@ -255,11 +255,11 @@ void OpenLog()
 	if (!g_cfg.logPath.empty())
 		g_logPathUsed = g_cfg.logPath;
 	else if (!g_runDir.empty())
-		g_logPathUsed = g_runDir + "\\vpproxy.log";
+		g_logPathUsed = g_runDir + "\\sp64proxy.log";
 	else if (!g_logFallbackDir.empty() && MakeDirs(g_logFallbackDir))
-		g_logPathUsed = g_logFallbackDir + "\\vpproxy.log";
+		g_logPathUsed = g_logFallbackDir + "\\sp64proxy.log";
 	else
-		g_logPathUsed = g_cfg.proxyDir + "\\vpproxy.log";
+		g_logPathUsed = g_cfg.proxyDir + "\\sp64proxy.log";
 	g_logFile = U8::CreateFileU8(g_logPathUsed, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS,
 	                             FILE_ATTRIBUTE_NORMAL, NULL);
 	// Issue 2704: the build id is the log's first line (proxy_buildid.cpp, proxy/include/vp_buildid.h).
@@ -1131,7 +1131,7 @@ static bool SaveBodyWanted()
 	return v == 1;
 }
 
-// <user> of <user>\Logs\SP64\run\<stamp>\vpproxy.log
+// <user> of <user>\Logs\SP64\run\<stamp>\sp64proxy.log
 static std::string SaveBodyUserDir()
 {
 	std::string d = DirOf(g_logPathUsed);
@@ -1643,7 +1643,7 @@ int GuardsWhenOffOption(std::string* how, std::string* titlePrefix = NULL)
 // Ticket 0747 (D255 G5/G5b): [Logs] KeepRuns, needed by MakeRunFolder before OptionsBoot reads the file (and before the
 // log is open). The file is only read here, never created, its warnings not logged (OptionsBoot names them a moment
 // later). g_cfg.keepRuns becomes the number in force (ProxyLogic::EffectiveKeepRuns), g_keepRunsWhy where it came from.
-// The same number goes to the compositor as VPSHELL_KEEP_LOGS (its kept shell_composite.<stamp>.log files,
+// The same number goes to the compositor as SP64SHELL_KEEP_LOGS (its kept shell_composite.<stamp>.log files,
 // PrepareDefaultLog), unless the EXE's environment had the variable before this proxy set it (a test's); g_keepLogsLine
 // says what was done. Both lines are logged by Boot once the log is open.
 std::string g_keepRunsWhy, g_keepLogsLine;
@@ -1658,25 +1658,25 @@ void ResolveKeepRuns()
 	}
 	g_cfg.keepRuns = ProxyLogic::EffectiveKeepRuns(o.fromFile[Sp64Opt::kKeepRuns] != 0, o.KeepRuns(), g_cfg.keepRunsSet,
 	                                               g_cfg.keepRuns, &g_keepRunsWhy);
-	// a boot of this proxy marks its own value with VPSHELL_KEEP_LOGS_BY=vpproxy, so that a later boot in the same process
+	// a boot of this proxy marks its own value with SP64SHELL_KEEP_LOGS_BY=vpproxy, so that a later boot in the same process
 	// (a reload after a mod change: the proxy's statics start again, the environment does not) sets it again
 	wchar_t have[8], by[16];
 	char line[200];
-	const bool ours = GetEnvironmentVariableW(L"VPSHELL_KEEP_LOGS_BY", by, 16) > 0 && wcscmp(by, L"vpproxy") == 0;
-	if (!ours && GetEnvironmentVariableW(L"VPSHELL_KEEP_LOGS", have, 8) > 0)
-		_snprintf_s(line, sizeof(line), _TRUNCATE, "VPSHELL_KEEP_LOGS already set in the EXE's environment: kept");
+	const bool ours = GetEnvironmentVariableW(L"SP64SHELL_KEEP_LOGS_BY", by, 16) > 0 && wcscmp(by, L"vpproxy") == 0;
+	if (!ours && GetEnvironmentVariableW(L"SP64SHELL_KEEP_LOGS", have, 8) > 0)
+		_snprintf_s(line, sizeof(line), _TRUNCATE, "SP64SHELL_KEEP_LOGS already set in the EXE's environment: kept");
 	else
 	{
 		wchar_t v[16];
 		_snwprintf_s(v, sizeof(v) / sizeof(v[0]), _TRUNCATE, L"%u", g_cfg.keepRuns);
-		if (SetEnvironmentVariableW(L"VPSHELL_KEEP_LOGS", v))
+		if (SetEnvironmentVariableW(L"SP64SHELL_KEEP_LOGS", v))
 		{
-			SetEnvironmentVariableW(L"VPSHELL_KEEP_LOGS_BY", L"vpproxy");
-			_snprintf_s(line, sizeof(line), _TRUNCATE, "VPSHELL_KEEP_LOGS=%u set: the compositor keeps that many older "
+			SetEnvironmentVariableW(L"SP64SHELL_KEEP_LOGS_BY", L"vpproxy");
+			_snprintf_s(line, sizeof(line), _TRUNCATE, "SP64SHELL_KEEP_LOGS=%u set: the compositor keeps that many older "
 			            "shell_composite logs (ticket 0747)", g_cfg.keepRuns);
 		}
 		else
-			_snprintf_s(line, sizeof(line), _TRUNCATE, "VPSHELL_KEEP_LOGS could not be set (error %lu): the compositor "
+			_snprintf_s(line, sizeof(line), _TRUNCATE, "SP64SHELL_KEEP_LOGS could not be set (error %lu): the compositor "
 			            "keeps its default of 10", GetLastError());
 	}
 	g_keepLogsLine = line;
@@ -2176,7 +2176,7 @@ ICvGameContext1* Boot()
 	const double tStart = Now();
 	if (g_cfg.serverConfig.empty())
 	{
-		ResolveKeepRuns();  // ticket 0747: [Logs] KeepRuns before the pruning (and VPSHELL_KEEP_LOGS for the compositor)
+		ResolveKeepRuns();  // ticket 0747: [Logs] KeepRuns before the pruning (and SP64SHELL_KEEP_LOGS for the compositor)
 		g_runDir = MakeRunFolder();
 	}
 	OpenLog();

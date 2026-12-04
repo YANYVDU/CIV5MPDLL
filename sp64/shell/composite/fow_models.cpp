@@ -52,7 +52,7 @@ struct FmMeta
 	uint32_t generation, numViews, pairGeneration, fogGeneration;
 	uint64_t pairPresentCount;
 	float fowAnim[4];
-	float proj[VPSHELL_FOWMASK_MAX_VIEWS][16];
+	float proj[SP64SHELL_FOWMASK_MAX_VIEWS][16];
 };
 struct FmSlotTex
 {
@@ -97,13 +97,13 @@ static const double kWaitSlowFactor = 6.0;
 static uint32_t g_waitFrames;        // map frames since g_firstMapMs
 static bool g_slowNoted;             // the slow-load note of this wait was written
 // our textures on the EXE's device
-static FmSlotTex g_slotTex[VPSHELL_FOWMASK_SLOTS];
+static FmSlotTex g_slotTex[SP64SHELL_FOWMASK_SLOTS];
 static ID3D11Texture2D* g_local;
 static ID3D11ShaderResourceView* g_localSrv;
 static D3D11_TEXTURE2D_DESC g_localDesc;
 static ID3D11Query* g_copyQ;
 static bool g_copyInflight;
-static uint32_t g_copySlot = VPSHELL_FOWMASK_NONE;
+static uint32_t g_copySlot = SP64SHELL_FOWMASK_NONE;
 static FmMeta g_copied;              // the meta of the newest issued copy (in effect from the next frame)
 static FmMeta g_effect;              // the meta of the mask this frame's models read
 static bool g_haveCopied, g_haveEffect;
@@ -179,7 +179,7 @@ struct FmApplied
 {
 	bool valid;
 	uint32_t generation, fogGeneration, numViews;
-	float target[VPSHELL_FOWMASK_MAX_VIEWS][16];   // the EXE's OverlayProj the local mask was made for
+	float target[SP64SHELL_FOWMASK_MAX_VIEWS][16];   // the EXE's OverlayProj the local mask was made for
 	int kind;                                     // SH_*: how g_local was made from g_src
 	int sx, sy;                                   // mip-0 texels: local (u, v) = src (u + sx, v + sy)
 	double ax, bx, ay, by;                        // the uv map local -> src: u' = ax u + bx, v' = ay v + by (0..1 uv)
@@ -189,7 +189,7 @@ static FmApplied g_app;
 static uint32_t g_applies, g_appliesAtStart;
 static bool g_frameStarted;   // the frame-start hook (the frame's first ExecuteCommandList) ran in this frame
 static bool g_presentSawStart;   // at this Present: the frame just presented had a frame start
-static float g_startProj[VPSHELL_FOWMASK_MAX_VIEWS][16];   // the EXE's OverlayProj read at the frame start
+static float g_startProj[SP64SHELL_FOWMASK_MAX_VIEWS][16];   // the EXE's OverlayProj read at the frame start
 static uint32_t g_startNv;   // its views (0: not read in this frame)
 // fow_models_verify=1 (diagnostic): when the mask built for the window we shifted to arrives, the shifted local mask
 // is read back against it (mip 0), at most once a second; the EXE's frame waits for the read-back
@@ -322,30 +322,30 @@ static void ReadKeys()
 		if (!GetEnvironmentVariableW(env, out, n)) GetPrivateProfileStringW(L"composite", key, L"", out, n, ini);
 	};
 	wchar_t v[96];
-	get(L"model_fow", L"VPSHELL_MODEL_FOW", v, 96); g_enabled = v[0] ? _wtoi(v) != 0 : FOW_MODELS_DEFAULT;
-	get(L"fow_models_wait_ms", L"VPSHELL_FOW_MODELS_WAIT_MS", v, 96); if (v[0]) g_waitMs = (uint32_t)wcstoul(v, nullptr, 10);
-	get(L"fow_models_stale_ms", L"VPSHELL_FOW_MODELS_STALE_MS", v, 96); if (v[0]) g_staleMs = (uint32_t)wcstoul(v, nullptr, 10);
-	get(L"fow_models_late_loud_ms", L"VPSHELL_FOW_MODELS_LATE_LOUD_MS", v, 96); if (v[0]) g_lateLoudMs = (uint32_t)wcstoul(v, nullptr, 10);
-	get(L"fow_models_trace", L"VPSHELL_FOW_MODELS_TRACE", v, 96); g_trace = v[0] ? _wtoi(v) != 0 : 0;
-	get(L"fow_models_need_scene", L"VPSHELL_FOW_MODELS_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
-	get(L"fow_models_shift", L"VPSHELL_FOW_MODELS_SHIFT", v, 96); g_shiftOn = v[0] ? _wtoi(v) != 0 : 1;
-	get(L"fow_models_verify", L"VPSHELL_FOW_MODELS_VERIFY", v, 96); g_verify = v[0] ? _wtoi(v) != 0 : 0;
-	get(L"fow_models_verify_ms", L"VPSHELL_FOW_MODELS_VERIFY_MS", v, 96); if (v[0]) g_verifyMs = (uint32_t)wcstoul(v, nullptr, 10);
-	get(L"fow_models_fill", L"VPSHELL_FOW_MODELS_FILL", v, 96);
+	get(L"model_fow", L"SP64SHELL_MODEL_FOW", v, 96); g_enabled = v[0] ? _wtoi(v) != 0 : FOW_MODELS_DEFAULT;
+	get(L"fow_models_wait_ms", L"SP64SHELL_FOW_MODELS_WAIT_MS", v, 96); if (v[0]) g_waitMs = (uint32_t)wcstoul(v, nullptr, 10);
+	get(L"fow_models_stale_ms", L"SP64SHELL_FOW_MODELS_STALE_MS", v, 96); if (v[0]) g_staleMs = (uint32_t)wcstoul(v, nullptr, 10);
+	get(L"fow_models_late_loud_ms", L"SP64SHELL_FOW_MODELS_LATE_LOUD_MS", v, 96); if (v[0]) g_lateLoudMs = (uint32_t)wcstoul(v, nullptr, 10);
+	get(L"fow_models_trace", L"SP64SHELL_FOW_MODELS_TRACE", v, 96); g_trace = v[0] ? _wtoi(v) != 0 : 0;
+	get(L"fow_models_need_scene", L"SP64SHELL_FOW_MODELS_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
+	get(L"fow_models_shift", L"SP64SHELL_FOW_MODELS_SHIFT", v, 96); g_shiftOn = v[0] ? _wtoi(v) != 0 : 1;
+	get(L"fow_models_verify", L"SP64SHELL_FOW_MODELS_VERIFY", v, 96); g_verify = v[0] ? _wtoi(v) != 0 : 0;
+	get(L"fow_models_verify_ms", L"SP64SHELL_FOW_MODELS_VERIFY_MS", v, 96); if (v[0]) g_verifyMs = (uint32_t)wcstoul(v, nullptr, 10);
+	get(L"fow_models_fill", L"SP64SHELL_FOW_MODELS_FILL", v, 96);
 	g_fill = FILL_DEFAULT;
 	for (int i = 0; i < FILL_COUNT; ++i) if (v[0] && !_wcsicmp(v, kFillNamesW[i])) g_fill = i;
-	get(L"fow_models_section", L"VPSHELL_FOW_MODELS_SECTION", v, 96);
+	get(L"fow_models_section", L"SP64SHELL_FOW_MODELS_SECTION", v, 96);
 	if (v[0]) wcsncpy_s(g_secName, v, _TRUNCATE);
-	else _snwprintf_s(g_secName, _TRUNCATE, VPSHELL_FOWMASK_SECTION_FMT, GetCurrentProcessId());
-	get(L"fow_models_test", L"VPSHELL_FOW_MODELS_TEST", v, 96);
+	else _snwprintf_s(g_secName, _TRUNCATE, SP64SHELL_FOWMASK_SECTION_FMT, GetCurrentProcessId());
+	get(L"fow_models_test", L"SP64SHELL_FOW_MODELS_TEST", v, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
 	if (a[0] && !g_test) FLOG("fow_models: fow_models_test=%s is not a known mode - ignored", a);
-	get(L"fow_models_test_pattern", L"VPSHELL_FOW_MODELS_TEST_PATTERN", v, 96); g_testPattern = v[0] ? _wtoi(v) : -1;
-	get(L"fow_models_test_build", L"VPSHELL_FOW_MODELS_TEST_BUILD", v, 96);
+	get(L"fow_models_test_pattern", L"SP64SHELL_FOW_MODELS_TEST_PATTERN", v, 96); g_testPattern = v[0] ? _wtoi(v) : -1;
+	get(L"fow_models_test_build", L"SP64SHELL_FOW_MODELS_TEST_BUILD", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testBuild, sizeof(g_testBuild), nullptr, nullptr);
-	get(L"fow_models_test_drop", L"VPSHELL_FOW_MODELS_TEST_DROP", v, 96);
+	get(L"fow_models_test_drop", L"SP64SHELL_FOW_MODELS_TEST_DROP", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testDrop, sizeof(g_testDrop), nullptr, nullptr);
 	g_keysRead = true;
 }
@@ -363,7 +363,7 @@ static bool OpenSection()
 	if (g_sec) return true;
 	g_secH = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, g_secName);
 	if (!g_secH) return false;
-	g_sec = (VPShellFowMaskSection*)MapViewOfFile(g_secH, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES);
+	g_sec = (VPShellFowMaskSection*)MapViewOfFile(g_secH, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
 	if (!g_sec) { CloseHandle(g_secH); g_secH = nullptr; return false; }
 	FLOG("fow_models: section '%S' open (server pid %u, epoch %u, producer state %u)", g_secName, g_sec->serverPid, g_sec->epoch,
 		g_sec->producerState);
@@ -448,10 +448,10 @@ static void ReleaseTextures()
 	Rel(g_copyQ);
 	Rel(g_testStaging);
 	g_copyInflight = false;
-	g_copySlot = VPSHELL_FOWMASK_NONE;
+	g_copySlot = SP64SHELL_FOWMASK_NONE;
 	g_haveCopied = g_haveEffect = false;
 	g_app.valid = false;
-	if (g_sec) InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)VPSHELL_FOWMASK_NONE);
+	if (g_sec) InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)SP64SHELL_FOWMASK_NONE);
 }
 
 // The D118 / D125 route (MC #2058): everything put back, FAILED with the reason in the section, one LOUD line, no
@@ -692,7 +692,7 @@ static void Install(const FowModelsEnv& env)
 // ---- the copy and the swap ---------------------------------------------------------------------------------------------------
 static bool SnapSlot(uint32_t i, VPShellFowMaskSlot& out)
 {
-	const VPShellFowMaskSlot* s = VPSHELL_FOWMASK_SLOT(g_sec, i);
+	const VPShellFowMaskSlot* s = SP64SHELL_FOWMASK_SLOT(g_sec, i);
 	for (int t = 0; t < 16; ++t)
 	{
 		const uint32_t a = s->seq;
@@ -781,7 +781,7 @@ static void PollCopy(ID3D11DeviceContext* ctx)
 	if (!g_copyInflight) return;
 	if (ctx->GetData(g_copyQ, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) return;
 	g_copyInflight = false;
-	InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)VPSHELL_FOWMASK_NONE);
+	InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)SP64SHELL_FOWMASK_NONE);
 }
 
 static ID3D11Texture2D* SlotTexture(ID3D11Device* dev, uint32_t i, const VPShellFowMaskSlot& rec, bool& stale)
@@ -794,7 +794,7 @@ static ID3D11Texture2D* SlotTexture(ID3D11Device* dev, uint32_t i, const VPShell
 	ID3D11Device1* d1 = nullptr;
 	if (FAILED(dev->QueryInterface(__uuidof(ID3D11Device1), (void**)&d1)) || !d1) return nullptr;
 	wchar_t name[96];
-	_snwprintf_s(name, _TRUNCATE, VPSHELL_FOWMASK_TEXTURE_FMT, g_sec->exePid, epoch, i);
+	_snwprintf_s(name, _TRUNCATE, SP64SHELL_FOWMASK_TEXTURE_FMT, g_sec->exePid, epoch, i);
 	ID3D11Texture2D* t = nullptr;
 	VPSharedOpen how;
 	const HRESULT hr = VPOpenSharedTexture(d1, g_sec->serverPid, rec.ntHandle, name, DXGI_SHARED_RESOURCE_READ, &t, &how);
@@ -901,7 +901,7 @@ static bool EnsureLocal(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 static int ShiftFor(const FmMeta& s, const float (*cur)[16], uint32_t nv, double& dx, double& dy)
 {
 	dx = dy = 0;
-	if (!nv || nv != s.numViews || nv > VPSHELL_FOWMASK_MAX_VIEWS) return SH_VIEWS;
+	if (!nv || nv != s.numViews || nv > SP64SHELL_FOWMASK_MAX_VIEWS) return SH_VIEWS;
 	// the elements that place a point in the mask: the x, y and w columns (0, 4, 8 / 1, 5, 9 / 3, 7, 11, 15); the
 	// translation (12, 13) is the shift; the z column (2, 6, 10, 14) only gives depth (the wrap view's z translation
 	// carries float noise of 1e-5 from frame to frame [L, 2026-11-16])
@@ -1210,7 +1210,7 @@ static void Apply(ID3D11DeviceContext* ctx, const float (*cur)[16], uint32_t nv,
 	FmApplied a = {};
 	a.valid = true; a.generation = g_copied.generation; a.fogGeneration = g_copied.fogGeneration; a.numViews = nv;
 	a.kind = kind; a.dx = dx; a.dy = dy;
-	memcpy(a.target, cur, sizeof(float) * 16 * (nv < VPSHELL_FOWMASK_MAX_VIEWS ? nv : VPSHELL_FOWMASK_MAX_VIEWS));
+	memcpy(a.target, cur, sizeof(float) * 16 * (nv < SP64SHELL_FOWMASK_MAX_VIEWS ? nv : SP64SHELL_FOWMASK_MAX_VIEWS));
 	a.ax = a.ay = 1.0;
 	// a window of another size (same views): the resample pass, when it is available; else the mask as built
 	if ((kind == SH_SCALE || (kind == SH_SHIFT && g_fill == FILL_EDGE)) && g_shiftOn && Resample(ctx, cur[0], a.ax, a.bx, a.ay, a.by))
@@ -1257,7 +1257,7 @@ static bool ReadProj(float (*cur)[16], uint32_t& nv)
 	bool fault = false;
 	uint32_t n = 0;
 	if (!SafeRead(g_aNumViews, &n, 4, &fault) || n == 0) return false;
-	if (n > VPSHELL_FOWMASK_MAX_VIEWS) n = VPSHELL_FOWMASK_MAX_VIEWS;
+	if (n > SP64SHELL_FOWMASK_MAX_VIEWS) n = SP64SHELL_FOWMASK_MAX_VIEWS;
 	if (!SafeRead(g_aProj, cur, sizeof(float) * 16 * n, &fault)) return false;
 	if (cur[0][0] == 0 || cur[0][5] == 0 || !isfinite(cur[0][12]) || !isfinite(cur[0][13])) return false;
 	nv = n;
@@ -1324,7 +1324,7 @@ static bool OnScreen(const VPShellCamera* cam, const float* ov, double nx, doubl
 static void MeasureLag(const FowModelsEnv& env, double now)
 {
 	if (!g_haveEffect || !g_app.valid) return;
-	float cur[VPSHELL_FOWMASK_MAX_VIEWS][16];
+	float cur[SP64SHELL_FOWMASK_MAX_VIEWS][16];
 	uint32_t nv = 0;
 	if (!ReadProj(cur, nv)) return;
 	double d = 0;
@@ -1408,7 +1408,7 @@ static void MeasureLag(const FowModelsEnv& env, double now)
 		if (!g_traceF)
 		{
 			wchar_t out[MAX_PATH * 2] = L"", p[MAX_PATH * 2];
-			if (!GetEnvironmentVariableW(L"VPSHELL_OUT_DIR", out, MAX_PATH * 2)) wcscpy_s(out, g_dir);
+			if (!GetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", out, MAX_PATH * 2)) wcscpy_s(out, g_dir);
 			const size_t n = wcslen(out);
 			_snwprintf_s(p, _TRUNCATE, L"%s%sshell_composite.fowmodels.csv", out, n && out[n - 1] != L'\\' ? L"\\" : L"");
 			g_traceF = _wfsopen(p, L"w", 0x40 /* _SH_DENYNO */);
@@ -1485,8 +1485,8 @@ static void Run(const FowModelsEnv& env, double now)
 		}
 		return;
 	}
-	if (g_sec->magic != VPSHELL_FOWMASK_MAGIC || g_sec->version != VPSHELL_FOWMASK_VERSION || g_sec->slotCount != VPSHELL_FOWMASK_SLOTS ||
-		g_sec->slotBytes != sizeof(VPShellFowMaskSlot) || g_sec->sectionBytes != VPSHELL_FOWMASK_SECTION_BYTES)
+	if (g_sec->magic != SP64SHELL_FOWMASK_MAGIC || g_sec->version != SP64SHELL_FOWMASK_VERSION || g_sec->slotCount != SP64SHELL_FOWMASK_SLOTS ||
+		g_sec->slotBytes != sizeof(VPShellFowMaskSlot) || g_sec->sectionBytes != SP64SHELL_FOWMASK_SECTION_BYTES)
 	{
 		if (g_sec->magic == 0) return;   // the server is (re)initialising it
 		Fail(VPFMCF_VERSION, "the section's magic 0x%08X, version %u, %u slots of %u bytes: not this layout", g_sec->magic, g_sec->version,
@@ -1517,7 +1517,7 @@ static void Run(const FowModelsEnv& env, double now)
 	if (load) g_lastLoad = load;
 	// the server's liveness: STOPPED puts the white view back; (ticket 0415) its heartbeat still for fow_models_stale_ms of
 	// map frames is a late episode, the last mask stays bound
-	uint32_t state = 0, newest = VPSHELL_FOWMASK_NONE, gen = 0;
+	uint32_t state = 0, newest = SP64SHELL_FOWMASK_NONE, gen = 0;
 	const bool head = SnapHead(state, newest, gen);   // a producer held inside its seqlock write: no head, the heartbeat still counts
 	if (head && state == VPFMSK_STOPPED)
 	{
@@ -1578,7 +1578,7 @@ static void Run(const FowModelsEnv& env, double now)
 	}
 	if (!head) return;
 	g_staleNow = false;
-	if (state != VPFMSK_ACTIVE || newest >= VPSHELL_FOWMASK_SLOTS)
+	if (state != VPFMSK_ACTIVE || newest >= SP64SHELL_FOWMASK_SLOTS)
 	{
 		if (!g_haveCopied && WaitTick(now))
 			Fail(VPFMCF_TIMEOUT, "no mask from the server within %u ms of map frames (%u map frames in %.0f ms, slow-load bound %.0f ms; "
@@ -1593,14 +1593,14 @@ static void Run(const FowModelsEnv& env, double now)
 	VPShellFowMaskSlot s;
 	if (!SnapSlot(newest, s) || !s.valid || s.generation != gen)
 	{
-		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)VPSHELL_FOWMASK_NONE);
+		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)SP64SHELL_FOWMASK_NONE);
 		return;   // republished meanwhile: the next Present takes the newer one
 	}
 	// ticket 0415: after a new map load only a mask built after it (the slot's QPC against the moment the load was seen)
 	if (g_loadWait && s.builtQpc <= g_loadQpc)
 	{
 		if (gen != g_loadPassedGen) { g_loadPassedGen = gen; g_loadPassedOver++; }
-		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)VPSHELL_FOWMASK_NONE);
+		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)SP64SHELL_FOWMASK_NONE);
 		return;
 	}
 	if (g_loadWait)
@@ -1617,7 +1617,7 @@ static void Run(const FowModelsEnv& env, double now)
 	const double tOpened = NowMs();
 	if (!t && stale)
 	{
-		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)VPSHELL_FOWMASK_NONE);
+		InterlockedExchange((volatile LONG*)&g_sec->inUseSlot, (LONG)SP64SHELL_FOWMASK_NONE);
 		return;
 	}
 	if (!t)
@@ -1655,7 +1655,7 @@ static void Run(const FowModelsEnv& env, double now)
 	// ticket 0394: the local mask for the window of the frame just presented (the next frame's, unless it steps: the
 	// frame-start hook moves it again then)
 	{
-		float cur[VPSHELL_FOWMASK_MAX_VIEWS][16];
+		float cur[SP64SHELL_FOWMASK_MAX_VIEWS][16];
 		uint32_t nv = 0;
 		if (!ReadProj(cur, nv)) { nv = m.numViews ? m.numViews : 1; memcpy(cur, m.proj, sizeof(cur)); }
 		Apply(env.ctx, cur, nv, false);
@@ -1693,7 +1693,7 @@ static void CheckSwap()
 static void Reapply(ID3D11DeviceContext* ctx, bool atStart)
 {
 	if (g_mode != M_RUN || !g_swapped || !g_app.valid || !g_haveCopied || !ctx || !g_src) return;
-	float cur[VPSHELL_FOWMASK_MAX_VIEWS][16];
+	float cur[SP64SHELL_FOWMASK_MAX_VIEWS][16];
 	uint32_t nv = 0;
 	if (!ReadProj(cur, nv)) return;
 	if (atStart) { memcpy(g_startProj, cur, sizeof(float) * 16 * nv); g_startNv = nv; }

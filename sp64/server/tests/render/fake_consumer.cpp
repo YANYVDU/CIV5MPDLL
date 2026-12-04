@@ -133,7 +133,7 @@ int wmain(int argc, wchar_t** argv)
 		fprintf(out, "{\"error\": \"section missing\"}\n");
 		return 4;
 	}
-	VPShellHeader* hdr = (VPShellHeader*)MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	VPShellHeader* hdr = (VPShellHeader*)MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if(!hdr)
 		return 4;
 	ID3D11Device* dev = nullptr;
@@ -167,7 +167,7 @@ int wmain(int argc, wchar_t** argv)
 	while(taken < frames && (double)(GetTickCount64() - t0) < timeout * 1000.0)
 	{
 		TexBlock tb;
-		if(hdr->magic != VPSHELL_MAGIC || !ReadTexBlock(hdr, tb))
+		if(hdr->magic != SP64SHELL_MAGIC || !ReadTexBlock(hdr, tb))
 		{
 			Sleep(2);
 			continue;
@@ -200,7 +200,7 @@ int wmain(int argc, wchar_t** argv)
 			continue;
 		const int64_t fc = hdr->frameCounter;
 		VPShellDepth db = {};
-		const bool haveDepth = Snap(VPSHELL_DEPTH(hdr), db) && db.state == 1;
+		const bool haveDepth = Snap(SP64SHELL_DEPTH(hdr), db) && db.state == 1;
 		D3D11_TEXTURE2D_DESC td;
 		shared->GetDesc(&td);
 		td.Usage = D3D11_USAGE_STAGING;

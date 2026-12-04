@@ -57,7 +57,7 @@ ProxyThreadStop::Worker g_watch;  // ticket 0812: the watcher thread, its stop e
 HANDLE g_hTimer;
 volatile LONG g_ticks;
 
-// A key as the composite reads it (shell_composite.cpp Config): VPSHELL_<KEY> first, then [composite] of the ini; an empty
+// A key as the composite reads it (shell_composite.cpp Config): SP64SHELL_<KEY> first, then [composite] of the ini; an empty
 // value counts as absent. *from: "env", "ini" or "default".
 int ReadKey(const wchar_t* key, const wchar_t* envName, int def, const char** from)
 {
@@ -79,15 +79,15 @@ void ReadKeys(bool force)
 	if (!force && now - g_keysTick < kKeysEveryMs) return;
 	g_keysTick = now;
 	const char *fg = "", *fb = "", *fp = "";
-	const int guard = ReadKey(L"farm_guard", L"VPSHELL_FARM_GUARD", 1, &fg);
-	const int builder = ReadKey(L"farm_builder", L"VPSHELL_FARM_BUILDER", 1, &fb);
-	const int post = ReadKey(L"farm_end_post", L"VPSHELL_FARM_END_POST", 1, &fp);   // ticket 0655
+	const int guard = ReadKey(L"farm_guard", L"SP64SHELL_FARM_GUARD", 1, &fg);
+	const int builder = ReadKey(L"farm_builder", L"SP64SHELL_FARM_BUILDER", 1, &fb);
+	const int post = ReadKey(L"farm_end_post", L"SP64SHELL_FARM_END_POST", 1, &fp);   // ticket 0655
 	const char* fa = "";
-	const int probe = ReadKey(L"farm_area_probe", L"VPSHELL_FARM_AREA_PROBE", 0, &fa);   // ticket 0655 (P1), a diagnostic
+	const int probe = ReadKey(L"farm_area_probe", L"SP64SHELL_FARM_AREA_PROBE", 0, &fa);   // ticket 0655 (P1), a diagnostic
 	const char* fe = "";
-	const int edge = ReadKey(L"farm_edge", L"VPSHELL_FARM_EDGE", 1, &fe);   // ticket 0657
+	const int edge = ReadKey(L"farm_edge", L"SP64SHELL_FARM_EDGE", 1, &fe);   // ticket 0657
 	const char* ft = "";
-	const int tread = ReadKey(L"tread_filter", L"VPSHELL_TREAD_FILTER", 0, &ft);   // ticket 0784
+	const int tread = ReadKey(L"tread_filter", L"SP64SHELL_TREAD_FILTER", 0, &ft);   // ticket 0784
 	InterlockedExchange(&g_treadFilter, tread);
 	InterlockedExchange(&g_farmEdge, edge);
 	InterlockedExchange(&g_farmAreaProbe, probe);

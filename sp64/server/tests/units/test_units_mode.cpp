@@ -58,12 +58,12 @@ size_t LogCount(const std::string& needle)
 struct TestSection
 {
 	std::vector<uint8_t> bytes;
-	TestSection() : bytes(VPSHELL_CAMERA_OFFSET, 0) {}
+	TestSection() : bytes(SP64SHELL_CAMERA_OFFSET, 0) {}
 	VPShellHeader* hdr() { return reinterpret_cast<VPShellHeader*>(bytes.data()); }
-	VPShellMode* mode() { return VPSHELL_MODE(hdr()); }
+	VPShellMode* mode() { return SP64SHELL_MODE(hdr()); }
 	bool allZero() const
 	{
-		for(size_t i = VPSHELL_MODE_OFFSET; i < VPSHELL_MODE_OFFSET + sizeof(VPShellMode); ++i)
+		for(size_t i = SP64SHELL_MODE_OFFSET; i < SP64SHELL_MODE_OFFSET + sizeof(VPShellMode); ++i)
 			if(bytes[i])
 				return false;
 		return true;
@@ -85,7 +85,7 @@ void Make(ModeWriter& w, TestSection& sec, bool exe = true, double holdMs = 2000
 bool CaseLayout()
 {
 	// the block where 4751 put it: in the zero bytes between the header and the camera block
-	EXPECT(VPSHELL_MODE_OFFSET == 512 && sizeof(VPShellMode) == 72);   // ticket 4785: was 64
+	EXPECT(SP64SHELL_MODE_OFFSET == 512 && sizeof(VPShellMode) == 72);   // ticket 4785: was 64
 	TestSection sec;
 	EXPECT((uint8_t*)sec.mode() == sec.bytes.data() + 512);
 	EXPECT((uint8_t*)&sec.mode()->writerPid == sec.bytes.data() + 516);
@@ -99,7 +99,7 @@ bool CaseLayout()
 	EXPECT(VPFILTER_WORD(VPFILTER_CANNOT_DROP, VPFILTER_R_PATH2_REFUSED) == 0x102u && VPFILTER_R_COUNT == 9u);
 	// ticket 4785: the mask counters after reserved[5], bit 4, and the old block's bytes unchanged
 	EXPECT((uint8_t*)&sec.mode()->droppedUnitMask == sec.bytes.data() + 576 && (uint8_t*)&sec.mode()->passedSetUnitMask == sec.bytes.data() + 580);
-	EXPECT(VPMODE_UNIT_SHADOWS == 0x10u && VPMODE_KNOWN == 0x1Fu && VPSHELL_MODE_OFFSET + sizeof(VPShellMode) <= VPSHELL_CAMERA_OFFSET);
+	EXPECT(VPMODE_UNIT_SHADOWS == 0x10u && VPMODE_KNOWN == 0x1Fu && SP64SHELL_MODE_OFFSET + sizeof(VPShellMode) <= SP64SHELL_CAMERA_OFFSET);
 	return true;
 }
 

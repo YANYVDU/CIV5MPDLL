@@ -145,7 +145,7 @@ struct FileOverlayFrame
 	bool bound = false;
 	uint32_t generation = 0, numViews = 0;
 	uint64_t presentCount = 0;
-	float overlayProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};
+	float overlayProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};
 	std::string sha256;
 };
 struct FileOverlayControl

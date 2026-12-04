@@ -93,7 +93,7 @@ inline bool IsValidId(const char* sz, DWORD dwLength)
 }
 
 // The DLL's line format, to the same file (crashlogs\instruments.log relative to the current folder: the install
-// folder for the EXE; no folder, no log) and to the debugger; also to vpproxy.log.
+// folder for the EXE; no folder, no log) and to the debugger; also to sp64proxy.log.
 inline void AppendToLog(const char* szMessage)
 {
 	SYSTEMTIME kNow;

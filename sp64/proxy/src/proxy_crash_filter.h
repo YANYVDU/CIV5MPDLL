@@ -20,9 +20,9 @@ namespace ProxyCrashFilter
 {
 // Installs the filter (once per process; a second call changes nothing and returns false with the reason).
 //   recordPath  the file the filter writes (<run>\exe-crash.txt); NULL or "" = no file, the log line only
-//   log         an open handle the filter writes one line to (vpproxy.log), or INVALID_HANDLE_VALUE / NULL
+//   log         an open handle the filter writes one line to (sp64proxy.log), or INVALID_HANDLE_VALUE / NULL
 //   bootThread  the proxy's boot thread (the record says whether the fault is on it)
-//   now         the log's clock in seconds (the "[%10.6f]" of vpproxy.log's lines), or NULL
+//   now         the log's clock in seconds (the "[%10.6f]" of sp64proxy.log's lines), or NULL
 // *line receives one line for the boot log: what was installed and which filter it chains to.
 bool Install(const char* recordPath, HANDLE log, DWORD bootThread, double (*now)(), char* line, size_t lineCap);
 

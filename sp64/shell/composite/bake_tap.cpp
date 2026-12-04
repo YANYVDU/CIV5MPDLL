@@ -11,10 +11,10 @@
 //      the origin +0xDC/+0xE0 and the size +0xD4/+0xD8;
 //   2. resolves a handle h through the EXE's view table 0x414C348 (12 bytes per handle, [0] = a D3D11 view of the
 //      texture) after checking the object's vtable against the vtables of D3D11 objects this file created itself;
-//   3. creates per tile two shared textures of the cache's format/size/mips (VPSHELL_BAKE_TEXTURE_FMT, NT handles),
+//   3. creates per tile two shared textures of the cache's format/size/mips (SP64SHELL_BAKE_TEXTURE_FMT, NT handles),
 //      copies the caches in with CopyResource on the EXE's immediate context, and marks a slot valid only when an event
 //      query issued after the copy has completed;
-//   4. describes every slot in the manifest section (VPSHELL_BAKE_SECTION_FMT) and publishes VPShellBakeTap.
+//   4. describes every slot in the manifest section (SP64SHELL_BAKE_SECTION_FMT) and publishes VPShellBakeTap.
 // Copy on update: a full scan of the grid at load (spread over Presents), then a cheap per-Present check of the slots
 // (handle, view pointer or state word changed => re-copy) and a rolling rescan of the grid for new caches.
 //
@@ -22,7 +22,7 @@
 // the life of the process (state FAILED, VPBAKEF_EXCEPTION, logged). A layout that fails a bounds check fails the tap
 // for this load (VPBAKEF_LAYOUT) and is retried when the camera block's gridSeq changes. Nothing of the EXE is written.
 //
-// Test seam (like camera_test): `bake_test=<mode>` in [composite] of shell_composite.ini (or VPSHELL_BAKE_TEST) feeds
+// Test seam (like camera_test): `bake_test=<mode>` in [composite] of shell_composite.ini (or SP64SHELL_BAKE_TEST) feeds
 // the same scan code a synthetic TerrainSystem / tile grid / view table built in this DLL's own memory with real test
 // textures: ok, missing (a handle with no view), nullview, badvtbl (a view pointer whose vtable is not D3D11's),
 // garbage (an unmapped tile pointer), hugecount (absurd tile counts), badtile (absurd tile fields), nulltr (no
@@ -91,7 +91,7 @@ struct Slot
 	bool used;
 };
 
-static Slot* g_slots;               // VPSHELL_BAKE_MAX_SLOTS
+static Slot* g_slots;               // SP64SHELL_BAKE_MAX_SLOTS
 static uint32_t g_nSlots;
 static int g_mode;                  // 0 = not initialised, 1 = active, 2 = off (disabled for good), 3 = failed this load
 static uint32_t g_fail;
@@ -281,7 +281,7 @@ static bool OpenManifest(uint32_t capacity, const wchar_t* overrideName)
 {
 	if (g_man) return true;
 	if (overrideName && overrideName[0]) wcsncpy_s(g_manName, overrideName, _TRUNCATE);
-	else _snwprintf_s(g_manName, _TRUNCATE, VPSHELL_BAKE_SECTION_FMT, GetCurrentProcessId());
+	else _snwprintf_s(g_manName, _TRUNCATE, SP64SHELL_BAKE_SECTION_FMT, GetCurrentProcessId());
 	uint32_t bytes = (uint32_t)(sizeof(VPShellBakeManifest) + capacity * sizeof(VPShellBakeSlot));
 	g_mapH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, bytes, g_manName);
 	if (!g_mapH) { g_fail = VPBAKEF_SECTION; BLOG("bake_tap: CreateFileMapping(%S, %u) failed: %lu", g_manName, bytes, GetLastError()); return false; }
@@ -299,7 +299,7 @@ static bool OpenManifest(uint32_t capacity, const wchar_t* overrideName)
 	}
 	g_man = (VPShellBakeManifest*)v;
 	memset(g_man, 0, bytes);
-	g_man->magic = VPSHELL_BAKE_MAGIC; g_man->version = 1; g_man->slotBytes = sizeof(VPShellBakeSlot);
+	g_man->magic = SP64SHELL_BAKE_MAGIC; g_man->version = 1; g_man->slotBytes = sizeof(VPShellBakeSlot);
 	g_man->exePid = GetCurrentProcessId(); g_man->capacity = capacity;
 	g_capacity = capacity;
 	BLOG("bake_tap: manifest section %S, %u bytes, %u slots%s", g_manName, bytes, capacity, existed ? " (name existed)" : "");
@@ -353,7 +353,7 @@ static bool EnsureDst(ID3D11Device* dev, uint32_t slot, int k)
 	if (FAILED(hr)) { BLOG("bake_tap: slot %u t%d: CreateTexture2D %ux%u fmt %u mips %u failed 0x%08X", slot, k, n.Width, n.Height, n.Format, n.MipLevels, hr); s.dst[k] = nullptr; return false; }
 	IDXGIResource1* r = nullptr;
 	wchar_t name[80];
-	_snwprintf_s(name, _TRUNCATE, VPSHELL_BAKE_TEXTURE_FMT, GetCurrentProcessId(), slot, (unsigned)k);
+	_snwprintf_s(name, _TRUNCATE, SP64SHELL_BAKE_TEXTURE_FMT, GetCurrentProcessId(), slot, (unsigned)k);
 	hr = s.dst[k]->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 	if (SUCCEEDED(hr)) { hr = r->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, name, &s.nt[k]); r->Release(); }
 	if (FAILED(hr)) { BLOG("bake_tap: slot %u t%d: CreateSharedHandle(%S) failed 0x%08X", slot, k, name, hr); s.dst[k]->Release(); s.dst[k] = nullptr; s.nt[k] = nullptr; return false; }
@@ -450,7 +450,7 @@ static void ReadTestKeys()
 		wchar_t* sl = wcsrchr(g_dir, L'\\'); if (sl) sl[1] = 0;
 	}
 	wchar_t ini[MAX_PATH]; _snwprintf_s(ini, _TRUNCATE, L"%sshell_composite.ini", g_dir);
-	if (!GetEnvironmentVariableW(L"VPSHELL_BAKE_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"bake_test", L"", v, 96, ini);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_BAKE_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"bake_test", L"", v, 96, ini);
 	g_test = T_NONE;
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	for (int i = 1; i < (int)(sizeof(kTestNames) / sizeof(kTestNames[0])); ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
@@ -461,13 +461,13 @@ static void ManifestOverride(wchar_t* out, size_t n)
 {
 	out[0] = 0;
 	wchar_t ini[MAX_PATH]; _snwprintf_s(ini, _TRUNCATE, L"%sshell_composite.ini", g_dir);
-	if (!GetEnvironmentVariableW(L"VPSHELL_BAKE_MANIFEST", out, (DWORD)n)) GetPrivateProfileStringW(L"composite", L"bake_manifest", L"", out, (DWORD)n, ini);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_BAKE_MANIFEST", out, (DWORD)n)) GetPrivateProfileStringW(L"composite", L"bake_manifest", L"", out, (DWORD)n, ini);
 }
 
 static void PublishControl(VPShellHeader* hdr)
 {
 	if (!hdr) return;
-	VPShellBakeTap* b = VPSHELL_BAKETAP(hdr);
+	VPShellBakeTap* b = SP64SHELL_BAKETAP(hdr);
 	InterlockedIncrement((volatile LONG*)&b->seq);
 	MemoryBarrier();
 	b->state = g_mode == 1 ? VPBAKE_ACTIVE : g_mode == 2 ? VPBAKE_FAILED : g_mode == 3 ? VPBAKE_FAILED : VPBAKE_NONE;
@@ -683,7 +683,7 @@ void BakeTap_OnPresent(const BakeTapEnv& env)
 	}
 	if (!g_slots)
 	{
-		g_slots = (Slot*)calloc(VPSHELL_BAKE_MAX_SLOTS, sizeof(Slot));
+		g_slots = (Slot*)calloc(SP64SHELL_BAKE_MAX_SLOTS, sizeof(Slot));
 		if (!g_slots) { Disable(VPBAKEF_D3D, 2, "out of memory"); return; }
 	}
 	if (!g_refVt[0] && !InitDevice(env.dev)) { Disable(VPBAKEF_D3D, 2, "D3D11 set-up failed"); PublishControl(env.hdr); return; }
@@ -710,7 +710,7 @@ void BakeTap_OnPresent(const BakeTapEnv& env)
 	if (!g_man)
 	{
 		wchar_t ov[64]; ManifestOverride(ov, 64);
-		if (!OpenManifest(g_test ? 64 : VPSHELL_BAKE_MAX_SLOTS, ov)) { Disable(g_fail, 2, "manifest section"); PublishControl(env.hdr); return; }
+		if (!OpenManifest(g_test ? 64 : SP64SHELL_BAKE_MAX_SLOTS, ov)) { Disable(g_fail, 2, "manifest section"); PublishControl(env.hdr); return; }
 	}
 	// the load: the camera block's gridSeq (real) or the test's trigger file
 	// loadSeq is the tap's own count of loads: +1 when the camera block's gridSeq changes, when the tile grid moves,

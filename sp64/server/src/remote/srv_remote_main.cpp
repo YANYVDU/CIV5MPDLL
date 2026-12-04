@@ -672,7 +672,7 @@ bool ServerHook_ICvGameContext3_SetGameDatabase(ICvGameContext3* self, vpipc::Re
 				SrvRemote::Report("database: LOUD: the proxy sent no fingerprint");
 			// Issue 2802: no loc_db in server.cfg (the shipped sp64proxy.ini has none) and the engine has its localization
 			// database attached: the dictionary is initialised from that file now. The EXE calls SetDLLIFace,
-			// SetGameDatabase, then Init (live vpproxy.log, 2026-11-10), so this is still before the DLL's Init.
+			// SetGameDatabase, then Init (live sp64proxy.log, 2026-11-10), so this is still before the DLL's Init.
 			if(!LocActive() && !engineLoc.empty())
 			{
 				std::string whyInit;

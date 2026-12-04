@@ -7,7 +7,7 @@
 //   crash_filter_standin.exe <fault mode> <work dir>
 // Fault modes: the stand-in installs a "previous" filter of its own first (it writes <work>\prev.txt with the code it
 // saw and returns EXCEPTION_EXECUTE_HANDLER, so the process ends with the exception's code, as the EXE's own filter
-// lets it), then ProxyCrashFilter::Install(<work>\exe-crash.txt, <work>\vpproxy.log), prints the expected place
+// lets it), then ProxyCrashFilter::Install(<work>\exe-crash.txt, <work>\sp64proxy.log), prints the expected place
 // ("expect-where: ..."), and faults:
 //   av-read av-write av-exec ud2 dll-ud2 div0 cpp stack two nolog badpath uninstalled noprev fastfail
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -277,7 +277,7 @@ int main(int argc, char** argv)
 	SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);  // no WER box (noprev, fastfail)
 	char rec[MAX_PATH + 32], logp[MAX_PATH + 32];
 	wsprintfA(rec, !strcmp(mode, "badpath") ? "%s\\no-such-folder\\exe-crash.txt" : "%s\\exe-crash.txt", g_work);
-	wsprintfA(logp, "%s\\vpproxy.log", g_work);
+	wsprintfA(logp, "%s\\sp64proxy.log", g_work);
 	HANDLE log = INVALID_HANDLE_VALUE;
 	if (strcmp(mode, "nolog"))
 		log = CreateFileA(logp, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,

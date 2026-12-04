@@ -22,7 +22,7 @@
 // Safety: every read of EXE memory goes through SafeRead (bounds + SEH); it writes nothing of the EXE and calls no EXE
 // function (the Architect's rule R2), only D3D11 on the EXE's own device.
 //
-// Keys from [composite] of shell_composite.ini (or VPSHELL_<KEY>), read when the tap starts:
+// Keys from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), read when the tap starts:
 //   overlay_fail_frames (30)  map frames without a resolvable target before the install counts as failed
 //   overlay_need_scene (1)    0 = a Present with camera OK counts as a map frame without the scene-clear list (tests)
 //   overlay_verify (0)        N > 0: every N-th copy is checked against a second read of the target in the same Present
@@ -37,7 +37,7 @@
 //                             (issue 0194). The window starts at the first test frame >= 40 after the install and ends
 //                             when a reader has bound a pair and let it go (the block's ackServerPid, then inUseSlot =
 //                             none), or at a 20 s cap: a handshake, not a wall-clock length (issue 0607)
-//   overlay_trace (0)         1 = one CSV row per Present into shell_composite.overlaytap.csv (VPSHELL_OUT_DIR, else this
+//   overlay_trace (0)         1 = one CSV row per Present into shell_composite.overlaytap.csv (SP64SHELL_OUT_DIR, else this
 //                             DLL's folder): present, qpc, map frame, poll result of the copy in flight, its age in
 //                             Presents and ms, the action (copy / missed / not a map frame); diagnostic (issue 0194)
 // The kill switch is overlay_tap=0 (Config of shell_composite.cpp, re-read when the ini changes).
@@ -104,7 +104,7 @@ static uint32_t g_fail;
 static bool g_installed;               // the first copy since the last start was published (state ACTIVE)
 static bool g_everInstalled;           // ... at any time in this process: later problems are faults in play, not install failures
 static bool g_inited;
-static OtSlot g_slot[VPSHELL_OVERLAY_SLOTS];
+static OtSlot g_slot[SP64SHELL_OVERLAY_SLOTS];
 static int g_inflight = -1;
 static uint32_t g_gen, g_newest = 0xFFFFFFFFu, g_epoch;
 static HANDLE g_secH;
@@ -225,7 +225,7 @@ struct TestWorld
 	uint32_t handle;
 	uintptr_t viewtab[3 * 64];
 	uint32_t numViews;
-	float proj[VPSHELL_OVERLAY_MAX_VIEWS + 8][16];
+	float proj[SP64SHELL_OVERLAY_MAX_VIEWS + 8][16];
 	ID3D11Texture2D* tex;
 	ID3D11ShaderResourceView* srv;
 	ID3D11RenderTargetView* rtv;
@@ -302,7 +302,7 @@ static void TestFrame(ID3D11DeviceContext* ctx)
 		// and closes at the first Present after a reader has acknowledged a pair (ackServerPid, written after inUseSlot)
 		// and let it go again (inUseSlot = none, the reader's release at its exit); a reader that never comes ends it at
 		// the cap. The start and end lines carry the tap's counters, so a test compares the window's own figures.
-		const VPShellOverlayTap* t = VPSHELL_OVERLAYTAP(g_hdr);
+		const VPShellOverlayTap* t = SP64SHELL_OVERLAYTAP(g_hdr);
 		LARGE_INTEGER q; QueryPerformanceCounter(&q);
 		if (g_testWindow == 0 && k >= 40 && g_installed && g_inflight < 0)
 		{
@@ -333,7 +333,7 @@ static void TestFrame(ID3D11DeviceContext* ctx)
 			}
 		}
 	}
-	for (uint32_t v = 0; v < VPSHELL_OVERLAY_MAX_VIEWS + 8; ++v)
+	for (uint32_t v = 0; v < SP64SHELL_OVERLAY_MAX_VIEWS + 8; ++v)
 	{
 		float* p = w.proj[v];
 		memset(p, 0, 64);
@@ -371,14 +371,14 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"overlay_fail_frames", L"VPSHELL_OVERLAY_FAIL_FRAMES", v, 96); if (v[0]) g_failFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
-	get(L"overlay_need_scene", L"VPSHELL_OVERLAY_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
-	get(L"overlay_verify", L"VPSHELL_OVERLAY_VERIFY", v, 96); g_verifyEvery = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 1000000) : 0;
-	get(L"overlay_trace", L"VPSHELL_OVERLAY_TRACE", v, 96); g_traceOn = v[0] ? _wtoi(v) != 0 : 0;
-	get(L"overlay_section", L"VPSHELL_OVERLAY_SECTION", v, 96);
+	get(L"overlay_fail_frames", L"SP64SHELL_OVERLAY_FAIL_FRAMES", v, 96); if (v[0]) g_failFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
+	get(L"overlay_need_scene", L"SP64SHELL_OVERLAY_NEED_SCENE", v, 96); if (v[0]) g_needScene = _wtoi(v) != 0;
+	get(L"overlay_verify", L"SP64SHELL_OVERLAY_VERIFY", v, 96); g_verifyEvery = v[0] ? (uint32_t)clamp(_wtoi(v), 0, 1000000) : 0;
+	get(L"overlay_trace", L"SP64SHELL_OVERLAY_TRACE", v, 96); g_traceOn = v[0] ? _wtoi(v) != 0 : 0;
+	get(L"overlay_section", L"SP64SHELL_OVERLAY_SECTION", v, 96);
 	if (v[0]) wcsncpy_s(g_secName, v, _TRUNCATE);
-	else _snwprintf_s(g_secName, _TRUNCATE, VPSHELL_OVERLAY_SECTION_FMT, GetCurrentProcessId());
-	get(L"overlay_test", L"VPSHELL_OVERLAY_TEST", v, 96);
+	else _snwprintf_s(g_secName, _TRUNCATE, SP64SHELL_OVERLAY_SECTION_FMT, GetCurrentProcessId());
+	get(L"overlay_test", L"SP64SHELL_OVERLAY_TEST", v, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < (int)(sizeof(kTestNames) / sizeof(kTestNames[0])); ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
@@ -389,14 +389,14 @@ static void ReadKeys()
 static void PublishBlock()
 {
 	if (!g_hdr) return;
-	VPShellOverlayTap* t = VPSHELL_OVERLAYTAP(g_hdr);
+	VPShellOverlayTap* t = SP64SHELL_OVERLAYTAP(g_hdr);
 	LONG s = InterlockedIncrement((volatile LONG*)&t->seq);
 	if (!(s & 1)) InterlockedIncrement((volatile LONG*)&t->seq);
 	MemoryBarrier();
 	t->state = g_mode == M_FAILED ? VPOVL_FAILED : g_mode == M_OFF ? VPOVL_OFF : g_installed ? VPOVL_ACTIVE : VPOVL_NONE;
 	t->failReason = g_fail;
 	t->exePid = GetCurrentProcessId();
-	t->slotCount = VPSHELL_OVERLAY_SLOTS;
+	t->slotCount = SP64SHELL_OVERLAY_SLOTS;
 	t->newestSlot = g_newest;
 	t->generation = g_gen;
 	t->loadSeq = g_loadSeq;
@@ -421,7 +421,7 @@ static void DropTarget()
 static void ReleaseAll()
 {
 	DropTarget();
-	for (uint32_t i = 0; i < VPSHELL_OVERLAY_SLOTS; ++i)
+	for (uint32_t i = 0; i < SP64SHELL_OVERLAY_SLOTS; ++i)
 	{
 		OtSlot& s = g_slot[i];
 		if (g_sec)
@@ -463,21 +463,21 @@ static void Fail(uint32_t reason, const char* why)
 
 static bool OpenSection()
 {
-	const uint32_t bytes = 64 + VPSHELL_OVERLAY_SLOTS * sizeof(VPShellOverlaySlot);
+	const uint32_t bytes = 64 + SP64SHELL_OVERLAY_SLOTS * sizeof(VPShellOverlaySlot);
 	g_secH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, bytes, g_secName);
 	if (!g_secH) { OLOG("overlay_tap: CreateFileMapping('%S', %u) failed: %lu", g_secName, bytes, GetLastError()); return false; }
 	void* v = MapViewOfFile(g_secH, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, 0);
 	if (!v) { OLOG("overlay_tap: MapViewOfFile('%S') failed: %lu", g_secName, GetLastError()); CloseHandle(g_secH); g_secH = nullptr; return false; }
 	g_sec = (VPShellOverlaySection*)v;
 	memset(g_sec, 0, bytes);
-	g_sec->magic = VPSHELL_OVERLAY_MAGIC; g_sec->version = VPSHELL_OVERLAY_SECTION_VERSION; g_sec->slotCount = VPSHELL_OVERLAY_SLOTS;
+	g_sec->magic = SP64SHELL_OVERLAY_MAGIC; g_sec->version = SP64SHELL_OVERLAY_SECTION_VERSION; g_sec->slotCount = SP64SHELL_OVERLAY_SLOTS;
 	g_sec->slotBytes = sizeof(VPShellOverlaySlot); g_sec->exePid = GetCurrentProcessId();
 	return true;
 }
 
 static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 {
-	for (uint32_t i = 0; i < VPSHELL_OVERLAY_SLOTS; ++i)
+	for (uint32_t i = 0; i < SP64SHELL_OVERLAY_SLOTS; ++i)
 	{
 		OtSlot& s = g_slot[i];
 		D3D11_TEXTURE2D_DESC n = src;
@@ -486,7 +486,7 @@ static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 		HRESULT hr = dev->CreateTexture2D(&n, nullptr, &s.tex);
 		if (FAILED(hr)) { OLOG("overlay_tap: slot %u: CreateTexture2D %ux%u fmt %u mips %u failed 0x%08X", i, n.Width, n.Height, n.Format, n.MipLevels, hr); s.tex = nullptr; return false; }
 		wchar_t name[80];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_OVERLAY_TEXTURE_FMT, GetCurrentProcessId(), i);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_OVERLAY_TEXTURE_FMT, GetCurrentProcessId(), i);
 		IDXGIResource1* r = nullptr;
 		hr = s.tex->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 		if (SUCCEEDED(hr)) { hr = r->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, name, &s.nt); r->Release(); }
@@ -502,8 +502,8 @@ static bool MakeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 	}
 	g_slotDesc = src;
 	OLOG("overlay_tap: %u slots of %ux%u, %u mips, format %u created (NT-shared, '%S'), %.1f MB of video memory",
-		VPSHELL_OVERLAY_SLOTS, src.Width, src.Height, src.MipLevels, src.Format, VPSHELL_OVERLAY_TEXTURE_FMT,
-		VPSHELL_OVERLAY_SLOTS * (double)src.Width * src.Height * 4.0 * 4.0 / 3.0 / 1048576.0);
+		SP64SHELL_OVERLAY_SLOTS, src.Width, src.Height, src.MipLevels, src.Format, SP64SHELL_OVERLAY_TEXTURE_FMT,
+		SP64SHELL_OVERLAY_SLOTS * (double)src.Width * src.Height * 4.0 * 4.0 / 3.0 / 1048576.0);
 	return true;
 }
 
@@ -581,7 +581,7 @@ static uint32_t ReadProj(uint32_t& n, float (*proj)[16], bool* fault, char* why,
 {
 	n = 0;
 	if (!SafeRead(g_aNumViews, &n, 4, fault)) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews unreadable"); return *fault ? VPOVLF_EXCEPTION : VPOVLF_VIEWS; }
-	if (n == 0 || n > VPSHELL_OVERLAY_MAX_VIEWS) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews = %u (1..%u)", n, VPSHELL_OVERLAY_MAX_VIEWS); return VPOVLF_VIEWS; }
+	if (n == 0 || n > SP64SHELL_OVERLAY_MAX_VIEWS) { _snprintf_s(why, nwhy, _TRUNCATE, "g_NumViews = %u (1..%u)", n, SP64SHELL_OVERLAY_MAX_VIEWS); return VPOVLF_VIEWS; }
 	if (!SafeRead(g_aProj, proj, 64u * n, fault)) { _snprintf_s(why, nwhy, _TRUNCATE, "OverlayProj unreadable"); return *fault ? VPOVLF_EXCEPTION : VPOVLF_VIEWS; }
 	return 0;
 }
@@ -589,7 +589,7 @@ static uint32_t ReadProj(uint32_t& n, float (*proj)[16], bool* fault, char* why,
 // ---- verify (overlay_verify=N) ------------------------------------------------------------------------------------------------
 static ID3D11Texture2D* g_stA; static ID3D11Texture2D* g_stB;
 static CRITICAL_SECTION g_bindCs; static bool g_bindCsInit;
-static float g_bindProj[VPSHELL_OVERLAY_MAX_VIEWS][16]; static uint32_t g_bindViews, g_binds, g_bindReads;
+static float g_bindProj[SP64SHELL_OVERLAY_MAX_VIEWS][16]; static uint32_t g_bindViews, g_binds, g_bindReads;
 static uint64_t g_vTexOk, g_vTexBad, g_vProjOk, g_vProjBad, g_vProjNoBind;
 
 static void VerifyCopy(ID3D11Device* dev, ID3D11DeviceContext* ctx, uint32_t slot, uint32_t n, float (*proj)[16], int64_t pc)
@@ -667,7 +667,7 @@ void OverlayTap_OnOMSet(ID3D11DeviceContext* c, UINT n, ID3D11RenderTargetView* 
 		if (res) res->Release();
 		if (!same) return;
 	}
-	uint32_t nv = 0; float p[VPSHELL_OVERLAY_MAX_VIEWS][16]; bool fault = false; char why[64];
+	uint32_t nv = 0; float p[SP64SHELL_OVERLAY_MAX_VIEWS][16]; bool fault = false; char why[64];
 	if (ReadProj(nv, p, &fault, why, sizeof(why))) return;
 	EnterCriticalSection(&g_bindCs);
 	g_binds++; g_bindViews = nv; memcpy(g_bindProj, p, 64u * nv);
@@ -689,7 +689,7 @@ static void TraceOpen()
 {
 	if (g_trace || !g_traceOn) return;
 	wchar_t dir[MAX_PATH], p[MAX_PATH];
-	if (!GetEnvironmentVariableW(L"VPSHELL_OUT_DIR", dir, MAX_PATH) || !dir[0]) wcsncpy_s(dir, g_dir, _TRUNCATE);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_OUT_DIR", dir, MAX_PATH) || !dir[0]) wcsncpy_s(dir, g_dir, _TRUNCATE);
 	size_t n = wcslen(dir);
 	_snwprintf_s(p, _TRUNCATE, L"%s%sshell_composite.overlaytap.csv", dir, n && dir[n - 1] != L'\\' && dir[n - 1] != L'/' ? L"\\" : L"");
 	g_trace = _wfsopen(p, L"a", _SH_DENYNO);
@@ -707,7 +707,7 @@ static void TraceWrite(const OverlayTapEnv& env)
 {
 	if (!g_trace) return;
 	LARGE_INTEGER q; QueryPerformanceCounter(&q);
-	const int64_t pc = env.hdr ? VPSHELL_CAMERA(env.hdr)->presentCount : 0;
+	const int64_t pc = env.hdr ? SP64SHELL_CAMERA(env.hdr)->presentCount : 0;
 	fprintf(g_trace, "%lld,%lld,%d,%d,%lld,%.3f,%c,%u,%u\n", (long long)pc, (long long)q.QuadPart, g_row.map, g_row.poll,
 		(long long)g_row.agePresents, g_row.ageMs, g_row.act, g_gen, g_missed);
 	// flushed every 250 ms: the launcher's stop terminates the EXE, and a 1 MB buffer would be lost (live 2026-11-14)
@@ -747,12 +747,12 @@ static void PollInflight(ID3D11DeviceContext* ctx, int64_t pcNow)
 // first, then inUseSlot is read (the reader writes inUseSlot first, then checks valid: one of the two sees the other).
 static int ClaimSlot()
 {
-	VPShellOverlayTap* t = VPSHELL_OVERLAYTAP(g_hdr);
+	VPShellOverlayTap* t = SP64SHELL_OVERLAYTAP(g_hdr);
 	int best = -1;
-	for (uint32_t pass = 0; pass < VPSHELL_OVERLAY_SLOTS; ++pass)
+	for (uint32_t pass = 0; pass < SP64SHELL_OVERLAY_SLOTS; ++pass)
 	{
 		best = -1;
-		for (uint32_t i = 0; i < VPSHELL_OVERLAY_SLOTS; ++i)
+		for (uint32_t i = 0; i < SP64SHELL_OVERLAY_SLOTS; ++i)
 		{
 			if (i == g_newest || (int)i == g_inflight) continue;
 			if (t->inUseSlot == i) continue;
@@ -813,7 +813,7 @@ static void TargetProblem(uint32_t reason, const char* why, bool fault)
 
 static void Work(const OverlayTapEnv& env)
 {
-	PollInflight(env.ctx, env.hdr ? VPSHELL_CAMERA(env.hdr)->presentCount : 0);
+	PollInflight(env.ctx, env.hdr ? SP64SHELL_CAMERA(env.hdr)->presentCount : 0);
 	// a new load: resolve the target again (the handle differs per run and may change with a load)
 	if (!g_test && env.cam && env.cam->gridValid && env.cam->gridSeq != g_lastGridSeq)
 	{
@@ -831,7 +831,7 @@ static void Work(const OverlayTapEnv& env)
 	char why[300] = "";
 	uint32_t r = Resolve(&fault, why, sizeof(why));
 	if (r) { TargetProblem(r, why, fault); return; }
-	uint32_t nv = 0; float proj[VPSHELL_OVERLAY_MAX_VIEWS][16];
+	uint32_t nv = 0; float proj[SP64SHELL_OVERLAY_MAX_VIEWS][16];
 	r = ReadProj(nv, proj, &fault, why, sizeof(why));
 	if (r) { TargetProblem(r, why, fault); return; }
 	if (!g_slot[0].tex)
@@ -862,7 +862,7 @@ static void Work(const OverlayTapEnv& env)
 	if (s < 0) { g_row.act = 'S'; Missed("no free slot"); return; }
 	g_row.act = 'C';
 	g_unresolved = 0;
-	int64_t pc = env.hdr ? VPSHELL_CAMERA(env.hdr)->presentCount : 0;
+	int64_t pc = env.hdr ? SP64SHELL_CAMERA(env.hdr)->presentCount : 0;
 	VPShellOverlaySlot* m = SecSlot((uint32_t)s);
 	// the slot's seq is odd (ClaimSlot): describe the copy in flight, valid stays 0 until its query signalled
 	m->numViews = nv;

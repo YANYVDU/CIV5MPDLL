@@ -102,8 +102,8 @@ Img MakeImg(uint32_t generation, uint32_t pid, uint32_t load = 1)
 		for(uint32_t i = 0; i < 256; ++i)
 			m.pool[k * 256 + i] = (uint8_t)((k * 31 + i * 7) & 0xFF);
 	VPShellCutImage& h = m.h;
-	h.magic = VPSHELL_CUT_MAGIC;
-	h.version = VPSHELL_CUT_VERSION;
+	h.magic = SP64SHELL_CUT_MAGIC;
+	h.version = SP64SHELL_CUT_VERSION;
 	h.headerBytes = sizeof(VPShellCutImage);
 	h.generation = generation;
 	h.loadSeq = load;
@@ -163,8 +163,8 @@ struct Producer
 		wchar_t n[96];
 		_snwprintf_s(n, _countof(n), _TRUNCATE, L"Local\\VPShellCutTapTest.%u.%ls", pid, tag);
 		ctlName = n;
-		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, VPSHELL_CUTTAP_CONTROL_BYTES, n);
-		blk = ctl ? (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_WRITE, 0, 0, VPSHELL_CUTTAP_CONTROL_BYTES) : nullptr;
+		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, SP64SHELL_CUTTAP_CONTROL_BYTES, n);
+		blk = ctl ? (VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_WRITE, 0, 0, SP64SHELL_CUTTAP_CONTROL_BYTES) : nullptr;
 	}
 	~Producer()
 	{
@@ -179,7 +179,7 @@ struct Producer
 	bool section(uint32_t g, const std::vector<uint8_t>& bytes, size_t sectionBytes = 0)
 	{
 		wchar_t n[64];
-		_snwprintf_s(n, _countof(n), _TRUNCATE, VPSHELL_CUT_IMAGE_FMT, pid, g);
+		_snwprintf_s(n, _countof(n), _TRUNCATE, SP64SHELL_CUT_IMAGE_FMT, pid, g);
 		const size_t sz = sectionBytes ? sectionBytes : bytes.size();
 		HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, (DWORD)sz, n);
 		if(!h)
@@ -198,8 +198,8 @@ struct Producer
 	{
 		VPShellCutTapControl c;
 		memcpy(&c, blk, sizeof(c));
-		c.magic = VPSHELL_CUT_MAGIC;
-		c.version = VPSHELL_CUT_VERSION;
+		c.magic = SP64SHELL_CUT_MAGIC;
+		c.version = SP64SHELL_CUT_VERSION;
 		c.headerBytes = sizeof(VPShellCutTapControl);
 		c.state = state;
 		c.failReason = fail;
@@ -211,7 +211,7 @@ struct Producer
 		c.poolBlocks = m ? m->h.poolBlocks : 0;
 		c.imageBytes = bytes.size();
 		c.fnv1a64 = bytes.empty() ? 0 : VPCutFnv(VPCUT_FNV_INIT, bytes.data(), bytes.size());
-		_snwprintf_s(c.imageName, _countof(c.imageName), _TRUNCATE, g ? VPSHELL_CUT_IMAGE_FMT : L"", pid, g);
+		_snwprintf_s(c.imageName, _countof(c.imageName), _TRUNCATE, g ? SP64SHELL_CUT_IMAGE_FMT : L"", pid, g);
 		strncpy_s(c.failText, text, _TRUNCATE);
 		if(tweak)
 			tweak(c);

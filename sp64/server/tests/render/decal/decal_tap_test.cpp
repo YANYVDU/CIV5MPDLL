@@ -82,7 +82,7 @@ struct TImage
 	// 4111: the area block (areaX = 0: none, an image of 4102's layout); bits set at (x, y)
 	uint32_t areaX = 0, areaY = 0;
 	std::vector<std::pair<uint32_t, uint32_t>> areaBits;
-	// 0366: the walk block (walk false: none); per decal its cell (or VPSHELL_DECAL_WALK_LARGE), rank and point
+	// 0366: the walk block (walk false: none); per decal its cell (or SP64SHELL_DECAL_WALK_LARGE), rank and point
 	bool walk = false;
 	float wOrigin[2] = {0, 0}, wInv[2] = {0, 0};
 	uint32_t wCols = 0, wRows = 0;
@@ -138,8 +138,8 @@ static std::vector<uint8_t> Build(const TImage& t)
 	}
 	std::vector<uint8_t> b(off, 0);
 	auto put32 = [&](size_t o, uint32_t v) { memcpy(&b[o], &v, 4); };
-	put32(OFF_MAGIC, VPSHELL_DECAL_MAGIC);
-	put32(OFF_VERSION, VPSHELL_DECAL_IMAGE_VERSION);
+	put32(OFF_MAGIC, SP64SHELL_DECAL_MAGIC);
+	put32(OFF_VERSION, SP64SHELL_DECAL_IMAGE_VERSION);
 	put32(OFF_HEADERBYTES, 112);
 	put32(OFF_DECALBYTES, 48);
 	put32(OFF_GENERATION, t.generation);
@@ -205,7 +205,7 @@ static std::vector<uint8_t> Build(const TImage& t)
 		h.cols = t.wCols;
 		h.rows = t.wRows;
 		for(uint32_t i = 0; i < n && i < t.wCellRank.size(); ++i)
-			(t.wCellRank[i][0] == VPSHELL_DECAL_WALK_LARGE ? h.largeCount : h.smallCount)++;
+			(t.wCellRank[i][0] == SP64SHELL_DECAL_WALK_LARGE ? h.largeCount : h.smallCount)++;
 		memcpy(&b[walkOff], &h, 32);
 		for(uint32_t i = 0; i < n && i < t.wCellRank.size() && i < t.wPoint.size(); ++i)
 		{
@@ -246,7 +246,7 @@ static TImage Standard(uint32_t generation)
 	t.decals.push_back(D(100, 62, 130, 64, 0.0f, 1, 2));
 	t.decals.push_back(D(300, 300, 700, 400, 0.5f, 2, 3));
 	t.decals.back().flags = 1;
-	t.decals.back().tex[1] = VPSHELL_DECAL_NO_TEXTURE;
+	t.decals.back().tex[1] = SP64SHELL_DECAL_NO_TEXTURE;
 	t.decals.push_back(D(5, 5, 60, 60, 0.5f, 3, 4));
 	t.decals.back().tri = 7;
 	t.changed.push_back({10, 10, 20, 20});
@@ -265,9 +265,9 @@ struct Producer
 	explicit Producer(uint32_t p) : pid(p)
 	{
 		wchar_t name[64];
-		_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_DECALTAP_CONTROL_FMT, pid);
-		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_DECALTAP_CONTROL_BYTES, name);
-		b = ctl ? (VPShellDecalTapControl*)MapViewOfFile(ctl, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_DECALTAP_CONTROL_BYTES) : nullptr;
+		_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_DECALTAP_CONTROL_FMT, pid);
+		ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_DECALTAP_CONTROL_BYTES, name);
+		b = ctl ? (VPShellDecalTapControl*)MapViewOfFile(ctl, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_DECALTAP_CONTROL_BYTES) : nullptr;
 	}
 	~Producer()
 	{
@@ -282,7 +282,7 @@ struct Producer
 	bool section(uint32_t gen, const std::vector<uint8_t>& bytes, size_t sectionBytes = 0)
 	{
 		wchar_t name[64];
-		_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_DECAL_IMAGE_FMT, pid, gen);
+		_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_DECAL_IMAGE_FMT, pid, gen);
 		const size_t sz = sectionBytes ? sectionBytes : std::max<size_t>(bytes.size(), 1);
 		HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)sz, name);
 		if(!h)
@@ -306,7 +306,7 @@ struct Producer
 	{
 		InterlockedIncrement((volatile LONG*)&b->seq);   // odd: writing
 		MemoryBarrier();
-		b->magic = VPSHELL_DECAL_MAGIC;
+		b->magic = SP64SHELL_DECAL_MAGIC;
 		b->state = VPDTAP_READY;
 		b->failReason = 0;
 		b->exePid = pid;
@@ -315,7 +315,7 @@ struct Producer
 		b->decalCount = img.size() >= 28 ? Get32(img, OFF_DECALCOUNT) : 0;
 		b->imageBytes = img.size();
 		b->fnv1a64 = Fnv(img.data(), img.size());
-		_snwprintf_s(b->imageName, _countof(b->imageName), _TRUNCATE, VPSHELL_DECAL_IMAGE_FMT, pid, gen);
+		_snwprintf_s(b->imageName, _countof(b->imageName), _TRUNCATE, SP64SHELL_DECAL_IMAGE_FMT, pid, gen);
 		if(tweak)
 			tweak(*b);
 		MemoryBarrier();
@@ -452,8 +452,8 @@ static std::vector<Refusal> Refusals()
 		{"block_magic", DREF_BLOCK_MAGIC, -4, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.magic = 0x12345678; }},
 		{"block_pid", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.exePid ^= 1; }},
 		{"block_name", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.imageName[5] = L'X'; }},
-		{"block_count", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.decalCount = VPSHELL_DECAL_MAX_DECALS + 1; }},
-		{"block_bytes", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.imageBytes = VPSHELL_DECAL_MAX_BYTES + 1; }},
+		{"block_count", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.decalCount = SP64SHELL_DECAL_MAX_DECALS + 1; }},
+		{"block_bytes", DREF_BLOCK, BL, c5r::Err::Ok, nullptr, [](VPShellDecalTapControl& c) { c.imageBytes = SP64SHELL_DECAL_MAX_BYTES + 1; }},
 		{"bad_magic", DREF_MAGIC, -4, c5r::Err::BadMagic, [](std::vector<uint8_t>& b) { Set32(b, OFF_MAGIC, 0x54443544); }, nullptr},
 		{"bad_version", DREF_VERSION, -4, c5r::Err::BadVersion, [](std::vector<uint8_t>& b) { Set32(b, OFF_VERSION, 2); }, nullptr},
 		{"bad_header_size", DREF_SIZES, -4, c5r::Err::BadVersion, [](std::vector<uint8_t>& b) { Set32(b, OFF_HEADERBYTES, 116); }, nullptr},
@@ -467,7 +467,7 @@ static std::vector<Refusal> Refusals()
 			 x -= 16;
 			 memcpy(&b[OFF_IMAGEBYTES], &x, 8);
 		 }, nullptr},
-		{"count_names", DREF_COUNT, BL, c5r::Err::BadLayout, [](std::vector<uint8_t>& b) { Set32(b, OFF_NAMECOUNT, VPSHELL_DECAL_MAX_NAMES + 1); }, nullptr},
+		{"count_names", DREF_COUNT, BL, c5r::Err::BadLayout, [](std::vector<uint8_t>& b) { Set32(b, OFF_NAMECOUNT, SP64SHELL_DECAL_MAX_NAMES + 1); }, nullptr},
 		{"count_vertices", DREF_COUNT, BL, c5r::Err::BadLayout, [](std::vector<uint8_t>& b) { Set32(b, OFF_VERTEXCOUNT, 0x7FFFFFFF); }, nullptr},
 		{"count_changed", DREF_COUNT, BL, c5r::Err::BadLayout, [](std::vector<uint8_t>& b) { Set32(b, OFF_CHANGEDCOUNT, 0xFFFFFFFF); }, nullptr},
 		{"offset_past_end", DREF_OFFSET, TR, c5r::Err::Truncated, [](std::vector<uint8_t>& b) { Set32(b, OFF_VERTEXOFFSET, Get32(b, OFF_VERTEXOFFSET) + 4096); }, nullptr},
@@ -1219,7 +1219,7 @@ struct Emu
 			auto it = std::find(large.begin(), large.end(), id);
 			if(it != large.end())
 			{
-				t.wCellRank[i] = {VPSHELL_DECAL_WALK_LARGE, (uint32_t)(it - large.begin())};
+				t.wCellRank[i] = {SP64SHELL_DECAL_WALK_LARGE, (uint32_t)(it - large.begin())};
 				continue;
 			}
 			const std::array<float, 4>& r = rects.at(id);
@@ -1791,7 +1791,7 @@ static std::vector<uint8_t> WriteRaw(const RawImg& r)
 		if(r.hasWalk)
 		{
 			memcpy(&b[h.walkOffset + 32 + 16ull * i], &r.d[i].walk, 16);
-			(r.d[i].walk.cell == VPSHELL_DECAL_WALK_LARGE ? wh.largeCount : wh.smallCount)++;
+			(r.d[i].walk.cell == SP64SHELL_DECAL_WALK_LARGE ? wh.largeCount : wh.smallCount)++;
 		}
 	}
 	for(size_t i = 0; i < r.names.size(); ++i)
@@ -1844,11 +1844,11 @@ static void RawAdd(RawImg& r, size_t at, size_t from, float dx, float dy, float 
 	x.hash ^= 0x5bd1e995ull;
 	if(r.hasWalk)
 	{
-		if(x.walk.cell == VPSHELL_DECAL_WALK_LARGE)
+		if(x.walk.cell == SP64SHELL_DECAL_WALK_LARGE)
 		{
 			uint32_t nl = 0;
 			for(const RawDecal& y : r.d)
-				nl += y.walk.cell == VPSHELL_DECAL_WALK_LARGE;
+				nl += y.walk.cell == SP64SHELL_DECAL_WALK_LARGE;
 			x.walk.rank = nl;
 		}
 		else
@@ -2084,7 +2084,7 @@ static void DeltaScenarios(const char* tag, const std::vector<uint8_t>& base, ui
 			b.names = nn;
 			for(RawDecal& x : b.d)
 				for(int t = 0; t < 3; ++t)
-					if(x.rec.texture[t] != VPSHELL_DECAL_NO_TEXTURE)
+					if(x.rec.texture[t] != SP64SHELL_DECAL_NO_TEXTURE)
 						x.rec.texture[t] = perm[x.rec.texture[t]];
 		}
 		RawRemove(b, pickSmall());
@@ -2202,7 +2202,7 @@ static TImage RandomHuge(uint32_t seed, bool walk, bool area)
 		d.tri = 1 + rng() % 6;
 		d.flags = rng() % 50 == 0 ? 1 : 0;
 		d.tex[0] = rng() % 40;
-		d.tex[1] = rng() % 7 == 0 ? VPSHELL_DECAL_NO_TEXTURE : rng() % 40;
+		d.tex[1] = rng() % 7 == 0 ? SP64SHELL_DECAL_NO_TEXTURE : rng() % 40;
 		d.tex[2] = rng() % 40;
 		t.decals.push_back(d);
 	}
@@ -2230,7 +2230,7 @@ static TImage RandomHuge(uint32_t seed, bool walk, bool area)
 			const float px = (d.rect[0] + d.rect[2]) * 0.5f, py = (d.rect[1] + d.rect[3]) * 0.5f;
 			if(large)
 			{
-				t.wCellRank.push_back({VPSHELL_DECAL_WALK_LARGE, nl++});
+				t.wCellRank.push_back({SP64SHELL_DECAL_WALK_LARGE, nl++});
 				t.wPoint.push_back({0, 0});
 				continue;
 			}

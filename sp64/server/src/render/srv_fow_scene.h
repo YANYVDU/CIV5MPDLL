@@ -158,7 +158,7 @@ struct FowTerrainInputs
 	// must place the mask (and the overlay, moved into it) with these (srv_render_scene.cpp).
 	bool cameraWindow = false;
 	uint32_t windowViews = 0;
-	float windowProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};
+	float windowProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};
 };
 
 // ---- ticket 0813: the composite's insertion counters (shell/common/vp_frame.h VPFramePublish, writer the composite) ----
@@ -392,7 +392,7 @@ private:
 	// the pair the mask was built with (the last good one is kept while the tap is stale or lost)
 	bool m_havePair = false;
 	uint32_t m_pairViews = 0, m_pairGen = 0, m_pairSlot = 0xFFFFFFFFu;
-	float m_pairProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};
+	float m_pairProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};
 	uint64_t m_pairPresent = 0;       // ticket 0339: the pair's presentCount (handed over with the mask)
 	// ticket 0674: the window the mask is placed in this frame (the pair's, or made from the camera) and the one the newest
 	// mask was built in (part of the rebuild key; handed over with the mask)
@@ -400,8 +400,8 @@ private:
 	uint32_t m_winViews = 0, m_builtViews = 0;
 	uint32_t m_drawViews = 0;   // ticket 0736: min(m_winViews, the camera's views): the clouds' and particles' views
 	bool m_drawViewsNoted = false;
-	float m_winProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};
-	float m_builtProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};
+	float m_winProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};
+	float m_builtProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};
 	int m_camWinSec = 0;
 	int m_viewCutSec = 0;   // ticket 0736: frames of the second whose pair had more views than the camera
 	bool m_camWinNoted = false;

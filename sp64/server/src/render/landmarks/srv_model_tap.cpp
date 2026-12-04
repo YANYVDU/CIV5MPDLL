@@ -84,9 +84,9 @@ int32_t ModelTapAckResult(uint32_t r, c5r::Err content)
 ModelTapReader::ModelTapReader(uint32_t exePid) : m_pid(exePid)
 {
 	wchar_t name[64];
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_MODELTAP_CONTROL_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_MODELTAP_CONTROL_FMT, exePid);
 	m_controlName = name;
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_MODELTAP_DATA_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_MODELTAP_DATA_FMT, exePid);
 	m_dataName = name;
 }
 
@@ -116,11 +116,11 @@ bool ModelTapReader::openControl()
 	HANDLE h = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, m_controlName.c_str());
 	if(!h)
 		return false;
-	void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_MODELTAP_CONTROL_BYTES);
+	void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_MODELTAP_CONTROL_BYTES);
 	if(!v)
 	{
 		RNote("models: control section '%ls' opens but does not map %u bytes (error %lu)", m_controlName.c_str(),
-		      VPSHELL_MODELTAP_CONTROL_BYTES, GetLastError());
+		      SP64SHELL_MODELTAP_CONTROL_BYTES, GetLastError());
 		CloseHandle(h);
 		return false;
 	}
@@ -273,23 +273,23 @@ bool ModelTapReader::poll()
 	uint32_t reason = MREF_NONE;
 	c5r::Err content = c5r::Err::Ok;
 	std::string why;
-	if(tb.magic != VPSHELL_MODELTAP_MAGIC)
+	if(tb.magic != SP64SHELL_MODELTAP_MAGIC)
 	{
 		reason = MREF_BLOCK_MAGIC;
-		why = Fmt("control block magic 0x%08X, expected 0x%08X", tb.magic, VPSHELL_MODELTAP_MAGIC);
+		why = Fmt("control block magic 0x%08X, expected 0x%08X", tb.magic, SP64SHELL_MODELTAP_MAGIC);
 	}
-	else if(tb.version != VPSHELL_MODELTAP_VERSION)
+	else if(tb.version != SP64SHELL_MODELTAP_VERSION)
 	{
 		reason = MREF_BLOCK_VERSION;
-		why = Fmt("control block version %u, this reader reads %u", tb.version, VPSHELL_MODELTAP_VERSION);
+		why = Fmt("control block version %u, this reader reads %u", tb.version, SP64SHELL_MODELTAP_VERSION);
 	}
-	else if(tb.exePid != m_pid || tb.slots != VPSHELL_MODELTAP_SLOTS || tb.slotBytes < VPSHELL_MODELTAP_SLOT_KB_MIN * 1024u ||
-	        tb.slotBytes > VPSHELL_MODELTAP_SLOT_KB_MAX * 1024u || (tb.slotBytes & 15u))
+	else if(tb.exePid != m_pid || tb.slots != SP64SHELL_MODELTAP_SLOTS || tb.slotBytes < SP64SHELL_MODELTAP_SLOT_KB_MIN * 1024u ||
+	        tb.slotBytes > SP64SHELL_MODELTAP_SLOT_KB_MAX * 1024u || (tb.slotBytes & 15u))
 	{
 		reason = MREF_BLOCK;
 		why = Fmt("control block: pid %u (expected %u), %u slots (expected %u), slot bytes %u (%u..%u KB, 16-byte multiple)",
-		          tb.exePid, m_pid, tb.slots, VPSHELL_MODELTAP_SLOTS, tb.slotBytes, VPSHELL_MODELTAP_SLOT_KB_MIN,
-		          VPSHELL_MODELTAP_SLOT_KB_MAX);
+		          tb.exePid, m_pid, tb.slots, SP64SHELL_MODELTAP_SLOTS, tb.slotBytes, SP64SHELL_MODELTAP_SLOT_KB_MIN,
+		          SP64SHELL_MODELTAP_SLOT_KB_MAX);
 	}
 	else if(tb.slot != (uint32_t)(tb.frameSeq % tb.slots) || tb.frameBytes < sizeof(VPModelTapFrame) || tb.frameBytes > tb.slotBytes)
 	{
@@ -513,7 +513,7 @@ std::vector<VPModelSetKey> BuildIdentitySet(const std::vector<KeyInfo>& in, uint
 		else
 		{
 			r.duplicates += (uint32_t)(j - i - 1);
-			if(out.size() >= VPSHELL_MODELSET_MAX_KEYS)
+			if(out.size() >= SP64SHELL_MODELSET_MAX_KEYS)
 				r.overLimit++;
 			else
 			{
@@ -535,7 +535,7 @@ std::vector<VPModelSetKey> BuildIdentitySet(const std::vector<KeyInfo>& in, uint
 ModelSetPublisher::ModelSetPublisher(uint32_t exePid) : m_pid(exePid)
 {
 	wchar_t name[64];
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_MODELSET_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_MODELSET_FMT, exePid);
 	m_name = name;
 }
 
@@ -554,7 +554,7 @@ bool ModelSetPublisher::create()
 	if(m_view)
 		return true;
 	m_c.creates++;
-	HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_MODELSET_MAX_BYTES, m_name.c_str());
+	HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_MODELSET_MAX_BYTES, m_name.c_str());
 	if(!h)
 	{
 		m_c.createFailed++;
@@ -562,7 +562,7 @@ bool ModelSetPublisher::create()
 		return false;
 	}
 	const bool existed = GetLastError() == ERROR_ALREADY_EXISTS;
-	uint8_t* v = (uint8_t*)MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_MODELSET_MAX_BYTES);
+	uint8_t* v = (uint8_t*)MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_MODELSET_MAX_BYTES);
 	if(!v)
 	{
 		m_c.createFailed++;
@@ -577,19 +577,19 @@ bool ModelSetPublisher::create()
 		// A section of an earlier server for the same EXE (kept open by the compositor's copy in progress, or a server
 		// restarted under the same EXE): continue its generations, so the compositor never sees one again.
 		const VPModelSetHeader* hd = (const VPModelSetHeader*)v;
-		if(hd->magic == VPSHELL_MODELSET_MAGIC && hd->generation > m_gen)
+		if(hd->magic == SP64SHELL_MODELSET_MAGIC && hd->generation > m_gen)
 			m_gen = hd->generation;
 	}
 	RNote("models: identity set section '%ls' %s (%u bytes) for the EXE's pid %u", m_name.c_str(),
-	      existed ? "opened (it existed)" : "created", VPSHELL_MODELSET_MAX_BYTES, m_pid);
+	      existed ? "opened (it existed)" : "created", SP64SHELL_MODELSET_MAX_BYTES, m_pid);
 	return true;
 }
 
 c5r::Status ModelSetPublisher::publish(const std::vector<VPModelSetKey>& keys, VPShellModelTapControl* control)
 {
-	if(keys.size() > VPSHELL_MODELSET_MAX_KEYS)
+	if(keys.size() > SP64SHELL_MODELSET_MAX_KEYS)
 		return c5r::Status::fail(c5r::Err::BadLayout, Fmt("%llu keys, at most %u", (unsigned long long)keys.size(),
-		                                                  VPSHELL_MODELSET_MAX_KEYS));
+		                                                  SP64SHELL_MODELSET_MAX_KEYS));
 	if(!create())
 		return c5r::Status::fail(c5r::Err::Io, "the identity set section cannot be made");
 	VPModelSetHeader* hd = (VPModelSetHeader*)m_view;
@@ -600,8 +600,8 @@ c5r::Status ModelSetPublisher::publish(const std::vector<VPModelSetKey>& keys, V
 	const size_t bytes = keys.size() * sizeof(VPModelSetKey);
 	if(bytes)
 		memcpy(m_view + 64, keys.data(), bytes);
-	hd->magic = VPSHELL_MODELSET_MAGIC;
-	hd->version = VPSHELL_MODELSET_VERSION;
+	hd->magic = SP64SHELL_MODELSET_MAGIC;
+	hd->version = SP64SHELL_MODELSET_VERSION;
 	hd->headerBytes = sizeof(VPModelSetHeader);
 	hd->keyBytes = sizeof(VPModelSetKey);
 	hd->generation = gen;
@@ -684,13 +684,13 @@ uint32_t CheckModelSet(const uint8_t* section, size_t bytes, uint32_t serverPid,
 		return VPMSET_TORN;
 	MemoryBarrier();
 	memcpy(&h, section, sizeof(h));
-	if(h.magic != VPSHELL_MODELSET_MAGIC)
+	if(h.magic != SP64SHELL_MODELSET_MAGIC)
 		return VPMSET_MAGIC;
-	if(h.version != VPSHELL_MODELSET_VERSION || h.headerBytes != sizeof(VPModelSetHeader) || h.keyBytes != sizeof(VPModelSetKey))
+	if(h.version != SP64SHELL_MODELSET_VERSION || h.headerBytes != sizeof(VPModelSetHeader) || h.keyBytes != sizeof(VPModelSetKey))
 		return VPMSET_VERSION;
 	if(h.serverPid != serverPid)
 		return VPMSET_PID;
-	if(h.keyCount > VPSHELL_MODELSET_MAX_KEYS || h.keyOffset != 64 ||
+	if(h.keyCount > SP64SHELL_MODELSET_MAX_KEYS || h.keyOffset != 64 ||
 	   (uint64_t)h.keyOffset + (uint64_t)h.keyCount * sizeof(VPModelSetKey) > bytes)
 		return VPMSET_BOUNDS;
 	std::vector<VPModelSetKey> keys(h.keyCount);

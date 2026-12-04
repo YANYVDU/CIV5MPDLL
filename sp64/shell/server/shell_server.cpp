@@ -359,7 +359,7 @@ struct GridState
 
 static bool SnapCamera(VPShellHeader* hdr, VPShellCamera& out)
 {
-	VPShellCamera* c = VPSHELL_CAMERA(hdr);
+	VPShellCamera* c = SP64SHELL_CAMERA(hdr);
 	for (int i = 0; i < 16; ++i)
 	{
 		uint32_t s1 = c->seq;
@@ -502,7 +502,7 @@ static int GridFrame(Server& s, GridState& g, const GridOpts& o)
 {
 	VPShellCamera c;
 	bool got = SnapCamera(s.hdr, c);
-	int64_t pc = InterlockedCompareExchange64(&VPSHELL_CAMERA(s.hdr)->presentCount, 0, 0);
+	int64_t pc = InterlockedCompareExchange64(&SP64SHELL_CAMERA(s.hdr)->presentCount, 0, 0);
 	int st = GS_NO_CAMERA;
 	bool tint = false;
 	const VPShellCamera* use = nullptr;
@@ -510,7 +510,7 @@ static int GridFrame(Server& s, GridState& g, const GridOpts& o)
 	uint32_t status = 0;
 	if (!got)
 	{
-		if (VPSHELL_CAMERA(s.hdr)->seq != 0) g.snapFail++;
+		if (SP64SHELL_CAMERA(s.hdr)->seq != 0) g.snapFail++;
 		st = g.haveGood && g.state == GS_OK ? GS_OK : GS_NO_CAMERA;   // a torn snapshot: keep the last state for a frame
 		if (st == GS_OK) use = &g.good;
 	}
@@ -791,7 +791,7 @@ static uint32_t WantTilePlots(const TerrainState& t, const TerrainOpts& o, const
 	if (o.tilePlots) return (uint32_t)o.tilePlots;
 	if (o.residency) return 1;   // issue 3407: the bake's tile is the EXE's, one 64-sample plot
 	VPShellBakeTap bt;
-	if (hdr && SnapBlock(VPSHELL_BAKETAP(hdr), bt) && bt.state == VPBAKE_ACTIVE && bt.tilePlotsX == bt.tilePlotsY &&
+	if (hdr && SnapBlock(SP64SHELL_BAKETAP(hdr), bt) && bt.state == VPBAKE_ACTIVE && bt.tilePlotsX == bt.tilePlotsY &&
 		bt.tilePlotsX >= 1 && bt.tilePlotsX <= c5t::kMaxTilePlots)
 		return bt.tilePlotsX;
 	(void)t;
@@ -854,7 +854,7 @@ static int TerrainLoadTapFile(TerrainState& t, const TerrainOpts& o, const VPShe
 
 static void WriteTapAck(VPShellHeader* hdr, uint32_t loadSeq, uint32_t copySeq, int32_t result)
 {
-	VPShellTap* tap = VPSHELL_TAP(hdr);
+	VPShellTap* tap = SP64SHELL_TAP(hdr);
 	tap->ackServerPid = GetCurrentProcessId();
 	InterlockedExchange((volatile LONG*)&tap->ackResult, result);
 	// issue 3206 [L 2026-11-11]: the DLL accepts an ack only when ackCopySeq == copySeq (shell_shared.h, step 3); without
@@ -870,7 +870,7 @@ static void TapPoll(Server& s, TerrainState& t, const TerrainOpts& o)
 {
 	if (o.tapFile[0]) return;
 	VPShellTap tb;
-	if (!SnapBlock(VPSHELL_TAP(s.hdr), tb)) return;
+	if (!SnapBlock(SP64SHELL_TAP(s.hdr), tb)) return;
 	if (tb.state != t.tapLoggedState)
 	{
 		Log("terrain: tap block state %s (load seq %u, fail reason %u, %llu payload bytes, section '%.64ls')",
@@ -886,7 +886,7 @@ static void TapPoll(Server& s, TerrainState& t, const TerrainOpts& o)
 		VPShellCamera c2;
 		if (SnapCamera(s.hdr, c2) && c2.gridValid == 1 && c2.gridSeq == tb.loadSeq)
 		{
-			uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&VPSHELL_TAP(s.hdr)->requestSeq);
+			uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&SP64SHELL_TAP(s.hdr)->requestSeq);
 			t.tapRequested = true; t.tapRequestLoad = tb.loadSeq; t.tapRequestCopy = tb.copySeq; t.tapRequests++;
 			Log("terrain: tap of load seq %u is %s (copy %u) and this server has no field of it: new copy requested (requestSeq %u)",
 				tb.loadSeq, tb.state == VPTAP_RELEASED ? "RELEASED" : "FAILED ACK_TIMEOUT", tb.copySeq, r);
@@ -1029,7 +1029,7 @@ static void BakePoll(Server& s, TerrainState& t, const TerrainOpts& o)
 {
 	if (o.residency) return;   // issue 3407: the server's own bakes, the EXE's caches are not read
 	VPShellBakeTap bt;
-	if (!SnapBlock(VPSHELL_BAKETAP(s.hdr), bt)) return;
+	if (!SnapBlock(SP64SHELL_BAKETAP(s.hdr), bt)) return;
 	if (bt.state != t.bakeLoggedState)
 	{
 		Log("terrain: bake-tap block state %s (load seq %u, %u slots, tiles %ux%u of %ux%u plots, manifest '%.64ls')",
@@ -1038,7 +1038,7 @@ static void BakePoll(Server& s, TerrainState& t, const TerrainOpts& o)
 		t.bakeLoggedState = bt.state;
 	}
 	if (bt.state != VPBAKE_ACTIVE || !t.haveField) return;
-	uint32_t mseq = VPSHELL_BAKETAP(s.hdr)->manifestSeq;
+	uint32_t mseq = SP64SHELL_BAKETAP(s.hdr)->manifestSeq;
 	if (t.manApplied && mseq == t.appliedManifestSeq) return;
 	auto refuse = [&](const std::string& why) {
 		t.manifestErrors++;
@@ -1068,10 +1068,10 @@ static void BakePoll(Server& s, TerrainState& t, const TerrainOpts& o)
 	VPShellBakeManifest mh;
 	if (t.manSize < sizeof(mh)) return refuse("manifest section of " + std::to_string(t.manSize) + " bytes");
 	memcpy(&mh, t.manView, sizeof(mh));
-	if (mh.magic != VPSHELL_BAKE_MAGIC) return refuse("manifest magic " + std::to_string(mh.magic));
+	if (mh.magic != SP64SHELL_BAKE_MAGIC) return refuse("manifest magic " + std::to_string(mh.magic));
 	if (mh.version != 1) return refuse("manifest version " + std::to_string(mh.version) + " (want 1)");
 	if (mh.slotBytes != sizeof(VPShellBakeSlot)) return refuse("slot size " + std::to_string(mh.slotBytes));
-	if (mh.slotCount > VPSHELL_BAKE_MAX_SLOTS || mh.slotCount != bt.slotCount ||
+	if (mh.slotCount > SP64SHELL_BAKE_MAX_SLOTS || mh.slotCount != bt.slotCount ||
 		sizeof(mh) + (uint64_t)mh.slotCount * sizeof(VPShellBakeSlot) > t.manSize)
 		return refuse("slot count " + std::to_string(mh.slotCount) + " (block " + std::to_string(bt.slotCount) + ", section " + std::to_string(t.manSize) + " bytes)");
 	t.manRefusedLogged = false;
@@ -1109,7 +1109,7 @@ static void BakePoll(Server& s, TerrainState& t, const TerrainOpts& o)
 			{
 				if (k >= want) { SafeRelease(me.srv[k]); SafeRelease(me.tex[k]); continue; }
 				wchar_t name[96];
-				_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_BAKE_TEXTURE_FMT, bt.exePid, i, (unsigned)k);
+				_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_BAKE_TEXTURE_FMT, bt.exePid, i, (unsigned)k);
 				if (!OpenCacheTexture(s, name, me.tex[k], me.srv[k]))
 				{
 					ok = false;   // counted once per slot
@@ -1138,7 +1138,7 @@ static void BakePoll(Server& s, TerrainState& t, const TerrainOpts& o)
 	t.appliedManifestSeq = mseq;
 	t.manifestsApplied++;
 	t.dirty = true;
-	VPShellBakeTap* w = VPSHELL_BAKETAP(s.hdr);
+	VPShellBakeTap* w = SP64SHELL_BAKETAP(s.hdr);
 	w->ackServerPid = GetCurrentProcessId();
 	MemoryBarrier();
 	InterlockedExchange((volatile LONG*)&w->ackManifestSeq, (LONG)mseq);
@@ -1153,7 +1153,7 @@ static void ReleaseDepth(TerrainState& t)
 
 static void PublishDepthBlock(VPShellHeader* hdr, const TerrainState& t, int64_t frameCounter, uint32_t state)
 {
-	VPShellDepth* d = VPSHELL_DEPTH(hdr);
+	VPShellDepth* d = SP64SHELL_DEPTH(hdr);
 	InterlockedIncrement((volatile LONG*)&d->seq);   // odd
 	MemoryBarrier();
 	d->state = state;
@@ -1300,7 +1300,7 @@ static bool TerrainFrame(Server& s, TerrainState& t, const TerrainOpts& o, const
 	BakePoll(s, t, o);
 	VPShellCamera c;
 	bool got = SnapCamera(s.hdr, c);
-	int64_t pc = InterlockedCompareExchange64(&VPSHELL_CAMERA(s.hdr)->presentCount, 0, 0);
+	int64_t pc = InterlockedCompareExchange64(&SP64SHELL_CAMERA(s.hdr)->presentCount, 0, 0);
 	int st = TS_NO_CAMERA;
 	bool newBlock = false;
 	if (got)
@@ -1401,7 +1401,7 @@ static bool TerrainFrame(Server& s, TerrainState& t, const TerrainOpts& o, const
 static void TerrainSecond(Server& s, TerrainState& t)
 {
 	VPShellTap tb = {}; VPShellBakeTap bt = {};
-	bool tapOk = SnapBlock(VPSHELL_TAP(s.hdr), tb), bakeOk = SnapBlock(VPSHELL_BAKETAP(s.hdr), bt);
+	bool tapOk = SnapBlock(SP64SHELL_TAP(s.hdr), tb), bakeOk = SnapBlock(SP64SHELL_BAKETAP(s.hdr), bt);
 	Log("terrain 1s: state=%s drawn=%d blocks=%d stale=%d hidden=%d capped=%d draw_err=%d gpu_ms=%.3f gpu_max_ms=%.3f cpu_ms=%.3f "
 		"tiles=%u culled=%u nocache=%u | tap=%s load_seq=%u loads=%lld tap_err=%lld ack=%d field_err=%lld | bake=%s slots=%zu "
 		"cache_open=%lld cache_missing=%lld cache_refused=%lld manifest_err=%lld manifests=%lld | tot_drawn=%lld tot_draw_err=%lld "
@@ -1477,22 +1477,22 @@ static bool DumpDepth(Server& s, TerrainState& t, const wchar_t* path)
 // ---- --scene bakefake (tests only): a stand-in producer of the bake-tap block and its shared cache textures ----
 static int FakeBakeMain(Server& s, const wchar_t* sectionName, const TerrainOpts& o, double seconds)
 {
-	HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, sectionName);
+	HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, sectionName);
 	if (!sec) { Log("bakefake: section '%ls' failed %u", sectionName, GetLastError()); return 1; }
-	VPShellHeader* hdr = (VPShellHeader*)MapViewOfFile(sec, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	VPShellHeader* hdr = (VPShellHeader*)MapViewOfFile(sec, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if (!hdr) { CloseHandle(sec); return 1; }
 	uint32_t pid = GetCurrentProcessId();
 	uint32_t n = (uint32_t)(o.fakeTilesX * o.fakeTilesY);
 	size_t bytes = sizeof(VPShellBakeManifest) + (size_t)n * sizeof(VPShellBakeSlot);
 	wchar_t manName[64];
-	_snwprintf_s(manName, _countof(manName), _TRUNCATE, VPSHELL_BAKE_SECTION_FMT, pid);
+	_snwprintf_s(manName, _countof(manName), _TRUNCATE, SP64SHELL_BAKE_SECTION_FMT, pid);
 	HANDLE man = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, (DWORD)bytes, manName);
 	uint8_t* mv = man ? (uint8_t*)MapViewOfFile(man, FILE_MAP_ALL_ACCESS, 0, 0, bytes) : nullptr;
 	if (!mv) { Log("bakefake: manifest section failed %u", GetLastError()); return 1; }
 	std::vector<ID3D11Texture2D*> texs;
 	std::vector<HANDLE> handles;
 	VPShellBakeManifest* mh = (VPShellBakeManifest*)mv;
-	mh->magic = VPSHELL_BAKE_MAGIC; mh->version = (uint32_t)o.fakeManifestVersion; mh->slotCount = n; mh->slotBytes = sizeof(VPShellBakeSlot);
+	mh->magic = SP64SHELL_BAKE_MAGIC; mh->version = (uint32_t)o.fakeManifestVersion; mh->slotCount = n; mh->slotBytes = sizeof(VPShellBakeSlot);
 	uint32_t tp = o.tilePlots ? (uint32_t)o.tilePlots : c5t::kDefaultTilePlots;
 	for (uint32_t i = 0; i < n; ++i)
 	{
@@ -1516,7 +1516,7 @@ static int FakeBakeMain(Server& s, const wchar_t* sectionName, const TerrainOpts
 				IDXGIResource1* r1 = nullptr;
 				if (SUCCEEDED(hr)) hr = tex->QueryInterface(__uuidof(IDXGIResource1), (void**)&r1);
 				wchar_t name[96];
-				_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_BAKE_TEXTURE_FMT, pid, i, (unsigned)k);
+				_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_BAKE_TEXTURE_FMT, pid, i, (unsigned)k);
 				HANDLE h = nullptr;
 				if (SUCCEEDED(hr)) hr = r1->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ, name, &h);
 				SafeRelease(r1);
@@ -1533,7 +1533,7 @@ static int FakeBakeMain(Server& s, const wchar_t* sectionName, const TerrainOpts
 		sl->seq = 2;
 	}
 	s.ctx->Flush();
-	VPShellBakeTap* bt = VPSHELL_BAKETAP(hdr);
+	VPShellBakeTap* bt = SP64SHELL_BAKETAP(hdr);
 	InterlockedIncrement((volatile LONG*)&bt->seq);
 	MemoryBarrier();
 	bt->state = VPBAKE_ACTIVE; bt->failReason = 0; bt->exePid = pid; bt->loadSeq = 1; bt->slotCount = n;
@@ -1604,13 +1604,13 @@ static bool PrintLayout(const wchar_t* path)
 	G(VPShellTap, samplesX); G(VPShellTap, samplesY); G(VPShellTap, flags); G(VPShellTap, exePid); G(VPShellTap, payloadBytes);
 	G(VPShellTap, sectionBytes); G(VPShellTap, fnv1a64); G(VPShellTap, readyQpc); G(VPShellTap, copyMs); G(VPShellTap, sectionName);
 	G(VPShellTap, ackLoadSeq); G(VPShellTap, ackResult); G(VPShellTap, ackServerPid);
-	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellTap), VPSHELL_TAP_OFFSET);
+	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellTap), SP64SHELL_TAP_OFFSET);
 	fprintf(f, "\"baketap\": {");
 	G(VPShellBakeTap, seq); G(VPShellBakeTap, state); G(VPShellBakeTap, failReason); G(VPShellBakeTap, exePid); G(VPShellBakeTap, loadSeq);
 	G(VPShellBakeTap, slotCount); G(VPShellBakeTap, tilesX); G(VPShellBakeTap, tilesY); G(VPShellBakeTap, tilePlotsX); G(VPShellBakeTap, tilePlotsY);
 	G(VPShellBakeTap, manifestSeq); G(VPShellBakeTap, manifestBytes); G(VPShellBakeTap, copiesTotal); G(VPShellBakeTap, copyMsTotal);
 	G(VPShellBakeTap, manifestName); G(VPShellBakeTap, ackManifestSeq); G(VPShellBakeTap, ackServerPid);
-	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellBakeTap), VPSHELL_BAKETAP_OFFSET);
+	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellBakeTap), SP64SHELL_BAKETAP_OFFSET);
 	fprintf(f, "\"bakeslot\": {");
 	G(VPShellBakeSlot, seq); G(VPShellBakeSlot, state); G(VPShellBakeSlot, tileIndex); G(VPShellBakeSlot, tileX); G(VPShellBakeSlot, tileY);
 	G(VPShellBakeSlot, lod); G(VPShellBakeSlot, generation); G(VPShellBakeSlot, width); G(VPShellBakeSlot, height); G(VPShellBakeSlot, mips);
@@ -1619,10 +1619,10 @@ static bool PrintLayout(const wchar_t* path)
 	fprintf(f, "\"depth\": {");
 	G(VPShellDepth, seq); G(VPShellDepth, state); G(VPShellDepth, generation); G(VPShellDepth, width); G(VPShellDepth, height);
 	G(VPShellDepth, dxgiFormat); G(VPShellDepth, encoding); G(VPShellDepth, frameCounter); G(VPShellDepth, textureName);
-	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellDepth), VPSHELL_DEPTH_OFFSET);
+	fprintf(f, "\"sizeof\": %u, \"offset\": %u}, ", (unsigned)sizeof(VPShellDepth), SP64SHELL_DEPTH_OFFSET);
 #undef G
-	fprintf(f, "\"sizeof\": %u, \"offset\": %u, \"section_bytes\": %u, \"version\": %u}\n", (unsigned)sizeof(VPShellCamera), VPSHELL_CAMERA_OFFSET,
-		VPSHELL_SECTION_BYTES, VPSHELL_VERSION);
+	fprintf(f, "\"sizeof\": %u, \"offset\": %u, \"section_bytes\": %u, \"version\": %u}\n", (unsigned)sizeof(VPShellCamera), SP64SHELL_CAMERA_OFFSET,
+		SP64SHELL_SECTION_BYTES, SP64SHELL_VERSION);
 	return fclose(f) == 0;
 }
 
@@ -1648,8 +1648,8 @@ int wmain(int argc, wchar_t** argv)
 	UINT width = 1920, height = 1080;
 	double rate = 60.0;
 	uint64_t wantLuid = 0;
-	const wchar_t* sectionName = VPSHELL_SECTION_DEFAULT;
-	const wchar_t* baseName = VPSHELL_TEXTURE_BASE_DEFAULT;
+	const wchar_t* sectionName = SP64SHELL_SECTION_DEFAULT;
+	const wchar_t* baseName = SP64SHELL_TEXTURE_BASE_DEFAULT;
 	double seconds = 0;
 	const wchar_t* logPath = L"shell_server.log";
 	bool gpuSync = true;
@@ -1726,12 +1726,12 @@ int wmain(int argc, wchar_t** argv)
 		else if (!wcscmp(a, L"--fake-tiles"))
 		{
 			unsigned w = 0, h = 0; wchar_t extra = 0;
-			ok = swscanf_s(v, L"%ux%u%c", &w, &h, &extra, 1) == 2 && w >= 1 && h >= 1 && w * h <= VPSHELL_BAKE_MAX_SLOTS;
+			ok = swscanf_s(v, L"%ux%u%c", &w, &h, &extra, 1) == 2 && w >= 1 && h >= 1 && w * h <= SP64SHELL_BAKE_MAX_SLOTS;
 			if (ok) { to.fakeTilesX = (int)w; to.fakeTilesY = (int)h; }
 		}
 		else if (!wcscmp(a, L"--overlay-grid")) { int og = 0; ok = ArgI(a, v, 0, 1, og); to.overlayGrid = og != 0; }
 		else if (!wcscmp(a, L"--fake-typeless")) { int ft = 0; ok = ArgI(a, v, 0, 1, ft); to.fakeTypeless = ft != 0; }
-		else if (!wcscmp(a, L"--fake-missing")) ok = ArgI(a, v, 0, (int)VPSHELL_BAKE_MAX_SLOTS - 1, to.fakeMissing);
+		else if (!wcscmp(a, L"--fake-missing")) ok = ArgI(a, v, 0, (int)SP64SHELL_BAKE_MAX_SLOTS - 1, to.fakeMissing);
 		else if (!wcscmp(a, L"--fake-manifest-version")) ok = ArgI(a, v, 0, 1000, to.fakeManifestVersion);
 		else if (!wcscmp(a, L"--bake"))
 		{
@@ -1850,18 +1850,18 @@ int wmain(int argc, wchar_t** argv)
 	s.dev->CreateQuery(&qd, &s.syncQuery);
 
 	// Shared section: create or open (a client may still hold the previous server's section).
-	s.section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, sectionName);
+	s.section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, sectionName);
 	if (!s.section) { Log("CreateFileMapping('%ls') failed %u", sectionName, GetLastError()); return 1; }
 	bool existed = GetLastError() == ERROR_ALREADY_EXISTS;
-	s.hdr = (VPShellHeader*)MapViewOfFile(s.section, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	s.hdr = (VPShellHeader*)MapViewOfFile(s.section, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if (!s.hdr) { Log("MapViewOfFile failed %u", GetLastError()); return 1; }
 	Log("section '%ls' %s", sectionName, existed ? "opened (already existed: client or previous server holds it)" : "created");
-	if (s.hdr->magic != VPSHELL_MAGIC) { s.hdr->texSeq = 0; s.hdr->reqSeq = 0; s.hdr->ackSeq = 0; }
+	if (s.hdr->magic != SP64SHELL_MAGIC) { s.hdr->texSeq = 0; s.hdr->reqSeq = 0; s.hdr->ackSeq = 0; }
 	s.hdr->qpcFrequency = g_freq.QuadPart;
 	s.hdr->frameCounter = 0;
 	s.hdr->frameQpc = 0;
 	s.hdr->framesOverwritten = 0;
-	s.hdr->version = VPSHELL_VERSION;
+	s.hdr->version = SP64SHELL_VERSION;
 	GridState grid;
 	if ((sceneGrid || (sceneTerrain && to.overlayGrid)) && !GridInit(s, grid, go)) return 1;
 	TerrainState terrain;
@@ -1893,7 +1893,7 @@ int wmain(int argc, wchar_t** argv)
 	s.hdr->ackSeq = pendingSeq;
 	if (!CreateTextures(s, width, height, baseName)) return 1;
 	MemoryBarrier();
-	s.hdr->magic = VPSHELL_MAGIC;
+	s.hdr->magic = SP64SHELL_MAGIC;
 	LogMemory(s, "start");
 
 	const int64_t start = Qpc();

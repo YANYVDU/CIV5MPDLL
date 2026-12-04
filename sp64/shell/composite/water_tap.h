@@ -8,13 +8,13 @@
 // VPShellWaterImage, VPShellWaterRecord in shell/common/shell_shared.h. What it reads and why:
 // research/05-graphics-composition/water-system.md section 9.
 //
-// Keys it reads itself from [composite] of shell_composite.ini (or VPSHELL_<KEY>), at each copy start:
+// Keys it reads itself from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), at each copy start:
 //   water_delay_frames (60)  Presents with camera OK and an unchanged grid seq before a copy starts
 //   water_scene_frames (30)  frames with the scene-clear list since the grid seq changed (a reload keeps the camera OK
 //                            through the load screen, which has no scene clear). Neither applies when the composite's
 //                            load gate says first load (WaterTapEnv::firstLoadOpen, ticket 0408)
-//   water_ack_timeout_ms (VPSHELL_WATERTAP_ACK_TIMEOUT_MS)
-//   water_max_kb (VPSHELL_WATER_MAX_BYTES / 1024)  image size limit (tests lower it)
+//   water_ack_timeout_ms (SP64SHELL_WATERTAP_ACK_TIMEOUT_MS)
+//   water_max_kb (SP64SHELL_WATER_MAX_BYTES / 1024)  image size limit (tests lower it)
 //   water_test=<mode>        test only: a synthetic EXE in this DLL's memory (water_tap.cpp, kTestNames)
 // The kill switch is water_tap=0 (Config::waterTap of shell_composite.cpp, re-read when the ini changes).
 #pragma once

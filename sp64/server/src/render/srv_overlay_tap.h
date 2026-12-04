@@ -52,7 +52,7 @@ struct OverlayFrame
 	ID3D11ShaderResourceView* srv = nullptr;   // R8G8B8A8_UNORM over all mips of the slot's shared texture (owned by the
 	                                           // reader); 2048 x 2048 x 12 or, at Overlay Detail Low, 1024 x 1024 x 11
 	uint32_t numViews = 0;                     // OverlayProj matrices below (the EXE's g_NumViews of that frame)
-	float overlayProj[VPSHELL_OVERLAY_MAX_VIEWS][16] = {};   // row-major as the EXE stores them (0xDA1690 + 0x40 v)
+	float overlayProj[SP64SHELL_OVERLAY_MAX_VIEWS][16] = {};   // row-major as the EXE stores them (0xDA1690 + 0x40 v)
 	uint64_t presentCount = 0;                 // the camera block's presentCount of the EXE Present the copy was made at
 	uint32_t generation = 0;
 	uint32_t slot = 0xFFFFFFFFu;

@@ -30,7 +30,7 @@
 //
 // Keys: farm_guard = 1 (default) | 0 in [composite] of shell_composite.ini (Config::farmGuard of shell_composite.cpp,
 // re-read when the ini changes): 0 puts the builder's own address back into a swapped node (not after a bad result).
-// farm_builder = 1 (default) | 0 (ticket 4853, epic 0528 D; the proxy sets VPSHELL_FARM_BUILDER=0 with SP64Options.ini
+// farm_builder = 1 (default) | 0 (ticket 4853, epic 0528 D; the proxy sets SP64SHELL_FARM_BUILDER=0 with SP64Options.ini
 // [Renderer] ServerFarmFields = 1, when the server lays out its own farm fields): with 0 FgHook returns before the builder
 // call (counted skipServer, event line "skipped-server") and the hook stays in the node whatever farm_guard says, so the
 // EXE's farm layout never runs and its graph keeps only what other writers put there.
@@ -40,12 +40,12 @@
 // object the builder uses and writes the payload's hex x and y into the record, so the EXE's farm manager makes the farm's
 // building (research/05-graphics-composition/cities-and-landmarks.md 2.6.1). A call of EXE functions, no byte of the EXE
 // changed. Its own patterns (FgPostCheckPatterns) must match, else the post stays off with one LOUD line and the guard runs
-// as before. Test switch: farm_end_post = 1 (default) | 0 in [composite] (VPSHELL_FARM_END_POST first; read by the proxy,
+// as before. Test switch: farm_end_post = 1 (default) | 0 in [composite] (SP64SHELL_FARM_END_POST first; read by the proxy,
 // the owner; FarmGuardEnv::farmEndPostOff). Counters: FgStats posts, postFail*, postRefused, postSwitchedOff; the event
 // line word "skipped-server-posted".
 // Ticket 4854 (M3): every in-game line and every burst line is followed by one "farm_guard: graph (...)" line, a read-only
 // scan of the graph's cell lists, nodes and endpoints (FgGraphScan below), with farm_guard and farm_builder at any value.
-// Environment: VPSHELL_RUN_DIR (the proxy's run folder) names where farm-guard.log goes.
+// Environment: SP64SHELL_RUN_DIR (the proxy's run folder) names where farm-guard.log goes.
 //
 // Ticket 0535: one owner per process. The same source is compiled into the proxy (proxy/src/proxy_farm_guard.cpp), which
 // owns the guard on every 64-bit start, also without the composite (ServerRenderer = 0). The owner creates a shared page
@@ -154,7 +154,7 @@ bool FgAreaWritePatterns(int build, uint32_t base, uint32_t imageBytes, int brok
 // Ticket 0657: the farm buildings on the server's fields (research/05-graphics-composition/cities-and-landmarks.md 2.6.2,
 // 2.6.3). With farm_builder=0 the EXE's farm manager has no field curves and its placer keeps each building at the plot
 // centre; stock puts it at the centroid of one of the plot's fields. The server publishes that point per farm plot in
-// <VPSHELL_SECTION>.Farm (shell/common/vp_farm_points.h). The owner swaps the function words of the farm manager's two
+// <SP64SHELL_SECTION>.Farm (shell/common/vp_farm_points.h). The owner swaps the function words of the farm manager's two
 // placing listeners (a data write under each manager's own registration lock, as F1): the farm end (A manager, type 5,
 // fg_farm_end_listener) and the era (B manager, type 48, fg_farm_era_listener). Their pass-throughs (FarmGuard_EdgeEnd,
 // FarmGuard_EdgeEra) give each record whose plot has a server point ONE curve of the patch's own for the length of the EXE's
@@ -168,7 +168,7 @@ bool FgAreaWritePatterns(int build, uint32_t base, uint32_t imageBytes, int brok
 // a plot missing from a DONE list) the EXE's listener runs as before 0657 (the plot centre), counted. Owner words are stubs
 // in the shared page that jump to the EXE's own listener while no owner is attached (a node that outlives a proxy image
 // behaves as stock). A node of an earlier registration beside a new one is retired to the inert word, as F1's.
-// Test switch: farm_edge = 1 (default) | 0 in [composite] (VPSHELL_FARM_EDGE first; read by the proxy).
+// Test switch: farm_edge = 1 (default) | 0 in [composite] (SP64SHELL_FARM_EDGE first; read by the proxy).
 struct FgEdgeWorld
 {
 	FgWorld end;                 // lock, mgr, slotOff 0x30 of the A manager; builder = fg_farm_end_listener; builderObj 0 (any)
@@ -214,7 +214,7 @@ void FarmGuard_TestEdgeHold(double loadMs, double missingMs);   // the hold limi
 // the EXE that lives to the process's end) is swapped: other Particle objects (scenes) are left alone. The node word is a
 // stub of the shared page (FgShared::treadStub) that jumps to the EXE's listener while no owner is attached. Five byte
 // patterns must match (FgTreadCheckPatterns), else the filter stays OFF with one LOUD line. Key: tread_filter (default 0)
-// in [composite], VPSHELL_TREAD_FILTER first; the proxy sets it from [Renderer] HideTreadEffect with ServerUnits = 1.
+// in [composite], SP64SHELL_TREAD_FILTER first; the proxy sets it from [Renderer] HideTreadEffect with ServerUnits = 1.
 #define FG_TREAD_SLOT_OFF 0x148u     // mgr + 8 + 0x28 * 8: type 0x28's handler; +4 its listener list (A manager)
 #define FG_TREAD_LISTS_OFF 0x14Cu    // tf_a28_lists - qg_channel_index (checked by FgTreadWorldFromBase)
 #define FG_SP64_KEY_TAG 0x56503634u  // 'VP64': the shell effect player's owner key, dword 3 (payload +0x4C)

@@ -32,7 +32,7 @@
 //
 // Keys (shell_composite.ini [composite], read by shell_composite.cpp): unit_filter = auto | on | off (auto = the mode
 // word; on and off are TEST ONLY and logged), hook_units (the kill switch of every hook of this file). Test only, read
-// here (VPSHELL_<KEY> or the ini): unit_filter_fault = draw | set | create | present (one access violation in that
+// here (SP64SHELL_<KEY> or the ini): unit_filter_fault = draw | set | create | present (one access violation in that
 // detour), unit_filter_table = <file> (lines "<index> <64 hex digits>": the digests of programs 0..11 replaced, for the
 // stand-in host whose shaders are not the EXE's; logged LOUD).
 //
@@ -115,7 +115,7 @@ struct UnitFilterEnv
 };
 
 // ---- the model tap (ticket 4874): resource identity at creation, the Unmap copy, the command lists' records ----
-// Ticket 0719, optional key model_map_cache (not in shell_composite.ini; [composite] or VPSHELL_MODEL_MAP_CACHE): 1 (the
+// Ticket 0719, optional key model_map_cache (not in shell_composite.ini; [composite] or SP64SHELL_MODEL_MAP_CACHE): 1 (the
 // default) = a WRITE_DISCARD Map of a DYNAMIC non-constant buffer the copy wants hands the EXE a staging of ordinary memory,
 // and its Unmap forwards the written pages to the driver's memory before the copy reads the staging (unit_filter.cpp,
 // g_mapCache); 0 = every Map hands the EXE the driver's memory and the copy reads it there (the path before 0719);

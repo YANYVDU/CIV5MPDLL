@@ -101,7 +101,7 @@ std::string ShowNotice(const std::string& text, const std::string& stripPrefix =
 
 // ================================================================================================ the title prefix
 // Ticket 0680: while the patch runs (a good mode=on boot), the game window's title carries the options file's [Shell]
-// WindowTitlePrefix (default "[VP64] "): "[VP64] Sid Meier's Civilization V (DX11)". No code write to the EXE (D228):
+// WindowTitlePrefix (default "[SP64] "): "[SP64] Sid Meier's Civilization V (DX11)". No code write to the EXE (D228):
 // the window's own WM_SETTEXT, as the notice above.
 
 // The title rule. The title the window should carry, given its current title: prefix + current, except when the prefix

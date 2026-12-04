@@ -26,7 +26,7 @@ import renderfx as fx
 MAGIC = 0x54443543           # 'C5DT'
 READY, FAILED, OFF = 2, 3, 4
 FAIL_PATTERN, FAIL_LAYOUT = 1, 3
-OVERLAY_OFFSET = 3904       # VPSHELL_OVERLAYTAP_OFFSET (shell_shared.h): seq, state, failReason, exePid
+OVERLAY_OFFSET = 3904       # SP64SHELL_OVERLAYTAP_OFFSET (shell_shared.h): seq, state, failReason, exePid
 WORLD = (0.0, 0.0, 384.0, 384.0)
 
 

@@ -460,9 +460,9 @@ std::unique_ptr<OverlaySource> MakeFileOverlaySource(ID3D11Device* dev, const st
 		const FileOverlayFrame& f = frames[i];
 		if(!f.bound)
 			continue;
-		if(f.numViews < 1 || f.numViews > VPSHELL_OVERLAY_MAX_VIEWS)
+		if(f.numViews < 1 || f.numViews > SP64SHELL_OVERLAY_MAX_VIEWS)
 		{
-			SetWhy(why, Fmt("frame %zu: numViews %u outside 1..%u", i, f.numViews, (unsigned)VPSHELL_OVERLAY_MAX_VIEWS));
+			SetWhy(why, Fmt("frame %zu: numViews %u outside 1..%u", i, f.numViews, (unsigned)SP64SHELL_OVERLAY_MAX_VIEWS));
 			return nullptr;
 		}
 		if(s->srvs.count(f.sha256))

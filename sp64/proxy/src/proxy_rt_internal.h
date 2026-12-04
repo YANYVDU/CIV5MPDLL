@@ -15,7 +15,7 @@ struct Options;
 
 namespace ProxyRtInt
 {
-// ---- log (vpproxy.log) ----------------------------------------------------------------------------------------
+// ---- log (sp64proxy.log) ----------------------------------------------------------------------------------------
 void Log(const char* fmt, ...);
 void LogFlush();
 // Ticket 0691 (D242): the composite reports the server HUNG (no frame for lockstep_hung_ms): the failure route of a server

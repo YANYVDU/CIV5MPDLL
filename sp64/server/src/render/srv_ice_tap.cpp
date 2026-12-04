@@ -85,24 +85,24 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellIceTapControl* block
 	}
 	VPShellIceImage h;
 	memcpy(&h, p, sizeof(h));
-	if(h.magic != VPSHELL_ICE_MAGIC)
+	if(h.magic != SP64SHELL_ICE_MAGIC)
 	{
-		why = Fmt("image magic 0x%08X, expected 0x%08X", h.magic, VPSHELL_ICE_MAGIC);
+		why = Fmt("image magic 0x%08X, expected 0x%08X", h.magic, SP64SHELL_ICE_MAGIC);
 		return IREF_MAGIC;
 	}
-	if(h.version != VPSHELL_ICE_VERSION)
+	if(h.version != SP64SHELL_ICE_VERSION)
 	{
-		why = Fmt("image version %u, this reader knows %u", h.version, VPSHELL_ICE_VERSION);
+		why = Fmt("image version %u, this reader knows %u", h.version, SP64SHELL_ICE_VERSION);
 		return IREF_VERSION;
 	}
 	if(h.headerBytes != sizeof(VPShellIceImage) || h.chunkBytes != sizeof(VPShellIceChunk) ||
-	   h.fieldsBase != VPSHELL_ICE_FIELDS_BASE || h.fieldsBytes != VPSHELL_ICE_FIELDS_BYTES || h.vbStride != VPSHELL_ICE_STRIDE ||
-	   h.ibFormat != VPSHELL_ICE_INDEX_FORMAT)
+	   h.fieldsBase != SP64SHELL_ICE_FIELDS_BASE || h.fieldsBytes != SP64SHELL_ICE_FIELDS_BYTES || h.vbStride != SP64SHELL_ICE_STRIDE ||
+	   h.ibFormat != SP64SHELL_ICE_INDEX_FORMAT)
 	{
 		why = Fmt("header %u / chunk %u bytes, fields +0x%X x %u, stride %u, index format %u (expected %u / %u, +0x%X x %u, %u, %u)",
 		          h.headerBytes, h.chunkBytes, h.fieldsBase, h.fieldsBytes, h.vbStride, h.ibFormat, (unsigned)sizeof(VPShellIceImage),
-		          (unsigned)sizeof(VPShellIceChunk), VPSHELL_ICE_FIELDS_BASE, VPSHELL_ICE_FIELDS_BYTES, VPSHELL_ICE_STRIDE,
-		          VPSHELL_ICE_INDEX_FORMAT);
+		          (unsigned)sizeof(VPShellIceChunk), SP64SHELL_ICE_FIELDS_BASE, SP64SHELL_ICE_FIELDS_BYTES, SP64SHELL_ICE_STRIDE,
+		          SP64SHELL_ICE_INDEX_FORMAT);
 		return IREF_SIZES;
 	}
 	if(h.imageBytes != n)
@@ -133,11 +133,11 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellIceTapControl* block
 			return IREF_DISAGREE;
 		}
 	}
-	if(h.chunkCount == 0 || h.chunkCount > VPSHELL_ICE_MAX_CHUNKS || h.vbBytes == 0 || h.vbBytes % VPSHELL_ICE_STRIDE ||
-	   h.ibBytes == 0 || h.ibBytes % 2 || h.vbBytes > VPSHELL_ICE_MAX_BYTES || h.ibBytes > VPSHELL_ICE_MAX_BYTES)
+	if(h.chunkCount == 0 || h.chunkCount > SP64SHELL_ICE_MAX_CHUNKS || h.vbBytes == 0 || h.vbBytes % SP64SHELL_ICE_STRIDE ||
+	   h.ibBytes == 0 || h.ibBytes % 2 || h.vbBytes > SP64SHELL_ICE_MAX_BYTES || h.ibBytes > SP64SHELL_ICE_MAX_BYTES)
 	{
 		why = Fmt("%u chunks (1..%u), VB %u bytes (whole 8-byte vertices), IB %u bytes (whole R16 indices)", h.chunkCount,
-		          VPSHELL_ICE_MAX_CHUNKS, h.vbBytes, h.ibBytes);
+		          SP64SHELL_ICE_MAX_CHUNKS, h.vbBytes, h.ibBytes);
 		return IREF_COUNT;
 	}
 	// the blocks: fields, chunks, VB, IB in this order after the header, 16-byte aligned, inside the image
@@ -164,7 +164,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellIceTapControl* block
 	}
 	// the fields
 	const uint8_t* fld = p + h.fieldsOffset;
-	auto at = [&](uint32_t off) { return off - VPSHELL_ICE_FIELDS_BASE; };
+	auto at = [&](uint32_t off) { return off - SP64SHELL_ICE_FIELDS_BASE; };
 	if(fld[at(0xFEA5)] != 1 || U32(fld, at(0xFF30)) != h.chunkCount || U32(fld, at(0xFEE4)) != h.vbHandle ||
 	   U32(fld, at(0xFEE8)) != h.ibHandle)
 	{
@@ -185,7 +185,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellIceTapControl* block
 		return IREF_FIELDS;
 	}
 	// the chunks
-	const uint32_t vertices = h.vbBytes / VPSHELL_ICE_STRIDE, indices = h.ibBytes / 2;
+	const uint32_t vertices = h.vbBytes / SP64SHELL_ICE_STRIDE, indices = h.ibBytes / 2;
 	const uint8_t* ib = p + h.ibOffset;
 	std::vector<c5r::ice::Chunk> chunks;
 	try
@@ -243,8 +243,8 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellIceTapControl* block
 		m.vb.assign(p + h.vbOffset, p + h.vbOffset + h.vbBytes);
 		m.ib.assign(ib, ib + h.ibBytes);
 		m.chunks = std::move(chunks);
-		static_assert(sizeof(m.fields.raw) == VPSHELL_ICE_FIELDS_BYTES, "fields size");
-		memcpy(m.fields.raw, fld, VPSHELL_ICE_FIELDS_BYTES);
+		static_assert(sizeof(m.fields.raw) == SP64SHELL_ICE_FIELDS_BYTES, "fields size");
+		memcpy(m.fields.raw, fld, SP64SHELL_ICE_FIELDS_BYTES);
 		m.fields.valid = true;
 		out = std::move(m);
 	}
@@ -265,10 +265,10 @@ c5r::Status ReadWholeFile(const std::wstring& path, std::vector<uint8_t>& buf, s
 		return c5r::Status::fail(c5r::Err::Io, why);
 	}
 	LARGE_INTEGER sz = {};
-	if(!GetFileSizeEx(f, &sz) || sz.QuadPart < 0 || (uint64_t)sz.QuadPart > VPSHELL_ICE_MAX_BYTES)
+	if(!GetFileSizeEx(f, &sz) || sz.QuadPart < 0 || (uint64_t)sz.QuadPart > SP64SHELL_ICE_MAX_BYTES)
 	{
 		CloseHandle(f);
-		why = Fmt("'%ls': %lld bytes (limit %llu)", path.c_str(), (long long)sz.QuadPart, (unsigned long long)VPSHELL_ICE_MAX_BYTES);
+		why = Fmt("'%ls': %lld bytes (limit %llu)", path.c_str(), (long long)sz.QuadPart, (unsigned long long)SP64SHELL_ICE_MAX_BYTES);
 		return c5r::Status::fail(c5r::Err::BadLayout, why);
 	}
 	try
@@ -374,11 +374,11 @@ struct IceTapReader::Impl
 		HANDLE h = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, controlName.c_str());
 		if(!h)
 			return false;
-		void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_ICETAP_CONTROL_BYTES);
+		void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_ICETAP_CONTROL_BYTES);
 		if(!v)
 		{
 			RNote("ice: control section '%ls' opens but does not map %u bytes (error %lu)", controlName.c_str(),
-			      VPSHELL_ICETAP_CONTROL_BYTES, GetLastError());
+			      SP64SHELL_ICETAP_CONTROL_BYTES, GetLastError());
 			CloseHandle(h);
 			return false;
 		}
@@ -402,7 +402,7 @@ struct IceTapReader::Impl
 IceTapReader::IceTapReader(uint32_t exePid, VPShellHeader* hdr) : m_impl(new Impl)
 {
 	wchar_t name[64];
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_ICETAP_CONTROL_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_ICETAP_CONTROL_FMT, exePid);
 	m_impl->pid = exePid;
 	m_impl->hdr = hdr;
 	m_impl->controlName = name;
@@ -440,7 +440,7 @@ bool IceTapReader::poll(uint32_t haveGeneration)
 		return ready();
 	}
 	tb.imageName[63] = 0;
-	tb.failText[VPSHELL_ICE_FAILTEXT - 1] = 0;
+	tb.failText[SP64SHELL_ICE_FAILTEXT - 1] = 0;
 	if(tb.state != I.loggedState || tb.failReason != I.loggedFail)
 	{
 		RNote("ice: tap state %s (generation %u, load %u, %u chunks, %llu bytes, fail reason %u%s%s)",
@@ -467,22 +467,22 @@ bool IceTapReader::poll(uint32_t haveGeneration)
 	const int64_t q0 = Qpc();
 	uint32_t reason = IREF_NONE;
 	std::string why;
-	if(tb.magic != VPSHELL_ICE_MAGIC || tb.version != VPSHELL_ICE_VERSION)
+	if(tb.magic != SP64SHELL_ICE_MAGIC || tb.version != SP64SHELL_ICE_VERSION)
 	{
 		reason = IREF_BLOCK_MAGIC;
-		why = Fmt("control block magic 0x%08X version %u, expected 0x%08X version %u", tb.magic, tb.version, VPSHELL_ICE_MAGIC,
-		          VPSHELL_ICE_VERSION);
+		why = Fmt("control block magic 0x%08X version %u, expected 0x%08X version %u", tb.magic, tb.version, SP64SHELL_ICE_MAGIC,
+		          SP64SHELL_ICE_VERSION);
 	}
 	if(!reason)
 	{
 		wchar_t expect[64];
-		_snwprintf_s(expect, _countof(expect), _TRUNCATE, VPSHELL_ICE_IMAGE_FMT, I.pid, tb.generation);
-		if(tb.exePid != I.pid || tb.imageBytes < sizeof(VPShellIceImage) || tb.imageBytes > VPSHELL_ICE_MAX_BYTES ||
+		_snwprintf_s(expect, _countof(expect), _TRUNCATE, SP64SHELL_ICE_IMAGE_FMT, I.pid, tb.generation);
+		if(tb.exePid != I.pid || tb.imageBytes < sizeof(VPShellIceImage) || tb.imageBytes > SP64SHELL_ICE_MAX_BYTES ||
 		   wcscmp(expect, tb.imageName) != 0)
 		{
 			reason = IREF_BLOCK;
 			why = Fmt("control block: pid %u (expected %u), %llu bytes (limit %llu), image '%ls' (expected '%ls')", tb.exePid, I.pid,
-			          (unsigned long long)tb.imageBytes, (unsigned long long)VPSHELL_ICE_MAX_BYTES, tb.imageName, expect);
+			          (unsigned long long)tb.imageBytes, (unsigned long long)SP64SHELL_ICE_MAX_BYTES, tb.imageName, expect);
 		}
 	}
 	if(!reason && I.generation && tb.generation <= I.generation)

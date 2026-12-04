@@ -28,7 +28,7 @@
 // function and writes nothing into the EXE. Addresses: the EXE build table (epic 0590, D202; shell_exe.h): the symbols
 // cut_grid and cam_gridptr and the pattern sites below, by name; their VAs are in the local per-build tables only.
 //
-// Test seam (as forest_test): cut_test=<mode> (ini or VPSHELL_CUT_TEST) builds a synthetic GridHeightmap and grid in this
+// Test seam (as forest_test): cut_test=<mode> (ini or SP64SHELL_CUT_TEST) builds a synthetic GridHeightmap and grid in this
 // DLL's memory and runs the same code on them (BuildTestWorld; shell/tests/test_cut_tap.py recomputes them). A file
 // `shell_composite.cutchange` beside the DLL flips bit 0 of one pooled cell of the test grid (deleted when seen); a file
 // `shell_composite.cutclear` makes the test grid "not made" (byte +0 = 0) and back (deleted when seen). Modes: ok,
@@ -98,7 +98,7 @@ static uint32_t g_logs;
 static char g_lastLoud[256]; static uint32_t g_loudRepeat;
 static wchar_t g_dir[MAX_PATH];
 static uint32_t g_pollMs = 500, g_settlePolls = 2;
-static uint64_t g_maxBytes = VPSHELL_CUT_MAX_BYTES;
+static uint64_t g_maxBytes = SP64SHELL_CUT_MAX_BYTES;
 static HANDLE g_ctl; static VPShellCutTapControl* g_blk;
 static HANDLE g_img, g_prevImg;           // the newest generation's section and the one before it
 static wchar_t g_imgName[64];
@@ -118,7 +118,7 @@ static uint32_t g_tornStreak, g_torn, g_tornLoudS = 120; static bool g_tornLoud;
 static uint32_t g_ackLogged;
 static double g_qpcMs;
 // the copy of one poll
-static unsigned char g_hdr[VPSHELL_CUT_GRID_HDR], g_hdr2[VPSHELL_CUT_GRID_HDR];
+static unsigned char g_hdr[SP64SHELL_CUT_GRID_HDR], g_hdr2[SP64SHELL_CUT_GRID_HDR];
 static unsigned char* g_dirBuf; static uint32_t g_dirCap, g_dirBytes;
 static unsigned char* g_poolBuf; static uint32_t g_poolCap, g_poolBytes;
 static uint32_t g_samplesX, g_samplesY; static float g_ox, g_oy;
@@ -191,7 +191,7 @@ static int g_test; static int g_testPattern = -1; static int g_testTorn = 30, g_
 static char g_testBuild[32], g_testDrop[96];   // cut_test=patterns: the fake image's build, a symbol made "not carried"
 struct TestWorld { unsigned char hm[0x100]; unsigned char grid[0x40]; uint32_t hmPtr; unsigned char* dir; unsigned char* pool;
 	unsigned char* image; void* unmapped; bool poolVa; unsigned char* latePool; };
-#define TEST_POOL_BYTES (12u * VPSHELL_CUT_BLOCK)
+#define TEST_POOL_BYTES (12u * SP64SHELL_CUT_BLOCK)
 static TestWorld* g_tw;
 
 static void FreeTestWorld()
@@ -213,28 +213,28 @@ static void BuildTestWorld()
 	PutF(hm, CT_HM_OX, 1.5f); PutF(hm, CT_HM_OY, -2.25f);
 	g_tw->hmPtr = g_test == T_NOHM ? 0u : (uint32_t)(uintptr_t)hm;
 	const uint32_t tiles = TEST_TX * TEST_TY;
-	g_tw->dir = (unsigned char*)calloc(tiles, VPSHELL_CUT_DIR_ENTRY);
+	g_tw->dir = (unsigned char*)calloc(tiles, SP64SHELL_CUT_DIR_ENTRY);
 	g_tw->poolVa = g_test == T_TORN && g_testTornFree;   // ticket 0690: a pool the "EXE" can release (a read then faults)
 	g_tw->pool = g_tw->poolVa ? (unsigned char*)VirtualAlloc(nullptr, TEST_POOL_BYTES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)
-		: (unsigned char*)calloc(12, VPSHELL_CUT_BLOCK);
+		: (unsigned char*)calloc(12, SP64SHELL_CUT_BLOCK);
 	if (!g_tw->dir || !g_tw->pool) return;
-	memset(g_tw->dir, 0xCD, tiles * VPSHELL_CUT_DIR_ENTRY);   // the EXE leaves bytes +2, +3 and +5..+7 as they were
+	memset(g_tw->dir, 0xCD, tiles * SP64SHELL_CUT_DIR_ENTRY);   // the EXE leaves bytes +2, +3 and +5..+7 as they were
 	for (uint32_t t = 0; t < tiles; ++t)
 	{
-		unsigned char* e = g_tw->dir + t * VPSHELL_CUT_DIR_ENTRY;
+		unsigned char* e = g_tw->dir + t * SP64SHELL_CUT_DIR_ENTRY;
 		if (t % 3 == 0) { Put16(e, 0, 0); Put32(e, 4, 6 - t / 3); }
 		else { Put16(e, 0, 1); e[4] = (unsigned char)((t * 37 + 5) & 0xFF); }
 	}
 	for (uint32_t k = 0; k < 7; ++k)
-		for (uint32_t i = 0; i < VPSHELL_CUT_BLOCK; ++i) g_tw->pool[k * VPSHELL_CUT_BLOCK + i] = (unsigned char)((k * 31 + i * 7) & 0xFF);
-	unsigned char* fb = g_tw->pool + 7 * VPSHELL_CUT_BLOCK;
-	memset(fb, 0xEE, VPSHELL_CUT_BLOCK); Put32(fb, 0, VPCUT_NIL); Put16(fb, 4, 1);
+		for (uint32_t i = 0; i < SP64SHELL_CUT_BLOCK; ++i) g_tw->pool[k * SP64SHELL_CUT_BLOCK + i] = (unsigned char)((k * 31 + i * 7) & 0xFF);
+	unsigned char* fb = g_tw->pool + 7 * SP64SHELL_CUT_BLOCK;
+	memset(fb, 0xEE, SP64SHELL_CUT_BLOCK); Put32(fb, 0, VPCUT_NIL); Put16(fb, 4, 1);
 	g[VPCUT_G_MADE] = g_test == T_NOTMADE ? 0 : 1;
 	Put32(g, VPCUT_G_WIDTH, 112); Put32(g, VPCUT_G_HEIGHT, 48); Put32(g, VPCUT_G_TILESX, TEST_TX); Put32(g, VPCUT_G_TILESY, TEST_TY);
 	Put32(g, VPCUT_G_DIR, (uint32_t)(uintptr_t)g_tw->dir); Put32(g, VPCUT_G_FREE, 7); Put32(g, VPCUT_G_USED, 7);
 	Put32(g, VPCUT_G_POOL, (uint32_t)(uintptr_t)g_tw->pool); Put32(g, VPCUT_G_BLOCKS, TEST_BLOCKS); Put32(g, VPCUT_G_CAPACITY, 12);
-	if (g_test == T_BADSTATE) Put16(g_tw->dir + 4 * VPSHELL_CUT_DIR_ENTRY, 0, 7);
-	if (g_test == T_BADINDEX) Put32(g_tw->dir + 9 * VPSHELL_CUT_DIR_ENTRY, 4, TEST_BLOCKS);
+	if (g_test == T_BADSTATE) Put16(g_tw->dir + 4 * SP64SHELL_CUT_DIR_ENTRY, 0, 7);
+	if (g_test == T_BADINDEX) Put32(g_tw->dir + 9 * SP64SHELL_CUT_DIR_ENTRY, 4, TEST_BLOCKS);
 	if (g_test == T_BADUSED) Put32(g, VPCUT_G_USED, 8);
 	if (g_test == T_BADSIZE) Put32(g, VPCUT_G_WIDTH, 113);
 	if (g_test == T_BADSAMPLES) Put32(hm, CT_HM_SAMPLES_X, 240);
@@ -285,8 +285,8 @@ static void TestChanges()
 	if (GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES)
 	{
 		DeleteFileW(f);
-		g_tw->pool[2 * VPSHELL_CUT_BLOCK + 0x21] ^= 1;
-		CLOG("cut_tap: test: bit 0 of cell 0x21 of block 2 flipped to 0x%02X", g_tw->pool[2 * VPSHELL_CUT_BLOCK + 0x21]);
+		g_tw->pool[2 * SP64SHELL_CUT_BLOCK + 0x21] ^= 1;
+		CLOG("cut_tap: test: bit 0 of cell 0x21 of block 2 flipped to 0x%02X", g_tw->pool[2 * SP64SHELL_CUT_BLOCK + 0x21]);
 	}
 	_snwprintf_s(f, _TRUNCATE, L"%sshell_composite.cutclear", g_dir);
 	if (GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES)
@@ -314,25 +314,25 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"cut_poll_ms", L"VPSHELL_CUT_POLL_MS", v, 96); if (v[0]) g_pollMs = (uint32_t)clamp(_wtoi(v), 1, 600000);
-	get(L"cut_settle_polls", L"VPSHELL_CUT_SETTLE_POLLS", v, 96); if (v[0]) g_settlePolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
-	get(L"cut_max_kb", L"VPSHELL_CUT_MAX_KB", v, 96); if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, 1 << 20) * 1024ull;
-	get(L"cut_loud_polls", L"VPSHELL_CUT_LOUD_POLLS", v, 96); if (v[0]) g_loudPolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
-	get(L"cut_torn_loud_s", L"VPSHELL_CUT_TORN_LOUD_S", v, 96); if (v[0]) g_tornLoudS = (uint32_t)clamp(_wtoi(v), 1, 86400);
-	get(L"cut_test", L"VPSHELL_CUT_TEST", v, 96);
+	get(L"cut_poll_ms", L"SP64SHELL_CUT_POLL_MS", v, 96); if (v[0]) g_pollMs = (uint32_t)clamp(_wtoi(v), 1, 600000);
+	get(L"cut_settle_polls", L"SP64SHELL_CUT_SETTLE_POLLS", v, 96); if (v[0]) g_settlePolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
+	get(L"cut_max_kb", L"SP64SHELL_CUT_MAX_KB", v, 96); if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, 1 << 20) * 1024ull;
+	get(L"cut_loud_polls", L"SP64SHELL_CUT_LOUD_POLLS", v, 96); if (v[0]) g_loudPolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
+	get(L"cut_torn_loud_s", L"SP64SHELL_CUT_TORN_LOUD_S", v, 96); if (v[0]) g_tornLoudS = (uint32_t)clamp(_wtoi(v), 1, 86400);
+	get(L"cut_test", L"SP64SHELL_CUT_TEST", v, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
 	if (a[0] && !g_test) CLOG("cut_tap: cut_test=%s is not a known mode - ignored", a);
-	get(L"cut_test_pattern", L"VPSHELL_CUT_TEST_PATTERN", v, 96);
+	get(L"cut_test_pattern", L"SP64SHELL_CUT_TEST_PATTERN", v, 96);
 	g_testPattern = v[0] ? _wtoi(v) : -1;
-	get(L"cut_test_torn", L"VPSHELL_CUT_TEST_TORN", v, 96);
+	get(L"cut_test_torn", L"SP64SHELL_CUT_TEST_TORN", v, 96);
 	g_testTorn = v[0] ? _wtoi(v) : 30;
-	get(L"cut_test_torn_free", L"VPSHELL_CUT_TEST_TORN_FREE", v, 96);
+	get(L"cut_test_torn_free", L"SP64SHELL_CUT_TEST_TORN_FREE", v, 96);
 	g_testTornFree = v[0] ? clamp(_wtoi(v), 0, 3) : 0;
-	get(L"cut_test_build", L"VPSHELL_CUT_TEST_BUILD", v, 96);
+	get(L"cut_test_build", L"SP64SHELL_CUT_TEST_BUILD", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testBuild, sizeof(g_testBuild), nullptr, nullptr);
-	get(L"cut_test_drop", L"VPSHELL_CUT_TEST_DROP", v, 96);
+	get(L"cut_test_drop", L"SP64SHELL_CUT_TEST_DROP", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testDrop, sizeof(g_testDrop), nullptr, nullptr);
 }
 
@@ -369,10 +369,10 @@ static bool TestPatterns(char* why, size_t whyN)
 static bool OpenControl()
 {
 	if (g_blk) return true;
-	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, VPSHELL_CUTTAP_CONTROL_FMT, GetCurrentProcessId());
-	g_ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, VPSHELL_CUTTAP_CONTROL_BYTES, name);
+	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, SP64SHELL_CUTTAP_CONTROL_FMT, GetCurrentProcessId());
+	g_ctl = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, SP64SHELL_CUTTAP_CONTROL_BYTES, name);
 	if (!g_ctl) { Loud("CreateFileMapping('%ls') failed, error %lu - the tap cannot publish", name, GetLastError()); return false; }
-	g_blk = (VPShellCutTapControl*)MapViewOfFile(g_ctl, FILE_MAP_WRITE, 0, 0, VPSHELL_CUTTAP_CONTROL_BYTES);
+	g_blk = (VPShellCutTapControl*)MapViewOfFile(g_ctl, FILE_MAP_WRITE, 0, 0, SP64SHELL_CUTTAP_CONTROL_BYTES);
 	if (!g_blk) { Loud("MapViewOfFile('%ls') failed, error %lu", name, GetLastError()); CloseHandle(g_ctl); g_ctl = nullptr; return false; }
 	return true;
 }
@@ -384,7 +384,7 @@ static void Publish()
 	InterlockedIncrement((volatile LONG*)&t->seq);
 	MemoryBarrier();
 	const bool img = g_img != nullptr;
-	t->magic = VPSHELL_CUT_MAGIC; t->version = VPSHELL_CUT_VERSION; t->headerBytes = sizeof(VPShellCutTapControl);
+	t->magic = SP64SHELL_CUT_MAGIC; t->version = SP64SHELL_CUT_VERSION; t->headerBytes = sizeof(VPShellCutTapControl);
 	t->state = g_state; t->failReason = g_fail; t->exePid = GetCurrentProcessId();
 	t->generation = img ? g_gen : 0; t->loadSeq = img ? g_imgLoad : (uint32_t)g_envGridSeq;
 	t->tilesX = img ? g_imgTilesX : 0; t->tilesY = img ? g_imgTilesY : 0; t->poolBlocks = img ? g_imgBlocks : 0;
@@ -476,10 +476,10 @@ static int ReadGrid(uintptr_t gridVa, uintptr_t hmPtrVa, char* why, size_t whyN)
 	const uint32_t w = U32(g_hdr, VPCUT_G_WIDTH), h = U32(g_hdr, VPCUT_G_HEIGHT), tx = U32(g_hdr, VPCUT_G_TILESX), ty = U32(g_hdr, VPCUT_G_TILESY);
 	const uint32_t dir = U32(g_hdr, VPCUT_G_DIR), used = U32(g_hdr, VPCUT_G_USED), pool = U32(g_hdr, VPCUT_G_POOL);
 	const uint32_t blocks = U32(g_hdr, VPCUT_G_BLOCKS), cap = U32(g_hdr, VPCUT_G_CAPACITY);
-	if (!w || !h || (w & 15) || (h & 15) || tx != w / 16 || ty != h / 16 || tx > VPSHELL_CUT_MAX_TILES || ty > VPSHELL_CUT_MAX_TILES)
+	if (!w || !h || (w & 15) || (h & 15) || tx != w / 16 || ty != h / 16 || tx > SP64SHELL_CUT_MAX_TILES || ty > SP64SHELL_CUT_MAX_TILES)
 	{
 		_snprintf_s(why, whyN, _TRUNCATE, "grid size %u x %u cells, %u x %u tiles (multiples of 16, tiles = cells / 16, at most %u)",
-			w, h, tx, ty, VPSHELL_CUT_MAX_TILES);
+			w, h, tx, ty, SP64SHELL_CUT_MAX_TILES);
 		return 2;
 	}
 	const uint32_t tiles = tx * ty;
@@ -503,8 +503,8 @@ static int ReadGrid(uintptr_t gridVa, uintptr_t hmPtrVa, char* why, size_t whyN)
 		return 2;
 	}
 	if (!isfinite(g_ox) || !isfinite(g_oy)) { _snprintf_s(why, whyN, _TRUNCATE, "the origin (%g, %g) is not finite", g_ox, g_oy); return 2; }
-	g_dirBytes = tiles * VPSHELL_CUT_DIR_ENTRY;
-	g_poolBytes = blocks * VPSHELL_CUT_BLOCK;
+	g_dirBytes = tiles * SP64SHELL_CUT_DIR_ENTRY;
+	g_poolBytes = blocks * SP64SHELL_CUT_BLOCK;
 	if (!Grow(&g_dirBuf, &g_dirCap, g_dirBytes) || !Grow(&g_poolBuf, &g_poolCap, g_poolBytes ? g_poolBytes : 1))
 	{
 		_snprintf_s(why, whyN, _TRUNCATE, "no memory for %u + %u bytes", g_dirBytes, g_poolBytes);
@@ -548,7 +548,7 @@ static int ReadGrid(uintptr_t gridVa, uintptr_t hmPtrVa, char* why, size_t whyN)
 	uint32_t pooled = 0;
 	for (uint32_t t = 0; t < tiles; ++t)
 	{
-		const unsigned char* e = g_dirBuf + t * VPSHELL_CUT_DIR_ENTRY;
+		const unsigned char* e = g_dirBuf + t * SP64SHELL_CUT_DIR_ENTRY;
 		const uint16_t st = U16(e, 0);
 		if (st == 0)
 		{
@@ -577,7 +577,7 @@ static uint64_t CopyHash(uint32_t load)
 static bool PublishImage(uint32_t load)
 {
 	VPShellCutImage hd = {};
-	hd.magic = VPSHELL_CUT_MAGIC; hd.version = VPSHELL_CUT_VERSION; hd.headerBytes = sizeof(VPShellCutImage);
+	hd.magic = SP64SHELL_CUT_MAGIC; hd.version = SP64SHELL_CUT_VERSION; hd.headerBytes = sizeof(VPShellCutImage);
 	hd.generation = g_gen + 1; hd.loadSeq = load; hd.exePid = GetCurrentProcessId();
 	hd.widthCells = U32(g_hdr, VPCUT_G_WIDTH); hd.heightCells = U32(g_hdr, VPCUT_G_HEIGHT);
 	hd.tilesX = U32(g_hdr, VPCUT_G_TILESX); hd.tilesY = U32(g_hdr, VPCUT_G_TILESY);
@@ -586,17 +586,17 @@ static bool PublishImage(uint32_t load)
 	hd.dirOffset = (uint32_t)((sizeof(VPShellCutImage) + 15) & ~15u); hd.dirBytes = g_dirBytes;
 	hd.poolOffset = (hd.dirOffset + g_dirBytes + 15) & ~15u; hd.poolBytes = g_poolBytes;
 	hd.imageBytes = (uint64_t)hd.poolOffset + g_poolBytes;
-	memcpy(hd.gridHeader, g_hdr, VPSHELL_CUT_GRID_HDR);
+	memcpy(hd.gridHeader, g_hdr, SP64SHELL_CUT_GRID_HDR);
 	// information: cells with bits, counted over the grid as the lookup reads it
 	uint32_t tree = 0, set = 0;
 	for (uint32_t t = 0; t < hd.tilesX * hd.tilesY; ++t)
 	{
-		const unsigned char* e = g_dirBuf + t * VPSHELL_CUT_DIR_ENTRY;
+		const unsigned char* e = g_dirBuf + t * SP64SHELL_CUT_DIR_ENTRY;
 		if (U16(e, 0)) { const unsigned char b = e[4]; if (b) set += 256; if (b & 7) tree += 256; }
 		else
 		{
-			const unsigned char* blk = g_poolBuf + (size_t)U32(e, 4) * VPSHELL_CUT_BLOCK;
-			for (uint32_t i = 0; i < VPSHELL_CUT_BLOCK; ++i) { if (blk[i]) set++; if (blk[i] & 7) tree++; }
+			const unsigned char* blk = g_poolBuf + (size_t)U32(e, 4) * SP64SHELL_CUT_BLOCK;
+			for (uint32_t i = 0; i < SP64SHELL_CUT_BLOCK; ++i) { if (blk[i]) set++; if (blk[i] & 7) tree++; }
 		}
 	}
 	hd.treeCells = tree; hd.setCells = set;
@@ -613,7 +613,7 @@ static bool PublishImage(uint32_t load)
 	memcpy(img + hd.dirOffset, g_dirBuf, g_dirBytes);
 	if (g_poolBytes) memcpy(img + hd.poolOffset, g_poolBuf, g_poolBytes);
 	const uint64_t fnv = VPCutFnv(VPCUT_FNV_INIT, img, (size_t)hd.imageBytes);
-	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, VPSHELL_CUT_IMAGE_FMT, GetCurrentProcessId(), hd.generation);
+	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, SP64SHELL_CUT_IMAGE_FMT, GetCurrentProcessId(), hd.generation);
 	const uint64_t secBytes = (hd.imageBytes + 0xFFFF) & ~0xFFFFull;
 	HANDLE sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, (DWORD)(secBytes >> 32), (DWORD)secBytes, name);
 	const DWORD err = GetLastError();

@@ -36,7 +36,7 @@
 // load (the camera block's gridSeq) puts the white view back until a mask the server built after the load is copied.
 // Shutdown (a resize, a retarget) and the process's end put the view and FOWAnim back and log it.
 //
-// Keys ([composite] of shell_composite.ini, or VPSHELL_<KEY>): model_fow (FOW_MODELS_DEFAULT; the proxy reads the same
+// Keys ([composite] of shell_composite.ini, or SP64SHELL_<KEY>): model_fow (FOW_MODELS_DEFAULT; the proxy reads the same
 // switch to load the cloud base), fow_models_wait_ms (30000), fow_models_stale_ms (2000), fow_models_late_loud_ms (30000;
 // 0 = never LOUD; ticket 0415), fow_models_trace (0: 1 = one
 // CSV row per map frame into shell_composite.fowmodels.csv), fow_models_test (test only: a synthetic EXE in this DLL),
@@ -50,7 +50,7 @@
 #include <stdint.h>
 #include "shell_shared.h"
 
-// The model fog's default; proxy_shell.cpp VPSHELL_MODEL_FOW_DEFAULT must say the same.
+// The model fog's default; proxy_shell.cpp SP64SHELL_MODEL_FOW_DEFAULT must say the same.
 #define FOW_MODELS_DEFAULT 1
 
 struct FowModelsEnv

@@ -36,7 +36,7 @@ namespace {
 // ---- the huge set ----
 
 const uint32_t kHugeChunks = 8;                  // [L, 4307: the huge save C5H-VP8P-HUGE_0350's mesh]
-const uint32_t kImageMagic = 0x43493543u;        // 'C5IC' (shell/common/shell_ice_tap.h VPSHELL_ICE_MAGIC)
+const uint32_t kImageMagic = 0x43493543u;        // 'C5IC' (shell/common/shell_ice_tap.h SP64SHELL_ICE_MAGIC)
 const uint32_t kImageHeader = 112, kChunkBytes = 32;
 const float kHugeWorldWidth = 8191.0f;           // (128 * 64 - 1) * HexScale.x 1.0 [I, as Tiny's 3583 = 56 * 64 - 1]
 

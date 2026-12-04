@@ -573,8 +573,8 @@ bool ModelTapIndex(const std::string& path, uint32_t* frameIndex);   // the NNNN
 // are city art); NNNNNN not below frames.bin's frame count (BadRecord).
 constexpr char kMagicModelGeom[4] = {'C', '5', 'G', 'B'};   // modelgeom/frame<NNNNNN>.mgeo (format version 9, ticket 4888)
 constexpr uint32_t kModelGeomEntryBytes = 32;
-constexpr uint32_t kModelGeomMaxEntries = 512;          // VPSHELL_MODELGEOM_MAX_ENTRIES (the section's table)
-constexpr uint64_t kModelGeomMaxBuffer = 8ull << 20;    // VPSHELL_MODELGEOM_MAX_BUFFER (c5r CpuMeshStore::kMaxBytes)
+constexpr uint32_t kModelGeomMaxEntries = 512;          // SP64SHELL_MODELGEOM_MAX_ENTRIES (the section's table)
+constexpr uint64_t kModelGeomMaxBuffer = 8ull << 20;    // SP64SHELL_MODELGEOM_MAX_BUFFER (c5r CpuMeshStore::kMaxBytes)
 struct ModelGeomBuffer
 {
 	uint32_t kind = 0, stride = 0;

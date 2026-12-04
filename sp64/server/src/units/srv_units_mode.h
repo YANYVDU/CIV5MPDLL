@@ -3,7 +3,7 @@
 // research/05-graphics-composition/unit-server-scene.md 8.1 ("0040: the mode word"), unit-draw-filter.md 2.2 (the block's
 // layout and owners), research/07-architecture-decisions/epic-0040-breakdown.md 1.3, 1.5, O5, O6 and 11.
 //
-// The block is VPShellMode at VPSHELL_MODE_OFFSET of the main section (shell/common/shell_shared.h, issue 4751). This writer
+// The block is VPShellMode at SP64SHELL_MODE_OFFSET of the main section (shell/common/shell_shared.h, issue 4751). This writer
 // owns its producer part only: word (bit 0 VPMODE_UNITS, bit 4 VPMODE_UNIT_SHADOWS since ticket 4785 (setUnitShadow); bits
 // 1-3 are kept as they are, bits 5-31 are written 0),
 // writerPid, changes, readyLossTotal, changedQpc. It never writes the consumer part (latchedWord .. passedSetTotal,
@@ -107,7 +107,7 @@ public:
 	// both bits: it could not drop the EXE's mask draws, and the shadows would be cast twice. Kept over configure().
 	virtual void setUnitShadow(bool wanted, int64_t qpc);   // virtual: srv_render_scene.cpp calls it (the class comment below)
 	bool unitShadowBit() const { return m_shadowBit; }
-	// The section's mode block (VPSHELL_MODE(header)); null: detached, the state is kept but nothing is written.
+	// The section's mode block (SP64SHELL_MODE(header)); null: detached, the state is kept but nothing is written.
 	void attach(VPShellMode* block) { m_block = block; }
 
 	virtual void onLoadBegin(int64_t qpc);             // the feed's kLoadBegin (Scene::unitFeed)

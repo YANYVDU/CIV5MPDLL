@@ -14,7 +14,7 @@ desktop (COMMON rule 14; tools/harness/tests/desktops.py through proxy/tools/tes
             Checks: the exit code is the exception's code; prev.txt shows the previous filter was called with that code
             (the chain); exe-crash.txt's first line has the code, its name, the module + RVA (exact where the stand-in
             prints it: ud2 in the EXE with its VA at the EXE file's ImageBase, ud2 in a DLL without a VA), the thread; the access line of
-            an access violation; every line is a known fact (no bytes, no memory: D83); the LOUD line in vpproxy.log.
+            an access violation; every line is a known fact (no bytes, no memory: D83); the LOUD line in sp64proxy.log.
             Cases: av-read, av-write, av-exec, ud2, dll-ud2, div0, cpp (0xE06D7363), stack (0xC00000FD: the filter runs
             on what is left of the stack), two (two threads fault at once: one record), and the negatives nolog (no log
             handle: the record still), badpath (the record cannot be written: the log says so, the chain still runs),
@@ -142,7 +142,7 @@ def fault_case(bindir, s, mode, code, want_rec, pat, access, want_prev):
     rc, out = run(bindir / EXE, [mode, w], s / 'faults' / (mode + '.out'))
     rec = text(w / 'exe-crash.txt')
     prev = text(w / 'prev.txt')
-    log = text(w / 'vpproxy.log')
+    log = text(w / 'sp64proxy.log')
     first = rec.split('\r\n', 1)[0]
     tag = 'fault %s' % mode
     check('%s: exit code 0x%08X' % (tag, code), rc == code, 'rc %s; %s' % ('0x%08X' % rc if rc is not None else None,
@@ -157,11 +157,11 @@ def fault_case(bindir, s, mode, code, want_rec, pat, access, want_prev):
     if not want_rec:
         check('%s: no exe-crash.txt' % tag, not (w / 'exe-crash.txt').exists(), rec[:300])
         if mode == 'badpath':
-            check('%s: vpproxy.log says the record could not be written (error 3) and that it handed on' % tag,
+            check('%s: sp64proxy.log says the record could not be written (error 3) and that it handed on' % tag,
                   'LOUD: exe-crash:' in log and 'could not be written (error 3); handed on to the previous filter' in log,
                   log[-600:])
         if mode in ('uninstalled', 'fastfail'):
-            check('%s: no LOUD line in vpproxy.log' % tag, 'exe-crash' not in log, log[-400:])
+            check('%s: no LOUD line in sp64proxy.log' % tag, 'exe-crash' not in log, log[-400:])
         if mode == 'uninstalled':
             check('%s: Uninstall said "removed"' % tag, 'uninstall: exe-crash filter: removed' in out, out[-400:])
         return
@@ -189,9 +189,9 @@ def fault_case(bindir, s, mode, code, want_rec, pat, access, want_prev):
         check('%s: one record (the once-flag): one "exception" line' % tag, rec.count('exception 0x') == 1, rec[:600])
         check('%s: one LOUD line' % tag, log.count('LOUD: exe-crash:') == 1, log[-600:])
     if mode == 'nolog':
-        check('%s: no vpproxy.log written' % tag, not (w / 'vpproxy.log').exists(), log[:200])
+        check('%s: no sp64proxy.log written' % tag, not (w / 'sp64proxy.log').exists(), log[:200])
     elif mode != 'two':
-        check('%s: vpproxy.log has the LOUD line with the clock and the record\'s first line' % tag,
+        check('%s: sp64proxy.log has the LOUD line with the clock and the record\'s first line' % tag,
               re.match(r'\[ 12\.500000\] \[\s*\d+\] LOUD: exe-crash: an unhandled exception in the game\'s process '
                        r'\(ticket 0419\): ', log) is not None and first in log and
               ('; record %s\\exe-crash.txt; %s\n' % (w, 'handed on to the previous filter' if want_prev else

@@ -574,9 +574,9 @@ void FowScene::drawWithout()
 
 bool FowScene::pairUsable(const OverlayFrame& p, std::string& why) const
 {
-	if(p.numViews == 0 || p.numViews > VPSHELL_OVERLAY_MAX_VIEWS || p.numViews > cf::kMaxViews)
+	if(p.numViews == 0 || p.numViews > SP64SHELL_OVERLAY_MAX_VIEWS || p.numViews > cf::kMaxViews)
 	{
-		why = "numViews " + std::to_string(p.numViews) + " outside 1.." + std::to_string(VPSHELL_OVERLAY_MAX_VIEWS);
+		why = "numViews " + std::to_string(p.numViews) + " outside 1.." + std::to_string(SP64SHELL_OVERLAY_MAX_VIEWS);
 		return false;
 	}
 	for(uint32_t v = 0; v < p.numViews; ++v)
@@ -1108,9 +1108,9 @@ bool FowScene::chooseWindow(const VPShellCamera& cam, uint32_t camViews)
 	memcpy(m_winProj, m_pairProj, sizeof(m_winProj));
 	if(!m_opt.maskWindowCamera)
 		return false;
-	cf::Footprint fp[VPSHELL_OVERLAY_MAX_VIEWS];
+	cf::Footprint fp[SP64SHELL_OVERLAY_MAX_VIEWS];
 	bool outside = false;
-	for(uint32_t v = 0; v < camViews && v < VPSHELL_OVERLAY_MAX_VIEWS; ++v)
+	for(uint32_t v = 0; v < camViews && v < SP64SHELL_OVERLAY_MAX_VIEWS; ++v)
 	{
 		cf::View vw;
 		Mul(cam.view[v], cam.proj, vw.viewProj);
@@ -1132,7 +1132,7 @@ bool FowScene::chooseWindow(const VPShellCamera& cam, uint32_t camViews)
 	float w0[16];
 	if(!cf::windowFromCamera(v0, w0).ok())
 		return false;   // not reached: view 0's footprint was made above
-	m_winViews = std::min<uint32_t>(camViews, VPSHELL_OVERLAY_MAX_VIEWS);
+	m_winViews = std::min<uint32_t>(camViews, SP64SHELL_OVERLAY_MAX_VIEWS);
 	memcpy(m_winProj[0], w0, sizeof(w0));
 	const double wp = cam.wrapPeriod;
 	for(uint32_t v = 1; v < m_winViews; ++v)
@@ -1168,7 +1168,7 @@ void FowScene::handOver(ID3D11DeviceContext* ctx, bool builtNow)
 		SafeRelease(r);
 		// ticket 0674: the window the mask was built in (the pair's, or one made from the camera): the composite moves the
 		// mask from it to the EXE frame's window (fog-of-war.md 9.5)
-		in.numViews = std::min<uint32_t>(m_builtViews, VPSHELL_FOWMASK_MAX_VIEWS);
+		in.numViews = std::min<uint32_t>(m_builtViews, SP64SHELL_FOWMASK_MAX_VIEWS);
 		memcpy(in.overlayProj, m_builtProj, sizeof(float) * 16 * in.numViews);
 		in.pairGeneration = m_pairGen;
 		in.pairPresentCount = m_pairPresent;

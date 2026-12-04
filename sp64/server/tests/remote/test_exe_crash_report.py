@@ -7,12 +7,12 @@ server's own code) play the server and a stand-in EXE that ends itself with an e
 under DIR: <case>/proxy (sp64proxy.ini, a FAKE sp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
 command line in helper-calls.txt and shows nothing; the test program in proxy/SP64/ as server.exe sits in the D28
 layout), <case>/player (Logs/Lua.log, the reports root SP64/reports) and the run folder <player>/Logs/SP64/run/boot-1
-(server.cfg, server.log, vpproxy.log, render.log). Every run removes VPPROXY_TEST_CONFIG_INI and C5_DOCUMENTS from its
+(server.cfg, server.log, sp64proxy.log, render.log). Every run removes VPPROXY_TEST_CONFIG_INI and C5_DOCUMENTS from its
 environment (unless the case sets its own), and every case gives the server a player folder, so nothing reaches the real
 Documents folder. The logs carry %USERPROFILE%, the user name and a SteamID64 to check the scrub.
   crash         0xC0000005 with a save load: one report folder under <player>/SP64/reports (player folder found from the
                 run folder), report.txt [failure] stage exe-crash, the code and its name, the times, server.log's last
-                FAILED/LOUD line = the exe-crash line; the tails of server.log, vpproxy.log, render.log and Lua.log;
+                FAILED/LOUD line = the exe-crash line; the tails of server.log, sp64proxy.log, render.log and Lua.log;
                 sp64proxy.ini and server.cfg copied; popup-summary.txt; nothing unscrubbed; the helper started once as
                 `popup --report "<folder>" --options "<proxy>\\sp64proxy.ini"`; the three "service threads" all return the
                 clause; exit 3
@@ -167,7 +167,7 @@ class Case:
         self.run.mkdir(parents=True)
         (self.run / 'server.log').write_text('[ 0.001] build: test\n[ 0.002] remote: an earlier FAILED: line\n',
                                              encoding='utf-8')
-        (self.run / 'vpproxy.log').write_text('[0.1] vpproxy boot at %s\\AppData\\x\n' % prof, encoding='utf-8')
+        (self.run / 'sp64proxy.log').write_text('[0.1] vpproxy boot at %s\\AppData\\x\n' % prof, encoding='utf-8')
         (self.run / 'render.log').write_text('[0.2] render: started\n', encoding='utf-8')
         self.cfg = {'run_dir': str(self.run), 'game_dir': str(self.d), 'dll': str(self.proxy / 'SP64' / 'none.dll')}
         self.reports = self.player / 'SP64' / 'reports'
@@ -213,7 +213,7 @@ def child_exit(out):
     return int(m.group(1), 16) if m else None
 
 
-def check_report(tag, name, folder, code_line, extra_files=(), want_tails=('server.log', 'vpproxy.log', 'render.log',
+def check_report(tag, name, folder, code_line, extra_files=(), want_tails=('server.log', 'sp64proxy.log', 'render.log',
                                                                           'Lua.log')):
     r = text(folder / 'report.txt')
     names = files(folder)
@@ -305,7 +305,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
           '%s %s' % (rc, dirs))
     if dirs:
         r = check_report(tag, 'stackbuf', dirs[0], '0xC0000409 STATUS_STACK_BUFFER_OVERRUN (fail fast)', ('exe-crash.txt',),
-                         want_tails=('server.log', 'vpproxy.log', 'render.log'))
+                         want_tails=('server.log', 'sp64proxy.log', 'render.log'))
         check('%s stackbuf: the 0419 record\'s first line is quoted' % tag,
               'exe-crash.txt, ticket 0419): exception 0xC0000005 at CivilizationV_DX11.exe+0x37C1C0 thread 1234 (test '
               'record)' in r, '')

@@ -23,7 +23,7 @@
 // It calls no EXE function. Under D33 the wave mesh does not exist (water-system.md 9: StartupGame skips its builder
 // when `Waves` is disabled): the image then holds the Wave_System object only.
 //
-// Test seam (like bake_test): water_test=<mode> (ini or VPSHELL_WATER_TEST) builds a synthetic EXE (river, water, wave
+// Test seam (like bake_test): water_test=<mode> (ini or SP64SHELL_WATER_TEST) builds a synthetic EXE (river, water, wave
 // objects, renderer tables, real IMMUTABLE D3D11 buffers of known content) in this DLL's memory and runs the same code
 // on it. A file `shell_composite.waterload` next to the DLL simulates a new load in test mode (deleted when seen).
 #include "water_tap.h"
@@ -127,8 +127,8 @@ static double g_qpcMs;
 static int g_test;
 static uint32_t g_testBump;
 static wchar_t g_dir[MAX_PATH];
-static uint32_t g_delayFrames = 60, g_sceneFrames = 30, g_ackTimeoutMs = VPSHELL_WATERTAP_ACK_TIMEOUT_MS;
-static uint64_t g_maxBytes = VPSHELL_WATER_MAX_BYTES;
+static uint32_t g_delayFrames = 60, g_sceneFrames = 30, g_ackTimeoutMs = SP64SHELL_WATERTAP_ACK_TIMEOUT_MS;
+static uint64_t g_maxBytes = SP64SHELL_WATER_MAX_BYTES;
 static VPShellHeader* g_pubHdr; static uint32_t g_pubState = 0xFFFFFFFFu, g_pubVersion, g_wantVersion;
 static uint32_t g_state = VPWTAP_NONE;
 static double g_workMs, g_workMaxMs; static uint32_t g_workN;
@@ -358,11 +358,11 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"water_delay_frames", L"VPSHELL_WATER_DELAY_FRAMES", v, 96); if (v[0]) g_delayFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
-	get(L"water_scene_frames", L"VPSHELL_WATER_SCENE_FRAMES", v, 96); if (v[0]) g_sceneFrames = (uint32_t)clamp(_wtoi(v), 0, 100000);
-	get(L"water_ack_timeout_ms", L"VPSHELL_WATER_ACK_TIMEOUT_MS", v, 96); if (v[0]) g_ackTimeoutMs = (uint32_t)clamp(_wtoi(v), 100, 3600000);
-	get(L"water_max_kb", L"VPSHELL_WATER_MAX_KB", v, 96);
-	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(VPSHELL_WATER_MAX_BYTES / 1024)) * 1024;
+	get(L"water_delay_frames", L"SP64SHELL_WATER_DELAY_FRAMES", v, 96); if (v[0]) g_delayFrames = (uint32_t)clamp(_wtoi(v), 1, 100000);
+	get(L"water_scene_frames", L"SP64SHELL_WATER_SCENE_FRAMES", v, 96); if (v[0]) g_sceneFrames = (uint32_t)clamp(_wtoi(v), 0, 100000);
+	get(L"water_ack_timeout_ms", L"SP64SHELL_WATER_ACK_TIMEOUT_MS", v, 96); if (v[0]) g_ackTimeoutMs = (uint32_t)clamp(_wtoi(v), 100, 3600000);
+	get(L"water_max_kb", L"SP64SHELL_WATER_MAX_KB", v, 96);
+	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(SP64SHELL_WATER_MAX_BYTES / 1024)) * 1024;
 }
 
 static void ReadTestKey()
@@ -370,7 +370,7 @@ static void ReadTestKey()
 	ReadKeys();
 	wchar_t ini[MAX_PATH]; _snwprintf_s(ini, _TRUNCATE, L"%sshell_composite.ini", g_dir);
 	wchar_t v[96] = L"";
-	if (!GetEnvironmentVariableW(L"VPSHELL_WATER_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"water_test", L"", v, 96, ini);
+	if (!GetEnvironmentVariableW(L"SP64SHELL_WATER_TEST", v, 96)) GetPrivateProfileStringW(L"composite", L"water_test", L"", v, 96, ini);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
@@ -381,7 +381,7 @@ static void ReadTestKey()
 static void Publish(VPShellHeader* hdr)
 {
 	if (!hdr) return;
-	VPShellWaterTap* t = VPSHELL_WATERTAP(hdr);
+	VPShellWaterTap* t = SP64SHELL_WATERTAP(hdr);
 	InterlockedIncrement((volatile LONG*)&t->seq);
 	MemoryBarrier();
 	t->state = g_state; t->loadSeq = g_curLoad; t->failReason = g_fail; t->exePid = GetCurrentProcessId();
@@ -621,8 +621,8 @@ static uint32_t Gather(const WaterTapEnv& env)
 // Offsets of every data block and the image size; false (TOO_BIG) above the limits.
 static bool Layout()
 {
-	if (g_nItems > VPSHELL_WATER_MAX_RECORDS)
-	{ _snprintf_s(g_why, _TRUNCATE, "%u records, at most %u", g_nItems, VPSHELL_WATER_MAX_RECORDS); return false; }
+	if (g_nItems > SP64SHELL_WATER_MAX_RECORDS)
+	{ _snprintf_s(g_why, _TRUNCATE, "%u records, at most %u", g_nItems, SP64SHELL_WATER_MAX_RECORDS); return false; }
 	uint64_t off = sizeof(VPShellWaterImage) + (uint64_t)g_nItems * sizeof(VPShellWaterRecord);
 	for (uint32_t i = 0; i < g_nItems; ++i)
 	{
@@ -693,7 +693,7 @@ static bool Finish(const WaterTapEnv& env)
 	if (!same) { Fail(VPWTAPF_CHANGED, "the river or wave objects changed during the copy: a load started", false); return false; }
 	// header, records, hashes
 	VPShellWaterImage h = {};
-	h.magic = VPSHELL_WATER_MAGIC; h.version = VPSHELL_WATER_IMAGE_VERSION; h.headerBytes = sizeof(VPShellWaterImage);
+	h.magic = SP64SHELL_WATER_MAGIC; h.version = SP64SHELL_WATER_IMAGE_VERSION; h.headerBytes = sizeof(VPShellWaterImage);
 	h.recordBytes = sizeof(VPShellWaterRecord); h.recordCount = g_nItems; h.loadSeq = g_curLoad; h.exePid = GetCurrentProcessId();
 	if (env.cam && env.cam->gridValid) { h.mapW = env.cam->samplesX / 64; h.mapH = env.cam->samplesY / 64; }
 	float wz = 0; if (SafeRead(A.waterZ, &wz, 4, &fault)) h.waterZ = wz;
@@ -709,7 +709,7 @@ static bool Finish(const WaterTapEnv& env)
 	// the section, written through short views
 	g_secBytes = (g_imageBytes + 0xFFFF) & ~0xFFFFull;
 	if (g_test == T_BADSECTION) _snwprintf_s(g_secName, _TRUNCATE, L"Local\\VPShellWater\\no\\such\\%u", g_copySeq);
-	else _snwprintf_s(g_secName, _TRUNCATE, VPSHELL_WATER_SECTION_FMT, GetCurrentProcessId(), g_curLoad, g_copySeq);
+	else _snwprintf_s(g_secName, _TRUNCATE, SP64SHELL_WATER_SECTION_FMT, GetCurrentProcessId(), g_curLoad, g_copySeq);
 	g_sec = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, (DWORD)(g_secBytes >> 32), (DWORD)g_secBytes, g_secName);
 	DWORD err = GetLastError();
 	if (!g_sec || err == ERROR_ALREADY_EXISTS)
@@ -778,7 +778,7 @@ static void MapStep(const WaterTapEnv& env)
 
 static void WaitStep(const WaterTapEnv& env)
 {
-	VPShellWaterTap* t = VPSHELL_WATERTAP(env.hdr);
+	VPShellWaterTap* t = SP64SHELL_WATERTAP(env.hdr);
 	if (t->ackLoadSeq == g_curLoad && t->ackCopySeq == g_copySeq)
 	{
 		MemoryBarrier();
@@ -871,7 +871,7 @@ void WaterTap_OnPresent(const WaterTapEnv& env)
 		{
 			if (env.sceneThisFrame) g_sceneRun++;
 			g_okRun++;
-			const uint32_t req = VPSHELL_WATERTAP(env.hdr)->requestSeq;
+			const uint32_t req = SP64SHELL_WATERTAP(env.hdr)->requestSeq;
 			// ticket 0408: on a process's first load (the composite's load gate, env.firstLoadOpen) the copy starts under the
 			// load screen; on a reload it waits for the Presents and scene-clear frames as before
 			const bool gate = env.firstLoadOpen || (g_okRun >= g_delayFrames && g_sceneRun >= g_sceneFrames);

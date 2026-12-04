@@ -240,8 +240,8 @@ static WaterParts MakeWaterParts()
 	WaterParts w;
 	memset(&w.block, 0, sizeof(w.block));
 	VPShellWaterImage img = {};
-	img.magic = VPSHELL_WATER_MAGIC;
-	img.version = VPSHELL_WATER_IMAGE_VERSION;
+	img.magic = SP64SHELL_WATER_MAGIC;
+	img.version = SP64SHELL_WATER_IMAGE_VERSION;
 	img.headerBytes = sizeof(VPShellWaterImage);
 	img.recordBytes = sizeof(VPShellWaterRecord);
 	img.recordCount = 1;
@@ -862,8 +862,8 @@ static std::vector<uint8_t> MakeModelTap(uint64_t frameSeq)
 	std::vector<uint8_t> b(sizeof(VPModelTapFrame), 0);
 	VPModelTapFrame h;
 	memset(&h, 0, sizeof(h));
-	h.magic = VPSHELL_MODELTAP_MAGIC;
-	h.version = VPSHELL_MODELTAP_VERSION;
+	h.magic = SP64SHELL_MODELTAP_MAGIC;
+	h.version = SP64SHELL_MODELTAP_VERSION;
 	h.headerBytes = sizeof(VPModelTapFrame);
 	h.drawBytes = sizeof(VPModelTapDraw);
 	h.frameSeq = frameSeq;

@@ -23,7 +23,7 @@ const char* kRefusalNames[DREF_COUNT_] = {"none", "block_magic", "block", "stale
                                           "vertex", "texture", "name", "changed", "memory", "area", "walk"};
 constexpr float kRectMargin = 1.0f;          // samples a rectangle may reach past the world rectangle (float rounding)
 constexpr uint32_t kMaxTriangles = 0xFFFEu / 3;   // the EXE's limit: 3 x triangles <= 0xFFFE per decal (1.2)
-constexpr uint32_t kMaxChanged = 2u * VPSHELL_DECAL_MAX_DECALS;
+constexpr uint32_t kMaxChanged = 2u * SP64SHELL_DECAL_MAX_DECALS;
 constexpr size_t kMaxQueuedChanges = 256;
 
 std::string Fmt(const char* fmt, ...)
@@ -277,14 +277,14 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 	}
 	VPShellDecalImage img;
 	memcpy(&img, p, sizeof(img));
-	if(img.magic != VPSHELL_DECAL_MAGIC)
+	if(img.magic != SP64SHELL_DECAL_MAGIC)
 	{
-		why = Fmt("magic 0x%08X, expected 0x%08X", img.magic, VPSHELL_DECAL_MAGIC);
+		why = Fmt("magic 0x%08X, expected 0x%08X", img.magic, SP64SHELL_DECAL_MAGIC);
 		return DREF_MAGIC;
 	}
-	if(img.version != VPSHELL_DECAL_IMAGE_VERSION)
+	if(img.version != SP64SHELL_DECAL_IMAGE_VERSION)
 	{
-		why = Fmt("version %u, expected %u", img.version, VPSHELL_DECAL_IMAGE_VERSION);
+		why = Fmt("version %u, expected %u", img.version, SP64SHELL_DECAL_IMAGE_VERSION);
 		return DREF_VERSION;
 	}
 	if(img.headerBytes != sizeof(VPShellDecalImage) || img.decalBytes != sizeof(VPShellDecalRecord))
@@ -329,14 +329,14 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 			return DREF_DISAGREE;
 		}
 	}
-	if(img.imageBytes > VPSHELL_DECAL_MAX_BYTES || img.decalCount > VPSHELL_DECAL_MAX_DECALS ||
-	   img.nameCount > VPSHELL_DECAL_MAX_NAMES || img.vertexCount > VPSHELL_DECAL_MAX_BYTES / sizeof(DecalVertex) ||
+	if(img.imageBytes > SP64SHELL_DECAL_MAX_BYTES || img.decalCount > SP64SHELL_DECAL_MAX_DECALS ||
+	   img.nameCount > SP64SHELL_DECAL_MAX_NAMES || img.vertexCount > SP64SHELL_DECAL_MAX_BYTES / sizeof(DecalVertex) ||
 	   img.changedCount > kMaxChanged)
 	{
 		why = Fmt("%llu bytes, %u decals, %u names, %u vertices, %u changed (limits %llu, %u, %u, %llu, %u)",
 		          (unsigned long long)img.imageBytes, img.decalCount, img.nameCount, img.vertexCount, img.changedCount,
-		          (unsigned long long)VPSHELL_DECAL_MAX_BYTES, VPSHELL_DECAL_MAX_DECALS, VPSHELL_DECAL_MAX_NAMES,
-		          (unsigned long long)(VPSHELL_DECAL_MAX_BYTES / sizeof(DecalVertex)), kMaxChanged);
+		          (unsigned long long)SP64SHELL_DECAL_MAX_BYTES, SP64SHELL_DECAL_MAX_DECALS, SP64SHELL_DECAL_MAX_NAMES,
+		          (unsigned long long)(SP64SHELL_DECAL_MAX_BYTES / sizeof(DecalVertex)), kMaxChanged);
 		return DREF_COUNT;
 	}
 	// 4111: the area block (the EXE's tile+0x300 per tile); none when its offset and both counts are 0
@@ -351,11 +351,11 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 		}
 		const double wx = std::floor((double)w0[2] / 64) - std::floor((double)w0[0] / 64) + 1;
 		const double wy = std::floor((double)w0[3] / 64) - std::floor((double)w0[1] / 64) + 1;
-		if(!img.areaTilesX || !img.areaTilesY || img.areaTilesX > VPSHELL_DECAL_MAX_TILES_XY ||
-		   img.areaTilesY > VPSHELL_DECAL_MAX_TILES_XY || (double)img.areaTilesX != wx || (double)img.areaTilesY != wy)
+		if(!img.areaTilesX || !img.areaTilesY || img.areaTilesX > SP64SHELL_DECAL_MAX_TILES_XY ||
+		   img.areaTilesY > SP64SHELL_DECAL_MAX_TILES_XY || (double)img.areaTilesX != wx || (double)img.areaTilesY != wy)
 		{
 			why = Fmt("area block of %u x %u tiles at %u; the world rectangle %g, %g .. %g, %g has %g x %g tiles (at most %u per axis)",
-			          img.areaTilesX, img.areaTilesY, img.areaOffset, w0[0], w0[1], w0[2], w0[3], wx, wy, VPSHELL_DECAL_MAX_TILES_XY);
+			          img.areaTilesX, img.areaTilesY, img.areaOffset, w0[0], w0[1], w0[2], w0[3], wx, wy, SP64SHELL_DECAL_MAX_TILES_XY);
 			return DREF_AREA;
 		}
 	}
@@ -437,7 +437,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 			return DREF_VERTEX;
 		}
 		for(int k = 0; k < 3; ++k)
-			if(r.texture[k] != VPSHELL_DECAL_NO_TEXTURE && r.texture[k] >= img.nameCount)
+			if(r.texture[k] != SP64SHELL_DECAL_NO_TEXTURE && r.texture[k] >= img.nameCount)
 			{
 				why = Fmt("decal %u: texture %d = %u, %u names", i, k, r.texture[k], img.nameCount);
 				return DREF_TEXTURE;
@@ -448,7 +448,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 	for(uint32_t i = 0; i < img.nameCount; ++i)
 	{
 		const char* path = (const char*)(p + img.nameOffset + (size_t)i * sizeof(VPShellDecalName) + offsetof(VPShellDecalName, path));
-		const void* z = memchr(path, 0, VPSHELL_DECAL_NAME_CHARS);
+		const void* z = memchr(path, 0, SP64SHELL_DECAL_NAME_CHARS);
 		if(!z || z == path)
 		{
 			why = Fmt("name %u: %s", i, z ? "empty" : "not zero-terminated within its 192 bytes");
@@ -493,12 +493,12 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 	{
 		VPShellDecalWalkHeader wh;
 		memcpy(&wh, p + img.walkOffset, sizeof(wh));
-		if(!wh.cols || !wh.rows || (uint64_t)wh.cols * wh.rows > VPSHELL_DECAL_WALK_MAX_CELLS || !std::isfinite(wh.origin[0]) ||
+		if(!wh.cols || !wh.rows || (uint64_t)wh.cols * wh.rows > SP64SHELL_DECAL_WALK_MAX_CELLS || !std::isfinite(wh.origin[0]) ||
 		   !std::isfinite(wh.origin[1]) || !std::isfinite(wh.inverse[0]) || !std::isfinite(wh.inverse[1]) || !(wh.inverse[0] > 0) ||
 		   !(wh.inverse[1] > 0) || (uint64_t)wh.smallCount + wh.largeCount != img.decalCount)
 		{
 			why = Fmt("walk block: %u x %u cells (at most %u), origin %g, %g, inverse %g, %g, %u small + %u large for %u records",
-			          wh.cols, wh.rows, VPSHELL_DECAL_WALK_MAX_CELLS, wh.origin[0], wh.origin[1], wh.inverse[0], wh.inverse[1],
+			          wh.cols, wh.rows, SP64SHELL_DECAL_WALK_MAX_CELLS, wh.origin[0], wh.origin[1], wh.inverse[0], wh.inverse[1],
 			          wh.smallCount, wh.largeCount, img.decalCount);
 			return DREF_WALK;
 		}
@@ -519,7 +519,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 		{
 			VPShellDecalWalk e;
 			memcpy(&e, we + (size_t)i * sizeof(e), sizeof(e));
-			if(e.cell == VPSHELL_DECAL_WALK_LARGE)
+			if(e.cell == SP64SHELL_DECAL_WALK_LARGE)
 				nLarge++;
 			else if(e.cell >= cells || !std::isfinite(e.point[0]) || !std::isfinite(e.point[1]))
 			{
@@ -548,12 +548,12 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 		std::vector<uint8_t> seen((size_t)nSmall + nLarge, 0);
 		for(uint32_t i = 0; i < img.decalCount; ++i)
 		{
-			const uint32_t cnt = walk.cell[i] == VPSHELL_DECAL_WALK_LARGE ? nLarge : perCell[walk.cell[i]];
-			const size_t slot = walk.cell[i] == VPSHELL_DECAL_WALK_LARGE ? (size_t)nSmall + walk.rank[i] : (size_t)start[walk.cell[i]] + walk.rank[i];
+			const uint32_t cnt = walk.cell[i] == SP64SHELL_DECAL_WALK_LARGE ? nLarge : perCell[walk.cell[i]];
+			const size_t slot = walk.cell[i] == SP64SHELL_DECAL_WALK_LARGE ? (size_t)nSmall + walk.rank[i] : (size_t)start[walk.cell[i]] + walk.rank[i];
 			if(walk.rank[i] >= cnt || seen[slot])
 			{
 				why = Fmt("walk block: record %u has rank %u in %s of %u (%s)", i, walk.rank[i],
-				          walk.cell[i] == VPSHELL_DECAL_WALK_LARGE ? "the large list" : "its cell", cnt,
+				          walk.cell[i] == SP64SHELL_DECAL_WALK_LARGE ? "the large list" : "its cell", cnt,
 				          walk.rank[i] >= cnt ? "out of range" : "taken twice");
 				return DREF_WALK;
 			}
@@ -585,7 +585,7 @@ uint32_t CheckImpl(const uint8_t* p, size_t n, const VPShellDecalTapControl* blo
 		d.priority = r.priority;
 		d.pass = r.flags & 1u;
 		for(int k = 0; k < 3; ++k)
-			d.texture[k] = r.texture[k] == VPSHELL_DECAL_NO_TEXTURE ? c5r::decal::kNoTexture : r.texture[k];
+			d.texture[k] = r.texture[k] == SP64SHELL_DECAL_NO_TEXTURE ? c5r::decal::kNoTexture : r.texture[k];
 		d.firstVertex = r.firstVertex;
 		d.vertexCount = 3 * r.triangles;
 		d.listOrder = r.listOrder;
@@ -701,7 +701,7 @@ uint32_t CheckDecalImage(const uint8_t* image, size_t n, const VPShellDecalTapCo
 DecalTapReader::DecalTapReader(uint32_t exePid) : m_pid(exePid)
 {
 	wchar_t name[64];
-	_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_DECALTAP_CONTROL_FMT, exePid);
+	_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_DECALTAP_CONTROL_FMT, exePid);
 	m_controlName = name;
 }
 
@@ -724,11 +724,11 @@ bool DecalTapReader::openControl()
 	HANDLE h = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, m_controlName.c_str());
 	if(!h)
 		return false;
-	void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_DECALTAP_CONTROL_BYTES);
+	void* v = MapViewOfFile(h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_DECALTAP_CONTROL_BYTES);
 	if(!v)
 	{
 		RNote("decals: control section '%ls' opens but does not map %u bytes (error %lu)", m_controlName.c_str(),
-		      VPSHELL_DECALTAP_CONTROL_BYTES, GetLastError());
+		      SP64SHELL_DECALTAP_CONTROL_BYTES, GetLastError());
 		CloseHandle(h);
 		return false;
 	}
@@ -987,22 +987,22 @@ bool DecalTapReader::poll()
 	uint32_t reason = DREF_NONE;
 	std::string why;
 	tb.imageName[63] = 0;
-	if(tb.magic != VPSHELL_DECAL_MAGIC)
+	if(tb.magic != SP64SHELL_DECAL_MAGIC)
 	{
 		reason = DREF_BLOCK_MAGIC;
-		why = Fmt("control block magic 0x%08X, expected 0x%08X", tb.magic, VPSHELL_DECAL_MAGIC);
+		why = Fmt("control block magic 0x%08X, expected 0x%08X", tb.magic, SP64SHELL_DECAL_MAGIC);
 	}
 	if(!reason)
 	{
 		wchar_t expect[64];
-		_snwprintf_s(expect, _countof(expect), _TRUNCATE, VPSHELL_DECAL_IMAGE_FMT, m_pid, tb.generation);
-		if(tb.exePid != m_pid || tb.decalCount > VPSHELL_DECAL_MAX_DECALS || tb.imageBytes < sizeof(VPShellDecalImage) ||
-		   tb.imageBytes > VPSHELL_DECAL_MAX_BYTES || wcscmp(expect, tb.imageName) != 0)
+		_snwprintf_s(expect, _countof(expect), _TRUNCATE, SP64SHELL_DECAL_IMAGE_FMT, m_pid, tb.generation);
+		if(tb.exePid != m_pid || tb.decalCount > SP64SHELL_DECAL_MAX_DECALS || tb.imageBytes < sizeof(VPShellDecalImage) ||
+		   tb.imageBytes > SP64SHELL_DECAL_MAX_BYTES || wcscmp(expect, tb.imageName) != 0)
 		{
 			reason = DREF_BLOCK;
 			why = Fmt("control block: pid %u (expected %u), %u decals, %llu bytes (limits %u, %llu), image '%ls' (expected '%ls')",
-			          tb.exePid, m_pid, tb.decalCount, (unsigned long long)tb.imageBytes, VPSHELL_DECAL_MAX_DECALS,
-			          (unsigned long long)VPSHELL_DECAL_MAX_BYTES, tb.imageName, expect);
+			          tb.exePid, m_pid, tb.decalCount, (unsigned long long)tb.imageBytes, SP64SHELL_DECAL_MAX_DECALS,
+			          (unsigned long long)SP64SHELL_DECAL_MAX_BYTES, tb.imageName, expect);
 		}
 	}
 	if(!reason)
@@ -1122,11 +1122,11 @@ c5r::Status DecalTapReader::loadFile(const std::wstring& path)
 		return c5r::Status::fail(c5r::Err::Io, why);
 	}
 	LARGE_INTEGER sz = {};
-	if(!GetFileSizeEx(f, &sz) || sz.QuadPart < 0 || (uint64_t)sz.QuadPart > VPSHELL_DECAL_MAX_BYTES)
+	if(!GetFileSizeEx(f, &sz) || sz.QuadPart < 0 || (uint64_t)sz.QuadPart > SP64SHELL_DECAL_MAX_BYTES)
 	{
 		CloseHandle(f);
 		const std::string why = Fmt("'%ls': %lld bytes (limit %llu)", path.c_str(), (long long)sz.QuadPart,
-		                            (unsigned long long)VPSHELL_DECAL_MAX_BYTES);
+		                            (unsigned long long)SP64SHELL_DECAL_MAX_BYTES);
 		refuse(DREF_COUNT, why, true);
 		return c5r::Status::fail(c5r::Err::BadLayout, why);
 	}

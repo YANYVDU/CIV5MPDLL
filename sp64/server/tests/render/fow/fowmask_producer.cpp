@@ -148,9 +148,9 @@ int wmain(int argc, wchar_t** argv)
 	if(!section.empty())
 		_snwprintf_s(name, _TRUNCATE, L"%s", section.c_str());
 	else
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_FOWMASK_SECTION_FMT, pid);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_FOWMASK_SECTION_FMT, pid);
 	HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, name);
-	const VPShellFowMaskSection* sec = h ? (const VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES) : nullptr;
+	const VPShellFowMaskSection* sec = h ? (const VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES) : nullptr;
 	char out[2048];
 	std::string esc;
 	for(char c : why)

@@ -7,7 +7,7 @@
 //
 // Where the file is and how a value reaches each process (design: research/07-architecture-decisions/options-file.md):
 //   - the proxy (in the EXE) resolves the path (DefaultPath), creates the file with commented defaults when it is
-//     missing (CreateDefaultFile), loads it, logs the warnings to vpproxy.log and writes the path into the server.cfg
+//     missing (CreateDefaultFile), loads it, logs the warnings to sp64proxy.log and writes the path into the server.cfg
 //     of the boot as options_file=<UTF-8 path>;
 //   - the server loads the same file with the same code at start-up (server/src/srv_options.cpp), logs to server.log,
 //     and keeps the values for the process (SrvOptions()); the renderer runs inside the server and reads them there.
@@ -167,14 +167,14 @@ enum Id
 	kKeepRuns = 38,              // [Logs] KeepRuns (ticket 0747, D255 G5/G5b; research/07 options-file.md 10.4-10.5): 1..100,
 	                             // default 10: the run folders kept under <user>\Logs\SP64\run (this start's included) and the
 	                             // kept shell_composite.<stamp>.log files in <user>\Logs (proxy/src/proxy_rt.cpp hands it to
-	                             // the compositor as VPSHELL_KEEP_LOGS). Set in the file it wins over sp64proxy.ini keep_runs
+	                             // the compositor as SP64SHELL_KEEP_LOGS). Set in the file it wins over sp64proxy.ini keep_runs
 	                             // (a test switch, which wins over the default)
 	kHideTreadEffect = 39,       // [Renderer] HideTreadEffect (ticket 0784, D268, D255; research/02 farm-builder-guard.md 15):
 	                             // 1 = on (default): with ServerUnits = 1 the proxy's farm guard owner drops the EXE's two
 	                             // landship tread effects (ART_DEF_VEFFECT_TANK_TREADS, _02) at the Particle object's
 	                             // type-0x28 listener (a node word, D228 base product), so no tread shell parts from the
 	                             // server's hull; the hull's moulded tracks stay, the treads no longer scroll. 0 = as the
-	                             // game draws them. Read by proxy/src/proxy_shell.cpp (VPSHELL_TREAD_FILTER); no effect
+	                             // game draws them. Read by proxy/src/proxy_shell.cpp (SP64SHELL_TREAD_FILTER); no effect
 	                             // while ServerUnits is 0
 	kModelStore = 40,            // [Renderer] ModelStore (ticket 0789, D269, D255): 1 = the server's model store (default),
 	                             // 0 = ticket 0709's keep; read by the server (srv_render_host.cpp), server.cfg
@@ -217,7 +217,7 @@ enum Type
 enum TextId
 {
 	kWindowTitlePrefix = 0,  // [Shell] WindowTitlePrefix (ticket 0680): put in front of the game window's title while the
-	                         // patch runs (proxy/src/proxy_pack.cpp, TitleKeeper); default "[VP64] "; "" = the EXE's title
+	                         // patch runs (proxy/src/proxy_pack.cpp, TitleKeeper); default "[SP64] "; "" = the EXE's title
 	                         // unchanged
 	kTextCount
 };

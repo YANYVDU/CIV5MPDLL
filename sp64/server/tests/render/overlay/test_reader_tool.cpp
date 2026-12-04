@@ -184,7 +184,7 @@ int wmain(int argc, wchar_t** argv)
 		HRESULT hr = dev->CreateTexture2D(&d, nullptr, &crafted);
 		IDXGIResource1* r = nullptr;
 		wchar_t name[80];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_OVERLAY_TEXTURE_FMT, cpid, cslot);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_OVERLAY_TEXTURE_FMT, cpid, cslot);
 		if(SUCCEEDED(hr))
 			hr = crafted->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 		if(SUCCEEDED(hr))
@@ -254,8 +254,8 @@ int wmain(int argc, wchar_t** argv)
 				fprintf(fj, "{\"state\": \"%s\", \"failReason\": %u, \"why\": \"%s\", \"accepted\": %lld, \"refused\": %lld, "
 				            "\"stale\": %lld, \"mismatches\": %d, \"inUseSlot\": %u, \"ackGeneration\": %u, \"pairs\": [",
 				        StateName(rd.state()), rd.failReason(), JsonEsc(rd.lastWhy()).c_str(), (long long)rd.accepted,
-				        (long long)rd.refused, (long long)rd.stale, mismatches, VPSHELL_OVERLAYTAP(hdr)->inUseSlot,
-				        VPSHELL_OVERLAYTAP(hdr)->ackGeneration);
+				        (long long)rd.refused, (long long)rd.stale, mismatches, SP64SHELL_OVERLAYTAP(hdr)->inUseSlot,
+				        SP64SHELL_OVERLAYTAP(hdr)->ackGeneration);
 				for(size_t i = 0; i < pairs.size(); ++i)
 				{
 					const Pair& p = pairs[i];

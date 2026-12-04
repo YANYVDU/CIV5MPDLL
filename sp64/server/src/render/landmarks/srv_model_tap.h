@@ -8,7 +8,7 @@
 // whole once). poll(): a seqlocked copy of the control block; when it names a frame newer than the last one acked, the
 // slot is checked and COPIED out first, then the section-level checks run on the copy (lead2-0561 #6146: the content
 // checks live once, in c5r::landmarks::readTap, which the caller's Validator runs on the copy):
-//   control block: magic (-4), version (-4), exePid, slots = VPSHELL_MODELTAP_SLOTS, slotBytes within the bounds
+//   control block: magic (-4), version (-4), exePid, slots = SP64SHELL_MODELTAP_SLOTS, slotBytes within the bounds
 //   (BadLayout, MREF_BLOCK); the frame section opens and holds slots x slotBytes (-2, MREF_OPEN); slot = frameSeq % slots,
 //   headerBytes <= frameBytes <= slotBytes (BadLayout, MREF_SLOT); after the copy the control block was not torn under it:
 //   the producer had not published frameSeq + 2 (which starts the overwrite of our slot) and its seq was even (-3,
@@ -20,7 +20,7 @@
 // The file form (`modeltap/frame<NNNNNN>.mtap` in a scene bundle, the frame image as is): loadImage() runs the Validator
 // alone (no block: the bundle's SHA-256 covers the file).
 //
-// ModelSetPublisher: creates Local\VPShellModelSet.<exe pid> (VPSHELL_MODELSET_MAX_BYTES, pagefile-backed), writes a
+// ModelSetPublisher: creates Local\VPShellModelSet.<exe pid> (SP64SHELL_MODELSET_MAX_BYTES, pagefile-backed), writes a
 // generation under its seqlock (seq odd while writing; header, keys, hash), then the control block's setGeneration last;
 // the compositor's verdict comes back in the control block (setGenerationApplied, setResult), read by acked().
 #pragma once
@@ -179,7 +179,7 @@ struct SetBuildReport
 	uint32_t duplicates = 0;                // the same key with the same entry, kept once
 	uint32_t conflicts = 0;                 // the same key with another bit or class: left out (the EXE draws it)
 	uint32_t noKey = 0;                     // ib or vb 0 (no identity): left out
-	uint32_t overLimit = 0;                 // past VPSHELL_MODELSET_MAX_KEYS: left out
+	uint32_t overLimit = 0;                 // past SP64SHELL_MODELSET_MAX_KEYS: left out
 };
 // The rule of city-renderer.md 3.2 / ticket 4875 item 3: CityBlock -> cities, class BLOCK; CityPiece -> cities, SINGLE;
 // Landmark -> landmarks, INST; a skinned part -> exactly one bit by its source (Wonder, CitySet: cities; LandmarkRow:
@@ -207,7 +207,7 @@ public:
 	ModelSetPublisher& operator=(const ModelSetPublisher&) = delete;
 
 	// Writes a new generation (1, 2, ...) and then control->setGeneration (control null: the section only, the tests'
-	// reader side). Refuses more than VPSHELL_MODELSET_MAX_KEYS keys [BadLayout] and a section that cannot be made [Io].
+	// reader side). Refuses more than SP64SHELL_MODELSET_MAX_KEYS keys [BadLayout] and a section that cannot be made [Io].
 	c5r::Status publish(const std::vector<VPModelSetKey>& keys, VPShellModelTapControl* control);
 	// The compositor applied our newest generation with VPMSET_OK (setGenerationApplied = it, setResult OK). Reads the
 	// control block's producer fields (a plain read: the verdict is two 32-bit words, re-read until stable).

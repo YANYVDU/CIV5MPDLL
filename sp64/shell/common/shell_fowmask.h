@@ -4,9 +4,9 @@
 //
 // Direction: server.exe (producer, srv_fow_mask_pub.cpp) -> shell_composite.dll in the EXE (consumer, fow_models.cpp).
 // The 0167 overlay tap's slot protocol, the other way round:
-//   - the section `Local\VPShellFowMask.<EXE pid>` (VPSHELL_FOWMASK_SECTION_BYTES) is made by the server when its fog
+//   - the section `Local\VPShellFowMask.<EXE pid>` (SP64SHELL_FOWMASK_SECTION_BYTES) is made by the server when its fog
 //     scene first has a mask and the EXE's pid, and kept for the server's life; the composite opens it by its own pid;
-//   - VPSHELL_FOWMASK_SLOTS NT-shared textures `Local\VPShellFowMaskTex.<EXE pid>.<epoch>.<slot>`, the mask's size and
+//   - SP64SHELL_FOWMASK_SLOTS NT-shared textures `Local\VPShellFowMaskTex.<EXE pid>.<epoch>.<slot>`, the mask's size and
 //     mips (1024 x 1024, 11 mips at FOWLevel 2-3; 512, 10 at 0-1), R8G8B8A8_TYPELESS, made by the server only while the
 //     consumer sets `wanted` (no GPU memory without the model fog);
 //   - the server copies each newly built mask (CopyResource, all mips) into a slot that is neither the newest published
@@ -26,14 +26,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_FOWMASK_SECTION_FMT L"Local\\VPShellFowMask.%u"            /* EXE pid */
-#define VPSHELL_FOWMASK_TEXTURE_FMT L"Local\\VPShellFowMaskTex.%u.%u.%u"   /* EXE pid, epoch, slot */
-#define VPSHELL_FOWMASK_SECTION_BYTES 4096u
-#define VPSHELL_FOWMASK_MAGIC 0x4B534D46u     /* 'FMSK' */
-#define VPSHELL_FOWMASK_VERSION 1u
-#define VPSHELL_FOWMASK_SLOTS 3u
-#define VPSHELL_FOWMASK_MAX_VIEWS 4u
-#define VPSHELL_FOWMASK_NONE 0xFFFFFFFFu
+#define SP64SHELL_FOWMASK_SECTION_FMT L"Local\\VPShellFowMask.%u"            /* EXE pid */
+#define SP64SHELL_FOWMASK_TEXTURE_FMT L"Local\\VPShellFowMaskTex.%u.%u.%u"   /* EXE pid, epoch, slot */
+#define SP64SHELL_FOWMASK_SECTION_BYTES 4096u
+#define SP64SHELL_FOWMASK_MAGIC 0x4B534D46u     /* 'FMSK' */
+#define SP64SHELL_FOWMASK_VERSION 1u
+#define SP64SHELL_FOWMASK_SLOTS 3u
+#define SP64SHELL_FOWMASK_MAX_VIEWS 4u
+#define SP64SHELL_FOWMASK_NONE 0xFFFFFFFFu
 
 enum VPShellFowMaskState     // producerState
 {
@@ -81,7 +81,7 @@ struct VPShellFowMaskSlot
 	uint32_t pad0;
 	int64_t builtQpc;               // QPC of the server's copy (CPU submit)
 	float fowAnim[4];               // (k, k, -2 T, 0) of the server frame the mask was built in
-	float overlayProj[VPSHELL_FOWMASK_MAX_VIEWS][16];
+	float overlayProj[SP64SHELL_FOWMASK_MAX_VIEWS][16];
 	uint32_t ntHandle;              // the slot texture's NT handle value in the server (vp_shared_tex.h; from reserved[0],
 	                                // 0 = open by name)
 	uint32_t reserved[7];
@@ -90,8 +90,8 @@ struct VPShellFowMaskSlot
 struct VPShellFowMaskSection
 {
 	// ---- fixed at creation (server) ----
-	uint32_t magic;                 // VPSHELL_FOWMASK_MAGIC, written last
-	uint32_t version;               // VPSHELL_FOWMASK_VERSION
+	uint32_t magic;                 // SP64SHELL_FOWMASK_MAGIC, written last
+	uint32_t version;               // SP64SHELL_FOWMASK_VERSION
 	uint32_t sectionBytes;
 	uint32_t slotCount;
 	uint32_t slotBytes;             // sizeof(VPShellFowMaskSlot)
@@ -101,7 +101,7 @@ struct VPShellFowMaskSection
 	// ---- producer, seqlock ----
 	volatile uint32_t seq;
 	uint32_t producerState;         // VPShellFowMaskState
-	uint32_t newestSlot;            // VPSHELL_FOWMASK_NONE = none
+	uint32_t newestSlot;            // SP64SHELL_FOWMASK_NONE = none
 	uint32_t generation;            // that slot's generation
 	// ---- producer counters (single stores) ----
 	volatile uint32_t publishedTotal;
@@ -120,13 +120,13 @@ struct VPShellFowMaskSection
 	                                 // another zoom (since 0394: after the move; before it: the mask's own window, > 1e-6)
 	char failText[192];              // the reason in words (written before consumerState = FAILED)
 	uint32_t reserved[16];
-	// VPShellFowMaskSlot slots[slotCount] at VPSHELL_FOWMASK_SLOTS_OFFSET
+	// VPShellFowMaskSlot slots[slotCount] at SP64SHELL_FOWMASK_SLOTS_OFFSET
 };
 #pragma pack(pop)
 
-#define VPSHELL_FOWMASK_SLOTS_OFFSET 512u
-#define VPSHELL_FOWMASK_SLOT(sec, i) \
-	((VPShellFowMaskSlot*)((char*)(sec) + VPSHELL_FOWMASK_SLOTS_OFFSET + (size_t)(i) * sizeof(VPShellFowMaskSlot)))
+#define SP64SHELL_FOWMASK_SLOTS_OFFSET 512u
+#define SP64SHELL_FOWMASK_SLOT(sec, i) \
+	((VPShellFowMaskSlot*)((char*)(sec) + SP64SHELL_FOWMASK_SLOTS_OFFSET + (size_t)(i) * sizeof(VPShellFowMaskSlot)))
 
 // Tests only (ticket 0394): the window of the stand-in's synthetic EXE and of fowmask_producer.exe's masks, both from the
 // same clock (QPC milliseconds), so that the producer's masks lag the host's frames by the hand-over's latency at each
@@ -150,12 +150,12 @@ static inline void FowTestPan(double ms, float& sx, float& tx, float& ty)
 static_assert(offsetof(VPShellFowMaskSection, seq) == 32, "layout");
 static_assert(offsetof(VPShellFowMaskSection, wanted) == 64, "layout");
 static_assert(offsetof(VPShellFowMaskSection, failText) == 96, "layout");
-static_assert(sizeof(VPShellFowMaskSection) <= VPSHELL_FOWMASK_SLOTS_OFFSET, "the section head overlaps the slots");
+static_assert(sizeof(VPShellFowMaskSection) <= SP64SHELL_FOWMASK_SLOTS_OFFSET, "the section head overlaps the slots");
 static_assert(offsetof(VPShellFowMaskSlot, pairPresentCount) == 40, "layout");
 static_assert(offsetof(VPShellFowMaskSlot, builtQpc) == 56, "layout");
 static_assert(offsetof(VPShellFowMaskSlot, overlayProj) == 80, "layout");
 static_assert(offsetof(VPShellFowMaskSlot, ntHandle) == 336, "layout");
 static_assert(sizeof(VPShellFowMaskSlot) == 368, "layout");
-static_assert(VPSHELL_FOWMASK_SLOTS_OFFSET + VPSHELL_FOWMASK_SLOTS * sizeof(VPShellFowMaskSlot) <= VPSHELL_FOWMASK_SECTION_BYTES,
+static_assert(SP64SHELL_FOWMASK_SLOTS_OFFSET + SP64SHELL_FOWMASK_SLOTS * sizeof(VPShellFowMaskSlot) <= SP64SHELL_FOWMASK_SECTION_BYTES,
               "slots past the section");
 #endif

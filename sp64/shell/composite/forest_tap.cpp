@@ -30,7 +30,7 @@
 // composite did not validate, refuses the EXE for good (LOUD). It calls no EXE function and writes nothing into the EXE.
 // Addresses: the EXE build table (epic 0590, D202; shell_exe.h): forest_system and the pattern sites below, by name.
 //
-// Test seam (as decal_test): forest_test=<mode> (ini or VPSHELL_FOREST_TEST) builds a synthetic Forest object in this
+// Test seam (as decal_test): forest_test=<mode> (ini or SP64SHELL_FOREST_TEST) builds a synthetic Forest object in this
 // DLL's memory and runs the same code on it (BuildTestWorld; shell/tests/test_forest_tap.py recomputes it). A file
 // `shell_composite.forestchange` beside the DLL flips the built flag of the test world's second record (deleted when
 // seen). Modes: ok, notready, badcount (1,000 layouts), badkind (a record of kind 9), badindex (a layout index past the
@@ -266,21 +266,21 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"forest_poll_ms", L"VPSHELL_FOREST_POLL_MS", v, 96); if (v[0]) g_pollMs = (uint32_t)clamp(_wtoi(v), 0, 600000);
-	get(L"forest_settle_polls", L"VPSHELL_FOREST_SETTLE_POLLS", v, 96); if (v[0]) g_settlePolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
-	get(L"forest_min_write_ms", L"VPSHELL_FOREST_MIN_WRITE_MS", v, 96); if (v[0]) g_minWriteMs = (uint32_t)clamp(_wtoi(v), 0, 3600000);
-	get(L"forest_max_files", L"VPSHELL_FOREST_MAX_FILES", v, 96); if (v[0]) g_maxFiles = (uint32_t)clamp(_wtoi(v), 0, 100000);
+	get(L"forest_poll_ms", L"SP64SHELL_FOREST_POLL_MS", v, 96); if (v[0]) g_pollMs = (uint32_t)clamp(_wtoi(v), 0, 600000);
+	get(L"forest_settle_polls", L"SP64SHELL_FOREST_SETTLE_POLLS", v, 96); if (v[0]) g_settlePolls = (uint32_t)clamp(_wtoi(v), 1, 1000);
+	get(L"forest_min_write_ms", L"SP64SHELL_FOREST_MIN_WRITE_MS", v, 96); if (v[0]) g_minWriteMs = (uint32_t)clamp(_wtoi(v), 0, 3600000);
+	get(L"forest_max_files", L"SP64SHELL_FOREST_MAX_FILES", v, 96); if (v[0]) g_maxFiles = (uint32_t)clamp(_wtoi(v), 0, 100000);
 	v[0] = 0;
-	get(L"forest_test", L"VPSHELL_FOREST_TEST", v, 96);
+	get(L"forest_test", L"SP64SHELL_FOREST_TEST", v, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, v, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
 	if (a[0] && !g_test) FLOG("forest_tap: forest_test=%s is not a known mode - ignored", a);
-	get(L"forest_test_pattern", L"VPSHELL_FOREST_TEST_PATTERN", v, 96);
+	get(L"forest_test_pattern", L"SP64SHELL_FOREST_TEST_PATTERN", v, 96);
 	g_testPattern = v[0] ? _wtoi(v) : -1;
-	get(L"forest_test_build", L"VPSHELL_FOREST_TEST_BUILD", v, 96);
+	get(L"forest_test_build", L"SP64SHELL_FOREST_TEST_BUILD", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testBuild, sizeof(g_testBuild), nullptr, nullptr);
-	get(L"forest_test_drop", L"VPSHELL_FOREST_TEST_DROP", v, 96);
+	get(L"forest_test_drop", L"SP64SHELL_FOREST_TEST_DROP", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testDrop, sizeof(g_testDrop), nullptr, nullptr);
 }
 

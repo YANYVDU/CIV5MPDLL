@@ -1,7 +1,7 @@
 // decal_tap_host.cpp - test entry of the decal tap (issue 4102, epic 0166): a console program that links
 // composite/decal_tap.cpp and calls DecalTap_OnPresent as the composite's Present hook does, without D3D (the tap uses
 // none). Written 2026-11-15 for this repository (GPL-3.0-or-later). Used by shell/tests/test_decal_tap.py; never loaded
-// into the game. The tap reads its keys from the environment (VPSHELL_DECAL_*) or shell_composite.ini beside this exe.
+// into the game. The tap reads its keys from the environment (SP64SHELL_DECAL_*) or shell_composite.ini beside this exe.
 //
 //   decal_tap_host.exe --seconds S [--period-ms 2] [--exe self|none] [--unvalidated] [--grid 0|1] --log FILE
 // --exe self: the real path, with this program's own image as "the EXE" (no pattern matches: FAILED PATTERN);

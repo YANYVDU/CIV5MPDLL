@@ -1,7 +1,7 @@
 // cut_tap_host.cpp - test entry of the cut-mask tap (ticket 4553): a console program that links composite/cut_tap.cpp and
 // calls CutTap_OnPresent as the composite's Present hook does, without D3D (the tap uses none). Written 2026-11-16 for this
 // repository (GPL-3.0-or-later), after forest_tap_host.cpp. Used by shell/tests/test_cut_tap.py; never loaded into the
-// game. The tap reads its keys from the environment (VPSHELL_CUT_*) or shell_composite.ini beside this exe.
+// game. The tap reads its keys from the environment (SP64SHELL_CUT_*) or shell_composite.ini beside this exe.
 //
 //   cut_tap_host.exe --seconds S --out DIR [--period-ms 5] [--exe self|none] [--unvalidated] [--grid 0|1] --log FILE
 // --exe self: the real path, with this program's own image as "the EXE" (no pattern matches: refused for good);
@@ -88,7 +88,7 @@ int wmain(int argc, wchar_t** argv)
 	uint32_t gridSeq = 1;
 	Log("cut_tap_host: pid %lu, %.1f s, period %d ms, exe %s, validated %d", GetCurrentProcessId(), seconds, period,
 		self ? "self" : "none", validated ? 1 : 0);
-	wchar_t ctlName[64]; _snwprintf_s(ctlName, _TRUNCATE, VPSHELL_CUTTAP_CONTROL_FMT, GetCurrentProcessId());
+	wchar_t ctlName[64]; _snwprintf_s(ctlName, _TRUNCATE, SP64SHELL_CUTTAP_CONTROL_FMT, GetCurrentProcessId());
 	HANDLE ctl = nullptr; const VPShellCutTapControl* blk = nullptr;
 	uint32_t lastGen = 0;
 	double wallMax = 0, wallSum = 0;
@@ -117,7 +117,7 @@ int wmain(int argc, wchar_t** argv)
 		if (!blk)
 		{
 			ctl = OpenFileMappingW(FILE_MAP_READ, FALSE, ctlName);
-			if (ctl) blk = (const VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_READ, 0, 0, VPSHELL_CUTTAP_CONTROL_BYTES);
+			if (ctl) blk = (const VPShellCutTapControl*)MapViewOfFile(ctl, FILE_MAP_READ, 0, 0, SP64SHELL_CUTTAP_CONTROL_BYTES);
 		}
 		VPShellCutTapControl c;
 		if (blk && SnapControl(blk, &c) && c.state == VPCUT_READY && c.generation != lastGen)

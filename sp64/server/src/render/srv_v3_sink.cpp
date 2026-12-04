@@ -52,7 +52,7 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 		return false;
 	}
 	// The version-3 section: create or open (the composite may already hold it).
-	m_section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, m_base.c_str());
+	m_section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, m_base.c_str());
 	const DWORD le = GetLastError();
 	if(!m_section)
 	{
@@ -61,14 +61,14 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 		return false;
 	}
 	const bool existed = le == ERROR_ALREADY_EXISTS;
-	m_hdr = (VPShellHeader*)MapViewOfFile(m_section, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	m_hdr = (VPShellHeader*)MapViewOfFile(m_section, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if(!m_hdr)
 	{
 		RNote("LOUD: v3 sink: MapViewOfFile('%ls') failed %lu", m_base.c_str(), GetLastError());
 		release();
 		return false;
 	}
-	if(m_hdr->magic == VPSHELL_MAGIC && OtherLiveServer(m_hdr->serverPid))
+	if(m_hdr->magic == SP64SHELL_MAGIC && OtherLiveServer(m_hdr->serverPid))
 	{
 		RNote("LOUD: v3 sink: section '%ls' is served by live pid %u (another server): refused", m_base.c_str(), m_hdr->serverPid);
 		UnmapViewOfFile(m_hdr);
@@ -101,7 +101,7 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 	}
 	RLog("v3 sink: section '%ls' %s", m_base.c_str(), existed ? "opened (already existed: a client or a previous server holds it)" : "created");
 	// shell_server.cpp wmain: header fields, then the client's last requested size, then the texture, magic last
-	if(m_hdr->magic != VPSHELL_MAGIC)
+	if(m_hdr->magic != SP64SHELL_MAGIC)
 	{
 		m_hdr->texSeq = 0;
 		m_hdr->reqSeq = 0;
@@ -111,7 +111,7 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 	m_hdr->frameCounter = 0;
 	m_hdr->frameQpc = 0;
 	m_hdr->framesOverwritten = 0;
-	m_hdr->version = VPSHELL_VERSION;
+	m_hdr->version = SP64SHELL_VERSION;
 	m_frameCounter = 0;
 	uint32_t w = m_opt.width, h = m_opt.height;
 	const uint32_t pendingSeq = m_hdr->reqSeq;
@@ -129,8 +129,8 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 	{
 		if(m_hdr->generation > m_generation)
 			m_generation = m_hdr->generation;
-		if(VPSHELL_DEPTH(m_hdr)->generation > m_depthGen)
-			m_depthGen = VPSHELL_DEPTH(m_hdr)->generation;
+		if(SP64SHELL_DEPTH(m_hdr)->generation > m_depthGen)
+			m_depthGen = SP64SHELL_DEPTH(m_hdr)->generation;
 	}
 	// the server block of <base>.Frame (vp_frame.h); magic last
 	srv->magic = 0;
@@ -157,7 +157,7 @@ bool V3Sink::open(ID3D11Device* dev, ID3D11DeviceContext* ctx, const vpframe::Si
 		return false;
 	}
 	MemoryBarrier();
-	m_hdr->magic = VPSHELL_MAGIC;
+	m_hdr->magic = SP64SHELL_MAGIC;
 	return true;
 }
 
@@ -259,7 +259,7 @@ void V3Sink::releaseDepth()
 
 void V3Sink::publishDepthBlock(int64_t frameCounter, uint32_t state, const vpframe::FrameInfo* f)
 {
-	VPShellDepth* d = VPSHELL_DEPTH(m_hdr);
+	VPShellDepth* d = SP64SHELL_DEPTH(m_hdr);
 	InterlockedIncrement((volatile LONG*)&d->seq);  // odd
 	MemoryBarrier();
 	d->state = state;

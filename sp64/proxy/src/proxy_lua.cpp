@@ -1219,7 +1219,7 @@ int LuaCallImpl(lua_State* L, uint32_t tag, uint32_t id, uint32_t ltype, int fir
 	if ((cand || pureStub) && mode == 1) ProxyLocal::LuaShadowEnd();
 	if (!ok)
 	{
-		lua_pushstring(L, "vpproxy: the call into the 64-bit DLL failed (see vpproxy.log)");
+		lua_pushstring(L, "vpproxy: the call into the 64-bit DLL failed (see sp64proxy.log)");
 		return -1;
 	}
 	if (cand && t.ok && ReplyScalar(reply))
@@ -1325,7 +1325,7 @@ int SRefIndexImpl(lua_State* L)
 	vpipc::Reader r0;
 	if (!ProxyRt::End(ch, vpw::kRt_LuaIndex, r0))
 	{
-		lua_pushstring(L, "vpproxy: index of a 64-bit DLL value failed (see vpproxy.log)");
+		lua_pushstring(L, "vpproxy: index of a 64-bit DLL value failed (see sp64proxy.log)");
 		return -1;
 	}
 	vpipc::Reader r;

@@ -318,7 +318,7 @@ def test_fake_base_line_pattern():
     assert fake_base_of("22:47:59.461 fake EXE: image at 0x10150000, bad=none") == 0x10150000
     for ln in ("22:47:59.461 fake EXE: writer thread wrote the camera 12 times",
                "22:47:59.461 fake EXE: a camera pattern does not expand for Steam build 26577625",
-               "22:47:59.461 camera: EXE image at 0x02EE0000 (VPSHELL_EXE_BASE) byte patterns match",
+               "22:47:59.461 camera: EXE image at 0x02EE0000 (SP64SHELL_EXE_BASE) byte patterns match",
                "22:47:59.461 composite: the fake EXE: image at 0x02EE0000",
                "22:47:59.461 fake EXE: Steam build 4390913 image at 0x2EE0000 (7 hex digits)"):
         assert fake_base_of(ln) is None, ln

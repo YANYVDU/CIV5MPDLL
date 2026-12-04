@@ -88,7 +88,7 @@ def test_cpu_keys_never_in_set_pass(mf):
 def test_cpu_section_full_passes(mf):
     """In the set but the section never has room (model_geom_test=full): the draws pass and count cpu_nogeom; nothing held."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "10", "--word", "0:%d" % CITIES, "--want", "0x6",
-          env={"VPSHELL_MODEL_GEOM_TEST": "full"})
+          env={"SP64SHELL_MODEL_GEOM_TEST": "full"})
     c = cframes(mf)
     assert all(x["cells"] == "PP" and x["held"] == 0 for x in c), c
     t = mf.mtotals()
@@ -103,7 +103,7 @@ def test_cpu_oversize_refused(mf):
     """A buffer over the bound (model_geom_test=oversize:32: both vertex buffers, 96 and 60 bytes) is refused; the index
     buffer (24 bytes) is held; neither cell is dropped although both keys are in the set."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "10", "--word", "0:%d" % CITIES, "--want", "0x6",
-          env={"VPSHELL_MODEL_GEOM_TEST": "oversize:32"})
+          env={"SP64SHELL_MODEL_GEOM_TEST": "oversize:32"})
     c = cframes(mf)
     assert all(x["cells"] == "PP" for x in c), c
     assert c[-1]["held"] == 1, c
@@ -117,7 +117,7 @@ def test_cpu_copy_changed_refused(mf):
     """Every copy reads as differing from the hash taken at creation (model_geom_test=changed: a write after the hash):
     refused, never entered, never dropped."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "10", "--word", "0:%d" % CITIES, "--want", "0x6",
-          env={"VPSHELL_MODEL_GEOM_TEST": "changed"})
+          env={"SP64SHELL_MODEL_GEOM_TEST": "changed"})
     c = cframes(mf)
     assert all(x["cells"] == "PP" and x["held"] == 0 for x in c), c
     g = gtotals(mf)
@@ -139,7 +139,7 @@ def test_cpu_section_full_logged_nothing_to_evict(mf):
     unnamed long enough to evict (the live case: the EXE draws every CPU-built mesh even off screen). The refusal is one
     logged line (not silent), the cell whose buffers are held is dropped (its key is in the set), the other passes."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "14", "--word", "0:%d" % CITIES, "--want", "0x6",
-          env={"VPSHELL_MODEL_GEOM_TEST": "bytes:128"})
+          env={"SP64SHELL_MODEL_GEOM_TEST": "bytes:128"})
     c = cframes(mf)
     assert c and all(x["check"] == "ok" for x in c), c
     assert c[-1]["held"] == 2, c
@@ -163,7 +163,7 @@ def test_cpu_section_full_lru_evicts_unnamed(mf):
     named for more than 120 Presents) and the refused one is held: the other cell is dropped from then on; one refusal
     line, one 'is held now' line, evicted_room 1."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "660", "--word", "0:%d" % CITIES, "--want", "0x6", "--cpu-stop", "8",
-          env={"VPSHELL_MODEL_GEOM_TEST": "bytes:128"}, seconds=400)
+          env={"SP64SHELL_MODEL_GEOM_TEST": "bytes:128"}, seconds=400)
     c = cframes(mf)
     assert c and all(x["check"] == "ok" for x in c), [x for x in c if x["check"] != "ok"][:3]
     s = cstop(mf)
@@ -199,7 +199,7 @@ def test_cpu_section_fragmented_compacts(mf):
     176-B tail: 288 B free, no hole of 208), the data is compacted (the index buffer moved to 0) and the buffer is held: cell
     1 dropped from then on, the host's bytes check of every entry holds after the move."""
     mf.go("--cpu", "--cpu-set", "always", "--frames", "700", "--word", "0:%d" % CITIES, "--want", "0x6", "--cpu-frag",
-          "--cpu-late", "10", "--cpu-pad", "140", "--cpu-stop", "20", env={"VPSHELL_MODEL_GEOM_TEST": "bytes:320"}, seconds=400)
+          "--cpu-late", "10", "--cpu-pad", "140", "--cpu-stop", "20", env={"SP64SHELL_MODEL_GEOM_TEST": "bytes:320"}, seconds=400)
     assert any("cpu-frag: seed" in ln for ln in mf.run.log_lines("host"))
     c = cframes(mf)
     assert c and all(x["check"] == "ok" for x in c), [x for x in c if x["check"] != "ok"][:3]
@@ -227,7 +227,7 @@ def test_cpu_model_geom_kb(mf, value, section_b, note):
     """Ticket 0597: model_geom_kb sets the section's data size (KB, 1,024..131,072, default 32,768); out of range is
     clamped, not a number is the default; both are noted in the section's line. The cells are held and dropped as usual."""
     mf.go("--cpu", "--cpu-set", "held", "--frames", "10", "--word", "0:%d" % CITIES, "--want", "0x6",
-          env={"VPSHELL_MODEL_GEOM_KB": value})
+          env={"SP64SHELL_MODEL_GEOM_KB": value})
     g = gtotals(mf)
     assert g["section_b"] == section_b and g["held"] == 3 and g["full"] == 0, g
     sec = [ln for ln in mf.lines() if "model_filter: geometry section Local" in ln]

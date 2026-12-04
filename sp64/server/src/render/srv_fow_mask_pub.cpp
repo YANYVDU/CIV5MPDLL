@@ -56,8 +56,8 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 	if(!m_nameOverride.empty())
 		_snwprintf_s(name, _TRUNCATE, L"%s", m_nameOverride.c_str());
 	else
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_FOWMASK_SECTION_FMT, exePid);
-	m_secH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_FOWMASK_SECTION_BYTES, name);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_FOWMASK_SECTION_FMT, exePid);
+	m_secH = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_FOWMASK_SECTION_BYTES, name);
 	const DWORD err = GetLastError();
 	if(!m_secH)
 	{
@@ -65,7 +65,7 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 		note("LOUD: the section '%ls' could not be made: error %lu", name, err);
 		return false;
 	}
-	void* v = MapViewOfFile(m_secH, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES);
+	void* v = MapViewOfFile(m_secH, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
 	if(!v)
 	{
 		faults++;
@@ -86,10 +86,10 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 	m_sec->magic = 0;
 	MemoryBarrier();
 	if(!existed)
-		memset(m_sec, 0, VPSHELL_FOWMASK_SECTION_BYTES);
-	m_sec->version = VPSHELL_FOWMASK_VERSION;
-	m_sec->sectionBytes = VPSHELL_FOWMASK_SECTION_BYTES;
-	m_sec->slotCount = VPSHELL_FOWMASK_SLOTS;
+		memset(m_sec, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
+	m_sec->version = SP64SHELL_FOWMASK_VERSION;
+	m_sec->sectionBytes = SP64SHELL_FOWMASK_SECTION_BYTES;
+	m_sec->slotCount = SP64SHELL_FOWMASK_SLOTS;
 	m_sec->slotBytes = sizeof(VPShellFowMaskSlot);
 	m_sec->exePid = exePid;
 	m_sec->serverPid = GetCurrentProcessId();
@@ -97,13 +97,13 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 	InterlockedIncrement((volatile LONG*)&m_sec->seq);
 	MemoryBarrier();
 	m_sec->producerState = VPFMSK_NONE;
-	m_sec->newestSlot = VPSHELL_FOWMASK_NONE;
+	m_sec->newestSlot = SP64SHELL_FOWMASK_NONE;
 	m_sec->generation = 0;
 	MemoryBarrier();
 	InterlockedIncrement((volatile LONG*)&m_sec->seq);
-	for(uint32_t i = 0; i < VPSHELL_FOWMASK_SLOTS; ++i)
+	for(uint32_t i = 0; i < SP64SHELL_FOWMASK_SLOTS; ++i)
 	{
-		VPShellFowMaskSlot* s = VPSHELL_FOWMASK_SLOT(m_sec, i);
+		VPShellFowMaskSlot* s = SP64SHELL_FOWMASK_SLOT(m_sec, i);
 		InterlockedIncrement((volatile LONG*)&s->seq);
 		MemoryBarrier();
 		s->valid = 0;
@@ -111,8 +111,8 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 		InterlockedIncrement((volatile LONG*)&s->seq);
 	}
 	MemoryBarrier();
-	m_sec->magic = VPSHELL_FOWMASK_MAGIC;
-	m_newest = VPSHELL_FOWMASK_NONE;
+	m_sec->magic = SP64SHELL_FOWMASK_MAGIC;
+	m_newest = SP64SHELL_FOWMASK_NONE;
 	m_gen = 0;
 	note("section '%ls' %s (EXE pid %u, epoch %u; consumer %s, wanted %u)", name, existed ? "taken over from an earlier server" : "made",
 	     exePid, m_epoch, ConsumerStateName(m_sec->consumerState), m_sec->wanted);
@@ -122,7 +122,7 @@ bool FowMaskPublisher::openSection(uint32_t exePid)
 bool FowMaskPublisher::makeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& src)
 {
 	dropSlots();
-	for(uint32_t i = 0; i < VPSHELL_FOWMASK_SLOTS; ++i)
+	for(uint32_t i = 0; i < SP64SHELL_FOWMASK_SLOTS; ++i)
 	{
 		Slot& s = m_slot[i];
 		D3D11_TEXTURE2D_DESC n = src;
@@ -143,7 +143,7 @@ bool FowMaskPublisher::makeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& 
 			return false;
 		}
 		wchar_t name[96];
-		_snwprintf_s(name, _TRUNCATE, VPSHELL_FOWMASK_TEXTURE_FMT, m_exePid, m_epoch, i);
+		_snwprintf_s(name, _TRUNCATE, SP64SHELL_FOWMASK_TEXTURE_FMT, m_exePid, m_epoch, i);
 		IDXGIResource1* r = nullptr;
 		hr = s.tex->QueryInterface(__uuidof(IDXGIResource1), (void**)&r);
 		if(SUCCEEDED(hr))
@@ -161,7 +161,7 @@ bool FowMaskPublisher::makeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& 
 			dropSlots();
 			return false;
 		}
-		VPShellFowMaskSlot* m = VPSHELL_FOWMASK_SLOT(m_sec, i);
+		VPShellFowMaskSlot* m = SP64SHELL_FOWMASK_SLOT(m_sec, i);
 		InterlockedIncrement((volatile LONG*)&m->seq);
 		MemoryBarrier();
 		m->valid = 0;
@@ -174,9 +174,9 @@ bool FowMaskPublisher::makeSlots(ID3D11Device* dev, const D3D11_TEXTURE2D_DESC& 
 		MemoryBarrier();
 		InterlockedIncrement((volatile LONG*)&m->seq);
 	}
-	note("%u slots of %ux%u, %u mips, format %u made (NT-shared, epoch %u), %.1f MB of video memory", VPSHELL_FOWMASK_SLOTS, src.Width,
+	note("%u slots of %ux%u, %u mips, format %u made (NT-shared, epoch %u), %.1f MB of video memory", SP64SHELL_FOWMASK_SLOTS, src.Width,
 	     src.Height, src.MipLevels, (unsigned)src.Format, m_epoch,
-	     VPSHELL_FOWMASK_SLOTS * (double)src.Width * src.Height * 4.0 * 4.0 / 3.0 / 1048576.0);
+	     SP64SHELL_FOWMASK_SLOTS * (double)src.Width * src.Height * 4.0 * 4.0 / 3.0 / 1048576.0);
 	return true;
 }
 
@@ -186,12 +186,12 @@ void FowMaskPublisher::dropSlots()
 	{
 		InterlockedIncrement((volatile LONG*)&m_sec->seq);
 		MemoryBarrier();
-		m_sec->newestSlot = VPSHELL_FOWMASK_NONE;
+		m_sec->newestSlot = SP64SHELL_FOWMASK_NONE;
 		MemoryBarrier();
 		InterlockedIncrement((volatile LONG*)&m_sec->seq);
-		for(uint32_t i = 0; i < VPSHELL_FOWMASK_SLOTS; ++i)
+		for(uint32_t i = 0; i < SP64SHELL_FOWMASK_SLOTS; ++i)
 		{
-			VPShellFowMaskSlot* m = VPSHELL_FOWMASK_SLOT(m_sec, i);
+			VPShellFowMaskSlot* m = SP64SHELL_FOWMASK_SLOT(m_sec, i);
 			InterlockedIncrement((volatile LONG*)&m->seq);
 			MemoryBarrier();
 			m->valid = 0;
@@ -210,7 +210,7 @@ void FowMaskPublisher::dropSlots()
 		s.inflight = false;
 	}
 	m_inflight = -1;
-	m_newest = VPSHELL_FOWMASK_NONE;
+	m_newest = SP64SHELL_FOWMASK_NONE;
 	// a new epoch for the next textures: a consumer re-opens them
 	m_epoch += 2;
 	if(m_sec)
@@ -235,7 +235,7 @@ void FowMaskPublisher::pollInflight(ID3D11DeviceContext* ctx)
 	const uint32_t i = (uint32_t)m_inflight;
 	s.inflight = false;
 	m_inflight = -1;
-	VPShellFowMaskSlot* m = VPSHELL_FOWMASK_SLOT(m_sec, i);
+	VPShellFowMaskSlot* m = SP64SHELL_FOWMASK_SLOT(m_sec, i);
 	InterlockedIncrement((volatile LONG*)&m->seq);
 	MemoryBarrier();
 	m->valid = 1;
@@ -323,7 +323,7 @@ void FowMaskPublisher::frame(ID3D11DeviceContext* ctx, uint32_t exePid, ID3D11Te
 		frame(ctx, exePid, mask, true, in);
 		return;
 	}
-	if(!newMask && !m_pending && m_newest != VPSHELL_FOWMASK_NONE)
+	if(!newMask && !m_pending && m_newest != SP64SHELL_FOWMASK_NONE)
 		return;
 	if(m_inflight >= 0)
 	{
@@ -333,13 +333,13 @@ void FowMaskPublisher::frame(ID3D11DeviceContext* ctx, uint32_t exePid, ID3D11Te
 		InterlockedExchange((volatile LONG*)&m_sec->skippedTotal, (LONG)skipped);
 		return;
 	}
-	for(uint32_t i = 0; i < VPSHELL_FOWMASK_SLOTS; ++i)
+	for(uint32_t i = 0; i < SP64SHELL_FOWMASK_SLOTS; ++i)
 	{
 		if(i == m_newest || i == m_sec->inUseSlot)
 			continue;
 		// claim the slot (invalid under its seqlock), then check the consumer did not name it meanwhile (it names a slot
 		// first and checks the slot's record after; with full barriers on both sides one of the two sees the other)
-		VPShellFowMaskSlot* m = VPSHELL_FOWMASK_SLOT(m_sec, i);
+		VPShellFowMaskSlot* m = SP64SHELL_FOWMASK_SLOT(m_sec, i);
 		InterlockedIncrement((volatile LONG*)&m->seq);
 		MemoryBarrier();
 		m->valid = 0;

@@ -20,7 +20,7 @@
 // kind, built flag and decal count) differs from the last file's and has been the same for forest_settle_polls polls;
 // at most one file per forest_min_write_ms, at most forest_max_files per process (then one LOUD line).
 //
-// Keys it reads itself from [composite] of shell_composite.ini (or VPSHELL_<KEY>), once at its first call:
+// Keys it reads itself from [composite] of shell_composite.ini (or SP64SHELL_<KEY>), once at its first call:
 //   forest_poll_ms (500)          the time between two polls (a poll reads the header, the layouts once per load, and
 //                                 the record list)
 //   forest_settle_polls (2)       polls with the same set before it is written

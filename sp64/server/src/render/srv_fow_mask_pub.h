@@ -21,7 +21,7 @@ namespace srvrender {
 struct FowMaskPubInput
 {
 	uint32_t numViews = 0;                                 // the pair the mask was built with
-	float overlayProj[VPSHELL_FOWMASK_MAX_VIEWS][16] = {};
+	float overlayProj[SP64SHELL_FOWMASK_MAX_VIEWS][16] = {};
 	uint32_t pairGeneration = 0;
 	uint64_t pairPresentCount = 0;
 	uint32_t fogGeneration = 0;
@@ -37,7 +37,7 @@ public:
 	FowMaskPublisher(const FowMaskPublisher&) = delete;
 	FowMaskPublisher& operator=(const FowMaskPublisher&) = delete;
 
-	// Tests: another section name (the texture names stay VPSHELL_FOWMASK_TEXTURE_FMT with the given pid).
+	// Tests: another section name (the texture names stay SP64SHELL_FOWMASK_TEXTURE_FMT with the given pid).
 	void setSectionName(const std::wstring& name) { m_nameOverride = name; }
 	// Once per drawn frame. exePid 0: nothing (no section yet). mask: the newest mask texture (null: none this frame);
 	// newMask: it was rebuilt this frame (a copy is made only then, or when the consumer has nothing yet).
@@ -76,13 +76,13 @@ private:
 	VPShellFowMaskSection* m_sec = nullptr;
 	uint32_t m_exePid = 0;
 	uint32_t m_epoch = 0;
-	Slot m_slot[VPSHELL_FOWMASK_SLOTS];
+	Slot m_slot[SP64SHELL_FOWMASK_SLOTS];
 	D3D11_TEXTURE2D_DESC m_desc = {};
 	bool m_haveDesc = false;
 	int m_inflight = -1;
 	int m_polls = 0;                 // polls of the copy in flight so far
 	uint32_t m_gen = 0;
-	uint32_t m_newest = VPSHELL_FOWMASK_NONE;
+	uint32_t m_newest = SP64SHELL_FOWMASK_NONE;
 	bool m_pending = false;          // a new mask that could not be copied yet (no free slot): copied at the next chance
 	bool m_slotsFailed = false;      // makeSlots failed for this description: not retried until the description changes
 	int m_logs = 0;

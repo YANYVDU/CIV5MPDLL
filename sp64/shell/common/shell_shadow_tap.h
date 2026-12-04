@@ -4,8 +4,8 @@
 // later changes add fields only in `reserved` and new enum values; the static_asserts stay.
 //
 // Why a section of its own: the main section VPShellSection (shell_shared.h, 4096 bytes) is full up to the overlay tap
-// (as the decal tap's, shell_decal_tap.h). One section `Local\VPShellShadowTap.<exe pid>` of VPSHELL_SHADOWTAP_SECTION_BYTES
-// holds the control block at offset 0 and VPSHELL_SHADOW_SLOTS slot descriptions at VPSHELL_SHADOW_SLOT_OFFSET; it is
+// (as the decal tap's, shell_decal_tap.h). One section `Local\VPShellShadowTap.<exe pid>` of SP64SHELL_SHADOWTAP_SECTION_BYTES
+// holds the control block at offset 0 and SP64SHELL_SHADOW_SLOTS slot descriptions at SP64SHELL_SHADOW_SLOT_OFFSET; it is
 // made by the producer when the tap starts (also with shadow_tap=0, to publish OFF) and kept for the process life.
 //
 // What is copied (terrain-surface.md 11, S2b): the EXE's ShadowBlur [0xDA12BC] as the shadow setup made it for the
@@ -17,9 +17,9 @@
 // stores them, v < g_NumViews) and the factor [0xD90FA8] (TerrainFrame.Arg6 / WaterFrame 0x220) as `strength`.
 // Views: the EXE's array ShadowMatrix0[v] runs from 0xDA1790 to ShadowMatrix1 at 0xDA1890, room for exactly four views
 // (the writer 0x615950 has no upper bound of its own; the overlay's OverlayProj array is four too), so
-// VPSHELL_SHADOW_MAX_VIEWS is 4 and a g_NumViews above it is refused (it would read past the array).
+// SP64SHELL_SHADOW_MAX_VIEWS is 4 and a g_NumViews above it is refused (it would read past the array).
 //
-// Slots: VPSHELL_SHADOW_SLOTS NT-shared textures named VPSHELL_SHADOW_TEXTURE_FMT (EXE pid, slot, texEpoch) in the
+// Slots: SP64SHELL_SHADOW_SLOTS NT-shared textures named SP64SHELL_SHADOW_TEXTURE_FMT (EXE pid, slot, texEpoch) in the
 // format of the copied texture, made for the description seen and made again (new texEpoch, new names) when it changes
 // (a quality or window-size change re-creates ShadowBlur under the same handle). Frame rule (0312, the overlay's decision
 // 2 (i)): one slot = texels, matrices and strength of one Present; a reader takes all three from one slot, never mixed.
@@ -31,16 +31,16 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_SHADOWTAP_SECTION_FMT L"Local\\VPShellShadowTap.%u"        /* EXE pid */
-#define VPSHELL_SHADOW_TEXTURE_FMT L"Local\\VPShellShadowTex.%u.%u.%u"       /* EXE pid, slot, texEpoch */
-#define VPSHELL_SHADOWTAP_SECTION_BYTES 4096u
-#define VPSHELL_SHADOW_SLOT_OFFSET 512u
-#define VPSHELL_SHADOW_SLOTS 3u
-#define VPSHELL_SHADOW_MAX_VIEWS 4u
-#define VPSHELL_SHADOW_MAGIC 0x57444853u       /* 'SHDW' */
-#define VPSHELL_SHADOW_VERSION 1u              /* the layout version: a reader refuses any other (VPSHDF_VERSION) */
-#define VPSHELL_SHADOW_NO_SLOT 0xFFFFFFFFu
-#define VPSHELL_SHADOW_FAILTEXT 160u
+#define SP64SHELL_SHADOWTAP_SECTION_FMT L"Local\\VPShellShadowTap.%u"        /* EXE pid */
+#define SP64SHELL_SHADOW_TEXTURE_FMT L"Local\\VPShellShadowTex.%u.%u.%u"       /* EXE pid, slot, texEpoch */
+#define SP64SHELL_SHADOWTAP_SECTION_BYTES 4096u
+#define SP64SHELL_SHADOW_SLOT_OFFSET 512u
+#define SP64SHELL_SHADOW_SLOTS 3u
+#define SP64SHELL_SHADOW_MAX_VIEWS 4u
+#define SP64SHELL_SHADOW_MAGIC 0x57444853u       /* 'SHDW' */
+#define SP64SHELL_SHADOW_VERSION 1u              /* the layout version: a reader refuses any other (VPSHDF_VERSION) */
+#define SP64SHELL_SHADOW_NO_SLOT 0xFFFFFFFFu
+#define SP64SHELL_SHADOW_FAILTEXT 160u
 
 enum VPShellShadowState
 {
@@ -58,7 +58,7 @@ enum VPShellShadowFail   // details in failText and the DLL log
 	VPSHDF_DESC = 3,          // the texture's description is not the one the quality makes
 	VPSHDF_SHARED = 4,        // CreateTexture2D / CreateSharedHandle / CreateQuery / the section failed
 	VPSHDF_EXCEPTION = 5,     // access violation while reading the EXE's memory
-	VPSHDF_VIEWS = 6,         // g_NumViews out of range (0 or above VPSHELL_SHADOW_MAX_VIEWS)
+	VPSHDF_VIEWS = 6,         // g_NumViews out of range (0 or above SP64SHELL_SHADOW_MAX_VIEWS)
 	VPSHDF_KILLED = 7,        // the kill switch took effect after copies
 	VPSHDF_VERSION = 8,       // reader only: the section's magic, version, sizes or pid differ from this layout
 	VPSHDF_QUALITY = 9,       // the shadow quality [0xD90F9C] is not 0..3
@@ -79,16 +79,16 @@ struct VPShellShadowTap   // at offset 0 of the section
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
-	uint32_t magic;              // VPSHELL_SHADOW_MAGIC
-	uint32_t version;            // VPSHELL_SHADOW_VERSION
+	uint32_t magic;              // SP64SHELL_SHADOW_MAGIC
+	uint32_t version;            // SP64SHELL_SHADOW_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellShadowTap)
-	uint32_t slotOffset;         // VPSHELL_SHADOW_SLOT_OFFSET
+	uint32_t slotOffset;         // SP64SHELL_SHADOW_SLOT_OFFSET
 	uint32_t slotBytes;          // sizeof(VPShellShadowSlot)
-	uint32_t slotCount;          // VPSHELL_SHADOW_SLOTS
+	uint32_t slotCount;          // SP64SHELL_SHADOW_SLOTS
 	uint32_t exePid;
 	uint32_t state;              // VPShellShadowState
 	uint32_t failReason;         // VPShellShadowFail
-	uint32_t newestSlot;         // the slot with the highest published generation (VPSHELL_SHADOW_NO_SLOT: none)
+	uint32_t newestSlot;         // the slot with the highest published generation (SP64SHELL_SHADOW_NO_SLOT: none)
 	uint32_t generation;         // = that slot's generation (0: none published yet)
 	uint32_t loadSeq;            // the camera block's gridSeq when the target was last resolved
 	uint32_t quality;            // the shadow quality of the newest published slot
@@ -97,9 +97,9 @@ struct VPShellShadowTap   // at offset 0 of the section
 	uint64_t copiesTotal;        // copies issued since the DLL started (q 0 publications included)
 	float copyMsTotal;           // composite CPU time in CopyResource + End since the DLL started
 	float copyMsMax;
-	char failText[VPSHELL_SHADOW_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
+	char failText[SP64SHELL_SHADOW_FAILTEXT];   // the producer's reason in words (zero-terminated; the D125 report quotes it)
 	// ---- consumer (server) ----
-	volatile uint32_t inUseSlot;      // the slot the server samples now (VPSHELL_SHADOW_NO_SLOT = none); before ackGeneration
+	volatile uint32_t inUseSlot;      // the slot the server samples now (SP64SHELL_SHADOW_NO_SLOT = none); before ackGeneration
 	volatile uint32_t ackGeneration;  // the generation the server bound last
 	volatile uint32_t ackServerPid;
 	// ---- producer (DLL), outside the seqlock (single 32-bit stores; counters for logs and tests) ----
@@ -111,7 +111,7 @@ struct VPShellShadowTap   // at offset 0 of the section
 	uint32_t reserved[12];
 };
 
-struct VPShellShadowSlot   // VPSHELL_SHADOW_SLOTS of them at VPSHELL_SHADOW_SLOT_OFFSET
+struct VPShellShadowSlot   // SP64SHELL_SHADOW_SLOTS of them at SP64SHELL_SHADOW_SLOT_OFFSET
 {
 	volatile uint32_t seq;       // per-slot seqlock (DLL)
 	uint32_t valid;              // 1 = the slot's texture holds the copy described here (its event query signalled)
@@ -124,7 +124,7 @@ struct VPShellShadowSlot   // VPSHELL_SHADOW_SLOTS of them at VPSHELL_SHADOW_SLO
 	float strength;              // [0xD90FA8] of that Present (0 at quality 0)
 	uint32_t texEpoch;           // part of the shared texture's name; changes whenever the slot's texture is made again
 	uint32_t flags;              // VPShellShadowSlotFlags
-	float shadowMatrix0[VPSHELL_SHADOW_MAX_VIEWS][16];   // 0xDA1790 + 0x40 v, row-major as stored, v < numViews; rest 0
+	float shadowMatrix0[SP64SHELL_SHADOW_MAX_VIEWS][16];   // 0xDA1790 + 0x40 v, row-major as stored, v < numViews; rest 0
 	uint64_t verifyHash;         // VPSHD_SLOT_VERIFY: FNV-1a 64 over the EXE texture's rows (width x bytes per texel each)
 	uint64_t verifyBytes;        // ... the number of bytes hashed
 	uint32_t loadSeq;
@@ -141,7 +141,7 @@ static_assert(offsetof(VPShellShadowTap, failText) == 80, "layout");
 static_assert(offsetof(VPShellShadowTap, inUseSlot) == 240, "layout");
 static_assert(offsetof(VPShellShadowTap, missedTotal) == 252, "layout");
 static_assert(sizeof(VPShellShadowTap) == 320, "layout (x86 and x64 alike)");
-static_assert(sizeof(VPShellShadowTap) <= VPSHELL_SHADOW_SLOT_OFFSET, "control block runs into the slots");
+static_assert(sizeof(VPShellShadowTap) <= SP64SHELL_SHADOW_SLOT_OFFSET, "control block runs into the slots");
 static_assert(offsetof(VPShellShadowSlot, presentCount) == 16, "layout");
 static_assert(offsetof(VPShellShadowSlot, quality) == 48, "layout");
 static_assert(offsetof(VPShellShadowSlot, shadowMatrix0) == 64, "layout");
@@ -150,11 +150,11 @@ static_assert(offsetof(VPShellShadowSlot, rawWidth) == 340, "layout");   // tick
 static_assert(offsetof(VPShellShadowSlot, rawHeight) == 344, "layout");
 static_assert(offsetof(VPShellShadowSlot, ntHandle) == 348, "layout");
 static_assert(sizeof(VPShellShadowSlot) == 368, "layout (x86 and x64 alike)");
-static_assert(VPSHELL_SHADOW_SLOT_OFFSET + VPSHELL_SHADOW_SLOTS * sizeof(VPShellShadowSlot) <= VPSHELL_SHADOWTAP_SECTION_BYTES,
+static_assert(SP64SHELL_SHADOW_SLOT_OFFSET + SP64SHELL_SHADOW_SLOTS * sizeof(VPShellShadowSlot) <= SP64SHELL_SHADOWTAP_SECTION_BYTES,
               "slots past the section");
 
-#define VPSHELL_SHADOWSLOT(secPtr, i) \
-	((VPShellShadowSlot*)((char*)(secPtr) + VPSHELL_SHADOW_SLOT_OFFSET + (size_t)(i) * sizeof(VPShellShadowSlot)))
+#define SP64SHELL_SHADOWSLOT(secPtr, i) \
+	((VPShellShadowSlot*)((char*)(secPtr) + SP64SHELL_SHADOW_SLOT_OFFSET + (size_t)(i) * sizeof(VPShellShadowSlot)))
 
 // FNV-1a 64, the verify hash of both sides (rows of width x bytes per texel, top to bottom, no row padding)
 static inline uint64_t VPShadowFnv(uint64_t h, const void* p, size_t n)

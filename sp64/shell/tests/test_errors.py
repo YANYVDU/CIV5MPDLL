@@ -582,7 +582,7 @@ def test_refused_image(run, bad, said):
     if bad in ("mz", "pe"):
         host = PLAIN + ("--fake-exe", "--fake-exe-bad", bad)
     else:
-        env = {"VPSHELL_EXE_BASE": "0" if bad == "base0" else "00001000"}
+        env = {"SP64SHELL_EXE_BASE": "0" if bad == "base0" else "00001000"}
     run.start_host(*host, seconds=5, env=env)
     line = run.wait_log(r"camera: REFUSED", timeout_s=10)
     run.wait_log(r" stats .*cam=REFUSED", timeout_s=8)

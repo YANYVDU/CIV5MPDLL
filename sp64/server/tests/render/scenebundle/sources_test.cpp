@@ -93,13 +93,13 @@ struct Main
 		wchar_t nm[96];
 		swprintf_s(nm, L"Local\\VPSourcesTest.%u.%d", GetCurrentProcessId(), ++g_serial);
 		name = nm;
-		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, nm);
-		hdr = h ? (VPShellHeader*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, nm);
+		hdr = h ? (VPShellHeader*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 		if(hdr)
 		{
-			memset(hdr, 0, VPSHELL_SECTION_BYTES);
-			hdr->magic = VPSHELL_MAGIC;
-			hdr->version = VPSHELL_VERSION;
+			memset(hdr, 0, SP64SHELL_SECTION_BYTES);
+			hdr->magic = SP64SHELL_MAGIC;
+			hdr->version = SP64SHELL_VERSION;
 		}
 	}
 	~Main()
@@ -115,7 +115,7 @@ struct Main
 	// samples x samples (the overlay test's camera, test_scene_overlay.cpp).
 	void camera(float cx, int64_t frame, uint32_t samples, uint32_t gridSeq = 1, float z = 120.0f)
 	{
-		VPShellCamera* c = VPSHELL_CAMERA(hdr);
+		VPShellCamera* c = SP64SHELL_CAMERA(hdr);
 		const uint32_t s = c->seq;
 		c->seq = s | 1;
 		MemoryBarrier();
@@ -195,7 +195,7 @@ void PublishField(Main& m, const std::vector<uint8_t>& img, uint32_t load = 1)
 {
 	std::wstring nm;
 	m.section(img, L"Tap", load, 1, nm);
-	VPShellTap* t = VPSHELL_TAP(m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(m.hdr);
 	t->seq = 1;
 	t->state = VPTAP_READY;
 	t->loadSeq = load;
@@ -379,8 +379,8 @@ std::vector<uint8_t> Image(uint32_t load, uint32_t pid, int waveChunks, uint32_t
 	}
 	std::vector<uint8_t> img((size_t)off, 0);
 	VPShellWaterImage h = {};
-	h.magic = VPSHELL_WATER_MAGIC;
-	h.version = VPSHELL_WATER_IMAGE_VERSION;
+	h.magic = SP64SHELL_WATER_MAGIC;
+	h.version = SP64SHELL_WATER_IMAGE_VERSION;
 	h.headerBytes = sizeof(h);
 	h.recordBytes = sizeof(VPShellWaterRecord);
 	h.recordCount = (uint32_t)bl.size();
@@ -403,7 +403,7 @@ void PublishWater(Main& m, const std::vector<uint8_t>& img, uint32_t load, uint3
 {
 	std::wstring nm;
 	m.section(img, L"Water", load, copy, nm);
-	VPShellWaterTap* t = VPSHELL_WATERTAP(m.hdr);
+	VPShellWaterTap* t = SP64SHELL_WATERTAP(m.hdr);
 	t->seq++;
 	MemoryBarrier();
 	t->state = VPWTAP_READY;
@@ -582,7 +582,7 @@ bool CaseWaterLoadEqualsPoll(std::string& why)
 	       (int)cap.haveCam, cap.gridSeq, cap.samplesX, cap.samplesY);
 	EXPECT(cap.image.size() == cap.block.imageBytes, "sink image %zu bytes, block %llu", cap.image.size(),
 	       (unsigned long long)cap.block.imageBytes);
-	const VPShellWaterTap* t = VPSHELL_WATERTAP(m.hdr);
+	const VPShellWaterTap* t = SP64SHELL_WATERTAP(m.hdr);
 	EXPECT(t->ackLoadSeq == 1 && t->ackCopySeq == 1 && t->ackResult == 0, "ack %u/%u %d", t->ackLoadSeq, t->ackCopySeq, t->ackResult);
 	WaterTapReader file(nullptr);
 	EXPECT(file.loadImage(cap.block, cap.image.data(), cap.image.size(), cap.haveCam, cap.gridSeq, cap.samplesX, cap.samplesY),
@@ -610,7 +610,7 @@ bool CaseWaterSinkNullIsToday(std::string& why)
 	EXPECT(!r.poll(), "a map-size mismatch was accepted");
 	EXPECT(r.lastResult() == (int32_t)c5r::Err::BadLayout && r.lastWhy().find("map size") != std::string::npos, "result %d %s",
 	       r.lastResult(), r.lastWhy().c_str());
-	const VPShellWaterTap* t = VPSHELL_WATERTAP(m.hdr);
+	const VPShellWaterTap* t = SP64SHELL_WATERTAP(m.hdr);
 	EXPECT(t->ackLoadSeq == 1 && t->ackResult == (int32_t)c5r::Err::BadLayout, "ack %u %d", t->ackLoadSeq, t->ackResult);
 	EXPECT(r.refused == 1 && r.accepted == 0 && r.records().empty(), "counters");
 	// with a sink, the same refusal never reaches it (the map size is checked before the hand-off)
@@ -685,7 +685,7 @@ bool CaseWaterLoadRefused(std::string& why)
 		EXPECT(false, "%s", e.c_str());
 	// the block's limits
 	VPShellWaterTap b3 = cap.block;
-	b3.recordCount = VPSHELL_WATER_MAX_RECORDS + 1;
+	b3.recordCount = SP64SHELL_WATER_MAX_RECORDS + 1;
 	if(!(e = check({"limits", (int32_t)c5r::Err::BadLayout, "announces"}, b3, cap.image, true, 1, 128, 128)).empty())
 		EXPECT(false, "%s", e.c_str());
 	// a version the reader does not know

@@ -75,7 +75,7 @@ int main(int argc, char** argv)
 		wchar_t sec[256];
 		MultiByteToWideChar(CP_UTF8, 0, argv[2], -1, sec, 256);
 		int tx = 0, ty = 0;
-		if(sscanf_s(argv[3], "%dx%d", &tx, &ty) != 2 || tx < 1 || ty < 1 || tx * ty > 4096)   // VPSHELL_BAKE_MAX_SLOTS
+		if(sscanf_s(argv[3], "%dx%d", &tx, &ty) != 2 || tx < 1 || ty < 1 || tx * ty > 4096)   // SP64SHELL_BAKE_MAX_SLOTS
 			return 2;
 		return BakeFakeMain(sec, tx, ty, atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]) != 0, atof(argv[8]));
 	}

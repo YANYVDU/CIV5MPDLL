@@ -247,7 +247,7 @@ void IceWavesPoll(const void* scene, VPShellHeader* hdr, uint32_t fieldLoadSeq, 
 		RNote("%s", line.c_str());
 		if(a.wavesResult == 0 && hdr)   // vplr::kOk: only when the waves were asked (else kNotAsked)
 		{
-			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&VPSHELL_WATERTAP(hdr)->requestSeq);
+			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&SP64SHELL_WATERTAP(hdr)->requestSeq);
 			RNote("live ice/waves: load seq %u: the coast waves were rebuilt: new water tap copy requested (requestSeq %u)", fieldLoadSeq, r);
 		}
 		h->postedQpc = 0;

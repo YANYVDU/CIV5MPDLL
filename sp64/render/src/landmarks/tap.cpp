@@ -50,7 +50,7 @@ uint8_t classOf(Material m) {
 }
 
 uint32_t rowsPerInstance(Material m) {
-    return m == Material::Skinned ? VPSHELL_MODELTAP_PALETTE_ROWS : VPSHELL_MODELTAP_INST_ROWS;
+    return m == Material::Skinned ? SP64SHELL_MODELTAP_PALETTE_ROWS : SP64SHELL_MODELTAP_INST_ROWS;
 }
 
 Material partMaterial(ModelClass fileClass, bool skinned) {
@@ -107,13 +107,13 @@ uint64_t textureIdentity(uint32_t dxgiFormat, uint32_t width, uint32_t height, u
 
 // ---------------------------------------------------------------------------------------------- the frame
 Status checkFrame(const TapFrame& f) {
-    if (f.draws.size() > VPSHELL_MODELTAP_MAX_DRAWS) return Status::fail(Err::BadLayout, "more draws than the bound");
-    if (f.consts.size() > VPSHELL_MODELTAP_MAX_CONSTS) return Status::fail(Err::BadLayout, "more consts than the bound");
-    if (f.targets.size() > VPSHELL_MODELTAP_MAX_TARGETS) return Status::fail(Err::BadLayout, "more targets than the bound");
+    if (f.draws.size() > SP64SHELL_MODELTAP_MAX_DRAWS) return Status::fail(Err::BadLayout, "more draws than the bound");
+    if (f.consts.size() > SP64SHELL_MODELTAP_MAX_CONSTS) return Status::fail(Err::BadLayout, "more consts than the bound");
+    if (f.targets.size() > SP64SHELL_MODELTAP_MAX_TARGETS) return Status::fail(Err::BadLayout, "more targets than the bound");
     const uint64_t rows = f.rows.size();
     for (size_t i = 0; i < f.consts.size(); ++i) {
         const TapConst& c = f.consts[i];
-        if (c.rows == 0 || c.rows * 16ull > VPSHELL_MODELTAP_CB_MAX_BYTES ||
+        if (c.rows == 0 || c.rows * 16ull > SP64SHELL_MODELTAP_CB_MAX_BYTES ||
             static_cast<uint64_t>(c.firstRow) + c.rows > rows)
             return Status::fail(Err::BadLayout, "const " + std::to_string(i) + " outside the rows or too big");
     }
@@ -122,7 +122,7 @@ Status checkFrame(const TapFrame& f) {
         // ticket 4884: the draw's name made only for a refusal (was a string per draw; readTap and resolve run every frame)
         auto who = [i]() { return "draw " + std::to_string(i); };
         if (d.target >= f.targets.size()) return Status::fail(Err::BadLayout, who() + ": target out of range");
-        if (d.instanceCount == 0 || d.instanceCount > VPSHELL_MODELTAP_MAX_INSTANCES)
+        if (d.instanceCount == 0 || d.instanceCount > SP64SHELL_MODELTAP_MAX_INSTANCES)
             return Status::fail(Err::BadLayout, who() + ": instance count 0 or above the bound");
         if (d.material == Material::Single && d.instanceCount != 1)
             return Status::fail(Err::BadLayout, who() + ": a single-model draw with more than one instance");
@@ -163,16 +163,16 @@ Status readTap(const uint8_t* data, size_t size, TapFrame& out) {
     if (!data || size < 8) return Status::fail(Err::Truncated, "shorter than the frame header's magic and version");
     VPModelTapFrame h;
     std::memcpy(&h, data, std::min(size, sizeof h));
-    if (h.magic != VPSHELL_MODELTAP_MAGIC) return Status::fail(Err::BadMagic, "not a model tap frame (magic)");
-    if (h.version != VPSHELL_MODELTAP_VERSION)
+    if (h.magic != SP64SHELL_MODELTAP_MAGIC) return Status::fail(Err::BadMagic, "not a model tap frame (magic)");
+    if (h.version != SP64SHELL_MODELTAP_VERSION)
         return Status::fail(Err::BadVersion, "frame version " + std::to_string(h.version) + " (this reader: 1)");
     if (size < sizeof h) return Status::fail(Err::Truncated, "shorter than the frame header");
     if (h.headerBytes != sizeof(VPModelTapFrame) || h.drawBytes != sizeof(VPModelTapDraw))
         return Status::fail(Err::BadLayout, "header or draw record size not this layout's");
     if (h.imageBytes < h.headerBytes) return Status::fail(Err::BadLayout, "image smaller than its header");
     if (h.imageBytes > size) return Status::fail(Err::Truncated, "image bytes past the data");
-    if (h.drawCount > VPSHELL_MODELTAP_MAX_DRAWS || h.constCount > VPSHELL_MODELTAP_MAX_CONSTS ||
-        h.targetCount > VPSHELL_MODELTAP_MAX_TARGETS || h.rowCount > h.imageBytes / 16u)
+    if (h.drawCount > SP64SHELL_MODELTAP_MAX_DRAWS || h.constCount > SP64SHELL_MODELTAP_MAX_CONSTS ||
+        h.targetCount > SP64SHELL_MODELTAP_MAX_TARGETS || h.rowCount > h.imageBytes / 16u)
         return Status::fail(Err::BadLayout, "a count above its bound");
     C5R_TRY(checkRegions({{h.drawOffset, static_cast<uint64_t>(h.drawCount) * sizeof(VPModelTapDraw), "draws"},
                           {h.rowOffset, static_cast<uint64_t>(h.rowCount) * 16u, "rows"},
@@ -241,8 +241,8 @@ Status writeTap(const TapFrame& f, std::vector<uint8_t>& out) {
     C5R_TRY(checkFrame(f));
     VPModelTapFrame h;
     std::memset(&h, 0, sizeof h);
-    h.magic = VPSHELL_MODELTAP_MAGIC;
-    h.version = VPSHELL_MODELTAP_VERSION;
+    h.magic = SP64SHELL_MODELTAP_MAGIC;
+    h.version = SP64SHELL_MODELTAP_VERSION;
     h.headerBytes = sizeof h;
     h.drawBytes = sizeof(VPModelTapDraw);
     h.frameSeq = f.frameSeq;

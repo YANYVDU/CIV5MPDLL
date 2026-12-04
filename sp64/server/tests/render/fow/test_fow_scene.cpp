@@ -242,7 +242,7 @@ c5h::HeightGrid Field()
 // world box of 3951's Tiny map (x 0..3583: k = 7 / 3583, fog-of-war.md 2.5).
 void WriteCamera(Main& m, float cx, int64_t frame, uint32_t gridSeq = 1)
 {
-	VPShellCamera* c = VPSHELL_CAMERA(m.hdr);
+	VPShellCamera* c = SP64SHELL_CAMERA(m.hdr);
 	const uint32_t s = c->seq;
 	c->seq = s | 1;
 	MemoryBarrier();
@@ -282,8 +282,8 @@ bool MakeMain(Main& m, std::string& why)
 	wchar_t nm[96];
 	swprintf_s(nm, L"Local\\VPFowSceneTest.%u.%d", GetCurrentProcessId(), ++g_serial);
 	m.name = nm;
-	m.h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, nm);
-	m.hdr = m.h ? (VPShellHeader*)MapViewOfFile(m.h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+	m.h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, nm);
+	m.hdr = m.h ? (VPShellHeader*)MapViewOfFile(m.h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 	if(!m.hdr)
 	{
 		why = "main section";
@@ -308,7 +308,7 @@ bool MakeMain(Main& m, std::string& why)
 	}
 	memcpy(tv, img.data(), img.size());
 	UnmapViewOfFile(tv);
-	VPShellTap* t = VPSHELL_TAP(m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(m.hdr);
 	t->seq = 1;
 	t->state = VPTAP_READY;
 	t->loadSeq = 1;
@@ -910,7 +910,7 @@ bool CaseFieldHold(std::string& why)
 	CHECK(!r.drawn() && r.scene.holdFrameId() == id && r.scene.holdReasons() == Scene::kHoldNoField,
 	      "the next refused frame not reported: " + S(r.scene.holdFrameId()) + " of " + S(id));
 	// the new load's field (load seq 2, copy 2) in the same section
-	VPShellTap* t = VPSHELL_TAP(r.m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(r.m.hdr);
 	const uint32_t s0 = t->seq;
 	t->seq = s0 | 1;
 	MemoryBarrier();
@@ -1029,7 +1029,7 @@ bool CaseStallNotCounted(std::string& why)
 		const int64_t fr = r.frameNo++;
 		WriteCamera(r.m, (float)(fr % 5), fr);
 		r.scene.poll();
-		return *VPSHELL_CAMERA(r.m.hdr);
+		return *SP64SHELL_CAMERA(r.m.hdr);
 	};
 	{   // (a)
 		g_log.clear();
@@ -1215,7 +1215,7 @@ bool CaseNoInsertion(std::string& why)
 			c.misses += a.missPer;
 			c.known = a.known && checks >= a.knownFrom;
 			r.scene.fow().setComposite(c);
-			r.scene.fowAdmit(*VPSHELL_CAMERA(r.m.hdr), t);
+			r.scene.fowAdmit(*SP64SHELL_CAMERA(r.m.hdr), t);
 			FowFatalStep(r.scene, &FatalHook, done);
 		}
 		const std::string n = a.name;
@@ -1293,7 +1293,7 @@ bool CaseSlowLoad(std::string& why)
 			if(k == a.pairAt)
 				r.src->give = true;
 			r.scene.poll();   // takes the pair (the host's poll before decide)
-			const bool admitted = r.scene.fowAdmit(*VPSHELL_CAMERA(r.m.hdr), t0 + kStep * k);
+			const bool admitted = r.scene.fowAdmit(*SP64SHELL_CAMERA(r.m.hdr), t0 + kStep * k);
 			FowFatalStep(r.scene, &FatalHook, done);
 			if(admitted)
 			{
@@ -1391,7 +1391,7 @@ bool CaseNotDrawnWaits(std::string& why)
 			}
 			r.scene.fow().setComposite(c);
 			r.scene.poll();
-			const bool admitted = r.scene.fowAdmit(*VPSHELL_CAMERA(r.m.hdr), t0 + kStep * k);
+			const bool admitted = r.scene.fowAdmit(*SP64SHELL_CAMERA(r.m.hdr), t0 + kStep * k);
 			FowFatalStep(r.scene, &FatalHook, done);
 			if(admitted)
 			{
@@ -1686,7 +1686,7 @@ bool CaseModelFogHandover(std::string& why)
 	HANDLE h = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, secName);
 	CHECK(!h, "the section exists without the EXE's pid");
 	const uint32_t kPid = 4242;
-	VPShellTap* t = VPSHELL_TAP(r.m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(r.m.hdr);
 	t->seq++;
 	MemoryBarrier();
 	t->exePid = kPid;
@@ -1696,7 +1696,7 @@ bool CaseModelFogHandover(std::string& why)
 	CHECK(r.drawn(), "no frame with the pid");
 	h = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, secName);
 	CHECK(h, "no section with the EXE's pid");
-	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES);
+	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
 	CloseHandle(h);
 	CHECK(s, "the section does not map");
 	struct Unmap
@@ -1704,14 +1704,14 @@ bool CaseModelFogHandover(std::string& why)
 		void* p;
 		~Unmap() { UnmapViewOfFile(p); }
 	} um{s};
-	CHECK(s->magic == VPSHELL_FOWMASK_MAGIC && s->exePid == kPid && s->serverPid == GetCurrentProcessId() &&
-	          s->slotCount == VPSHELL_FOWMASK_SLOTS && s->producerState == VPFMSK_NONE && s->newestSlot == VPSHELL_FOWMASK_NONE,
+	CHECK(s->magic == SP64SHELL_FOWMASK_MAGIC && s->exePid == kPid && s->serverPid == GetCurrentProcessId() &&
+	          s->slotCount == SP64SHELL_FOWMASK_SLOTS && s->producerState == VPFMSK_NONE && s->newestSlot == SP64SHELL_FOWMASK_NONE,
 	      "the section's head");
 	r.src->pair.generation = 3;
 	CHECK(r.drawn() && r.scene.fow().maskPublisher().copies == 0, "copied without `wanted`");
 	// the consumer wants it
 	s->wanted = 1;
-	s->inUseSlot = VPSHELL_FOWMASK_NONE;
+	s->inUseSlot = SP64SHELL_FOWMASK_NONE;
 	FowMaskPublisher& pub = r.scene.fow().maskPublisher();
 	for(int i = 0; i < 60 && pub.published < 3; ++i)   // WARP signals a copy's query some frames later
 	{
@@ -1721,9 +1721,9 @@ bool CaseModelFogHandover(std::string& why)
 		Sleep(20);
 	}
 	CHECK(pub.faults == 0, "faults " + S(pub.faults) + " (shared textures on this device?)");
-	CHECK(pub.copies >= 3 && pub.published >= 2 && s->producerState == VPFMSK_ACTIVE && s->newestSlot < VPSHELL_FOWMASK_SLOTS,
+	CHECK(pub.copies >= 3 && pub.published >= 2 && s->producerState == VPFMSK_ACTIVE && s->newestSlot < SP64SHELL_FOWMASK_SLOTS,
 	      "copies " + S(pub.copies) + " published " + S(pub.published));
-	const VPShellFowMaskSlot* sl = VPSHELL_FOWMASK_SLOT(s, s->newestSlot);
+	const VPShellFowMaskSlot* sl = SP64SHELL_FOWMASK_SLOT(s, s->newestSlot);
 	CHECK(sl->valid == 1 && sl->generation == s->generation && sl->numViews == 1 && sl->pairGeneration >= 4 && sl->texEpoch == s->epoch &&
 	          memcmp(sl->overlayProj[0], r.src->pair.overlayProj[0], 64) == 0,
 	      "the newest slot's record (pair generation " + S(sl->pairGeneration) + ")");
@@ -1733,7 +1733,7 @@ bool CaseModelFogHandover(std::string& why)
 	g_dev->QueryInterface(__uuidof(ID3D11Device1), (void**)&d1);
 	CHECK(d1, "no ID3D11Device1");
 	wchar_t tn[96];
-	swprintf_s(tn, VPSHELL_FOWMASK_TEXTURE_FMT, kPid, sl->texEpoch, s->newestSlot);
+	swprintf_s(tn, SP64SHELL_FOWMASK_TEXTURE_FMT, kPid, sl->texEpoch, s->newestSlot);
 	ID3D11Texture2D* st = nullptr;
 	const HRESULT hr = d1->OpenSharedResourceByName(tn, DXGI_SHARED_RESOURCE_READ, __uuidof(ID3D11Texture2D), (void**)&st);
 	d1->Release();
@@ -1752,10 +1752,10 @@ bool CaseModelFogHandover(std::string& why)
 		CHECK(r.drawn(), "a frame not drawn with a named slot");
 		g_ctx->Flush();
 		Sleep(20);
-		CHECK(VPSHELL_FOWMASK_SLOT(s, named)->generation == namedGen, "the named slot was written");
+		CHECK(SP64SHELL_FOWMASK_SLOT(s, named)->generation == namedGen, "the named slot was written");
 	}
 	CHECK(s->newestSlot != named && s->generation > namedGen, "nothing published around the named slot");
-	s->inUseSlot = VPSHELL_FOWMASK_NONE;
+	s->inUseSlot = SP64SHELL_FOWMASK_NONE;
 	// the consumer FAILED: the install fails once with its reason
 	const char text[] = "test: the view-table entry holds 0x1234";
 	memcpy(s->failText, text, sizeof(text));
@@ -1784,14 +1784,14 @@ bool CaseModelFogNotWanted(std::string& why)
 	wchar_t secName[96];
 	swprintf_s(secName, L"Local\\VPFowSceneTestMask2.%u.%d", GetCurrentProcessId(), g_serial);
 	r.scene.fow().maskPublisher().setSectionName(secName);
-	VPShellTap* t = VPSHELL_TAP(r.m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(r.m.hdr);
 	t->seq++;
 	t->exePid = 4243;
 	t->seq++;
 	CHECK(r.drawn(), "no first frame");
 	HANDLE h = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, secName);
 	CHECK(h, "no section");
-	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES);
+	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
 	CloseHandle(h);
 	CHECK(s, "map");
 	struct Unmap
@@ -1816,7 +1816,7 @@ bool CaseModelFogNotWanted(std::string& why)
 		r.src->pair.generation = 10 + i;
 		r.drawn();
 	}
-	CHECK(pub.copies == c0 && s->newestSlot == VPSHELL_FOWMASK_NONE && s->producerState == VPFMSK_NONE, "copies after OFF");
+	CHECK(pub.copies == c0 && s->newestSlot == SP64SHELL_FOWMASK_NONE && s->producerState == VPFMSK_NONE, "copies after OFF");
 	CHECK(CountLog("the consumer does not want the mask (OFF): slot textures released") == 1, "the release not logged");
 	bool done = false;
 	g_fatalCalls = 0;
@@ -2881,7 +2881,7 @@ bool CaseAtRestUnchanged(std::string& why)
 		CHECK(r.lastFs.overlayBound && r.lastFs.fowOn, "the terrain drew without the overlay or the fog");
 		// the rig's camera footprint lies inside the pair's window (what makes this frame "at rest")
 		cf::View v;
-		const VPShellCamera* c = VPSHELL_CAMERA(r.m.hdr);
+		const VPShellCamera* c = SP64SHELL_CAMERA(r.m.hdr);
 		float vp[16];
 		for(int i = 0; i < 4; ++i)
 			for(int k = 0; k < 4; ++k)
@@ -3082,7 +3082,7 @@ bool CaseCameraWindowHistory(std::string& why)
 		RigOpt ro;
 		if(!r.start(ro, why))
 			return false;
-		VPShellCamera* c = VPSHELL_CAMERA(r.m.hdr);
+		VPShellCamera* c = SP64SHELL_CAMERA(r.m.hdr);
 		if(arm != 2)
 		{
 			c->aabbMin[1] = -1108.047f;
@@ -3168,7 +3168,7 @@ bool CaseCameraWindowHandover(std::string& why)
 	swprintf_s(secName, L"Local\\VPFowSceneTestMask0674.%u.%d", GetCurrentProcessId(), g_serial);
 	r.scene.fow().maskPublisher().setSectionName(secName);
 	CHECK(r.drawn(), "no first frame");
-	VPShellTap* t = VPSHELL_TAP(r.m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(r.m.hdr);
 	t->seq++;
 	MemoryBarrier();
 	t->exePid = 4243;
@@ -3178,7 +3178,7 @@ bool CaseCameraWindowHandover(std::string& why)
 	CHECK(r.drawn(), "no frame with the pid");
 	HANDLE h = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, secName);
 	CHECK(h, "no section with the EXE's pid");
-	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_FOWMASK_SECTION_BYTES);
+	VPShellFowMaskSection* s = (VPShellFowMaskSection*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_FOWMASK_SECTION_BYTES);
 	CloseHandle(h);
 	CHECK(s, "the section does not map");
 	struct Unmap
@@ -3187,7 +3187,7 @@ bool CaseCameraWindowHandover(std::string& why)
 		~Unmap() { UnmapViewOfFile(p); }
 	} um{s};
 	s->wanted = 1;
-	s->inUseSlot = VPSHELL_FOWMASK_NONE;
+	s->inUseSlot = SP64SHELL_FOWMASK_NONE;
 	FowMaskPublisher& pub = r.scene.fow().maskPublisher();
 	for(int i = 0; i < 60 && pub.published < 2; ++i)
 	{
@@ -3196,8 +3196,8 @@ bool CaseCameraWindowHandover(std::string& why)
 		g_ctx->Flush();
 		Sleep(20);
 	}
-	CHECK(pub.faults == 0 && pub.published >= 2 && s->newestSlot < VPSHELL_FOWMASK_SLOTS, "published " + S(pub.published));
-	const VPShellFowMaskSlot* sl = VPSHELL_FOWMASK_SLOT(s, s->newestSlot);
+	CHECK(pub.faults == 0 && pub.published >= 2 && s->newestSlot < SP64SHELL_FOWMASK_SLOTS, "published " + S(pub.published));
+	const VPShellFowMaskSlot* sl = SP64SHELL_FOWMASK_SLOT(s, s->newestSlot);
 	const FowTerrainInputs& ti = r.scene.fow().terrainInputs();
 	CHECK(ti.cameraWindow && sl->valid == 1 && sl->numViews == 1, "the newest slot's record");
 	CHECK(memcmp(sl->overlayProj[0], ti.windowProj[0], 64) == 0 && memcmp(sl->overlayProj[0], r.src->pair.overlayProj[0], 64) != 0,

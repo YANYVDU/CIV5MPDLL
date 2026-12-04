@@ -46,7 +46,7 @@ const Def kDefs[kCount] = {
 	 "their textures when the game's own fog-of-war drawing is switched off.\n"
 	 "  1 = on (default): the patch loads one small white texture with the game's own loader and\n"
 	 "      uses it as the fog mask of those models. Works only with this exact game build;\n"
-	 "      otherwise the patch does nothing and says why in vpproxy.log.\n"
+	 "      otherwise the patch does nothing and says why in sp64proxy.log.\n"
 	 "  0 = off: nothing changes; with the game's fog-of-war drawing off, those models draw dark red.",
 	 kCatNone, NULL, "Textures for models when fog drawing is off"},
 	// id 3: was [Renderer] UiDrawListGrowth (ticket 0487, default 1). The owner, in person, one-off 9081, 2026-11-22:
@@ -428,15 +428,15 @@ const Def kDefs[kCount] = {
 // Ticket 0680: the text options (sp64_options.h, TextId). Their sections come after the whole-number ones and before
 // [Extras] in the default file.
 const TextDef kTextDefs[kTextCount] = {
-	{"Shell", "WindowTitlePrefix", "[VP64] ",
+	{"Shell", "WindowTitlePrefix", "[SP64] ",
 	 "Text put in front of the game window's title while the patch runs, so that the taskbar\n"
 	 "and Alt+Tab show that the game runs with the patch. Keep the double quotes: they keep the\n"
 	 "space at the end. With the patch switched off the title is the game's own.\n"
-	 "  \"[VP64] \" = the default: the title reads \"[VP64] Sid Meier's Civilization V (DX11)\".\n"
+	 "  \"[SP64] \" = the default: the title reads \"[SP64] Sid Meier's Civilization V (DX11)\".\n"
 	 "  \"\" = the game's own title, unchanged. At most 64 characters.",
 	 // ticket 0745 (G1): the installer's options page shows this row as a checkbox with this title (ticked = the
 	 // default text, unticked = ""); was "Window title prefix" until 2026-11-25
-	 "Show [VP64] in the window title"},
+	 "Show [SP64] in the window title"},
 };
 
 const char kExtrasSection[] = "Extras";
@@ -455,7 +455,7 @@ const char kHeader[] =
 	"; Lines that start with ; are comments. Every option below is shown at its default value,\r\n"
 	"; commented out. To change one, delete the ; at the start of its line and edit the value.\r\n"
 	"; An option that is missing, or has a value the patch cannot use, takes its default;\r\n"
-	"; the patch's log (vpproxy.log) names every line it did not understand.\r\n"
+	"; the patch's log (sp64proxy.log) names every line it did not understand.\r\n"
 	"; Delete this file to get a fresh copy with the current defaults at the next start.\r\n"
 	"; Every option is described in OPTIONS.md, shipped with the patch.\r\n";
 

@@ -223,7 +223,7 @@ Status buildTap(const FrameList& fl, FileCache& fc, TapFrame& tf, std::string& n
     std::map<std::vector<uint8_t>, uint32_t> constIndex;
     auto addConst = [&](const std::string& path, uint32_t stage) -> uint32_t {
         const std::vector<uint8_t>* b = fc.get(path);
-        if (!b || b->empty() || b->size() % 16 || b->size() > VPSHELL_MODELTAP_CB_MAX_BYTES) return kNoConst;
+        if (!b || b->empty() || b->size() % 16 || b->size() > SP64SHELL_MODELTAP_CB_MAX_BYTES) return kNoConst;
         auto it = constIndex.find(*b);
         if (it != constIndex.end()) {
             ++tf.consts[it->second].uses;
@@ -292,11 +292,11 @@ Status buildTap(const FrameList& fl, FileCache& fc, TapFrame& tf, std::string& n
                     uint32_t id;
                     std::memcpy(&id, s1->data() + first + i * 4, 4);
                     if (i == 0) t.skinId0 = id;
-                    const size_t off = static_cast<size_t>(id) * VPSHELL_MODELTAP_PALETTE_ROWS * 16;
-                    if (off + VPSHELL_MODELTAP_PALETTE_ROWS * 16 > pal->size())
+                    const size_t off = static_cast<size_t>(id) * SP64SHELL_MODELTAP_PALETTE_ROWS * 16;
+                    if (off + SP64SHELL_MODELTAP_PALETTE_ROWS * 16 > pal->size())
                         return Status::fail(Err::Truncated, who + ": palette rows past t27");
-                    std::memcpy(rows + static_cast<size_t>(i) * VPSHELL_MODELTAP_PALETTE_ROWS, pal->data() + off,
-                                VPSHELL_MODELTAP_PALETTE_ROWS * 16);
+                    std::memcpy(rows + static_cast<size_t>(i) * SP64SHELL_MODELTAP_PALETTE_ROWS, pal->data() + off,
+                                SP64SHELL_MODELTAP_PALETTE_ROWS * 16);
                 }
             } else {
                 std::memcpy(rows, s1->data() + first, 64ull * d.instances);

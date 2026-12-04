@@ -70,7 +70,7 @@ struct Settings
 	                          // a test switch now; Boot replaces it by EffectiveKeepRuns ([Logs] KeepRuns set in the
 	                          // options file wins)
 	bool keepRunsSet;         // ticket 0747: the ini named keep_runs
-	std::string logPath;      // log= (default <run folder>/vpproxy.log; without a run folder <proxy dir>/vpproxy.log)
+	std::string logPath;      // log= (default <run folder>/sp64proxy.log; without a run folder <proxy dir>/sp64proxy.log)
 	// what the generated server.cfg carries (ignored with server_config=)
 	std::string gameDir;      // game_dir= (default the EXE's folder)
 	std::string locDb;        // loc_db= (bug 0123: not set = the game's own cache\Localization-Merged.db beside its

@@ -39,7 +39,7 @@
 // it has one. Each FAILED is one LOUD log line (repeats rate-limited); the last good image stays published; the server
 // decides what an install failure means (4105, D118). It calls no EXE function and writes nothing into the EXE.
 //
-// Test seam (like water_test): decal_test=<mode> (ini or VPSHELL_DECAL_TEST) builds a synthetic EXE (a TDS header, two
+// Test seam (like water_test): decal_test=<mode> (ini or SP64SHELL_DECAL_TEST) builds a synthetic EXE (a TDS header, two
 // batches with pools and chunks, a resource manager with its maps, a farm-type table) in this DLL's memory and runs the
 // same code on it; decal_test=huge builds the huge save's size instead (17,800 decals in 19 batches, BuildHugeWorld),
 // and decal_test_midbuild=N changes one of its batches during each of the next N builds (the restart's test). A file
@@ -194,7 +194,7 @@ static unsigned char* g_walkPub; static uint32_t g_walkPubBytes, g_walkPubSmall,
 static uint32_t g_walkMisses; static bool g_walkDead;   // 0366: walk checks that missed; a fault: no walk for good
 // 0406: a miss against a snapshot that its counters call intact, while the published generation has the walk, holds the
 // build (the batch it names read again, the build repeated) instead of publishing without the block; at most
-// g_walkHoldMax in a row (ini decal_walk_holds, env VPSHELL_DECAL_WALK_HOLDS, 0..16, default 4; 0 = the 0366 behaviour;
+// g_walkHoldMax in a row (ini decal_walk_holds, env SP64SHELL_DECAL_WALK_HOLDS, 0..16, default 4; 0 = the 0366 behaviour;
 // terrain-decals-walk.md 2)
 static uint32_t g_walkHoldMax = 4;
 static uint32_t g_walkHolds, g_walkHoldRun;   // holds in all; holds of the publication in progress
@@ -211,7 +211,7 @@ static uint32_t g_logs;
 static char g_why[256], g_lastLoud[256]; static uint32_t g_loudRepeat;
 static wchar_t g_dir[MAX_PATH];
 static uint32_t g_budgetMs = 2, g_settleFrames = 2, g_maxWaitMs = 500, g_netMs = 1000;
-static uint64_t g_maxBytes = VPSHELL_DECAL_MAX_BYTES;
+static uint64_t g_maxBytes = SP64SHELL_DECAL_MAX_BYTES;
 static int g_test; static uint32_t g_testChanges; static bool g_testBroken;
 static bool g_namesFailed;
 static uint32_t g_pubVersion, g_wantVersion;
@@ -336,7 +336,7 @@ static bool SafeStr(uintptr_t a, char* out, uint32_t cap, bool* fault)
 		n += want;
 	}
 	out[cap - 1] = 0;
-	return true;   // cut at cap - 1 (VPSHELL_DECAL_NAME_CHARS: no texture name of the game is that long)
+	return true;   // cut at cap - 1 (SP64SHELL_DECAL_NAME_CHARS: no texture name of the game is that long)
 }
 
 // ---- LOUD lines (D132): a new text at once, the same text again only every 1000th time --------------------------------
@@ -885,21 +885,21 @@ static void ReadKeys()
 	};
 	auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; };
 	wchar_t v[96];
-	get(L"decal_budget_ms", L"VPSHELL_DECAL_BUDGET_MS", v, 96); if (v[0]) g_budgetMs = (uint32_t)clamp(_wtoi(v), 1, 1000);
-	get(L"decal_settle_frames", L"VPSHELL_DECAL_SETTLE_FRAMES", v, 96); if (v[0]) g_settleFrames = (uint32_t)clamp(_wtoi(v), 0, 10000);
-	get(L"decal_max_wait_ms", L"VPSHELL_DECAL_MAX_WAIT_MS", v, 96); if (v[0]) g_maxWaitMs = (uint32_t)clamp(_wtoi(v), 0, 60000);
-	get(L"decal_net_ms", L"VPSHELL_DECAL_NET_MS", v, 96); if (v[0]) g_netMs = (uint32_t)clamp(_wtoi(v), 50, 600000);
-	get(L"decal_walk_holds", L"VPSHELL_DECAL_WALK_HOLDS", v, 96); if (v[0]) g_walkHoldMax = (uint32_t)clamp(_wtoi(v), 0, 16);   // 0406
-	get(L"decal_test_midbuild", L"VPSHELL_DECAL_TEST_MIDBUILD", v, 96); if (v[0]) g_midBuild = (uint32_t)clamp(_wtoi(v), 0, 1000000);
-	get(L"decal_test_pattern", L"VPSHELL_DECAL_TEST_PATTERN", v, 96); g_testPattern = v[0] ? _wtoi(v) : -1;
-	get(L"decal_test_build", L"VPSHELL_DECAL_TEST_BUILD", v, 96);
+	get(L"decal_budget_ms", L"SP64SHELL_DECAL_BUDGET_MS", v, 96); if (v[0]) g_budgetMs = (uint32_t)clamp(_wtoi(v), 1, 1000);
+	get(L"decal_settle_frames", L"SP64SHELL_DECAL_SETTLE_FRAMES", v, 96); if (v[0]) g_settleFrames = (uint32_t)clamp(_wtoi(v), 0, 10000);
+	get(L"decal_max_wait_ms", L"SP64SHELL_DECAL_MAX_WAIT_MS", v, 96); if (v[0]) g_maxWaitMs = (uint32_t)clamp(_wtoi(v), 0, 60000);
+	get(L"decal_net_ms", L"SP64SHELL_DECAL_NET_MS", v, 96); if (v[0]) g_netMs = (uint32_t)clamp(_wtoi(v), 50, 600000);
+	get(L"decal_walk_holds", L"SP64SHELL_DECAL_WALK_HOLDS", v, 96); if (v[0]) g_walkHoldMax = (uint32_t)clamp(_wtoi(v), 0, 16);   // 0406
+	get(L"decal_test_midbuild", L"SP64SHELL_DECAL_TEST_MIDBUILD", v, 96); if (v[0]) g_midBuild = (uint32_t)clamp(_wtoi(v), 0, 1000000);
+	get(L"decal_test_pattern", L"SP64SHELL_DECAL_TEST_PATTERN", v, 96); g_testPattern = v[0] ? _wtoi(v) : -1;
+	get(L"decal_test_build", L"SP64SHELL_DECAL_TEST_BUILD", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testBuild, sizeof(g_testBuild), nullptr, nullptr);
-	get(L"decal_test_drop", L"VPSHELL_DECAL_TEST_DROP", v, 96);
+	get(L"decal_test_drop", L"SP64SHELL_DECAL_TEST_DROP", v, 96);
 	WideCharToMultiByte(CP_ACP, 0, v, -1, g_testDrop, sizeof(g_testDrop), nullptr, nullptr);
-	get(L"decal_max_kb", L"VPSHELL_DECAL_MAX_KB", v, 96);
-	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(VPSHELL_DECAL_MAX_BYTES / 1024)) * 1024;
+	get(L"decal_max_kb", L"SP64SHELL_DECAL_MAX_KB", v, 96);
+	if (v[0]) g_maxBytes = (uint64_t)clamp(_wtoi(v), 1, (int)(SP64SHELL_DECAL_MAX_BYTES / 1024)) * 1024;
 	wchar_t t[96] = L"";
-	get(L"decal_test", L"VPSHELL_DECAL_TEST", t, 96);
+	get(L"decal_test", L"SP64SHELL_DECAL_TEST", t, 96);
 	char a[96]; WideCharToMultiByte(CP_ACP, 0, t, -1, a, 96, nullptr, nullptr);
 	g_test = T_NONE;
 	for (int i = 1; i < T_COUNT; ++i) if (!_stricmp(a, kTestNames[i])) g_test = i;
@@ -910,12 +910,12 @@ static void ReadKeys()
 static bool OpenControl()
 {
 	if (g_ctl) return true;
-	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, VPSHELL_DECALTAP_CONTROL_FMT, GetCurrentProcessId());
-	g_ctlMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, VPSHELL_DECALTAP_CONTROL_BYTES, name);
+	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, SP64SHELL_DECALTAP_CONTROL_FMT, GetCurrentProcessId());
+	g_ctlMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_COMMIT, 0, SP64SHELL_DECALTAP_CONTROL_BYTES, name);
 	if (!g_ctlMap) { DLOG("decal_tap: control section '%ls' could not be created, error %lu", name, GetLastError()); return false; }
-	g_ctl = (VPShellDecalTapControl*)MapViewOfFile(g_ctlMap, FILE_MAP_WRITE, 0, 0, VPSHELL_DECALTAP_CONTROL_BYTES);
+	g_ctl = (VPShellDecalTapControl*)MapViewOfFile(g_ctlMap, FILE_MAP_WRITE, 0, 0, SP64SHELL_DECALTAP_CONTROL_BYTES);
 	if (!g_ctl) { CloseHandle(g_ctlMap); g_ctlMap = nullptr; DLOG("decal_tap: control section view failed, error %lu", GetLastError()); return false; }
-	DLOG("decal_tap: control block '%ls' (%u bytes)", name, VPSHELL_DECALTAP_CONTROL_BYTES);
+	DLOG("decal_tap: control block '%ls' (%u bytes)", name, SP64SHELL_DECALTAP_CONTROL_BYTES);
 	g_wantVersion++;   // published once at once (state NONE until a map is loaded)
 	return true;
 }
@@ -926,7 +926,7 @@ static void Publish()
 	VPShellDecalTapControl* t = g_ctl;
 	InterlockedIncrement((volatile LONG*)&t->seq);
 	MemoryBarrier();
-	t->magic = VPSHELL_DECAL_MAGIC; t->state = g_state; t->failReason = g_fail; t->exePid = GetCurrentProcessId();
+	t->magic = SP64SHELL_DECAL_MAGIC; t->state = g_state; t->failReason = g_fail; t->exePid = GetCurrentProcessId();
 	t->generation = g_generation; t->loadSeq = g_loadSeq; t->decalCount = g_nPub; t->imageBytes = g_imageBytes;
 	t->fnv1a64 = g_fnv; t->readyQpc = g_readyQpc; t->copyMs = g_copyMs; t->pollMs = g_pollMs;
 	t->publishCount = g_publishCount; t->refusedReads = g_refused; t->sehCount = g_sehCount;
@@ -1193,7 +1193,7 @@ static int AreaBegin()
 	if (!SafeRead(tr + DT_TR_TX, d, sizeof(d), &fault) || !SafeRead(tr + DT_TR_GRID, &grid, 4, &fault))
 	{ _snprintf_s(g_why, _TRUNCATE, "tile grid of TR 0x%08X unreadable", tr); return fault ? -1 : 0; }
 	const uint32_t tx = U32(d, 0), ty = U32(d, 4), n = U32(d, 8);
-	if (!tx || !ty || tx > VPSHELL_DECAL_MAX_TILES_XY || ty > VPSHELL_DECAL_MAX_TILES_XY || n != tx * ty || !grid)
+	if (!tx || !ty || tx > SP64SHELL_DECAL_MAX_TILES_XY || ty > SP64SHELL_DECAL_MAX_TILES_XY || n != tx * ty || !grid)
 	{ _snprintf_s(g_why, _TRUNCATE, "tile grid out of range: %u x %u tiles, count %u, pointers 0x%08X", tx, ty, n, grid); return 0; }
 	g_sw.ptrs = (uint32_t*)malloc((size_t)n * 4); g_sw.bits = (unsigned char*)calloc(n, 1);
 	if (!g_sw.ptrs || !g_sw.bits) { AreaFree(); _snprintf_s(g_why, _TRUNCATE, "out of memory (area of %u tiles)", n); return 0; }
@@ -1297,7 +1297,7 @@ static int WalkBegin()
 	if (!SafeRead(A.tds + 0x6C, ix, sizeof(ix), &fault)) { _snprintf_s(g_why, _TRUNCATE, "the spatial index TDS+0x6C unreadable"); return fault ? -1 : 0; }
 	const float ox = F32(ix, 0), oy = F32(ix, 4), invx = F32(ix, 0x10), invy = F32(ix, 0x14);
 	const uint32_t headsAt = U32(ix, 0x18), cols = U32(ix, 0x1C), rows = U32(ix, 0x20), poolAt = U32(ix, 0x24);
-	if (!cols || !rows || (uint64_t)cols * rows > VPSHELL_DECAL_WALK_MAX_CELLS || !headsAt || !poolAt || !Finite(ox) || !Finite(oy) ||
+	if (!cols || !rows || (uint64_t)cols * rows > SP64SHELL_DECAL_WALK_MAX_CELLS || !headsAt || !poolAt || !Finite(ox) || !Finite(oy) ||
 		!Finite(invx) || !Finite(invy) || !(invx > 0) || !(invy > 0))
 	{
 		_snprintf_s(g_why, _TRUNCATE, "spatial index out of range: %u x %u cells, heads 0x%08X, pool 0x%08X, origin %g, %g, inverse %g, %g",
@@ -1410,7 +1410,7 @@ static int WalkEnd()
 		if (k == DT_NIL && WalkOut(batch, slot)) continue;
 		if (k == DT_NIL || w.done[k]) { g_walkMissBatch = batch; _snprintf_s(g_why, _TRUNCATE, "large-list node %u names batch %u slot %u, %s", r, batch, slot, k == DT_NIL ? "not a record of the snapshot" : "a record listed twice"); return 0; }
 		if (!WalkLarge(*w.rec[k])) { g_walkMissBatch = batch; _snprintf_s(g_why, _TRUNCATE, "large-list node %u (batch %u slot %u) is a small decal", r, batch, slot); return 0; }
-		e[k].cell = VPSHELL_DECAL_WALK_LARGE; e[k].rank = kept++; e[k].point[0] = 0; e[k].point[1] = 0;
+		e[k].cell = SP64SHELL_DECAL_WALK_LARGE; e[k].rank = kept++; e[k].point[0] = 0; e[k].point[1] = 0;
 		w.done[k] = 1;
 	}
 	if (w.nLarge != w.largeCount) { _snprintf_s(g_why, _TRUNCATE, "the large list holds %u nodes, its count says %u", w.nLarge, w.largeCount); return 0; }
@@ -1516,7 +1516,7 @@ static int ResolveNames()
 	for (uint32_t h = 1; h < DT_MAX_HANDLE; ++h) wanted += g_used[h] && !g_nameIdx[h];
 	if (wanted)
 	{
-		char nm[VPSHELL_DECAL_NAME_CHARS];
+		char nm[SP64SHELL_DECAL_NAME_CHARS];
 		rc = WalkTree(U32(tm, 4), U32(tm, 8), "texture map", [&](const unsigned char* n) {
 			const uint32_t key = U32(n, 0xC), res = U32(n, 0x10);
 			uint32_t obj = 0, h = 0;
@@ -1557,7 +1557,7 @@ static int ResolveNames()
 					const uint32_t h = U32(v, 16 * (first + j) + 4 + 4 * a);
 					if (h && h < DT_MAX_HANDLE && g_used[h] && !g_nameIdx[h])
 					{
-						char ref[VPSHELL_DECAL_NAME_CHARS];
+						char ref[SP64SHELL_DECAL_NAME_CHARS];
 						_snprintf_s(ref, _TRUNCATE, "@farm_types.xml/%s/%u/%s", kFarmCats[k], j, kAttrs[a]);
 						AddName(h, ref);
 					}
@@ -1642,7 +1642,7 @@ static void Compose(const char* why)
 {
 	uint32_t n = 0, vBytes = 0;
 	for (uint32_t b = 0; b < g_nb; ++b) { n += g_b[b].n; vBytes += g_b[b].vBytes; }
-	if (n > VPSHELL_DECAL_MAX_DECALS) { _snprintf_s(g_why, _TRUNCATE, "%u decals, at most %u", n, VPSHELL_DECAL_MAX_DECALS); Fail(VPDTAP_FAIL_TOO_BIG, g_why, false); WindowEnd("failed", g_generation); return; }
+	if (n > SP64SHELL_DECAL_MAX_DECALS) { _snprintf_s(g_why, _TRUNCATE, "%u decals, at most %u", n, SP64SHELL_DECAL_MAX_DECALS); Fail(VPDTAP_FAIL_TOO_BIG, g_why, false); WindowEnd("failed", g_generation); return; }
 	DropStage();
 	memset(&g_st, 0, sizeof(g_st));
 	g_st.set = (Pub*)malloc(sizeof(Pub) * (n ? n : 1));
@@ -1907,7 +1907,7 @@ static bool StepBuild(int64_t t0)
 			g_st.img = (unsigned char*)calloc(1, (size_t)g_st.total);
 			g_st.nameOf = (uint32_t*)malloc(sizeof(uint32_t) * DT_MAX_HANDLE);
 			if (!g_st.img || !g_st.nameOf) { DropStage(); g_buildRestarts = 0; g_walkHoldRun = 0; Fail(VPDTAP_FAIL_TOO_BIG, "out of memory (image)", false); WindowEnd("failed", g_generation); return false; }
-			for (uint32_t h = 0; h < DT_MAX_HANDLE; ++h) g_st.nameOf[h] = VPSHELL_DECAL_NO_TEXTURE;
+			for (uint32_t h = 0; h < DT_MAX_HANDLE; ++h) g_st.nameOf[h] = SP64SHELL_DECAL_NO_TEXTURE;
 			g_st.cur = 0; g_st.nNames = 0; g_st.nv = 0;
 			Learn(g_cAlloc, s0, units);
 			g_st.step = B_RECORDS;
@@ -1941,8 +1941,8 @@ static bool StepBuild(int64_t t0)
 				for (int t = 0; t < 3; ++t)
 				{
 					const uint32_t h = d.tex[t];
-					if (!h) { r.texture[t] = VPSHELL_DECAL_NO_TEXTURE; continue; }
-					if (g_st.nameOf[h] == VPSHELL_DECAL_NO_TEXTURE) { names[g_st.nNames] = g_names[g_nameIdx[h] - 1]; g_st.nameOf[h] = g_st.nNames++; }
+					if (!h) { r.texture[t] = SP64SHELL_DECAL_NO_TEXTURE; continue; }
+					if (g_st.nameOf[h] == SP64SHELL_DECAL_NO_TEXTURE) { names[g_st.nNames] = g_names[g_nameIdx[h] - 1]; g_st.nameOf[h] = g_st.nNames++; }
 					r.texture[t] = g_st.nameOf[h];
 				}
 				r.firstVertex = g_st.nv; r.triangles = d.tris; r.listOrder = order;
@@ -1974,7 +1974,7 @@ static bool StepBuild(int64_t t0)
 			free(g_st.ch); g_st.ch = nullptr; free(g_st.nameOf); g_st.nameOf = nullptr;
 			free(g_st.tmp); g_st.tmp = nullptr;
 			VPShellDecalImage h = {};
-			h.magic = VPSHELL_DECAL_MAGIC; h.version = VPSHELL_DECAL_IMAGE_VERSION; h.headerBytes = sizeof(h); h.decalBytes = sizeof(VPShellDecalRecord);
+			h.magic = SP64SHELL_DECAL_MAGIC; h.version = SP64SHELL_DECAL_IMAGE_VERSION; h.headerBytes = sizeof(h); h.decalBytes = sizeof(VPShellDecalRecord);
 			h.generation = g_generation + 1; h.loadSeq = g_loadSeq; h.decalCount = g_st.n; h.nameCount = g_st.nNames; h.vertexCount = g_st.nv;
 			h.changedCount = g_st.nChanged; h.decalOffset = (uint32_t)g_st.decalOff; h.nameOffset = (uint32_t)g_st.nameOff;
 			h.vertexOffset = (uint32_t)g_st.vertOff; h.changedOffset = (uint32_t)g_st.chOff;
@@ -2011,7 +2011,7 @@ static bool StepPublish(int64_t t0)
 		if (g_st.pos >= g_st.total) { g_st.stage = ST_SECTION; g_st.pos = 0; }
 	}
 	const uint32_t gen = g_generation + 1;
-	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, VPSHELL_DECAL_IMAGE_FMT, GetCurrentProcessId(), gen);
+	wchar_t name[64]; _snwprintf_s(name, _TRUNCATE, SP64SHELL_DECAL_IMAGE_FMT, GetCurrentProcessId(), gen);
 	if (!g_st.sec)
 	{
 		const uint64_t secBytes = (g_st.total + 0xFFFF) & ~0xFFFFull;

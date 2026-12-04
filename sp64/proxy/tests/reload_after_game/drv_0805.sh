@@ -13,7 +13,7 @@
 #   shot NAME TEXT     a diagnostic shot to $W/shots/NAME.png (Visual Checks feed, issue 0805)
 #   click X Y          cli.py click (relative coordinates)
 #   key KEY            cli.py key
-#   runs [LABEL]       the run folders, the tail of stopwatch.log and of the newest run's vpproxy.log -> $W/<LABEL>.txt
+#   runs [LABEL]       the run folders, the tail of stopwatch.log and of the newest run's sp64proxy.log -> $W/<LABEL>.txt
 #   dump [LABEL]       cli.py dump of the live EXE (it goes on running) into $W/dumps
 #   stop               cli.py stop (safe stop)
 #   lay B SH [LABEL]   the product layout of a build_server output B with the composite of shell build SH, laid by
@@ -130,8 +130,8 @@ runs)
     tail -25 "$MG/Logs/stopwatch.log" 2>/dev/null
     NEW=$(ls -1t "$MG/Logs/VP64/run" 2>/dev/null | head -1)
     if [ -n "$NEW" ]; then
-      echo "== $NEW/vpproxy.log tail"
-      tail -40 "$MG/Logs/VP64/run/$NEW/vpproxy.log" 2>/dev/null
+      echo "== $NEW/sp64proxy.log tail"
+      tail -40 "$MG/Logs/VP64/run/$NEW/sp64proxy.log" 2>/dev/null
     fi
     echo "== processes of the instance"
     python -I tools/harness/cli.py -i "$I" leftovers 2>&1 | tail -8

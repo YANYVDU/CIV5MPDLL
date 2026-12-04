@@ -887,15 +887,15 @@ void Unmap()
 	g_trigMap = g_frameMap = NULL;
 }
 
-// Main thread: attach (map <base>.Trig and <base>.Frame (read and write views, see MapSection; the player stores nothing); <base> = VPSHELL_SECTION of the EXE's environment,
+// Main thread: attach (map <base>.Trig and <base>.Frame (read and write views, see MapSection; the player stores nothing); <base> = SP64SHELL_SECTION of the EXE's environment,
 // which the proxy itself sets for the composite, proxy_shell.h).
 void AttachNow()
 {
 	wchar_t base[256];
-	const DWORD n = GetEnvironmentVariableW(L"VPSHELL_SECTION", base, sizeof(base) / sizeof(base[0]));
+	const DWORD n = GetEnvironmentVariableW(L"SP64SHELL_SECTION", base, sizeof(base) / sizeof(base[0]));
 	if (n == 0 || n >= sizeof(base) / sizeof(base[0]))
 	{
-		Log(true, "LOUD: effect player: no VPSHELL_SECTION in the EXE's environment (the server renderer is off?): not "
+		Log(true, "LOUD: effect player: no SP64SHELL_SECTION in the EXE's environment (the server renderer is off?): not "
 		    "attached");
 		InterlockedExchange(&g_want, 0);
 		return;

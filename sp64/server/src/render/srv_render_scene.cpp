@@ -129,9 +129,9 @@ const char* OverlayFailName(uint32_t reason)
 bool OverlayCopiesFromFrame(const OverlayFrame& f, float wrapPeriod, OverlayCopies& out, std::string& why)
 {
 	out = OverlayCopies();
-	if(f.numViews == 0 || f.numViews > VPSHELL_OVERLAY_MAX_VIEWS)
+	if(f.numViews == 0 || f.numViews > SP64SHELL_OVERLAY_MAX_VIEWS)
 	{
-		why = "numViews " + std::to_string(f.numViews) + " outside 1.." + std::to_string(VPSHELL_OVERLAY_MAX_VIEWS);
+		why = "numViews " + std::to_string(f.numViews) + " outside 1.." + std::to_string(SP64SHELL_OVERLAY_MAX_VIEWS);
 		return false;
 	}
 	for(uint32_t v = 0; v < f.numViews; ++v)
@@ -195,13 +195,13 @@ Scene::~Scene()
 bool Scene::attach(const std::wstring& section)
 {
 	detach();
-	m_section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, section.c_str());
+	m_section = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, section.c_str());
 	if(!m_section)
 	{
 		RNote("LOUD: scene: CreateFileMapping('%ls') failed %lu", section.c_str(), GetLastError());
 		return false;
 	}
-	m_hdr = (VPShellHeader*)MapViewOfFile(m_section, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES);
+	m_hdr = (VPShellHeader*)MapViewOfFile(m_section, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES);
 	if(!m_hdr)
 	{
 		RNote("LOUD: scene: MapViewOfFile('%ls') failed %lu", section.c_str(), GetLastError());
@@ -214,9 +214,9 @@ bool Scene::attach(const std::wstring& section)
 	if(m_farm)
 		m_farm->setPointSection(section);   // ticket 0657: <section>.Farm, the buildings' points for the EXE's placer
 	if(m_unitsMode)   // epic 0040, issue 4753 (a writer made later attaches in unitsModeOn); writes only while on
-		m_unitsMode->attach(VPSHELL_MODE(m_hdr));
+		m_unitsMode->attach(SP64SHELL_MODE(m_hdr));
 	if(m_models)      // epic 0561, ticket 4875: the model bits' writer (a module made later attaches in configureModels)
-		m_models->attachMode(VPSHELL_MODE(m_hdr));
+		m_models->attachMode(SP64SHELL_MODE(m_hdr));
 	return true;
 }
 
@@ -681,7 +681,7 @@ uint32_t Scene::wantTilePlots() const
 	if(m_res)
 		return m_res->wantedTilePlots();   // issue 3308: the bake's tile, one plot
 	VPShellBakeTap bt;
-	if(m_hdr && SnapBlock(VPSHELL_BAKETAP(m_hdr), bt) && bt.state == VPBAKE_ACTIVE && bt.tilePlotsX == bt.tilePlotsY &&
+	if(m_hdr && SnapBlock(SP64SHELL_BAKETAP(m_hdr), bt) && bt.state == VPBAKE_ACTIVE && bt.tilePlotsX == bt.tilePlotsY &&
 	   bt.tilePlotsX >= 1 && bt.tilePlotsX <= c5t::kMaxTilePlots)
 		return bt.tilePlotsX;
 	return c5t::kDefaultTilePlots;
@@ -759,7 +759,7 @@ bool Scene::applyField(uint32_t tilePlots)
 
 void Scene::writeTapAck(uint32_t loadSeq, uint32_t copySeq, int32_t result)
 {
-	VPShellTap* tap = VPSHELL_TAP(m_hdr);
+	VPShellTap* tap = SP64SHELL_TAP(m_hdr);
 	tap->ackServerPid = GetCurrentProcessId();
 	InterlockedExchange((volatile LONG*)&tap->ackResult, result);
 	// issue 3206: the DLL accepts an ack only when ackCopySeq == copySeq
@@ -773,7 +773,7 @@ void Scene::writeTapAck(uint32_t loadSeq, uint32_t copySeq, int32_t result)
 void Scene::tapPoll()
 {
 	VPShellTap tb;
-	if(!SnapBlock(VPSHELL_TAP(m_hdr), tb))
+	if(!SnapBlock(SP64SHELL_TAP(m_hdr), tb))
 		return;
 	if(tb.state != m_tapLoggedState)
 	{
@@ -790,7 +790,7 @@ void Scene::tapPoll()
 		VPShellCamera c2;
 		if(SnapCamera(m_hdr, c2) && c2.gridValid == 1 && c2.gridSeq == tb.loadSeq)
 		{
-			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&VPSHELL_TAP(m_hdr)->requestSeq);
+			const uint32_t r = (uint32_t)InterlockedIncrement((volatile LONG*)&SP64SHELL_TAP(m_hdr)->requestSeq);
 			m_tapRequested = true;
 			m_tapRequestLoad = tb.loadSeq;
 			m_tapRequestCopy = tb.copySeq;
@@ -989,7 +989,7 @@ bool Scene::decide(SceneFrame& out)
 		return false;
 	VPShellCamera c;
 	const bool got = SnapCamera(m_hdr, c);
-	const int64_t pc = InterlockedCompareExchange64(&VPSHELL_CAMERA(m_hdr)->presentCount, 0, 0);
+	const int64_t pc = InterlockedCompareExchange64(&SP64SHELL_CAMERA(m_hdr)->presentCount, 0, 0);
 	int st = TS_NO_CAMERA;
 	if(got)
 	{
@@ -1607,7 +1607,7 @@ c5r::Status Scene::draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* rtv, I
 void Scene::secondLine(char* out, size_t n)
 {
 	VPShellTap tb = {};
-	const bool tapOk = m_hdr && SnapBlock(VPSHELL_TAP(m_hdr), tb);
+	const bool tapOk = m_hdr && SnapBlock(SP64SHELL_TAP(m_hdr), tb);
 	char tapLine[1600] = "bake=-";
 	if(TileCacheSource* s = source())
 		s->statsLine(tapLine, sizeof(tapLine));
@@ -2022,8 +2022,8 @@ void Scene::decalPoll()
 	// (written by the composite from its first Present), so that the reader takes the generations of the load as they come
 	VPShellTap tb;
 	VPShellOverlayTap ob;
-	uint32_t pid = SnapBlock(VPSHELL_TAP(m_hdr), tb) ? tb.exePid : 0;
-	if(!pid && SnapBlock(VPSHELL_OVERLAYTAP(m_hdr), ob))
+	uint32_t pid = SnapBlock(SP64SHELL_TAP(m_hdr), tb) ? tb.exePid : 0;
+	if(!pid && SnapBlock(SP64SHELL_OVERLAYTAP(m_hdr), ob))
 		pid = ob.exePid;
 	if(pid && pid != m_decalPid)
 	{
@@ -2048,7 +2048,7 @@ void Scene::decalPoll()
 		if(!m_decalCtl && now >= m_decalCtlNextOpen)
 		{
 			wchar_t name[64];
-			_snwprintf_s(name, _countof(name), _TRUNCATE, VPSHELL_DECALTAP_CONTROL_FMT, m_decalPid);
+			_snwprintf_s(name, _countof(name), _TRUNCATE, SP64SHELL_DECALTAP_CONTROL_FMT, m_decalPid);
 			m_decalCtlMap = OpenFileMappingW(FILE_MAP_READ, FALSE, name);
 			m_decalCtl = m_decalCtlMap ? (const VPShellDecalTapControl*)MapViewOfFile(m_decalCtlMap, FILE_MAP_READ, 0, 0,
 			                                                                         sizeof(VPShellDecalTapControl))
@@ -2059,7 +2059,7 @@ void Scene::decalPoll()
 				m_decalCtlNextOpen = now + QpcFreq() / 4;
 			}
 		}
-		haveBlock = m_decalCtl && SnapBlock(m_decalCtl, cb) && cb.magic == VPSHELL_DECAL_MAGIC;
+		haveBlock = m_decalCtl && SnapBlock(m_decalCtl, cb) && cb.magic == SP64SHELL_DECAL_MAGIC;
 		if(haveBlock)
 		{
 			m_dcount.state = cb.state;
@@ -2423,7 +2423,7 @@ bool Scene::cameraPending() const
 {
 	if(!m_hdr)
 		return false;
-	const uint32_t s = *(const volatile uint32_t*)&VPSHELL_CAMERA(m_hdr)->seq;
+	const uint32_t s = *(const volatile uint32_t*)&SP64SHELL_CAMERA(m_hdr)->seq;
 	return s != 0 && !(s & 1) && s != m_lastCamSeq;
 }
 
@@ -2547,9 +2547,9 @@ const char* IceStateName(IceTapReader::State s)
 bool ShadowCopiesFromFrame(const ShadowFrame& f, float wrapPeriod, ShadowCopies& out, std::string& why)
 {
 	out = ShadowCopies();
-	if(f.numViews == 0 || f.numViews > VPSHELL_SHADOW_MAX_VIEWS)
+	if(f.numViews == 0 || f.numViews > SP64SHELL_SHADOW_MAX_VIEWS)
 	{
-		why = "numViews " + std::to_string(f.numViews) + " outside 1.." + std::to_string(VPSHELL_SHADOW_MAX_VIEWS);
+		why = "numViews " + std::to_string(f.numViews) + " outside 1.." + std::to_string(SP64SHELL_SHADOW_MAX_VIEWS);
 		return false;
 	}
 	for(uint32_t v = 0; v < f.numViews; ++v)
@@ -2607,8 +2607,8 @@ uint32_t Scene::exePid() const
 		return 0;
 	VPShellTap tb;
 	VPShellOverlayTap ob;
-	uint32_t pid = SnapBlock(VPSHELL_TAP(m_hdr), tb) ? tb.exePid : 0;
-	if(!pid && SnapBlock(VPSHELL_OVERLAYTAP(m_hdr), ob))
+	uint32_t pid = SnapBlock(SP64SHELL_TAP(m_hdr), tb) ? tb.exePid : 0;
+	if(!pid && SnapBlock(SP64SHELL_OVERLAYTAP(m_hdr), ob))
 		pid = ob.exePid;
 	return pid;
 }
@@ -2903,7 +2903,7 @@ bool Scene::configureModels(const srvmodels::ModelsOptions& o, std::string& why)
 	if(mo.looseRoots.empty() && !mo.install.empty())
 		mo.looseRoots = ModFolders();   // the mods' art above the install, as the decals' names (srv_residency_source.h)
 	m_models->configure(mo);
-	m_models->attachMode(m_hdr ? VPSHELL_MODE(m_hdr) : nullptr);
+	m_models->attachMode(m_hdr ? SP64SHELL_MODE(m_hdr) : nullptr);
 	if(m_dev)
 		m_models->setDevice(m_dev);
 	RNote("models: render_cities=%d render_landmarks=%d render_models_source=%s (no_frame_ms=%.0f hold_ms=%.0f install_ms=%.0f%s)",
@@ -2989,7 +2989,7 @@ void Scene::unitsModeOn()
 			RNote("LOUD: units: mode: this program does not link server/src/units/srv_units_mode.cpp: no mode word is written");
 			return;
 		}
-		m_unitsMode->attach(m_hdr ? VPSHELL_MODE(m_hdr) : nullptr);
+		m_unitsMode->attach(m_hdr ? SP64SHELL_MODE(m_hdr) : nullptr);
 	}
 	if(m_unitsMode->on())
 		return;

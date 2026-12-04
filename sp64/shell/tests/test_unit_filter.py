@@ -109,9 +109,9 @@ class Uf:
         run.set_ini(**KEYS)
 
     def go(self, *args, env=None, seconds=60, table=True):
-        e = {"VPSHELL_LOG": str(self.run.composite_log), "VPSHELL_SECTION": self.run.section}
+        e = {"SP64SHELL_LOG": str(self.run.composite_log), "SP64SHELL_SECTION": self.run.section}
         if table:
-            e["VPSHELL_UNIT_FILTER_TABLE"] = str(self.table)
+            e["SP64SHELL_UNIT_FILTER_TABLE"] = str(self.table)
         e.update(env or {})
         cmd = [str(host_exe()), "--dll", str(self.run.dll), "--log", str(self.run.host_log), "--section", self.run.section, *args]
         self.proc = shellrun.launch(cmd, self.run.desktop, env=e)
@@ -461,7 +461,7 @@ def test_kill_switch_with_path2_reports_no_hooks(uf):
 # ---------------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("where,name", [("draw", "draw"), ("set", "SetShader"), ("create", "Create"), ("present", "Present")])
 def test_fault_turns_the_filter_off(uf, where, name):
-    uf.go("--frames", "6", "--word", "0:1", env={"VPSHELL_UNIT_FILTER_FAULT": where})
+    uf.go("--frames", "6", "--word", "0:1", env={"SP64SHELL_UNIT_FILTER_FAULT": where})
     check_cells(uf.frames(), lambda f: False)
     loud = [ln for ln in uf.lines() if "unit_filter: LOUD: EXCEPTION" in ln]
     assert len(loud) == 1 and name in loud[0], loud
@@ -477,7 +477,7 @@ def test_fault_turns_the_filter_off(uf, where, name):
 def test_bad_test_table_turns_the_filter_off(uf, tmp_path):
     bad = tmp_path / "bad_table.txt"
     bad.write_text("0 00\n", encoding="utf-8")
-    uf.go("--frames", "4", "--word", "0:1", env={"VPSHELL_UNIT_FILTER_TABLE": str(bad)})
+    uf.go("--frames", "4", "--word", "0:1", env={"SP64SHELL_UNIT_FILTER_TABLE": str(bad)})
     check_cells(uf.frames(), lambda f: False)
     assert any("TEST TABLE" in ln and "REFUSED" in ln for ln in uf.lines())
     assert uf.totals()["off"] == 1
@@ -508,7 +508,7 @@ def test_path2_resolves(uf):
         assert t["progs"][name]["resolved"] == 1 and t["progs"][name]["created"] == 0, (name, t["progs"][name])
     assert t["dropped"] == 4 * DROP_PER_FRAME
     assert sum("path 2: 12 of 12 programs resolved" in ln for ln in uf.lines()) == 1
-    assert any(re.search(r"camera: EXE image at 0x[0-9A-F]+ \(VPSHELL_EXE_BASE", ln) for ln in uf.lines())
+    assert any(re.search(r"camera: EXE image at 0x[0-9A-F]+ \(SP64SHELL_EXE_BASE", ln) for ln in uf.lines())
     check_fstate(uf, CAN)   # 4761: the good path of path 2
     assert t["frames_unable"] == 0, t
 

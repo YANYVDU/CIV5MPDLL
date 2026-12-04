@@ -270,7 +270,7 @@ if name == 'arm':
                  'in flight 0), local wrappers made 1 (reused 0, released on another thread 0), lock syncs 2, LOCK '
                  f'ERRORS 0; mirror hits 5, misses 1, stores 1, not kept (the server called the engine) 0, entries 3; '
                  f'verified 1234, MISMATCHES {mism}')
-    (d / 'vpproxy.log').write_text('\n'.join(lines) + '\n')
+    (d / 'sp64proxy.log').write_text('\n'.join(lines) + '\n')
     (d / 'end.png').write_bytes(b'png')
     (vp / 'run' / arm).mkdir(parents=True, exist_ok=True)   # the proxy's run folder, as live
     (d / 'arm.json').write_text(json.dumps({'rc': rc, 'packed': packed, 'ini': opt('--ini')}))

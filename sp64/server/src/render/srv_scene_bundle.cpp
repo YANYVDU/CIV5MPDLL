@@ -1610,9 +1610,9 @@ c5r::Status ParseWaterTap(const std::vector<uint8_t>& b, WaterTapFile* out, Chec
 		                                           (unsigned long long)want));
 	VPShellWaterImage img;
 	memcpy(&img, b.data() + f.imageOffset, sizeof(img));
-	if(img.magic != VPSHELL_WATER_MAGIC)
+	if(img.magic != SP64SHELL_WATER_MAGIC)
 		return Refuse(res, Refusal::BadMagic, "the image's magic is not WATR");
-	if(img.version != VPSHELL_WATER_IMAGE_VERSION)
+	if(img.version != SP64SHELL_WATER_IMAGE_VERSION)
 		return Refuse(res, Refusal::BadVersion, Fmt("image version %u", img.version));
 	if(img.headerBytes != sizeof(VPShellWaterImage) || img.recordBytes != sizeof(VPShellWaterRecord))
 		return Refuse(res, Refusal::WrongSize, Fmt("image header bytes %u, record bytes %u", img.headerBytes, img.recordBytes));
@@ -2619,10 +2619,10 @@ c5r::Status ParseDecalTap(const std::vector<uint8_t>& b, DecalTapFile* out, Chec
 		return Refuse(res, Refusal::Truncated, Fmt("%u bytes, the decal image header needs %u", (unsigned)b.size(), kDecalHeaderBytes));
 	VPShellDecalImage h;
 	memcpy(&h, b.data(), sizeof(h));
-	if(h.magic != VPSHELL_DECAL_MAGIC)
-		return Refuse(res, Refusal::BadMagic, Fmt("magic 0x%08X, a decal image is 0x%08X (C5DT)", h.magic, VPSHELL_DECAL_MAGIC));
-	if(h.version != VPSHELL_DECAL_IMAGE_VERSION)
-		return Refuse(res, Refusal::BadVersion, Fmt("decal image version %u, this reader reads %u", h.version, VPSHELL_DECAL_IMAGE_VERSION));
+	if(h.magic != SP64SHELL_DECAL_MAGIC)
+		return Refuse(res, Refusal::BadMagic, Fmt("magic 0x%08X, a decal image is 0x%08X (C5DT)", h.magic, SP64SHELL_DECAL_MAGIC));
+	if(h.version != SP64SHELL_DECAL_IMAGE_VERSION)
+		return Refuse(res, Refusal::BadVersion, Fmt("decal image version %u, this reader reads %u", h.version, SP64SHELL_DECAL_IMAGE_VERSION));
 	if(h.headerBytes != kDecalHeaderBytes || h.decalBytes != kDecalRecordBytes)
 		return Refuse(res, Refusal::WrongSize, Fmt("header %u and record %u bytes, this reader reads %u and %u", h.headerBytes, h.decalBytes,
 		                                           kDecalHeaderBytes, kDecalRecordBytes));
@@ -2848,10 +2848,10 @@ c5r::Status ParseModelTap(const std::vector<uint8_t>& b, ModelTapFile* out, Chec
 		return Refuse(res, Refusal::Truncated, Fmt("%u bytes, the model tap frame header needs %u", (unsigned)b.size(), kModelTapHeaderBytes));
 	VPModelTapFrame h;
 	memcpy(&h, b.data(), sizeof(h));
-	if(h.magic != VPSHELL_MODELTAP_MAGIC)
-		return Refuse(res, Refusal::BadMagic, Fmt("magic 0x%08X, a model tap frame is 0x%08X (C5MT)", h.magic, VPSHELL_MODELTAP_MAGIC));
-	if(h.version != VPSHELL_MODELTAP_VERSION)
-		return Refuse(res, Refusal::BadVersion, Fmt("model tap frame version %u, this reader reads %u", h.version, VPSHELL_MODELTAP_VERSION));
+	if(h.magic != SP64SHELL_MODELTAP_MAGIC)
+		return Refuse(res, Refusal::BadMagic, Fmt("magic 0x%08X, a model tap frame is 0x%08X (C5MT)", h.magic, SP64SHELL_MODELTAP_MAGIC));
+	if(h.version != SP64SHELL_MODELTAP_VERSION)
+		return Refuse(res, Refusal::BadVersion, Fmt("model tap frame version %u, this reader reads %u", h.version, SP64SHELL_MODELTAP_VERSION));
 	if(h.headerBytes != kModelTapHeaderBytes || h.drawBytes != kModelTapDrawBytes)
 		return Refuse(res, Refusal::WrongSize, Fmt("header %u and draw record %u bytes, this reader reads %u and %u", h.headerBytes,
 		                                           h.drawBytes, kModelTapHeaderBytes, kModelTapDrawBytes));
@@ -2888,8 +2888,8 @@ c5r::Status ParseModelTap(const std::vector<uint8_t>& b, ModelTapFile* out, Chec
 }
 
 // ---- format version 9, optional member (ticket 4888): modelgeom/frame<NNNNNN>.mgeo (the block at ModelGeomFile) -----------
-static_assert(kModelGeomMaxEntries == VPSHELL_MODELGEOM_MAX_ENTRIES, "the section's table");
-static_assert(kModelGeomMaxBuffer == VPSHELL_MODELGEOM_MAX_BUFFER, "the section's buffer limit");
+static_assert(kModelGeomMaxEntries == SP64SHELL_MODELGEOM_MAX_ENTRIES, "the section's table");
+static_assert(kModelGeomMaxBuffer == SP64SHELL_MODELGEOM_MAX_BUFFER, "the section's buffer limit");
 
 std::string ModelGeomPath(uint32_t frameIndex)
 {

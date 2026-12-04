@@ -170,8 +170,8 @@ class Host:
         if asan.exists():
             shutil.copy(asan, tmp / asan.name)
         self.log = tmp / "host.log"
-        e = {k: v for k, v in os.environ.items() if not k.startswith("VPSHELL_CUT")}
-        e.update({"VPSHELL_CUT_POLL_MS": "20"})
+        e = {k: v for k, v in os.environ.items() if not k.startswith("SP64SHELL_CUT")}
+        e.update({"SP64SHELL_CUT_POLL_MS": "20"})
         e.update({k: str(v) for k, v in env.items()})
         self.p = subprocess.Popen([str(self.exe), "--seconds", str(seconds), "--log", str(self.log), "--out",
                                    str(self.out), *args], env=e, creationflags=0x08000000)
@@ -234,7 +234,7 @@ def loud(h):
 
 
 def test_ok_one_image_while_nothing_changes(host):
-    h = host({"VPSHELL_CUT_TEST": "ok"}, seconds=3.0)
+    h = host({"SP64SHELL_CUT_TEST": "ok"}, seconds=3.0)
     h.wait(lambda: h.images(), what="the first image")
     h.finish()
     imgs = h.images()
@@ -255,14 +255,14 @@ def test_ok_one_image_while_nothing_changes(host):
 
 def test_settle_polls_hold_a_changing_grid(host):
     # with 1000 settle polls the first image never comes within the run (the grid has to stay the same that long)
-    h = host({"VPSHELL_CUT_TEST": "ok", "VPSHELL_CUT_SETTLE_POLLS": "1000"}, seconds=2.0)
+    h = host({"SP64SHELL_CUT_TEST": "ok", "SP64SHELL_CUT_SETTLE_POLLS": "1000"}, seconds=2.0)
     h.finish()
     assert h.images() == []
     assert h.last()["state"] == 0 and h.last()["generation"] == 0
 
 
 def test_change_new_load_and_regrid(host):
-    h = host({"VPSHELL_CUT_TEST": "ok"}, seconds=12.0)
+    h = host({"SP64SHELL_CUT_TEST": "ok"}, seconds=12.0)
     h.wait(lambda: len(h.images()) == 1, what="the first image")
     h.trigger("shell_composite.cutchange")
     h.wait(lambda: len(h.images()) == 2, what="the changed cell's generation")
@@ -299,7 +299,7 @@ def test_change_new_load_and_regrid(host):
     ("badorigin", r"the origin \(-?nan[^,]*, -2\.25\) is not finite"),
 ])
 def test_refused_reads_publish_nothing(host, mode, pattern):
-    h = host({"VPSHELL_CUT_TEST": mode}, seconds=4.0)   # below-normal worker: starved for seconds under load (5.6 s once)
+    h = host({"SP64SHELL_CUT_TEST": mode}, seconds=4.0)   # below-normal worker: starved for seconds under load (5.6 s once)
     h.wait_log(r"cut_tap: LOUD: load 1: a check failed 4 polls in a row \(read again at every poll, nothing published\): "
                + pattern)
     h.finish()
@@ -315,7 +315,7 @@ def test_refused_reads_publish_nothing(host, mode, pattern):
 def test_a_failed_check_below_the_loud_streak_is_not_loud(host):
     # a torn read (the EXE stamping during the copy) fails once and passes at the next poll: never LOUD. Here the
     # streak needed for LOUD is longer than the run.
-    h = host({"VPSHELL_CUT_TEST": "badstate", "VPSHELL_CUT_LOUD_POLLS": "1000"}, seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": "badstate", "SP64SHELL_CUT_LOUD_POLLS": "1000"}, seconds=1.5)
     h.wait_log(r"cut_tap: load 1: a check failed \(read again at the next poll\): tile 4: state 7")
     h.finish()
     assert h.images() == [] and not loud(h)
@@ -328,7 +328,7 @@ TORN = "the grid's header changed during the copy (a torn read)"
 def test_torn_reads_below_the_bound_are_not_loud_and_publish_after(host):
     # 0500: 0414's job 3bce arm 7-sleep: 4 torn polls in a row during a huge grid's growth after the load were LOUD under
     # the old rule (cut_loud_polls 4). Here 30 torn polls in a row (0.6 s at 20 ms) under the default cut_torn_loud_s.
-    h = host({"VPSHELL_CUT_TEST": "torn", "VPSHELL_CUT_TEST_TORN": "30"}, seconds=4.0)
+    h = host({"SP64SHELL_CUT_TEST": "torn", "SP64SHELL_CUT_TEST_TORN": "30"}, seconds=4.0)
     h.wait(lambda: h.images(), what="the image after the torn reads")
     h.finish()
     assert not loud(h), loud(h)
@@ -347,7 +347,7 @@ def test_torn_reads_below_the_bound_are_not_loud_and_publish_after(host):
 
 
 def test_torn_at_every_poll_past_the_bound_is_loud_once(host):
-    h = host({"VPSHELL_CUT_TEST": "torn", "VPSHELL_CUT_TEST_TORN": "-1", "VPSHELL_CUT_TORN_LOUD_S": "1"}, seconds=4.0)
+    h = host({"SP64SHELL_CUT_TEST": "torn", "SP64SHELL_CUT_TEST_TORN": "-1", "SP64SHELL_CUT_TORN_LOUD_S": "1"}, seconds=4.0)
     h.wait_log(r"cut_tap: LOUD: load 1: every poll for [0-9.]+ s \(\d+ in a row\) was a torn read: the grid's header "
                r"changed during the copy at each, the EXE does not settle \(cut_torn_loud_s 1; nothing published since\)")
     h.finish()
@@ -367,7 +367,7 @@ def test_a_pool_released_during_the_copy_is_a_torn_read(host, free):
     # old block; a copy that started at the old pointer faults. Under a header that changed since the first read that is
     # a torn read (read again at the next poll), not FAILED EXCEPTION. free=1: the new pointer is stored before the copy;
     # free=2: the old block is released first and the pointer stored at the tap's first re-check after the fault.
-    h = host({"VPSHELL_CUT_TEST": "torn", "VPSHELL_CUT_TEST_TORN": "30", "VPSHELL_CUT_TEST_TORN_FREE": str(free)},
+    h = host({"SP64SHELL_CUT_TEST": "torn", "SP64SHELL_CUT_TEST_TORN": "30", "SP64SHELL_CUT_TEST_TORN_FREE": str(free)},
              seconds=4.0)
     h.wait(lambda: h.images(), what="the image after the torn reads")
     h.finish()
@@ -390,7 +390,7 @@ def test_a_pool_released_during_the_copy_is_a_torn_read(host, free):
 def test_a_pool_released_under_an_unchanged_header_still_fails(host):
     # 0690's negative: the block released and the header still holding its pointer (a dangling pointer, not the growth):
     # FAILED EXCEPTION for the process, as before
-    h = host({"VPSHELL_CUT_TEST": "torn", "VPSHELL_CUT_TEST_TORN_FREE": "3"}, seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": "torn", "SP64SHELL_CUT_TEST_TORN_FREE": "3"}, seconds=1.5)
     h.wait_log(r"cut_tap: LOUD: FAILED \(2\): a read of EXE memory faulted \(the pool at 0x[0-9A-F]{8} \(2048 bytes\) is not "
                r"readable\): the tap is off for this process - DISABLED for the life of the process")
     h.finish()
@@ -403,7 +403,7 @@ def test_a_pool_released_under_an_unchanged_header_still_fails(host):
 
 @pytest.mark.parametrize("mode", ["notmade", "nohm"])
 def test_no_grid(host, mode):
-    h = host({"VPSHELL_CUT_TEST": mode}, seconds=4.0)   # below-normal worker: starved for seconds under load (5.6 s once)
+    h = host({"SP64SHELL_CUT_TEST": mode}, seconds=4.0)   # below-normal worker: starved for seconds under load (5.6 s once)
     h.wait_log(r"cut_tap: state NO_GRID")
     h.finish()
     assert h.images() == []
@@ -413,7 +413,7 @@ def test_no_grid(host, mode):
 
 
 def test_fault_turns_the_tap_off(host):
-    h = host({"VPSHELL_CUT_TEST": "fault"}, seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": "fault"}, seconds=1.5)
     h.wait_log(r"cut_tap: LOUD: FAILED \(2\): a read of EXE memory faulted \(the directory at 0x[0-9A-F]{8} is not readable\): "
                r"the tap is off for this process - DISABLED for the life of the process")
     h.finish()
@@ -439,7 +439,7 @@ def test_real_path_refuses_an_exe_of_no_known_build(host):
 
 
 def test_unvalidated_exe_is_refused(host):
-    h = host({"VPSHELL_CUT_TEST": ""}, args=("--exe", "self", "--unvalidated"), seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": ""}, args=("--exe", "self", "--unvalidated"), seconds=1.5)
     h.wait_log(r"cut_tap: LOUD: FAILED \(1\): refused: the composite did not validate the EXE")
     h.finish()
     assert h.images() == []
@@ -459,7 +459,7 @@ BUILDS = ["4390913", "26577625"]
 @pytest.mark.parametrize("build", BUILDS)
 @pytest.mark.parametrize("k", [0, 2, 3, 6, 12])
 def test_a_broken_pattern_is_refused(host, build, k):
-    h = host({"VPSHELL_CUT_TEST": "patterns", "VPSHELL_CUT_TEST_PATTERN": str(k), "VPSHELL_CUT_TEST_BUILD": build}, seconds=1.0)
+    h = host({"SP64SHELL_CUT_TEST": "patterns", "SP64SHELL_CUT_TEST_PATTERN": str(k), "SP64SHELL_CUT_TEST_BUILD": build}, seconds=1.0)
     sym = pattern_symbols()[k]
     h.wait_log(r"cut_tap: LOUD: FAILED \(1\): refused: pattern '.+?' at %s does not match on Steam build %s " % (sym, build))
     h.finish()
@@ -469,7 +469,7 @@ def test_a_broken_pattern_is_refused(host, build, k):
 @pytest.mark.parametrize("build", BUILDS)
 def test_all_patterns_in_an_image_match(host, build):
     """A fake image of each known build (its header, every pattern at that build's addresses from the build table)."""
-    h = host({"VPSHELL_CUT_TEST": "patterns", "VPSHELL_CUT_TEST_PATTERN": "-1", "VPSHELL_CUT_TEST_BUILD": build}, seconds=1.0)
+    h = host({"SP64SHELL_CUT_TEST": "patterns", "SP64SHELL_CUT_TEST_PATTERN": "-1", "SP64SHELL_CUT_TEST_BUILD": build}, seconds=1.0)
     h.wait_log(r"cut_tap: test image of Steam build %s " % build)
     h.wait_log(r"cut_tap: 13 byte patterns match")
     h.finish()
@@ -478,7 +478,7 @@ def test_all_patterns_in_an_image_match(host, build):
 
 
 def test_an_image_of_no_known_build_is_refused(host):
-    h = host({"VPSHELL_CUT_TEST": "patterns", "VPSHELL_CUT_TEST_BUILD": "0"}, seconds=1.0)
+    h = host({"SP64SHELL_CUT_TEST": "patterns", "SP64SHELL_CUT_TEST_BUILD": "0"}, seconds=1.0)
     h.wait_log(r"cut_tap: LOUD: FAILED \(1\): refused: not an EXE build the patch knows \(PE timestamp 0x[0-9A-F]{8}, "
                r"SizeOfImage 0x06519000\)")
     h.finish()
@@ -491,7 +491,7 @@ def test_an_image_of_no_known_build_is_refused(host):
     ("VPX_cut_lookup", r"pattern '.+?': symbol cut_lookup is not carried to Steam build %s "),   # a pattern site
 ])
 def test_a_symbol_not_carried_is_refused(host, build, sym, text):
-    h = host({"VPSHELL_CUT_TEST": "patterns", "VPSHELL_CUT_TEST_BUILD": build, "VPSHELL_CUT_TEST_DROP": sym}, seconds=1.0)
+    h = host({"SP64SHELL_CUT_TEST": "patterns", "SP64SHELL_CUT_TEST_BUILD": build, "SP64SHELL_CUT_TEST_DROP": sym}, seconds=1.0)
     h.wait_log(r"cut_tap: LOUD: FAILED \(1\): refused: " + text % build)
     h.finish()
     assert (h.last()["state"], h.last()["failReason"]) == (3, 1)
@@ -501,7 +501,7 @@ def test_switch_off_from_the_start(host, tmp_path):
     d = tmp_path / "off"
     d.mkdir()
     (d / "cut_tap.off").write_text("")
-    h = Host(d, {"VPSHELL_CUT_TEST": "ok"}, seconds=1.0)
+    h = Host(d, {"SP64SHELL_CUT_TEST": "ok"}, seconds=1.0)
     try:
         h.finish()
         assert h.images() == []
@@ -515,7 +515,7 @@ def test_switch_off_from_the_start(host, tmp_path):
 
 
 def test_switch_off_during_the_run(host):
-    h = host({"VPSHELL_CUT_TEST": "ok"}, seconds=4.0)
+    h = host({"SP64SHELL_CUT_TEST": "ok"}, seconds=4.0)
     h.wait(lambda: len(h.images()) == 1, what="the first image")
     h.trigger("cut_tap.off")
     h.wait_log(r"cut_tap: state OFF")
@@ -526,7 +526,7 @@ def test_switch_off_during_the_run(host):
 
 
 def test_no_map_publishes_nothing(host):
-    h = host({"VPSHELL_CUT_TEST": "ok"}, args=("--grid", "0"), seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": "ok"}, args=("--grid", "0"), seconds=1.5)
     h.finish()
     assert h.images() == []
     c = h.last()
@@ -535,7 +535,7 @@ def test_no_map_publishes_nothing(host):
 
 
 def test_image_above_the_limit_is_refused(host):
-    h = host({"VPSHELL_CUT_TEST": "ok", "VPSHELL_CUT_MAX_KB": "1"}, seconds=1.5)
+    h = host({"SP64SHELL_CUT_TEST": "ok", "SP64SHELL_CUT_MAX_KB": "1"}, seconds=1.5)
     h.wait_log(r"cut_tap: LOUD: FAILED \(7\): image of 2384 bytes, the limit is 1024 \(cut_max_kb\) \(this image; the last one stays\)")
     h.finish()
     assert h.images() == []

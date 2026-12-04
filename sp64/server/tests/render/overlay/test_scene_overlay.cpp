@@ -113,7 +113,7 @@ c5h::HeightGrid Field()
 // The camera block: a camera at (cx, 0, 120) looking straight down, numViews 1, the field's grid constants.
 void WriteCamera(Main& m, float cx, int64_t frame)
 {
-	VPShellCamera* c = VPSHELL_CAMERA(m.hdr);
+	VPShellCamera* c = SP64SHELL_CAMERA(m.hdr);
 	const uint32_t s = c->seq;
 	c->seq = s | 1;
 	MemoryBarrier();
@@ -151,8 +151,8 @@ bool MakeMain(Main& m, std::string& why)
 	wchar_t nm[96];
 	swprintf_s(nm, L"Local\\VPOvlSceneTest.%u.%d", GetCurrentProcessId(), ++g_serial);
 	m.name = nm;
-	m.h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, nm);
-	m.hdr = m.h ? (VPShellHeader*)MapViewOfFile(m.h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+	m.h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, nm);
+	m.hdr = m.h ? (VPShellHeader*)MapViewOfFile(m.h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 	if(!m.hdr)
 	{
 		why = "main section";
@@ -178,7 +178,7 @@ bool MakeMain(Main& m, std::string& why)
 	}
 	memcpy(tv, img.data(), img.size());
 	UnmapViewOfFile(tv);
-	VPShellTap* t = VPSHELL_TAP(m.hdr);
+	VPShellTap* t = SP64SHELL_TAP(m.hdr);
 	t->seq = 1;
 	t->state = VPTAP_READY;
 	t->loadSeq = 1;
@@ -432,7 +432,7 @@ bool CaseCopies(std::string& why)
 		why = "numViews 0 not refused";
 		return false;
 	}
-	b.numViews = VPSHELL_OVERLAY_MAX_VIEWS + 1;
+	b.numViews = SP64SHELL_OVERLAY_MAX_VIEWS + 1;
 	if(OverlayCopiesFromFrame(b, 3583.0f, oc, w))
 	{
 		why = "numViews 5 not refused";

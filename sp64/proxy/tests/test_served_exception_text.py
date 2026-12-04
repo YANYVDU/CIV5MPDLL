@@ -10,10 +10,10 @@ each, the fake engine's stream throws std::runtime_error("hutest: read past the 
 "... of the save body" in the variant scenarios) from kRtE_StreamRead (proxy/tools/hutest/hutest_host.cpp; the message is a heap-allocated std::string inside the exception
 object, so a read after the handler sees freed heap). Checks per scenario, from the scenario's run folder:
   - hutest's own verdict: build_hutest.py exits 0 (a Python error counts as a failure);
-  - vpproxy.log has the LOUD line "served call rtE:StreamRead (0xFFF10010) threw <TEXT> inside the EXE or the proxy";
-  - vpproxy.log has "served call failed: status 21: exe_exception: rtE:StreamRead threw <TEXT>" ending the line;
+  - sp64proxy.log has the LOUD line "served call rtE:StreamRead (0xFFF10010) threw <TEXT> inside the EXE or the proxy";
+  - sp64proxy.log has "served call failed: status 21: exe_exception: rtE:StreamRead threw <TEXT>" ending the line;
   - server/server-report.txt has "(exe_exception: rtE:StreamRead threw <TEXT>)";
-  - every line of vpproxy.log that names the throw is printable ASCII (no freed-heap bytes).
+  - every line of sp64proxy.log that names the throw is printable ASCII (no freed-heap bytes).
 --expect-fail (the negative control on a build without 0451 whose heap layout exposes the defect, for example 0313's
 master build): exit 0 only when at least one text check fails. Exit codes: 0 pass, 1 a check failed, 2 usage.
 Outputs only under --out. Start it through perf/quietlock/quietlock.py run (each hutest run starts server.exe).
@@ -40,21 +40,21 @@ def read(p):
 def check_run(name, rc, run):
     """Returns (hutest_ok, text_failures)."""
     TEXT = TEXTS.get(name, TEXT_DEFAULT)
-    plog = read(run / 'vpproxy.log')
+    plog = read(run / 'sp64proxy.log')
     report = read(run / 'server' / 'server-report.txt')
     bad = []
     loud = 'LOUD: served call rtE:StreamRead (0xFFF10010) threw %s inside the EXE or the proxy' % TEXT
     if loud not in plog:
-        bad.append('vpproxy.log has no %r' % loud)
+        bad.append('sp64proxy.log has no %r' % loud)
     failed = 'served call failed: status 21: exe_exception: rtE:StreamRead threw %s' % TEXT
     if not any(l.rstrip('\r').endswith(failed) for l in plog.splitlines()):
-        bad.append('vpproxy.log has no line ending in %r' % failed)
+        bad.append('sp64proxy.log has no line ending in %r' % failed)
     rep = '(exe_exception: rtE:StreamRead threw %s)' % TEXT
     if rep not in report:
         bad.append('server-report.txt has no %r' % rep)
     for l in plog.splitlines():
         if 'rtE:StreamRead' in l and 'threw' in l and any(ord(c) < 0x20 and c not in '\t\r' or ord(c) > 0x7e for c in l):
-            bad.append('vpproxy.log names the throw with non-ASCII bytes: %r' % l[:200])
+            bad.append('sp64proxy.log names the throw with non-ASCII bytes: %r' % l[:200])
             break
     return rc == 0, bad
 

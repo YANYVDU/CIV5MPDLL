@@ -45,7 +45,7 @@ struct CpuStoreCounts {
 
 class CpuMeshStore {
 public:
-    static constexpr size_t kMaxBytes = 8u << 20;   // VPSHELL_MODELGEOM_MAX_BUFFER: a bigger buffer is refused
+    static constexpr size_t kMaxBytes = 8u << 20;   // SP64SHELL_MODELGEOM_MAX_BUFFER: a bigger buffer is refused
     // Holds a copy of the bytes under (kind, hash). Checks: bytes over kMaxBytes [Unsupported, oversize]; Index32 under
     // two elements or not a multiple of 4, Vertex stride not 20 or 32 or the bytes not a multiple of it [BadLayout]; the
     // bytes' hash not the one given [BadLayout, "content differs from its hash": a write after the copy]. A buffer held

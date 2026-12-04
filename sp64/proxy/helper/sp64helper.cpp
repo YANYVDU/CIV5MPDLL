@@ -956,7 +956,7 @@ void ReportLines(Popup& p, const std::wstring& reportArg, const std::wstring& op
 	}
 	else
 	{
-		p.lines.push_back(L"The error report could not be found at " + p.report + L". The patch's log, vpproxy.log, says why.");
+		p.lines.push_back(L"The error report could not be found at " + p.report + L". The patch's log, sp64proxy.log, says why.");
 	}
 	std::string h;
 	p.lines.push_back(IniGet(options, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin));
@@ -1814,7 +1814,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 			if (IsDir(cand)) { x64Dir = cand; break; }
 		}
 	}
-	const std::wstring user = UserFolderFor(self + L"\\vpproxy.log", cfg);
+	const std::wstring user = UserFolderFor(self + L"\\sp64proxy.log", cfg);
 	std::wstring runRoot;
 	std::wstring runRule;
 	if (IniGet(ini, "run_root", &v) && !v.empty())
@@ -1954,12 +1954,12 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 			add.Add(runDir + L"\\" + names[i], names[i], "the newest run folder's file");
 			++runFiles;
 		}
-		proxyBuild = FirstLine(runDir + L"\\vpproxy.log");
+		proxyBuild = FirstLine(runDir + L"\\sp64proxy.log");
 	}
-	// the proxy's log of a boot without a run folder (mode=off): <user>\Logs\SP64\vpproxy.log (issue 0148), and log=;
+	// the proxy's log of a boot without a run folder (mode=off): <user>\Logs\SP64\sp64proxy.log (issue 0148), and log=;
 	// 旧部署的日志在 <user>\Logs\VP64\：新目录没有时读旧目录。
-	const std::wstring logNew = user.empty() ? std::wstring() : user + L"\\Logs\\SP64\\vpproxy.log";
-	const std::wstring logOld = user.empty() ? std::wstring() : user + L"\\Logs\\VP64\\vpproxy.log";
+	const std::wstring logNew = user.empty() ? std::wstring() : user + L"\\Logs\\SP64\\sp64proxy.log";
+	const std::wstring logOld = user.empty() ? std::wstring() : user + L"\\Logs\\VP64\\sp64proxy.log";
 	const std::wstring logPath = !logNew.empty() && IsFileW(logNew) ? logNew : (IsFileW(logOld) ? logOld : std::wstring());
 	if (!logPath.empty())
 		add.Add(logPath, L"vpproxy-outside-run.log", "the proxy's log of a boot without a run folder");
@@ -1977,8 +1977,8 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	     "and when (the turn, what was on screen), and attach the .zip file of the same name beside this folder.\n";
 	r += "\n[patch]\n";
 	r += "helper: " + ToUtf8(self) + "\\sp64helper.exe\n";
-	r += "proxy (the newest run's vpproxy.log, first line): " +
-	     (proxyBuild.empty() ? std::string("(no run folder or no vpproxy.log in it)") : ToUtf8(proxyBuild)) + "\n";
+	r += "proxy (the newest run's sp64proxy.log, first line): " +
+	     (proxyBuild.empty() ? std::string("(no run folder or no sp64proxy.log in it)") : ToUtf8(proxyBuild)) + "\n";
 	r += "x64 folder: " + ToUtf8(x64Dir) + "\n";
 	r += "\n[switch] (as sp64helper status reads it)\n";
 	std::wstring grey;  // ticket 0872: the grey-world warning, also said to the player first

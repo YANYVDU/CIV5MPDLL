@@ -150,13 +150,13 @@ struct Main
 	VPShellHeader* hdr = nullptr;
 	explicit Main(const std::wstring& name)
 	{
-		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, VPSHELL_SECTION_BYTES, name.c_str());
-		hdr = h ? (VPShellHeader*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+		h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, SP64SHELL_SECTION_BYTES, name.c_str());
+		hdr = h ? (VPShellHeader*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 		if(hdr)
 		{
-			memset(hdr, 0, VPSHELL_SECTION_BYTES);
-			hdr->magic = VPSHELL_MAGIC;
-			hdr->version = VPSHELL_VERSION;
+			memset(hdr, 0, SP64SHELL_SECTION_BYTES);
+			hdr->magic = SP64SHELL_MAGIC;
+			hdr->version = SP64SHELL_VERSION;
 		}
 	}
 	~Main()
@@ -168,7 +168,7 @@ struct Main
 	}
 	void camera(uint32_t gridSeq, uint32_t samplesX = 128, uint32_t samplesY = 128)
 	{
-		VPShellCamera* c = VPSHELL_CAMERA(hdr);
+		VPShellCamera* c = SP64SHELL_CAMERA(hdr);
 		c->gridSeq = gridSeq;
 		c->gridValid = 1;
 		c->samplesX = samplesX;
@@ -348,8 +348,8 @@ std::vector<uint8_t> Image(uint32_t load, uint32_t pid, int waveChunks, bool riv
 	}
 	std::vector<uint8_t> img((size_t)off, 0);
 	VPShellWaterImage h = {};
-	h.magic = VPSHELL_WATER_MAGIC;
-	h.version = VPSHELL_WATER_IMAGE_VERSION;
+	h.magic = SP64SHELL_WATER_MAGIC;
+	h.version = SP64SHELL_WATER_IMAGE_VERSION;
 	h.headerBytes = sizeof(h);
 	h.recordBytes = sizeof(VPShellWaterRecord);
 	h.recordCount = (uint32_t)bl.size();
@@ -387,7 +387,7 @@ void Publish(Main& m, Published& p, const std::vector<uint8_t>& img, uint32_t lo
 	void* v = MapViewOfFile(p.sec, FILE_MAP_WRITE, 0, 0, 0);
 	memcpy(v, img.data(), img.size());
 	UnmapViewOfFile(v);
-	VPShellWaterTap* t = VPSHELL_WATERTAP(m.hdr);
+	VPShellWaterTap* t = SP64SHELL_WATERTAP(m.hdr);
 	t->seq++;
 	MemoryBarrier();
 	t->state = VPWTAP_READY;
@@ -495,7 +495,7 @@ bool CaseModuleDraws(std::string& why)
 	r.s.poll();
 	EXPECT(r.s.reader() && r.s.reader()->accepted == 1, "image not accepted (result %d: %s)", r.s.reader()->lastResult(),
 	       r.s.reader()->lastWhy().c_str());
-	const VPShellWaterTap* t = VPSHELL_WATERTAP(r.m.hdr);
+	const VPShellWaterTap* t = SP64SHELL_WATERTAP(r.m.hdr);
 	EXPECT(t->ackLoadSeq == 1 && t->ackCopySeq == 1 && t->ackResult == 0, "ack %u/%u result %d", t->ackLoadSeq, t->ackCopySeq, t->ackResult);
 	EXPECT(r.s.decide(Cam(1), 1000.0), "not drawing: %s", WaterWhyName(r.s.why()));
 	EXPECT(!r.s.placeholder(), "placeholder on while the module draws");
@@ -554,7 +554,7 @@ bool CaseRefused(std::string& why)
 	Publish(r.m, p, Image(1, 4321, 0), 1, 1, true);
 	r.s.poll();
 	EXPECT(r.s.reader()->refused == 1 && r.s.reader()->lastResult() == WTACK_HASH, "refusal %d", r.s.reader()->lastResult());
-	EXPECT(VPSHELL_WATERTAP(r.m.hdr)->ackResult == WTACK_HASH, "ack result %d", VPSHELL_WATERTAP(r.m.hdr)->ackResult);
+	EXPECT(SP64SHELL_WATERTAP(r.m.hdr)->ackResult == WTACK_HASH, "ack result %d", SP64SHELL_WATERTAP(r.m.hdr)->ackResult);
 	EXPECT(!r.s.decide(Cam(1), 0) && r.s.why() == WW_NO_TAP && r.s.placeholder(), "why %s", WaterWhyName(r.s.why()));
 	EXPECT(r.fake->meshes.empty(), "meshes set from a refused image");
 	EXPECT(CountLog("placeholder plane (NO_TAP") == 1 && CountLog("last result -1") == 1, "placeholder reason not logged with the refusal");
@@ -632,7 +632,7 @@ bool CaseModes(std::string& why)
 		Publish(r.m, p, Image(1, 4321, 0), 1, 1);
 		r.s.poll();
 		EXPECT(!r.s.decide(Cam(1), 0) && r.s.why() == WW_PLACEHOLDER && r.s.placeholder(), "placeholder mode: why %s", WaterWhyName(r.s.why()));
-		EXPECT(r.s.reader()->accepted == 1 && VPSHELL_WATERTAP(r.m.hdr)->ackLoadSeq == 1, "placeholder mode: tap not acked");
+		EXPECT(r.s.reader()->accepted == 1 && SP64SHELL_WATERTAP(r.m.hdr)->ackLoadSeq == 1, "placeholder mode: tap not acked");
 	}
 	return true;
 }

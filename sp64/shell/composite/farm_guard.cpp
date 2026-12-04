@@ -1938,7 +1938,7 @@ static void EdgeMaintain(const FgWorld& w, uintptr_t hook, bool want, const char
 	for (int i = 0; i < nm; ++i) L("%s", msg[i]);
 }
 
-// The watcher (or a composite alone): <VPSHELL_SECTION>.Farm, opened read-only (never created) once a second until it is there.
+// The watcher (or a composite alone): <SP64SHELL_SECTION>.Farm, opened read-only (never created) once a second until it is there.
 static void EdgeOpenSection()
 {
 	if (g_farmSec || g_edgeTest) return;
@@ -1946,10 +1946,10 @@ static void EdgeOpenSection()
 	if (g_farmSecTried && now - g_farmSecTried < 1000) return;
 	g_farmSecTried = now ? now : 1;
 	wchar_t base[256];
-	const DWORD n = GetEnvironmentVariableW(L"VPSHELL_SECTION", base, 256);
+	const DWORD n = GetEnvironmentVariableW(L"SP64SHELL_SECTION", base, 256);
 	if (n == 0 || n >= 256)
 	{
-		if (!g_farmSecLogged) { g_farmSecLogged = true; L("farm_guard: LOUD: edge (ticket 0657): VPSHELL_SECTION is not set: no server points, the farm buildings stand at their plot centres"); }
+		if (!g_farmSecLogged) { g_farmSecLogged = true; L("farm_guard: LOUD: edge (ticket 0657): SP64SHELL_SECTION is not set: no server points, the farm buildings stand at their plot centres"); }
 		return;
 	}
 	wchar_t name[300];

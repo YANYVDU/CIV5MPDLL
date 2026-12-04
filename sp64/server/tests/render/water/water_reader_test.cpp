@@ -76,7 +76,7 @@ int wmain(int argc, wchar_t** argv)
 	}
 	LogOpen(nullptr, HostLog);
 	HANDLE m = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, section);
-	VPShellHeader* hdr = m ? (VPShellHeader*)MapViewOfFile(m, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, VPSHELL_SECTION_BYTES) : nullptr;
+	VPShellHeader* hdr = m ? (VPShellHeader*)MapViewOfFile(m, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, SP64SHELL_SECTION_BYTES) : nullptr;
 	if(!hdr)
 	{
 		printf("water_reader_test: main section '%ls' does not open (error %lu)\n", section, GetLastError());

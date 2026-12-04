@@ -23,24 +23,24 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define VPSHELL_SECTION_DEFAULT L"Local\\VPShellSection"
-#define VPSHELL_TEXTURE_BASE_DEFAULT L"Local\\VPShellWorld"
-#define VPSHELL_MAGIC 0x4C485356u /* 'VSHL' */
-#define VPSHELL_VERSION 3u          /* 2: camera block (issue 3007); 3: tap, bake-tap and depth blocks (epic 3200) */
-#define VPSHELL_SECTION_BYTES 4096u
-#define VPSHELL_CAMERA_OFFSET 1024u /* VPShellCamera lives here, after VPShellHeader */
-#define VPSHELL_TAP_OFFSET 2048u    /* VPShellTap (epic 3200, issue 3203): the height-field tap of the current load */
-#define VPSHELL_BAKETAP_OFFSET 2560u /* VPShellBakeTap (epic 3200, issue 3204): the tile-cache tap's control block */
-#define VPSHELL_DEPTH_OFFSET 3072u  /* VPShellDepth (epic 3200, issue 3208): the server's depth as a second shared texture */
-#define VPSHELL_WATERTAP_OFFSET 3584u /* VPShellWaterTap (epic 3600, issue 3603): the water mesh tap of the current load.
-                                         Added in unused, zero-filled bytes: VPSHELL_VERSION stays 3 (a zero block reads
+#define SP64SHELL_SECTION_DEFAULT L"Local\\VPShellSection"
+#define SP64SHELL_TEXTURE_BASE_DEFAULT L"Local\\VPShellWorld"
+#define SP64SHELL_MAGIC 0x4C485356u /* 'VSHL' */
+#define SP64SHELL_VERSION 3u          /* 2: camera block (issue 3007); 3: tap, bake-tap and depth blocks (epic 3200) */
+#define SP64SHELL_SECTION_BYTES 4096u
+#define SP64SHELL_CAMERA_OFFSET 1024u /* VPShellCamera lives here, after VPShellHeader */
+#define SP64SHELL_TAP_OFFSET 2048u    /* VPShellTap (epic 3200, issue 3203): the height-field tap of the current load */
+#define SP64SHELL_BAKETAP_OFFSET 2560u /* VPShellBakeTap (epic 3200, issue 3204): the tile-cache tap's control block */
+#define SP64SHELL_DEPTH_OFFSET 3072u  /* VPShellDepth (epic 3200, issue 3208): the server's depth as a second shared texture */
+#define SP64SHELL_WATERTAP_OFFSET 3584u /* VPShellWaterTap (epic 3600, issue 3603): the water mesh tap of the current load.
+                                         Added in unused, zero-filled bytes: SP64SHELL_VERSION stays 3 (a zero block reads
                                          as VPWTAP_NONE, so older producers and consumers stay compatible). */
 
 #pragma pack(push, 8)
 struct VPShellHeader
 {
-	uint32_t magic;            // VPSHELL_MAGIC once the server initialised the section
-	uint32_t version;          // VPSHELL_VERSION
+	uint32_t magic;            // SP64SHELL_MAGIC once the server initialised the section
+	uint32_t version;          // SP64SHELL_VERSION
 
 	// ---- texture block (seqlock) ----
 	volatile uint32_t texSeq;  // odd = being written
@@ -74,7 +74,7 @@ struct VPShellHeader
 #pragma pack(pop)
 
 // ---- camera block (issue 3007): written by shell_composite.dll, read by shell_server.exe -------------------------
-// At VPSHELL_CAMERA_OFFSET. The DLL reads the EXE's view/projection globals at every Present of its target swap chain
+// At SP64SHELL_CAMERA_OFFSET. The DLL reads the EXE's view/projection globals at every Present of its target swap chain
 // (research/02-exe-internals/camera-and-picking.md sections 4, 6, 10) and publishes them here.
 //   * Everything except presentCount is written under the seqlock `seq` (odd while writing, even when stable,
 //     0 = never written). A reader copies the block and accepts it only if seq was even, non-zero and unchanged.
@@ -140,12 +140,12 @@ struct VPShellCamera
 #pragma pack(pop)
 
 #ifdef __cplusplus
-static_assert(sizeof(VPShellHeader) <= VPSHELL_SECTION_BYTES, "header too big");
+static_assert(sizeof(VPShellHeader) <= SP64SHELL_SECTION_BYTES, "header too big");
 static_assert(offsetof(VPShellHeader, adapterLuid) == 32, "layout");
 static_assert(offsetof(VPShellHeader, frameCounter) == 40 + 256, "layout");
 static_assert(sizeof(VPShellHeader) == 376, "layout");
-static_assert(sizeof(VPShellHeader) <= VPSHELL_CAMERA_OFFSET, "camera block overlaps the header");
-static_assert(VPSHELL_CAMERA_OFFSET + sizeof(VPShellCamera) <= VPSHELL_SECTION_BYTES, "camera block too big");
+static_assert(sizeof(VPShellHeader) <= SP64SHELL_CAMERA_OFFSET, "camera block overlaps the header");
+static_assert(SP64SHELL_CAMERA_OFFSET + sizeof(VPShellCamera) <= SP64SHELL_SECTION_BYTES, "camera block too big");
 // identical on x86 (the DLL) and x64 (the server); shell/tests/camblock.py mirrors these numbers
 static_assert(offsetof(VPShellCamera, presentCount) == 8, "layout");
 static_assert(offsetof(VPShellCamera, frameStamp) == 16, "layout");
@@ -167,7 +167,7 @@ static_assert(offsetof(VPShellCamera, heightmapAddr) == 700, "layout");
 #endif
 
 // Camera block of a mapped section.
-#define VPSHELL_CAMERA(hdrPtr) ((VPShellCamera*)((char*)(hdrPtr) + VPSHELL_CAMERA_OFFSET))
+#define SP64SHELL_CAMERA(hdrPtr) ((VPShellCamera*)((char*)(hdrPtr) + SP64SHELL_CAMERA_OFFSET))
 
 // =====================================================================================================================
 // Version 3 (epic 3200, the terrain surface; layout committed by the team lead before the workers start). Block owners
@@ -185,7 +185,7 @@ static_assert(offsetof(VPShellCamera, heightmapAddr) == 700, "layout");
 // writes the C5HF image (c5r::heightfield::writeTap's format: 128-byte header, u16 rows, optional u8 rows) in chunks
 // through views of at most tap_chunk_kb, each unmapped at once (no address space is kept in the 32-bit process),
 // publishes state READY, and closes its handle when the consumer acknowledged this copy (state RELEASED) or after
-// tap_ack_timeout_ms (default VPSHELL_TAP_ACK_TIMEOUT_MS; state FAILED, failReason ACK_TIMEOUT), or when a new load
+// tap_ack_timeout_ms (default SP64SHELL_TAP_ACK_TIMEOUT_MS; state FAILED, failReason ACK_TIMEOUT), or when a new load
 // supersedes it (FAILED, CHANGED). A named section disappears when its last handle closes: after RELEASED the name no
 // longer opens.
 // Ack protocol (consumer = the server):
@@ -198,8 +198,8 @@ static_assert(offsetof(VPShellCamera, heightmapAddr) == 700, "layout");
 //   The DLL accepts an ack when ackLoadSeq == loadSeq and ackCopySeq == copySeq.
 //   4. To get the field again (a restarted server that found RELEASED in a section the DLL kept mapped), increment
 //      requestSeq: the DLL makes a new copy of the same load (new copySeq, new section name).
-#define VPSHELL_TAP_SECTION_FMT L"Local\\VPShellTap.%u.%u.%u"   /* EXE pid, loadSeq, copySeq */
-#define VPSHELL_TAP_ACK_TIMEOUT_MS 60000u
+#define SP64SHELL_TAP_SECTION_FMT L"Local\\VPShellTap.%u.%u.%u"   /* EXE pid, loadSeq, copySeq */
+#define SP64SHELL_TAP_ACK_TIMEOUT_MS 60000u
 enum VPShellTapState
 {
 	VPTAP_NONE = 0,       // no map loaded since the DLL started
@@ -215,12 +215,12 @@ enum VPShellTapFail
 	VPTAPF_GRID_INVALID = 1,  // the GridHeightmap failed the layout checks (ready byte, sizes, tile counts)
 	VPTAPF_SECTION = 2,       // CreateFileMapping / MapViewOfFile failed (commit limit?)
 	VPTAPF_EXCEPTION = 3,     // access violation while reading the EXE's field
-	VPTAPF_TOO_BIG = 4,       // payload above VPSHELL_TAP_MAX_BYTES
-	VPTAPF_ACK_TIMEOUT = 5,   // no server ack within VPSHELL_TAP_ACK_TIMEOUT_MS: section closed anyway
+	VPTAPF_TOO_BIG = 4,       // payload above SP64SHELL_TAP_MAX_BYTES
+	VPTAPF_ACK_TIMEOUT = 5,   // no server ack within SP64SHELL_TAP_ACK_TIMEOUT_MS: section closed anyway
 	VPTAPF_CHANGED = 6,       // the field changed while it was copied, or a new load superseded an unacknowledged copy
 	VPTAPF_NO_SECTION = 7,    // the main section could not be mapped by the worker (nothing published; log only)
 };
-#define VPSHELL_TAP_MAX_BYTES (256ull * 1024 * 1024)   /* Huge 128x80 with the byte layer is 126 MiB + 128 B */
+#define SP64SHELL_TAP_MAX_BYTES (256ull * 1024 * 1024)   /* Huge 128x80 with the byte layer is 126 MiB + 128 B */
 
 #pragma pack(push, 8)
 struct VPShellTap
@@ -262,9 +262,9 @@ struct VPShellTap
 // Live facts (issue 3204, 2026-11-11, huge save, D33; research terrain-rendering-inventory.md section 5): one EXE tile =
 // one plot = 64 x 64 height samples (tile+0xd4 = 65); tile grid = map plots (128 x 84 on Huge), column-major in TR+0x1ADC;
 // a cache is 256 x 256 BC1_UNORM with 6 mips (43,680 B); only the tiles baked at load hold caches (135 of 10,752).
-#define VPSHELL_BAKE_SECTION_FMT L"Local\\VPShellBake.%u"            /* EXE pid */
-#define VPSHELL_BAKE_TEXTURE_FMT L"Local\\VPShellBakeTex.%u.%u.%u"   /* EXE pid, slot, which (0 = t0, 1 = t8) */
-#define VPSHELL_BAKE_MAX_SLOTS 4096u
+#define SP64SHELL_BAKE_SECTION_FMT L"Local\\VPShellBake.%u"            /* EXE pid */
+#define SP64SHELL_BAKE_TEXTURE_FMT L"Local\\VPShellBakeTex.%u.%u.%u"   /* EXE pid, slot, which (0 = t0, 1 = t8) */
+#define SP64SHELL_BAKE_MAX_SLOTS 4096u
 enum VPShellBakeState { VPBAKE_NONE = 0, VPBAKE_ACTIVE = 1, VPBAKE_OFF = 2, VPBAKE_FAILED = 3 };
 enum VPShellBakeFail
 {
@@ -287,7 +287,7 @@ struct VPShellBakeTap
 	uint32_t failReason;         // VPShellBakeFail (details in the DLL log)
 	uint32_t exePid;
 	uint32_t loadSeq;            // the tap's load count (+1 at a new camera gridSeq or a new tile grid); = manifest loadSeq
-	uint32_t slotCount;          // slots in the manifest section (<= VPSHELL_BAKE_MAX_SLOTS)
+	uint32_t slotCount;          // slots in the manifest section (<= SP64SHELL_BAKE_MAX_SLOTS)
 	uint32_t tilesX, tilesY;     // the EXE's tile grid (P16)
 	uint32_t tilePlotsX, tilePlotsY; // plots per tile
 	volatile uint32_t manifestSeq;   // incremented after every slot change (outside the seqlock)
@@ -305,7 +305,7 @@ struct VPShellBakeTap
 
 struct VPShellBakeManifest   // at offset 0 of the manifest section
 {
-	uint32_t magic;              // VPSHELL_BAKE_MAGIC
+	uint32_t magic;              // SP64SHELL_BAKE_MAGIC
 	uint32_t version;            // 1
 	uint32_t slotCount;          // slots in use (the section has room for `capacity`)
 	uint32_t slotBytes;          // sizeof(VPShellBakeSlot)
@@ -317,7 +317,7 @@ struct VPShellBakeManifest   // at offset 0 of the manifest section
 	uint32_t reserved[6];
 	// VPShellBakeSlot slots[capacity] follow at offset 64
 };
-#define VPSHELL_BAKE_MAGIC 0x4B414243u /* 'CBAK' */
+#define SP64SHELL_BAKE_MAGIC 0x4B414243u /* 'CBAK' */
 
 struct VPShellBakeSlot
 {
@@ -384,13 +384,13 @@ struct VPShellDepth
 // checks, copies each through a STAGING buffer on the EXE's device (IMMUTABLE buffers do not share x86 -> x64, GATE2),
 // and writes a water image (VPShellWaterImage + records + data) into a pagefile-backed named section `sectionName`
 // through short-lived views (no address space kept in the 32-bit process). Then state READY. Handle closed on ack
-// (RELEASED), on VPSHELL_WATERTAP_ACK_TIMEOUT_MS (FAILED, ACK_TIMEOUT) or when a new load supersedes it (FAILED, CHANGED).
+// (RELEASED), on SP64SHELL_WATERTAP_ACK_TIMEOUT_MS (FAILED, ACK_TIMEOUT) or when a new load supersedes it (FAILED, CHANGED).
 // Nothing of the image is ever written to disk or committed (D83): the bytes come from the player's EXE at run time.
 // Ack protocol: exactly the height-field tap's (VPShellTap above, steps 1-4), with the result codes of ackResult below.
-#define VPSHELL_WATER_SECTION_FMT L"Local\\VPShellWater.%u.%u.%u"   /* EXE pid, loadSeq, copySeq */
-#define VPSHELL_WATERTAP_ACK_TIMEOUT_MS 60000u
-#define VPSHELL_WATER_MAX_BYTES (64ull * 1024 * 1024)   /* river mesh of the huge save is about 1.2 MB [I, GATE2] */
-#define VPSHELL_WATER_MAX_RECORDS 1024u   /* 3603, 2026-11-13: was 256; the waves take 4 records per chunk of 248 waves
+#define SP64SHELL_WATER_SECTION_FMT L"Local\\VPShellWater.%u.%u.%u"   /* EXE pid, loadSeq, copySeq */
+#define SP64SHELL_WATERTAP_ACK_TIMEOUT_MS 60000u
+#define SP64SHELL_WATER_MAX_BYTES (64ull * 1024 * 1024)   /* river mesh of the huge save is about 1.2 MB [I, GATE2] */
+#define SP64SHELL_WATER_MAX_RECORDS 1024u   /* 3603, 2026-11-13: was 256; the waves take 4 records per chunk of 248 waves
                                              (water-system.md 9), and the chunk count of a huge map is not measured */
 enum VPShellWaterTapState
 {
@@ -404,7 +404,7 @@ enum VPShellWaterTapFail
 	VPWTAPF_LAYOUT = 3,       // an object failed a bounds check (null where required, absurd count or size); next load retries
 	VPWTAPF_SECTION = 4,      // CreateFileMapping / MapViewOfFile failed
 	VPWTAPF_D3D = 5,          // a staging copy or Map failed
-	VPWTAPF_TOO_BIG = 6,      // image above VPSHELL_WATER_MAX_BYTES or more than VPSHELL_WATER_MAX_RECORDS records
+	VPWTAPF_TOO_BIG = 6,      // image above SP64SHELL_WATER_MAX_BYTES or more than SP64SHELL_WATER_MAX_RECORDS records
 	VPWTAPF_ACK_TIMEOUT = 7,
 	VPWTAPF_CHANGED = 8,      // a new load superseded an unacknowledged copy
 	VPWTAPF_KILLED = 9,       // the kill switch (water_tap=0 or the marker of 3603) took effect after a copy began
@@ -421,11 +421,11 @@ enum VPShellWaterRole
 	VPWROLE_OBJECT = 5,       // raw bytes of an EXE object's fields (diagnosis and the reader's checks; never committed)
 	VPWROLE_DRAW = 6,         // no data: a draw call (draw fields below; vbRecord / ibRecord name its buffers)
 };
-#define VPSHELL_WATER_MAGIC 0x52544157u /* 'WATR' */
-#define VPSHELL_WATER_IMAGE_VERSION 1u
+#define SP64SHELL_WATER_MAGIC 0x52544157u /* 'WATR' */
+#define SP64SHELL_WATER_IMAGE_VERSION 1u
 
 #pragma pack(push, 8)
-struct VPShellWaterTap   // in the main section at VPSHELL_WATERTAP_OFFSET
+struct VPShellWaterTap   // in the main section at SP64SHELL_WATERTAP_OFFSET
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
@@ -454,8 +454,8 @@ struct VPShellWaterTap   // in the main section at VPSHELL_WATERTAP_OFFSET
 
 struct VPShellWaterImage   // at offset 0 of the water section
 {
-	uint32_t magic;              // VPSHELL_WATER_MAGIC
-	uint32_t version;            // VPSHELL_WATER_IMAGE_VERSION
+	uint32_t magic;              // SP64SHELL_WATER_MAGIC
+	uint32_t version;            // SP64SHELL_WATER_IMAGE_VERSION
 	uint32_t headerBytes;        // sizeof(VPShellWaterImage)
 	uint32_t recordBytes;        // sizeof(VPShellWaterRecord)
 	uint32_t recordCount;        // records follow the header
@@ -496,8 +496,8 @@ struct VPShellWaterRecord
 #pragma pack(pop)
 
 #ifdef __cplusplus
-static_assert(VPSHELL_DEPTH_OFFSET + sizeof(VPShellDepth) <= VPSHELL_WATERTAP_OFFSET, "depth block overlaps the water tap");
-static_assert(VPSHELL_WATERTAP_OFFSET + sizeof(VPShellWaterTap) <= VPSHELL_SECTION_BYTES, "water tap past the section");
+static_assert(SP64SHELL_DEPTH_OFFSET + sizeof(VPShellDepth) <= SP64SHELL_WATERTAP_OFFSET, "depth block overlaps the water tap");
+static_assert(SP64SHELL_WATERTAP_OFFSET + sizeof(VPShellWaterTap) <= SP64SHELL_SECTION_BYTES, "water tap past the section");
 static_assert(offsetof(VPShellWaterTap, imageBytes) == 32, "layout");
 static_assert(offsetof(VPShellWaterTap, copyMs) == 64, "layout");
 static_assert(offsetof(VPShellWaterTap, sectionName) == 72, "layout");
@@ -515,7 +515,7 @@ static_assert(sizeof(VPShellWaterRecord) == 128, "layout");
 #endif
 
 #ifdef __cplusplus
-static_assert(VPSHELL_CAMERA_OFFSET + sizeof(VPShellCamera) <= VPSHELL_TAP_OFFSET, "camera block overlaps the tap block");
+static_assert(SP64SHELL_CAMERA_OFFSET + sizeof(VPShellCamera) <= SP64SHELL_TAP_OFFSET, "camera block overlaps the tap block");
 static_assert(offsetof(VPShellTap, payloadBytes) == 40, "layout");
 static_assert(offsetof(VPShellTap, sectionName) == 80, "layout");
 static_assert(offsetof(VPShellTap, ackLoadSeq) == 208, "layout");
@@ -524,13 +524,13 @@ static_assert(offsetof(VPShellTap, copySeq) == 76, "layout");
 static_assert(offsetof(VPShellTap, requestSeq) == 220, "layout");
 static_assert(offsetof(VPShellTap, ackCopySeq) == 224, "layout");
 static_assert(sizeof(VPShellTap) == 288, "layout");
-static_assert(VPSHELL_TAP_OFFSET + sizeof(VPShellTap) <= VPSHELL_BAKETAP_OFFSET, "tap block overlaps the bake-tap block");
+static_assert(SP64SHELL_TAP_OFFSET + sizeof(VPShellTap) <= SP64SHELL_BAKETAP_OFFSET, "tap block overlaps the bake-tap block");
 static_assert(offsetof(VPShellBakeTap, manifestSeq) == 40, "layout");
 static_assert(offsetof(VPShellBakeTap, manifestBytes) == 48, "layout");
 static_assert(offsetof(VPShellBakeTap, manifestName) == 72, "layout");
 static_assert(offsetof(VPShellBakeTap, ackManifestSeq) == 200, "layout");
 static_assert(sizeof(VPShellBakeTap) == 272, "layout");
-static_assert(VPSHELL_BAKETAP_OFFSET + sizeof(VPShellBakeTap) <= VPSHELL_DEPTH_OFFSET, "bake-tap block overlaps the depth block");
+static_assert(SP64SHELL_BAKETAP_OFFSET + sizeof(VPShellBakeTap) <= SP64SHELL_DEPTH_OFFSET, "bake-tap block overlaps the depth block");
 static_assert(sizeof(VPShellBakeManifest) == 64, "layout");
 static_assert(offsetof(VPShellBakeManifest, loadSeq) == 16, "layout");
 static_assert(offsetof(VPShellBakeManifest, capacity) == 24, "layout");
@@ -546,13 +546,13 @@ static_assert(offsetof(VPShellDepth, camFrameStamp) == 296, "layout");
 static_assert(offsetof(VPShellDepth, proj22) == 304, "layout");
 static_assert(offsetof(VPShellDepth, nearZ) == 312, "layout");
 static_assert(sizeof(VPShellDepth) == 360, "layout");
-static_assert(VPSHELL_DEPTH_OFFSET + sizeof(VPShellDepth) <= VPSHELL_SECTION_BYTES, "depth block past the section");
+static_assert(SP64SHELL_DEPTH_OFFSET + sizeof(VPShellDepth) <= SP64SHELL_SECTION_BYTES, "depth block past the section");
 #endif
 
-#define VPSHELL_TAP(hdrPtr) ((VPShellTap*)((char*)(hdrPtr) + VPSHELL_TAP_OFFSET))
-#define VPSHELL_BAKETAP(hdrPtr) ((VPShellBakeTap*)((char*)(hdrPtr) + VPSHELL_BAKETAP_OFFSET))
-#define VPSHELL_DEPTH(hdrPtr) ((VPShellDepth*)((char*)(hdrPtr) + VPSHELL_DEPTH_OFFSET))
-#define VPSHELL_WATERTAP(hdrPtr) ((VPShellWaterTap*)((char*)(hdrPtr) + VPSHELL_WATERTAP_OFFSET))
+#define SP64SHELL_TAP(hdrPtr) ((VPShellTap*)((char*)(hdrPtr) + SP64SHELL_TAP_OFFSET))
+#define SP64SHELL_BAKETAP(hdrPtr) ((VPShellBakeTap*)((char*)(hdrPtr) + SP64SHELL_BAKETAP_OFFSET))
+#define SP64SHELL_DEPTH(hdrPtr) ((VPShellDepth*)((char*)(hdrPtr) + SP64SHELL_DEPTH_OFFSET))
+#define SP64SHELL_WATERTAP(hdrPtr) ((VPShellWaterTap*)((char*)(hdrPtr) + SP64SHELL_WATERTAP_OFFSET))
 
 // ---- Overlay target tap (epic 0167, issue 3703; research/05-graphics-composition/overlay-system.md 3-5, 7) ------------
 // Layout committed by the team lead before the workers start (E2). Owner of the block: issue 3703; it may change only
@@ -562,22 +562,22 @@ static_assert(VPSHELL_DEPTH_OFFSET + sizeof(VPShellDepth) <= VPSHELL_SECTION_BYT
 // Terrain Overlay target (handle [0xDA12A4] -> view table 0x414C348 + 12*h -> SRV -> GetResource; checks 2048 x 2048,
 // 12 mips, R8G8B8A8 typeless family; the handle is re-read at start-up and after every load, never a constant), copies
 // it (CopyResource, all mips) into the shared texture of one slot, records the OverlayProj array of the same frame
-// (0xDA1690 + 0x40*v for v < g_NumViews, at most VPSHELL_OVERLAY_MAX_VIEWS) and the camera block's presentCount of that
+// (0xDA1690 + 0x40*v for v < g_NumViews, at most SP64SHELL_OVERLAY_MAX_VIEWS) and the camera block's presentCount of that
 // Present, issues an event query, and publishes the slot only once the query has signalled (a later Present). Decision
 // 2 (i): the server binds the newest published slot, texels and matrices as one pair; it never mixes a slot's texels
 // with another frame's matrices.
-// Slots: VPSHELL_OVERLAY_SLOTS shared textures named VPSHELL_OVERLAY_TEXTURE_FMT (EXE pid, slot), R8G8B8A8_TYPELESS,
+// Slots: SP64SHELL_OVERLAY_SLOTS shared textures named SP64SHELL_OVERLAY_TEXTURE_FMT (EXE pid, slot), R8G8B8A8_TYPELESS,
 // 12 mips, SHARED | SHARED_NTHANDLE, opened by the server with an R8G8B8A8_UNORM SRV over all mips. The producer never
 // writes the slot the consumer names in inUseSlot, nor the newest published slot; so with three slots it always has one
 // free slot to write.
-#define VPSHELL_OVERLAYTAP_OFFSET 3904u   /* after VPShellWaterTap (3584 + 320); added in unused, zero-filled bytes:
-                                             VPSHELL_VERSION stays 3 (a zero block reads as VPOVL_NONE) */
-#define VPSHELL_OVERLAY_SECTION_FMT L"Local\\VPShellOverlay.%u"        /* EXE pid */
-#define VPSHELL_OVERLAY_TEXTURE_FMT L"Local\\VPShellOverlayTex.%u.%u"  /* EXE pid, slot */
-#define VPSHELL_OVERLAY_SLOTS 3u
-#define VPSHELL_OVERLAY_MAX_VIEWS 4u
-#define VPSHELL_OVERLAY_MAGIC 0x594C564Fu /* 'OVLY' */
-#define VPSHELL_OVERLAY_SECTION_VERSION 1u
+#define SP64SHELL_OVERLAYTAP_OFFSET 3904u   /* after VPShellWaterTap (3584 + 320); added in unused, zero-filled bytes:
+                                             SP64SHELL_VERSION stays 3 (a zero block reads as VPOVL_NONE) */
+#define SP64SHELL_OVERLAY_SECTION_FMT L"Local\\VPShellOverlay.%u"        /* EXE pid */
+#define SP64SHELL_OVERLAY_TEXTURE_FMT L"Local\\VPShellOverlayTex.%u.%u"  /* EXE pid, slot */
+#define SP64SHELL_OVERLAY_SLOTS 3u
+#define SP64SHELL_OVERLAY_MAX_VIEWS 4u
+#define SP64SHELL_OVERLAY_MAGIC 0x594C564Fu /* 'OVLY' */
+#define SP64SHELL_OVERLAY_SECTION_VERSION 1u
 enum VPShellOverlayState
 {
 	VPOVL_NONE = 0,       // nothing published yet (no map, or the first copy is in flight)
@@ -593,20 +593,20 @@ enum VPShellOverlayFail
 	VPOVLF_DESC = 3,          // the resource is not 2048 x 2048, 12 mips, R8G8B8A8 family
 	VPOVLF_SHARED = 4,        // CreateTexture2D / CreateSharedHandle / the overlay section failed
 	VPOVLF_EXCEPTION = 5,     // access violation while reading the EXE's memory
-	VPOVLF_VIEWS = 6,         // g_NumViews out of range (0 or above VPSHELL_OVERLAY_MAX_VIEWS)
+	VPOVLF_VIEWS = 6,         // g_NumViews out of range (0 or above SP64SHELL_OVERLAY_MAX_VIEWS)
 	VPOVLF_KILLED = 7,        // the kill switch took effect
 	VPOVLF_VERSION = 8,       // reader only (server): the overlay section's magic, version, slot size or slot count differ
 };
 
 #pragma pack(push, 8)
-struct VPShellOverlayTap   // in the main section at VPSHELL_OVERLAYTAP_OFFSET (at most 192 bytes)
+struct VPShellOverlayTap   // in the main section at SP64SHELL_OVERLAYTAP_OFFSET (at most 192 bytes)
 {
 	// ---- producer (DLL), seqlock ----
 	volatile uint32_t seq;
 	uint32_t state;              // VPShellOverlayState
 	uint32_t failReason;         // VPShellOverlayFail (details in the DLL log)
 	uint32_t exePid;
-	uint32_t slotCount;          // VPSHELL_OVERLAY_SLOTS
+	uint32_t slotCount;          // SP64SHELL_OVERLAY_SLOTS
 	uint32_t newestSlot;         // the slot with the highest published generation
 	uint32_t generation;         // = that slot's generation
 	uint32_t loadSeq;            // the camera block's gridSeq when the target was last resolved
@@ -626,8 +626,8 @@ struct VPShellOverlayTap   // in the main section at VPSHELL_OVERLAYTAP_OFFSET (
 
 struct VPShellOverlaySection   // at offset 0 of the overlay section; VPShellOverlaySlot slots[slotCount] at offset 64
 {
-	uint32_t magic;              // VPSHELL_OVERLAY_MAGIC
-	uint32_t version;            // VPSHELL_OVERLAY_SECTION_VERSION
+	uint32_t magic;              // SP64SHELL_OVERLAY_MAGIC
+	uint32_t version;            // SP64SHELL_OVERLAY_SECTION_VERSION
 	uint32_t slotCount;
 	uint32_t slotBytes;          // sizeof(VPShellOverlaySlot)
 	uint32_t exePid;
@@ -643,7 +643,7 @@ struct VPShellOverlaySlot
 	uint64_t presentCount;       // the camera block's presentCount of the Present the copy was made at
 	int64_t copiedQpc;
 	uint32_t width, height, mips, dxgiFormat;   // of the EXE's target (2048, 2048, 12, R8G8B8A8_TYPELESS)
-	float overlayProj[VPSHELL_OVERLAY_MAX_VIEWS][16];   // 0xDA1690 + 0x40 v, row-major as stored, same frame as the texels
+	float overlayProj[SP64SHELL_OVERLAY_MAX_VIEWS][16];   // 0xDA1690 + 0x40 v, row-major as stored, same frame as the texels
 	uint32_t texEpoch;           // changes whenever the DLL (re)created this slot's shared texture: a reader re-opens it then
 	uint32_t ntHandle;           // that texture's NT handle value in the EXE (vp_shared_tex.h; from reserved[0], 0 = open by name)
 	uint32_t reserved[6];
@@ -651,8 +651,8 @@ struct VPShellOverlaySlot
 #pragma pack(pop)
 
 #ifdef __cplusplus
-static_assert(VPSHELL_WATERTAP_OFFSET + sizeof(VPShellWaterTap) <= VPSHELL_OVERLAYTAP_OFFSET, "water tap overlaps the overlay tap");
-static_assert(VPSHELL_OVERLAYTAP_OFFSET + sizeof(VPShellOverlayTap) <= VPSHELL_SECTION_BYTES, "overlay tap past the section");
+static_assert(SP64SHELL_WATERTAP_OFFSET + sizeof(VPShellWaterTap) <= SP64SHELL_OVERLAYTAP_OFFSET, "water tap overlaps the overlay tap");
+static_assert(SP64SHELL_OVERLAYTAP_OFFSET + sizeof(VPShellOverlayTap) <= SP64SHELL_SECTION_BYTES, "overlay tap past the section");
 static_assert(sizeof(VPShellOverlaySection) == 64, "layout");
 static_assert(offsetof(VPShellOverlayTap, copiesTotal) == 32, "layout");
 static_assert(offsetof(VPShellOverlayTap, inUseSlot) == 48, "layout");
@@ -665,7 +665,7 @@ static_assert(offsetof(VPShellOverlaySlot, texEpoch) == 304, "layout");
 static_assert(offsetof(VPShellOverlaySlot, ntHandle) == 308, "layout");
 static_assert(sizeof(VPShellOverlaySlot) == 336, "layout");
 #endif
-#define VPSHELL_OVERLAYTAP(hdrPtr) ((VPShellOverlayTap*)((char*)(hdrPtr) + VPSHELL_OVERLAYTAP_OFFSET))
+#define SP64SHELL_OVERLAYTAP(hdrPtr) ((VPShellOverlayTap*)((char*)(hdrPtr) + SP64SHELL_OVERLAYTAP_OFFSET))
 
 // ---- Mode word (epic 0040, issue 4751; research/05-graphics-composition/unit-feed-contract.md 5,
 // research/05-graphics-composition/unit-draw-filter.md 2) -------------------------------------------------------------
@@ -678,9 +678,9 @@ static_assert(sizeof(VPShellOverlaySlot) == 336, "layout");
 // when the header is initialised (magic), writerPid == the header's serverPid and the heartbeat is fresh (stale_ms):
 // otherwise the latched word is 0 (no live server: the EXE's units are drawn; D118 ruling, breakdown 1.5). A server
 // restart has a new pid, so a word left set by a dead server is never used.
-// Added in unused, zero-filled bytes after VPShellHeader (376 B): VPSHELL_VERSION stays 3 (a zero block reads as "no
+// Added in unused, zero-filled bytes after VPShellHeader (376 B): SP64SHELL_VERSION stays 3 (a zero block reads as "no
 // mode", which is the behaviour of every older producer and consumer).
-#define VPSHELL_MODE_OFFSET 512u
+#define SP64SHELL_MODE_OFFSET 512u
 #define VPMODE_UNITS 0x1u       /* bit 0: the server draws the units: drop the EXE's pass-0 unit draws (epic 0040) */
 #define VPMODE_CITIES 0x2u      /* bit 1: reserved (0037): the server draws the cities */
 #define VPMODE_LANDMARKS 0x4u   /* bit 2: reserved (0037): the server draws the landmarks */
@@ -693,7 +693,7 @@ static_assert(sizeof(VPShellOverlaySlot) == 336, "layout");
 #define VPMODE_KNOWN 0x1Fu      /* bits 5-31 are 0 */
 
 #pragma pack(push, 8)
-struct VPShellMode   // in the main section at VPSHELL_MODE_OFFSET
+struct VPShellMode   // in the main section at SP64SHELL_MODE_OFFSET
 {
 	// ---- producer (server, issue 4753): single 32-bit stores, writerPid before word ----
 	volatile uint32_t word;              // VPMODE_* bits
@@ -769,9 +769,9 @@ struct VPShellMode   // in the main section at VPSHELL_MODE_OFFSET
 #pragma pack(pop)
 
 #ifdef __cplusplus
-static_assert(sizeof(VPShellHeader) <= VPSHELL_MODE_OFFSET, "header overlaps the mode block");
-static_assert(VPSHELL_MODE_OFFSET + sizeof(VPShellMode) <= VPSHELL_CAMERA_OFFSET, "mode block overlaps the camera block");
-static_assert(VPSHELL_MODE_OFFSET % 8 == 0, "mode block alignment");
+static_assert(sizeof(VPShellHeader) <= SP64SHELL_MODE_OFFSET, "header overlaps the mode block");
+static_assert(SP64SHELL_MODE_OFFSET + sizeof(VPShellMode) <= SP64SHELL_CAMERA_OFFSET, "mode block overlaps the camera block");
+static_assert(SP64SHELL_MODE_OFFSET % 8 == 0, "mode block alignment");
 static_assert(offsetof(VPShellMode, word) == 0, "layout");
 static_assert(offsetof(VPShellMode, writerPid) == 4, "layout");
 static_assert(offsetof(VPShellMode, changedQpc) == 16, "layout");
@@ -783,4 +783,4 @@ static_assert(offsetof(VPShellMode, droppedUnitMask) == 64, "layout");   // tick
 static_assert(offsetof(VPShellMode, passedSetUnitMask) == 68, "layout");
 static_assert(sizeof(VPShellMode) == 72, "layout");   // ticket 4785: was 64
 #endif
-#define VPSHELL_MODE(hdrPtr) ((VPShellMode*)((char*)(hdrPtr) + VPSHELL_MODE_OFFSET))
+#define SP64SHELL_MODE(hdrPtr) ((VPShellMode*)((char*)(hdrPtr) + SP64SHELL_MODE_OFFSET))
