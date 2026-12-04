@@ -74,3 +74,8 @@ build_sp64.cmd
 - `build_sp64.cmd` 的 kit 布局、`release.ps1` 的部署 ini/打包清单、`bundle-release-kit.ps1`、`pack.cmd` 同步为 `SP64\`。
 - 旧的 `DLL\VP64\` 已移到 `_review_tmp\vp64-dir-migrated-20261204`，避免被旧配置选中旧二进制。
 - 实测：部署后读档跑一回合正常。
+
+## 3b 共享内存改名（2026-12-04）
+
+- proxy 的共享内存前缀 `Local\VP64Shell_` / `Local\VP64ShellWorld_` → `Local\SP64Shell_` / `Local\SP64ShellWorld_`；复合器经 `VPSHELL_SECTION` 跟随。
+- 部署后进游戏读档跑过回合、正常退出（vpproxy.log 的 orderly shutdown，无异常）。

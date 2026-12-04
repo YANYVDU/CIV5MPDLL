@@ -7,7 +7,7 @@
 //   - loads the composite DLL from the patch's own folder (the proxy's folder, beside VP64\), switched by
 //     SP64Options.ini [Renderer] ServerRenderer, after checking its SHA-256 and the proxy's own SHA-256 against the
 //     manifest shell_composite.sha256 beside it; hands the product names to both sides: server.cfg render=1 and
-//     render_section=Local\VP64Shell_<EXE pid>, and the composite VPSHELL_SECTION=<the same> in the EXE's environment,
+//     render_section=Local\SP64Shell_<EXE pid>, and the composite VPSHELL_SECTION=<the same> in the EXE's environment,
 //     and VPSHELL_OUT_DIR=<user folder>\Logs, outside the MODS tree the EXE watches (issue 0148);
 //   - writes the EXE's per-view systems mask: view &= config | 0xFF000000, and the Terrain bit (D7 c1) cleared while the
 //     composite is loaded, with every check of the origin; re-checked at the top of each ICvGame1::Update and by a
@@ -30,13 +30,13 @@ namespace ProxyShell
 // The product file names, in the proxy's own folder.
 #define VP64SHELL_COMPOSITE_FILE L"shell_composite.dll"
 #define VP64SHELL_MANIFEST_FILE L"shell_composite.sha256"
-#define VP64SHELL_BASE_PREFIX "Local\\VP64Shell_"  // + the EXE's pid in decimal (+ "_<boot>" from the second boot on)
+#define VP64SHELL_BASE_PREFIX "Local\\SP64Shell_"  // + the EXE's pid in decimal (+ "_<boot>" from the second boot on)
 // Issue 3308: per-boot names. The proxy can boot more than once in one EXE process (unloaded and loaded again); the
-// first boot keeps 3305's names, every later one gets <base> = Local\VP64Shell_<pid>_<boot> and server.cfg
-// render_texture=Local\VP64ShellWorld_<pid>_<boot> (the server's version-3 texture base). The boot count lives in the EXE
+// first boot keeps 3305's names, every later one gets <base> = Local\SP64Shell_<pid>_<boot> and server.cfg
+// render_texture=Local\SP64ShellWorld_<pid>_<boot> (the server's version-3 texture base). The boot count lives in the EXE
 // process's environment (it outlives the proxy's image); the composite, which stays loaded, follows VPSHELL_SECTION's
 // change (shell_composite.cpp ControlThread re-reads its configuration when the variable changes).
-#define VP64SHELL_TEXTURE_PREFIX "Local\\VP64ShellWorld_"
+#define VP64SHELL_TEXTURE_PREFIX "Local\\SP64ShellWorld_"
 #define VP64SHELL_BOOT_ENV "VP64SHELL_BOOT"
 
 // From the mode=on boot after the options file was read and before server.cfg is written (proxy_rt.cpp Boot): reads
