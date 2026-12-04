@@ -35,7 +35,7 @@ Steps:
 1. Claim an instance (tools/harness/pool.py claim --length short --ticket T [--address A]; C5_RELEASE_HI_INSTANCE, else
    C5_RELEASE_INSTANCE, names one or a comma list; waits up to C5_RELEASE_HI_WAIT minutes, default 90).
 2. Lay the release (stages/instance.py's helpers: the modinfo fix of 0310, set-dll, a test pack, set-proxy), the pack
-   files into VP64\\, sp64proxy.ini pack=1; the instance's settings for the journeys: GraphicsSettingsDX11.ini
+   files into SP64\\, sp64proxy.ini pack=1; the instance's settings for the journeys: GraphicsSettingsDX11.ini
    WindowResX/Y from the journey index (1920 x 1080, D158), UserSettings.ini SinglePlayerAutoEndTurnEnabled = 0
    (research human-input-testing.md 7.6) and AutoUnitCycle = 1 (the recordings' value; 0530,
    release-large-instance-difference.md); every changed file backed up by SHA-256 and restored by hash.
@@ -94,7 +94,7 @@ run's marker that refused the start).
 **The installer-installed layout (issue 2604, MC #3211, 2026-11-16).** With C5_RELEASE_HI_INSTALLED=<instance> the
 stage plays on the layout the patch's installer (epic 2600) put on that instance, never one of its own: step 1 claims
 that instance only; step 2 is replaced by a check of the installed layout (the install record
-<My Games>/VP64/install/record.txt names the VP form and the Community Patch folder; the proxy DLL there, VP64's x64
+<My Games>/SP64/install/record.txt names the VP form and the Community Patch folder; the proxy DLL there, VP64's x64
 DLL and VP64's server.exe must have the build's SHA-256, else the stage fails and plays nothing); provision.py set-dll
 and set-proxy are never run on that instance, no test pack is written (the installed pack, pack=1, stays), and the
 stage needs no instance-aware 32-bit DLL. **Ticket 0640: there it plays the PRODUCT route only** (C5_RELEASE_HI_ROUTES
@@ -306,7 +306,7 @@ def _settings(s) -> dict:
 
 
 INSTALLED = 'installer-installed'
-RECORD_REL = Path('VP64') / 'install' / 'record.txt'
+RECORD_REL = Path('SP64') / 'install' / 'record.txt'
 
 
 def read_record(path: Path) -> dict:
@@ -340,7 +340,7 @@ X64_DLL_NEW = 'CvGameCore_Expansion2_x64.dll'   # issue 2606 (MC #3403): the x64
 
 
 def installed_x64_name(vp64: Path) -> str:
-    """Issue 2606: the x64 DLL's file name in an installed VP64\\ as the proxy finds it: the pack manifest's
+    """Issue 2606: the x64 DLL's file name in an installed SP64\\ as the proxy finds it: the pack manifest's
     x64_dll.file (the installed pack has pack=1), else CvGameCore_Expansion2_x64.dll when present, else the old name
     (a pack written before 2606)."""
     try:
@@ -373,8 +373,8 @@ def installed_layout(b: dict, user: Path) -> dict:
         res['why'].append(f'VP form {rec.get("form")!r}: the journeys are recorded for the mods form (ModdedSaves and '
                           'the MODS menu); a modpack-form install is not played')
     want = product_hashes(b)
-    res['x64_file'] = installed_x64_name(cp / 'VP64')
-    files = {'proxy_dll': cp / DLL, 'x64_dll': cp / 'VP64' / res['x64_file'], 'server': cp / 'VP64' / 'server.exe'}
+    res['x64_file'] = installed_x64_name(cp / 'SP64')
+    files = {'proxy_dll': cp / DLL, 'x64_dll': cp / 'SP64' / res['x64_file'], 'server': cp / 'SP64' / 'server.exe'}
     res['want'] = {k: want.get(k) for k in files}
     res['sha256'] = {}
     for role, p in files.items():
@@ -1835,8 +1835,8 @@ def _lay(ctx, b, name, inst, out, undo):
     if pack:
         for f in ('manifest.json', 'purity.tsv'):
             if (pack / f).is_file():
-                shutil.copy2(pack / f, cp / 'VP64' / f)
-                undo.append((f'remove VP64/{f}', undo_fn(ctx, {'kind': 'rm', 'path': str(cp / 'VP64' / f)})))
+                shutil.copy2(pack / f, cp / 'SP64' / f)
+                undo.append((f'remove VP64/{f}', undo_fn(ctx, {'kind': 'rm', 'path': str(cp / 'SP64' / f)})))
         r = ctx.run(tool(ctx, 'set_ini') + [ini, 'pack=1'], name='pack-on', heavy=False)
         if r.rc != 0:
             return StageResult.failed(f'set_ini pack=1: exit {r.rc}; {r.log}')
@@ -1926,7 +1926,7 @@ def _lay_installed(ctx, b, name, inst, out, undo):
     ini = cp / 'sp64proxy.ini'
     keep(ctx, ini, 'sp64proxy.ini', undo)          # the routes flip mode=; back by hash at the end
     out['dll_sha256'] = lay['fallback_sha256']
-    out['pack'] = f'the installed pack ({cp / "VP64"})'
+    out['pack'] = f'the installed pack ({cp / "SP64"})'
     ctx.say(f'hi_journey: playing on the {INSTALLED} layout of {name} (record {lay["record"]}, release '
             f'{lay.get("release")}, variant {lay.get("variant")}, config {lay.get("config")})')
     return user, ini

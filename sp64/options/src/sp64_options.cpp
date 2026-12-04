@@ -39,7 +39,7 @@ const Def kDefs[kCount] = {
 	 "  0 = off (default): the game draws the map itself.\n"
 	 "  1 = on: the server draws the terrain and the patch's compositor puts it into the\n"
 	 "      game's picture. Needs shell_composite.dll and shell_composite.sha256 beside the\n"
-	 "      patch's VP64 folder; if they are missing or do not match, the game draws the map.",
+	 "      patch's SP64 folder; if they are missing or do not match, the game draws the map.",
 	 kCatNone, NULL, "Server draws the map's terrain"},
 	{"Renderer", "WhiteFogMask", kTypeInt, 1, 0, 1,
 	 "Whether the patch gives the game's buildings, wonders, improvements, resources and trees\n"

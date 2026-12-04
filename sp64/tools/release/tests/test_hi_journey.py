@@ -64,7 +64,7 @@ def crash_now(n, pid=4242):
         RUN.unlink()
     rp = None
     if not env('FAKE_NO_RECORD'):
-        rd = inst(n) / USER / 'Logs' / 'VP64' / 'run' / ('20261118-011612-%d-1' % pid)
+        rd = inst(n) / USER / 'Logs' / 'SP64' / 'run' / ('20261118-011612-%d-1' % pid)
         rd.mkdir(parents=True, exist_ok=True)
         rp = rd / 'exe-crash.txt'
         rp.write_text('\r\n'.join([REC_FIRST, 'code: 0xC0000005 EXCEPTION_ACCESS_VIOLATION',
@@ -105,14 +105,14 @@ if name == 'provision':
     if cmd in ('set-proxy', 'set-dll') and RUN.exists():    # 0634: as the real provision.py refuses while a game runs
         print('refused: CivilizationV_DX11.exe is running on ' + n); sys.exit(1)
     if cmd == 'set-proxy' and '--original' not in args:
-        (cp / 'VP64').mkdir(parents=True, exist_ok=True)
-        (cp / 'sp64proxy.ini').write_bytes(b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n')
+        (cp / 'SP64').mkdir(parents=True, exist_ok=True)
+        (cp / 'sp64proxy.ini').write_bytes(b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=SP64\r\n')
     elif cmd == 'set-proxy':
-        if (cp / 'sp64proxy.ini').read_bytes() != b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=VP64\r\n':
+        if (cp / 'sp64proxy.ini').read_bytes() != b'mode=on\r\nfallback_dll=x86.dll\r\nx64_dir=SP64\r\n':
             print('sp64proxy.ini changed: refused'); sys.exit(1)
-        if any((cp / 'VP64').glob('*.json')):
+        if any((cp / 'SP64').glob('*.json')):
             print('VP64 not as installed: refused'); sys.exit(1)
-        shutil.rmtree(cp / 'VP64'); (cp / 'sp64proxy.ini').unlink()
+        shutil.rmtree(cp / 'SP64'); (cp / 'sp64proxy.ini').unlink()
     elif cmd == 'set-dll':
         shutil.copyfile(opt('--dll'), cp / 'CvGameCore_Expansion2.dll')
     elif cmd == 'verify':
@@ -456,7 +456,7 @@ class Fixture(unittest.TestCase):
         self.assertEqual((u / 'GraphicsSettingsDX11.ini').read_bytes(), GRAPHICS)
         self.assertEqual((u / 'UserSettings.ini').read_bytes(), USERSET)
         self.assertFalse((cp / 'sp64proxy.ini').exists())
-        self.assertFalse((cp / 'VP64').exists())
+        self.assertFalse((cp / 'SP64').exists())
         self.assertEqual((cp / 'CvGameCore_Expansion2.dll').read_bytes(), b'the instance dll')
         self.assertEqual(sorted(p.name for p in (u / 'ModdedSaves' / 'single').iterdir()), ['Other-T5.Civ5Save'])
         self.assertFalse((self.tmp / 'fe-c5h-t.json').exists())
@@ -1382,10 +1382,10 @@ class ForOwner(Fixture):
 
     def staged(self, proxy=b'proxy dll'):
         f = self.tmp / 'staged' / 'MODS' / '(1) Community Patch'
-        (f / 'VP64').mkdir(parents=True, exist_ok=True)
+        (f / 'SP64').mkdir(parents=True, exist_ok=True)
         (f / 'CvGameCore_Expansion2.dll').write_bytes(proxy)
-        (f / 'VP64' / 'CvGameCore_Expansion2.dll').write_bytes(b'x64 dll')
-        (f / 'VP64' / 'server.exe').write_bytes(b'server exe')
+        (f / 'SP64' / 'CvGameCore_Expansion2.dll').write_bytes(b'x64 dll')
+        (f / 'SP64' / 'server.exe').write_bytes(b'server exe')
         return self.tmp / 'staged'
 
     def test_owner_check_cli(self):
@@ -1492,7 +1492,7 @@ class ForOwner(Fixture):
         self.assertIn('--tier validated', '\n'.join(out))
 
 
-INSTALLED_INI = b'# installed\r\nmode=on\r\nfallback_dll=CvGameCore_Expansion2_x86.dll\r\nx64_dir=VP64\r\npack=1\r\n'
+INSTALLED_INI = b'# installed\r\nmode=on\r\nfallback_dll=CvGameCore_Expansion2_x86.dll\r\nx64_dir=SP64\r\npack=1\r\n'
 
 
 class Installed(Fixture):
@@ -1509,14 +1509,14 @@ class Installed(Fixture):
         (cp / 'CvGameCore_Expansion2.dll').write_bytes(b'proxy dll')
         if composite is not None:                  # ticket 0837: the installer lays the compositor beside the proxy
             (cp / 'shell_composite.dll').write_bytes(composite)
-        (cp / 'VP64').mkdir()
-        (cp / 'VP64' / x64_name).write_bytes(x64)        # issue 2606: an installer pack's name is _x64
-        (cp / 'VP64' / 'server.exe').write_bytes(b'server exe')
-        (cp / 'VP64' / 'manifest.json').write_text(
+        (cp / 'SP64').mkdir()
+        (cp / 'SP64' / x64_name).write_bytes(x64)        # issue 2606: an installer pack's name is _x64
+        (cp / 'SP64' / 'server.exe').write_bytes(b'server exe')
+        (cp / 'SP64' / 'manifest.json').write_text(
             json.dumps({'x64_dll': {'file': manifest_name}}) if manifest_name else '{}')
         (cp / 'sp64proxy.ini').write_bytes(INSTALLED_INI)
         if record:
-            rd = u / 'VP64' / 'install'
+            rd = u / 'SP64' / 'install'
             rd.mkdir(parents=True)
             lines = ['VP64-INSTALL-RECORD\t1', 'release\tRelease-9.9.9', 'variant\tstd', 'config\ti3',
                      f'form\t{form}', 'cpdir\tMG\\MODS\\(1) Community Patch', f'mygames\t{u}',
@@ -1579,8 +1579,8 @@ class Installed(Fixture):
         self.assertEqual(o['verdict'], 'passed')
         self.assertEqual(o['layout']['x64_file'], 'CvGameCore_Expansion2_x64.dll')
         self.assertEqual(o['layout']['sha256']['x64_dll'], sha(b'x64 dll'))
-        self.assertFalse((cp / 'VP64' / 'CvGameCore_Expansion2.dll').exists())
-        v = cp / 'VP64'
+        self.assertFalse((cp / 'SP64' / 'CvGameCore_Expansion2.dll').exists())
+        v = cp / 'SP64'
         self.assertEqual(hi_journey.installed_x64_name(v), 'CvGameCore_Expansion2_x64.dll')
         (v / 'manifest.json').write_text('{}')            # no name in the manifest: the _x64 file when present
         self.assertEqual(hi_journey.installed_x64_name(v), 'CvGameCore_Expansion2_x64.dll')
@@ -1611,7 +1611,7 @@ class Installed(Fixture):
         self.assertFalse(self.called('hi'))
         self.assertFalse(self.called('launch'))
         self.assertFalse([c for c in self.called('provision') if c.startswith(('set-dll', 'set-proxy'))])
-        self.assertEqual((cp / 'VP64' / 'CvGameCore_Expansion2.dll').read_bytes(), b'another x64 dll')
+        self.assertEqual((cp / 'SP64' / 'CvGameCore_Expansion2.dll').read_bytes(), b'another x64 dll')
         self.assertTrue(any(c.startswith('release c5h-t') for c in self.called('pool')))
 
     def test_no_compositor_on_the_layout_is_refused_and_nothing_played(self):

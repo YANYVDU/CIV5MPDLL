@@ -21,7 +21,7 @@ live proxy route in verify mode.
    set-dll to the build stage's instance-aware 32-bit DLL (skipped when the instance already has those bytes),
    set-proxy with the x64 files and the proxy DLL; with a pack stage, a test pack (tools/release/pack.py with the
    tag's DLL and the instance's DLL as a test-only entry, README section 5) whose manifest.json and purity.tsv are
-   copied into VP64\\ before the game starts and removed after it has stopped (the MC's conditions, thread #263), and
+   copied into SP64\\ before the game starts and removed after it has stopped (the MC's conditions, thread #263), and
    the arms run with pack=1. Without a pack stage output the live check runs without a pack and the report says so.
 3. Two arms (proxy/tools/live/arm.py, the harness's launch, guard and start-up watch, gated): 10 AI turns on a Tiny
    save and on the refsave stage's huge save, sp64proxy.ini mode=on local_answers=1 local_verify=1; copies of both saves
@@ -487,7 +487,7 @@ def _lay_and_play(ctx, b, rs, name, inst, out, undo):
     # refuses (2026-11-14 00:34 live run)
     undo.append(('set-proxy --original', _cmd(ctx, ['set-proxy', name, '--original', '--runs-to',
                                                      new_dir(ctx, 'vp64-runs')], 'set-proxy-original')))
-    vp64 = user / 'MODS' / '(1) Community Patch' / 'VP64'
+    vp64 = user / 'MODS' / '(1) Community Patch' / 'SP64'
     ini = []
     if pack:
         for f in ('manifest.json', 'purity.tsv'):

@@ -5,12 +5,12 @@
 Part 1, the unit (always): server/tests/remote/exe_crash_unit.cpp + srv_exe_crash.cpp (clang-cl x64, /W3 /WX as the
 server's own code) play the server and a stand-in EXE that ends itself with an exit code. Each case has its own layout
 under DIR: <case>/proxy (sp64proxy.ini, a FAKE sp64helper.exe = proxy/tools/rt_tests/fake_helper.cpp, which records its
-command line in helper-calls.txt and shows nothing; the test program in proxy/VP64/ as server.exe sits in the D28
-layout), <case>/player (Logs/Lua.log, the reports root VP64/reports) and the run folder <player>/Logs/VP64/run/boot-1
+command line in helper-calls.txt and shows nothing; the test program in proxy/SP64/ as server.exe sits in the D28
+layout), <case>/player (Logs/Lua.log, the reports root SP64/reports) and the run folder <player>/Logs/SP64/run/boot-1
 (server.cfg, server.log, vpproxy.log, render.log). Every run removes VPPROXY_TEST_CONFIG_INI and C5_DOCUMENTS from its
 environment (unless the case sets its own), and every case gives the server a player folder, so nothing reaches the real
 Documents folder. The logs carry %USERPROFILE%, the user name and a SteamID64 to check the scrub.
-  crash         0xC0000005 with a save load: one report folder under <player>/VP64/reports (player folder found from the
+  crash         0xC0000005 with a save load: one report folder under <player>/SP64/reports (player folder found from the
                 run folder), report.txt [failure] stage exe-crash, the code and its name, the times, server.log's last
                 FAILED/LOUD line = the exe-crash line; the tails of server.log, vpproxy.log, render.log and Lua.log;
                 sp64proxy.ini and server.cfg copied; popup-summary.txt; nothing unscrubbed; the helper started once as
@@ -147,8 +147,8 @@ class Case:
         self.d = Path(root) / name
         shutil.rmtree(self.d, ignore_errors=True)
         self.proxy = self.d / 'proxy'
-        (self.proxy / 'VP64').mkdir(parents=True)
-        self.exe = self.proxy / 'VP64' / Path(unit_exe).name
+        (self.proxy / 'SP64').mkdir(parents=True)
+        self.exe = self.proxy / 'SP64' / Path(unit_exe).name
         shutil.copy2(unit_exe, self.exe)
         if Path(unit_exe).with_suffix('.pdb').exists():
             shutil.copy2(Path(unit_exe).with_suffix('.pdb'), self.exe.with_suffix('.pdb'))
@@ -163,14 +163,14 @@ class Case:
         (self.player / 'Logs' / 'Lua.log').write_text(
             '[1.0] Lua line one\n[2.0] Lua loaded %s\\Documents\\x.lua for %s, steam %s\n' %
             (prof, os.environ.get('USERNAME', 'nobody'), STEAMID), encoding='utf-8')
-        self.run = (self.player / 'Logs' / 'VP64' / 'run' / 'boot-1') if run_pattern else (self.d / 'run')
+        self.run = (self.player / 'Logs' / 'SP64' / 'run' / 'boot-1') if run_pattern else (self.d / 'run')
         self.run.mkdir(parents=True)
         (self.run / 'server.log').write_text('[ 0.001] build: test\n[ 0.002] remote: an earlier FAILED: line\n',
                                              encoding='utf-8')
         (self.run / 'vpproxy.log').write_text('[0.1] vpproxy boot at %s\\AppData\\x\n' % prof, encoding='utf-8')
         (self.run / 'render.log').write_text('[0.2] render: started\n', encoding='utf-8')
-        self.cfg = {'run_dir': str(self.run), 'game_dir': str(self.d), 'dll': str(self.proxy / 'VP64' / 'none.dll')}
-        self.reports = self.player / 'VP64' / 'reports'
+        self.cfg = {'run_dir': str(self.run), 'game_dir': str(self.d), 'dll': str(self.proxy / 'SP64' / 'none.dll')}
+        self.reports = self.player / 'SP64' / 'reports'
 
     def write_cfg(self, **over):
         self.cfg.update(over)
@@ -247,7 +247,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
           '%s %s' % (rc, out[-400:]))
     check('%s crash: the three service threads all return the clause' % tag,
           len(res) == 3 and all(x == 'the EXE ended with exception code 0xC0000005 (%s)' % AV for x in res), str(res))
-    check('%s crash: one report folder under <player>/VP64/reports (player folder from the run folder)' % tag,
+    check('%s crash: one report folder under <player>/SP64/reports (player folder from the run folder)' % tag,
           len(dirs) == 1, str(dirs))
     crash_folder = dirs[0] if dirs else None
     if crash_folder:
@@ -300,7 +300,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     (c.run / 'exe-crash.txt').write_text('exception 0xC0000005 at CivilizationV_DX11.exe+0x37C1C0 thread 1234 (test record)\n'
                                          'second line\n', encoding='utf-8')
     rc, out = peer(c, [], E({'VPPROXY_TEST_CONFIG_INI': str(other / 'config.ini')}))
-    dirs = c.report_dirs(other / 'VP64' / 'reports')
+    dirs = c.report_dirs(other / 'SP64' / 'reports')
     check('%s stackbuf: the report under VPPROXY_TEST_CONFIG_INI\'s folder' % tag, rc == 3 and len(dirs) == 1,
           '%s %s' % (rc, dirs))
     if dirs:
@@ -319,7 +319,7 @@ def unit_cases(s, unit, fake, tag, env_base=None):
     (p2 / 'SP64Options.ini').write_text('[Renderer]\nBakedTileCameraRadius = -1\n', encoding='ascii')
     c.cfg['options_file'] = str(p2 / 'SP64Options.ini')
     rc, out = peer(c, [], E())
-    dirs = c.report_dirs(p2 / 'VP64' / 'reports')
+    dirs = c.report_dirs(p2 / 'SP64' / 'reports')
     check('%s options: the player folder from server.cfg options_file; SP64Options.ini copied' % tag,
           rc == 3 and len(dirs) == 1 and 'SP64Options.ini' in files(dirs[0]), '%s %s' % (rc, dirs))
 
@@ -594,7 +594,7 @@ def build_standin(b):
 
 
 def e2e(s, b, fake, standin):
-    """The real server.exe in a D28-like layout: <case>/proxy/VP64/{server.exe, its libraries}."""
+    """The real server.exe in a D28-like layout: <case>/proxy/SP64/{server.exe, its libraries}."""
     bins = b / 'bin'
     out = {}
     root = s / 'e2e'
@@ -609,12 +609,12 @@ def e2e(s, b, fake, standin):
                                    ('render5-pack0', 'C0000005', 'incall', {'render': '1', 'render_size': '10x10'})):
         c = Case(root, name, standin, fake, pack='0' if name.endswith('pack0') else '1')
         for f in ('server.exe', 'lua51_x64.dll', 'CvGameDatabase_x64.dll', 'CvLocalization_x64.dll'):
-            shutil.copy2(bins / f, c.proxy / 'VP64' / f)
-        server = c.proxy / 'VP64' / 'server.exe'
+            shutil.copy2(bins / f, c.proxy / 'SP64' / f)
+        server = c.proxy / 'SP64' / 'server.exe'
         (c.run / 'server.log').unlink()   # the real server writes its own
-        c.cfg.update({'dll': str(bins / 'CvGameCore_Expansion2.dll'), 'lua_dll': str(c.proxy / 'VP64' / 'lua51_x64.dll'),
-                      'db_dll': str(c.proxy / 'VP64' / 'CvGameDatabase_x64.dll'),
-                      'loc_dll': str(c.proxy / 'VP64' / 'CvLocalization_x64.dll'), 'loc_db': '', 'dll_logs': '0',
+        c.cfg.update({'dll': str(bins / 'CvGameCore_Expansion2.dll'), 'lua_dll': str(c.proxy / 'SP64' / 'lua51_x64.dll'),
+                      'db_dll': str(c.proxy / 'SP64' / 'CvGameDatabase_x64.dll'),
+                      'loc_dll': str(c.proxy / 'SP64' / 'CvLocalization_x64.dll'), 'loc_db': '', 'dll_logs': '0',
                       'fail_on_unexpected': '0', 'connect_timeout_ms': '30000'})
         c.cfg.update(over)
         cfg = c.write_cfg()

@@ -220,13 +220,13 @@ if name == 'provision':
     if args[0] == 'set-proxy':
         m = json.loads((inst / 'instance.json').read_text())
         if '--original' in args:
-            vp = cp / 'VP64'
+            vp = cp / 'SP64'
             left = [p.name for p in vp.glob('*')] if vp.is_dir() else []
             if '--runs-to' in args and os.path.exists(opt('--runs-to')):
                 print('error: --runs-to %s exists (it must be new)' % opt('--runs-to'))
                 sys.exit(2)
             if (vp / 'run').is_dir() and '--runs-to' not in args:
-                print('error: run outputs present under VP64\run: pass --runs-to DIR')
+                print('error: run outputs present under SP64\run: pass --runs-to DIR')
                 sys.exit(2)
             if 'manifest.json' in left or 'purity.tsv' in left:
                 print('refusing: VP64 holds files set-proxy did not write: %s' % left)
@@ -236,7 +236,7 @@ if name == 'provision':
         else:
             if env('FAKE_PROV_SETPROXY_FAIL'):
                 sys.exit(1)
-            (cp / 'VP64').mkdir(parents=True, exist_ok=True)
+            (cp / 'SP64').mkdir(parents=True, exist_ok=True)
             m['proxy'] = {'state': 'installed', 'bin': opt('--bin')}
         (inst / 'instance.json').write_text(json.dumps(m))
         sys.exit(0)
