@@ -45,7 +45,7 @@ bool StockOff(const char* k) { return !strcmp(k, "OverlayDebug") || !strcmp(k, "
 const char* const kOurValue = "1";
 const char* const kAbsent = "<absent>";
 const char* const kSection = "DisableSystems";
-const char* const kSideHeader = "; sp64-config-side.ini: the player's own values of the config.ini keys the Vox Populi 64-bit";
+const char* const kSideHeader = "; sp64-config-side.ini: the player's own values of the config.ini keys the Super Power 64-bit";
 const char* const kSideMagic = "[PlayerValues]";
 
 std::string Narrow(const std::wstring& w)

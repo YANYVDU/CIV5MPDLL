@@ -614,8 +614,8 @@ int CmdOff(const std::wstring& cfg, const std::wstring& ini, const std::wstring&
 // shows a grey or flat dark red map without terrain, and nothing of the patch runs to say so. The helper sits beside the
 // proxy, so it can look: (1) is the DLL beside it still the proxy (shell_composite.sha256's "proxy" line, the manifest the
 // proxy itself checks, proxy_shell.cpp; without it, the same bytes as the kept CvGameCore_Expansion2_x86.dll mean Vox
-// Populi's DLL is back in the proxy's place: Vox Populi installed again over the patch); (2) is another
-// CvGameCore_Expansion2.dll under the player's MODS folder (Vox Populi also in MODS beside the modpack form, a second
+// Populi's DLL is back in the proxy's place: Super Power installed again over the patch); (2) is another
+// CvGameCore_Expansion2.dll under the player's MODS folder (Super Power also in MODS beside the modpack form, a second
 // copy, a mod with a DLL of its own): when the mods holding it are activated, the game loads that DLL instead [I:
 // 0860's finding 4]. Read only; SHA-256 through bcrypt.dll by name (the helper's imports stay kernel32, user32, gdi32,
 // shell32, as SystemLines' advapi32).
@@ -762,12 +762,12 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 		notProxy = true;
 		g.lines.push_back(L"游戏 DLL: " + dll + L" 不是补丁的代理(SHA-256 " + Widen(dllSha.substr(0, 16)) +
 		                  L"...，shell_composite.sha256 记录为 " + Widen(want.substr(0, 16)) + L"...)" +
-		                  (haveKept && dllSha == keptSha ? L"；它正是保留的 Vox Populi DLL 的字节" : L""));
+		                  (haveKept && dllSha == keptSha ? L"；它正是保留的旧 32 位 DLL 的字节" : L""));
 	}
 	else if (haveKept && dllSha == keptSha)
 	{
 		notProxy = true;
-		g.lines.push_back(L"游戏 DLL: " + dll + L" 不是补丁的代理：它正是保留的 Vox Populi DLL "
+		g.lines.push_back(L"游戏 DLL: " + dll + L" 不是补丁的代理：它正是保留的旧 32 位 DLL "
 		                  L"CvGameCore_Expansion2_x86.dll 的字节(SHA-256 " + Widen(dllSha.substr(0, 16)) + L"...)");
 	}
 	else
@@ -786,16 +786,16 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 		std::string s;
 		const bool same = haveKept && Sha256OfFile(others[i], &s) && s == keptSha;
 		g.lines.push_back(L"MODS 里也有游戏 DLL: " + others[i] +
-		                  (same ? L"(与补丁旁保留的 Vox Populi DLL 字节相同)" : L""));
+		                  (same ? L"(与补丁旁保留的旧 32 位 DLL 字节相同)" : L""));
 	}
 	if (others.empty()) g.lines.push_back(L"MODS 里也有游戏 DLL: 无" + (mods.empty() ? L"" : L" (" + mods + L")"));
 	if (!patchOn) return g;
 	const std::wstring off = L" 或者关闭补丁：关闭游戏，然后在 " + here +
 	                         L" 中运行 \"sp64helper.exe off\"(它会恢复你自己的游戏设置)。";
 	if (notProxy)
-		g.warning = L"游戏 DLL 在 " + here + L" 中已不是补丁的：很可能是 Vox Populi 又覆盖安装到了补丁上。"
+		g.warning = L"游戏 DLL 在 " + here + L" 中已不是补丁的：很可能是 Super Power 又覆盖安装到了补丁上。"
 		            L"只要 config.ini 仍是补丁的设置，每局游戏都会显示没有地形的灰色/平板红色地图。"
-		            L"请在 Vox Populi 之后再运行一次补丁安装程序(它会先恢复你自己的设置)。" + off;
+		            L"请在 Super Power 之后再运行一次补丁安装程序(它会先恢复你自己的设置)。" + off;
 	else if (!others.empty())
 	{
 		const bool inMods = !mods.empty() && here.size() > mods.size() && _wcsnicmp(here.c_str(), mods.c_str(), mods.size()) == 0 &&
@@ -804,8 +804,8 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 		            (others.size() > 1 ? L" 以及另外 " + Num((unsigned long)(others.size() - 1)) + L" 个" : std::wstring()) +
 		            L"）。当承载它的模组被启用时，游戏会加载那个 DLL 而不是补丁的，每局游戏都会显示没有地形的灰色/平板红色地图，"
 		            L"而 config.ini 仍保持补丁的设置。" +
-		            (inMods ? L"请在 MODS 中只保留一个 Vox Populi，并只启用那个。"
-		                    : L"如果 Vox Populi 是 modpack，请不要在 MODS 中启用任何东西：从主菜单开始游戏，而不是从 Mods 菜单，"
+		            (inMods ? L"请在 MODS 中只保留一个 Super Power，并只启用那个。"
+		                    : L"如果 Super Power 是 modpack，请不要在 MODS 中启用任何东西：从主菜单开始游戏，而不是从 Mods 菜单，"
 		                      L"或者删除 MODS 中的副本。") +
 		            off;
 	}
