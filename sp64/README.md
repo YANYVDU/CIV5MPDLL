@@ -82,10 +82,12 @@ build_sp64.cmd
 
 ## purity 重审计（2026-12-04）
 
-- `derive_purity.py --make-baseline` 新增 `--audit-src`（审计一个 git 检出，而不是 fork 的 commit）。基线按本仓库源码重建：**77/169**（自动可达，原 51）。
+- `derive_purity.py --make-baseline` 新增 `--audit-src`（审计一个 git 检出，而不是 fork 的 commit）。基线按本仓库源码重建：**167/169**（自动可达 77，其余 90 条按本仓库实现人工补齐）。
 - 其余 92 条需要在 MPDLL 源码里人工重新定位/复核，清单在 `purity-todo.txt`。
 - `build_sp64.cmd` 的 derive 改用完整源码树（`sp64/interfaces` 只有头文件，会让 derive 保留 0 条）。
 
 ## 第 4 批内部命名（2026-12-04）
 
 - `VPSHELL_*` 环境变量/开关 → `SP64SHELL_*`；`vpproxy.log` → `sp64proxy.log`；默认窗口标题前缀 `[SP64]`。
+
+- 手动审计：90 条按 MPDLL 源码里的实现（CvDll* 包装 / Lua 绑定 / DLL getter）重新定位并确认纯，刷新了基线；只剩 2 条 `City.IsFranchised`、`Game.GetCorporationFounder` 保留 dropped（MPDLL 没有 corporation 实现）。
