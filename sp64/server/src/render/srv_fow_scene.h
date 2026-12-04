@@ -35,6 +35,7 @@
 #pragma once
 #include "srv_render_common.h"
 #include "srv_overlay_tap.h"
+#include "srv_exe_box.h"       // VP64 ticket 5109: the EXE's modal boxes (the install clock leaves them out)
 #include "srv_fow_mask_pub.h"   // ticket 0339: the mask handed to the EXE's model draws
 #include "feed/srv_feed.h"
 #include "c5r/fow/fow.h"
@@ -427,6 +428,9 @@ private:
 	int64_t m_gaps = 0;
 	double m_firstWantOwnMs = 0, m_firstWantGapMs = 0;   // at the first wanted frame (the install's start)
 	int64_t m_firstWantGaps = 0;
+	// VP64 ticket 5109: the EXE's modal boxes (srv_exe_box.h): the time the EXE spent answering one is left out
+	VpExeBoxPause m_box;
+	double m_boxedMs = 0;   // left out of the wait so far (the counter of the log lines)
 	// ticket 0813: the composite's counters now and at the install's first wanted frame (taken when first known)
 	FowCompositeCounts m_comp, m_compBase;
 	bool m_haveCompBase = false, m_noInsertion = false;

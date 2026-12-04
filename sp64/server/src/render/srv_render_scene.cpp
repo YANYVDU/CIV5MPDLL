@@ -217,11 +217,13 @@ bool Scene::attach(const std::wstring& section)
 		m_unitsMode->attach(SP64SHELL_MODE(m_hdr));
 	if(m_models)      // epic 0561, ticket 4875: the model bits' writer (a module made later attaches in configureModels)
 		m_models->attachMode(SP64SHELL_MODE(m_hdr));
+	srvbox::Attach(SP64SHELL_EXEBOX(m_hdr));   // VP64 ticket 5109: the proxy's box block for the fog's install clock
 	return true;
 }
 
 void Scene::detach()
 {
+	srvbox::Detach();        // VP64 ticket 5109: the box block goes with the section
 	m_decalReader.reset();   // issue 4105
 	decalCloseControl();
 	m_decalPid = 0;

@@ -63,6 +63,14 @@ void Install(bool on, const char* offWhy);
 bool OnUnload(char* line, size_t cap);
 }
 
+namespace ProxyExeBox  // proxy_exe_box.h (VP64 ticket 5109): the EXE's modal boxes for the server's install waits
+{
+typedef void (*LineFn)(const char* line);
+const char* Start(DWORD mainTid, LineFn log);
+void StopOrderly(char* line, size_t cap);
+bool OnUnload(char* line, size_t cap);
+}
+
 namespace ProxyPurity
 {
 // proxy_purity.cpp (issue 3503): the two loads of a pack=0 boot (issue 3504 calls them; not in proxy_purity.h)
@@ -2713,6 +2721,11 @@ void Shutdown()
 		// before the loader lock, joined on their handles; DllMain's detach then has nothing of theirs left to stop.
 		const std::string title = ProxyPack::StopTitleKeeperOrderly();
 		if (!title.empty()) Log("shutdown: %s", title.c_str());
+		{
+			char box[700];  // ticket 5109: the watch of the EXE's boxes
+			ProxyExeBox::StopOrderly(box, sizeof(box));
+			if (box[0]) Log("shutdown: %s", box);
+		}
 		char line[600];
 		ProxyShell::OnShutdown(line, sizeof(line));
 		Log("shutdown: worker threads: %s", line);
@@ -3779,6 +3792,8 @@ extern "C" ICvGameContext1* DllGetGameContext()
 				const Sp64Opt::ExtraState wheel = ProxyRtInt::ProxyOptions().Extra(Sp64Opt::kFixSmoothWheel);
 				ProxyWheel::Install(wheel.on, wheel.why == Sp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixSmoothWheel = 0");
 			}
+			// Ticket 5109 (VP64): the watch of this (main) thread's modal boxes; the server's install waits leave their time out
+			Log("boot: %s", ProxyExeBox::Start(GetCurrentThreadId(), TitleLog));
 			// Ticket 0680: the patch runs: [Shell] WindowTitlePrefix in front of the game window's title (proxy_pack.h)
 			Log("boot: %s", ProxyPack::StartTitleKeeper(ProxyRtInt::ProxyOptions().WindowTitlePrefix(), 1000, TitleLog).c_str());
 		}
@@ -3825,6 +3840,10 @@ void DetachOnUnload()
 	{
 		char line[600];  // ticket 0755: the PeekMessageW import slot back to its previous value (nothing when not installed)
 		if (ProxyWheel::OnUnload(line, sizeof(line))) Log("detach: %s", line);
+	}
+	{
+		char line[600];  // ticket 5109: the watch of the EXE's boxes (nothing left when Shutdown stopped it)
+		if (ProxyExeBox::OnUnload(line, sizeof(line))) Log("detach: %s", line);
 	}
 	{
 		char line[400];  // ticket 4783 (MC #8582 condition 3): route S's Combat bit back as found

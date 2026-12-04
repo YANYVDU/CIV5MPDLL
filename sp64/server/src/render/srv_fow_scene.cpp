@@ -606,22 +606,34 @@ void FowScene::tickClock(double nowMs)
 	if(m_lastAdmitMs >= 0 && nowMs > m_lastAdmitMs)
 	{
 		const double d = nowMs - m_lastAdmitMs;
+		// VP64 ticket 5109: a modal box of the EXE stops its main thread (it reads nothing), and stock waits for the
+		// player: the time the EXE spent in the box is left out of the wait before the stall cap (srv_exe_box.h)
+		int ev = 0;
+		const double boxed = m_box.Take(srvbox::Block(), nowMs, srvbox::MsPerTick(), d, &ev);
+		if(ev & VpExeBoxPause::kBegan)
+			RNote("fog: the EXE's main thread shows a modal box \"%s\" (box %u of the EXE): its time is not counted in the fog's %s "
+			      "wait (ticket 5109)", m_box.title, m_box.boxNo, m_state == kWaiting ? "install" : "hold");
+		if(ev & VpExeBoxPause::kEnded)
+			RNote("fog: the EXE's modal box is gone after %.0f ms (left out of the fog's wait: %.0f ms in all; ticket 5109)",
+			      m_box.episodeMs, m_box.totalMs);
+		m_boxedMs += boxed;
+		const double live = d > boxed ? d - boxed : 0.0;
 		const double cap = m_opt.stallGapMs > 0 ? m_opt.stallGapMs : 1000.0;
-		if(d > cap)
+		if(live > cap)
 		{
 			m_ownMs += cap;
-			m_gapMs += d - cap;
+			m_gapMs += live - cap;
 			m_gaps++;
-			if(d > m_gapMaxMs)
-				m_gapMaxMs = d;
+			if(live > m_gapMaxMs)
+				m_gapMaxMs = live;
 			if(m_state == kWaiting || m_holding)
 				RNote("fog: the render thread came back after %.0f ms (frame wanted %s): %.0f ms of it not counted in the fog's %s wait "
 				      "(above %.0f ms between two checks: the server stalled or no frame was wanted; ticket 0429)",
-				      d, m_state == kWaiting ? "for the install" : "while held in play", d - cap,
+				      live, m_state == kWaiting ? "for the install" : "while held in play", live - cap,
 				      m_state == kWaiting ? "install" : "hold", cap);
 		}
 		else
-			m_ownMs += d;
+			m_ownMs += live;
 	}
 	m_lastAdmitMs = nowMs;
 }
