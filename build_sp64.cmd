@@ -103,7 +103,7 @@ if errorlevel 1 goto :fail_shell
 popd
 
 echo [build_sp64] 64-bit game core...
-set "SP64_TOOLCHAIN=%REPO:~0,-1%"
+set "SP64_TOOLCHAIN=%REPO%sp64"
 set "SP64_STUBS=%DEPS%\stubs"
 call build_x64.cmd release
 if errorlevel 1 goto :fail

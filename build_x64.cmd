@@ -37,7 +37,6 @@ exit /b 2
 
 :paths
 if "%SP64_TOOLCHAIN%"=="" if exist "%REPO%\sp64\tools\x64-dll\build.py" set "SP64_TOOLCHAIN=%REPO%\sp64"
-if "%SP64_TOOLCHAIN%"=="" if exist "%REPO%\64bit\tools\x64-dll\build.py" set "SP64_TOOLCHAIN=%REPO%"
 if "%SP64_TOOLCHAIN%"=="" set "SP64_TOOLCHAIN=%TEMP%\vp64src1"
 if /i "%CFG%"=="release" (
   if "%SP64_STUBS%"=="" if exist "%REPO%\BuildTemp\vp64build-rel\stubs" set "SP64_STUBS=%REPO%\BuildTemp\vp64build-rel\stubs"
@@ -49,9 +48,8 @@ if /i "%CFG%"=="release" (
 )
 if "%SP64_X64_TMP%"=="" set "SP64_X64_TMP=%TEMP%\mpdll-x64-%CFG%-vs"
 set "BUILD_PY=%SP64_TOOLCHAIN%\tools\x64-dll\build.py"
-if not exist "%BUILD_PY%" set "BUILD_PY=%SP64_TOOLCHAIN%\64bit\tools\x64-dll\build.py"
 if not exist "%BUILD_PY%" (
-  echo build_x64.cmd: no build.py at "%BUILD_PY%": set SP64_TOOLCHAIN to the 64bit toolchain root
+  echo build_x64.cmd: no build.py at "%BUILD_PY%": set SP64_TOOLCHAIN to the sp64 toolchain root
   if not defined SP64_NO_PAUSE pause
   exit /b 2
 )
@@ -90,7 +88,6 @@ if "%SP64_TOOLCHAIN%"=="" set "SP64_TOOLCHAIN=%TEMP%\vp64src1"
 if "%SP64_DEPS_DBG%"=="" set "SP64_DEPS_DBG=%TEMP%\vp64build-dbg"
 set "STUBS=%SP64_DEPS_DBG%\stubs"
 set "TDIR=%SP64_TOOLCHAIN%\tools\x64-dll"
-if not exist "%TDIR%\closedlib-stubs\build_stubs.py" set "TDIR=%SP64_TOOLCHAIN%\64bit\tools\x64-dll"
 if not exist "%TDIR%\closedlib-stubs\build_stubs.py" (
   echo build_x64.cmd: no toolchain at "%SP64_TOOLCHAIN%": set SP64_TOOLCHAIN
   if not defined SP64_NO_PAUSE pause
