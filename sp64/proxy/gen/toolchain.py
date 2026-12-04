@@ -80,9 +80,10 @@ def resolve_source(src, lock=None, unlocked=False, commit=None):
     if not src:
         raise SourceError('--src is required (a DLL fork source: a git checkout or a plain copy at the lock commit)')
     root = os.path.abspath(src)
-    if not os.path.isfile(os.path.join(root, 'build_vp_clang.py')) or \
-            not os.path.isdir(os.path.join(root, 'CvGameCoreDLL_Expansion2')):
-        raise SourceError('--src %s: not a DLL fork source tree (no build_vp_clang.py / CvGameCoreDLL_Expansion2)' % root)
+    if not os.path.isdir(os.path.join(root, 'CvGameCoreDLL_Expansion2')) or \
+            not (os.path.isfile(os.path.join(root, 'build_vp_clang.py')) or
+                 os.path.isdir(os.path.join(root, 'CvGameCoreDLLUtil'))):
+        raise SourceError('--src %s: not a DLL source tree (no CvGameCoreDLL_Expansion2/, nor the sp64/interfaces headers)' % root)
     xb = _x64build()
     lock_path = os.path.abspath(lock or DLL_LOCK)
     is_git = os.path.exists(os.path.join(root, '.git'))

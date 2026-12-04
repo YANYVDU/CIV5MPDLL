@@ -485,9 +485,10 @@ def resolve_src(src, unlocked: bool = False, lock_path=None) -> dict:
     src = Path(src if given else DEFAULT_SRC).resolve()
     whence = '' if given else f' (the default, from {DEFAULT_SRC_ORIGIN})'
     if not lock_path.is_file():
-        if not (src / 'build_vp_clang.py').is_file() or not (src / 'CvGameCoreDLL_Expansion2').is_dir():
-            raise SrcError(f'--src {src}{whence}: not a DLL fork source tree (no build_vp_clang.py / '
-                           f'CvGameCoreDLL_Expansion2); there is no {lock_path.name}, so any DLL source is taken, '
+        if not (src / 'CvGameCoreDLL_Expansion2').is_dir() or not (
+                (src / 'build_vp_clang.py').is_file() or (src / 'CvGameCoreDLLUtil').is_dir()):
+            raise SrcError(f'--src {src}{whence}: not a DLL source tree (no CvGameCoreDLL_Expansion2/, nor the '
+                           f'sp64/interfaces headers); there is no {lock_path.name}, so any DLL source is taken, '
                            'unpinned (the upstream layout: the DLL repository, with this folder as 64bit/ inside it)')
         return upstream_source_info(src)
     lock = read_dll_lock(lock_path)
@@ -496,9 +497,10 @@ def resolve_src(src, unlocked: bool = False, lock_path=None) -> dict:
     how = (f'{lock_name} pins {commit[:9]} ({lock.get("describe", "?")}). Pass --src <git checkout at that commit> '
            f'or a plain copy of it (git -C <fork> archive {commit[:9]} | tar -x -C <dir>), or --unlocked to build '
            'another commit on purpose')
-    if not (src / 'build_vp_clang.py').is_file() or not (src / 'CvGameCoreDLL_Expansion2').is_dir():
-        raise SrcError(f'--src {src}{whence}: not a DLL fork source tree (no build_vp_clang.py / '
-                       'CvGameCoreDLL_Expansion2). ' + how)
+    if not (src / 'CvGameCoreDLL_Expansion2').is_dir() or not (
+            (src / 'build_vp_clang.py').is_file() or (src / 'CvGameCoreDLLUtil').is_dir()):
+        raise SrcError(f'--src {src}{whence}: not a DLL source tree (no CvGameCoreDLL_Expansion2/, nor the '
+                       'sp64/interfaces headers). ' + how)
     info = {'src': src, 'lock_commit': commit, 'lock_describe': lock.get('describe', '')}
     if (src / '.git').exists():
         head = git_out(src, 'rev-parse', 'HEAD')
@@ -610,12 +612,19 @@ def first_line(cmd, env=None, cwd=None) -> str:
 
 
 def read_cpp_list(src: Path) -> list:
-    """The 172 translation units of the fork's build_vp_clang.py `CPP = [...]` list (the PCH TU is separate)."""
-    text = (src / 'build_vp_clang.py').read_text(encoding='utf-8')
-    m = re.search(r'^CPP = \[(.*?)^\]', text, re.S | re.M)
-    if not m:
-        raise RuntimeError('CPP = [...] not found in build_vp_clang.py')
-    return [c.replace('\\\\', '\\') for c in re.findall(r"'([^']+\.cpp)'", m.group(1))]
+    """The DLL translation units. The SP source tree keeps them in CvGameCoreDLL_Expansion2/dll-sources.txt; a
+    fork checkout keeps them in build_vp_clang.py's `CPP = [...]` (the PCH TU is separate in both)."""
+    p = src / 'build_vp_clang.py'
+    if p.is_file():
+        text = p.read_text(encoding='utf-8')
+        m = re.search(r'^CPP = \[(.*?)^\]', text, re.S | re.M)
+        if not m:
+            raise RuntimeError('CPP = [...] not found in build_vp_clang.py')
+        return [c.replace('\\\\', '\\') for c in re.findall(r"'([^']+\.cpp)'", m.group(1))]
+    lst = src / 'CvGameCoreDLL_Expansion2' / 'dll-sources.txt'
+    if not lst.is_file():
+        raise RuntimeError(f'no build_vp_clang.py and no {lst}')
+    return ['CvGameCoreDLL_Expansion2\\' + l.strip() for l in lst.read_text(encoding='utf-8').splitlines() if l.strip()]
 
 
 # Repeatable builds (issue 0115, 2026-11-13). Two builds of the same source and tool commit gave different DLLs because

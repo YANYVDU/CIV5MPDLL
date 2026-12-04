@@ -91,3 +91,9 @@ build_sp64.cmd
 - `VPSHELL_*` 环境变量/开关 → `SP64SHELL_*`；`vpproxy.log` → `sp64proxy.log`；默认窗口标题前缀 `[SP64]`。
 
 - 手动审计：90 条按 MPDLL 源码里的实现（CvDll* 包装 / Lua 绑定 / DLL getter）重新定位并确认纯，刷新了基线；只剩 2 条 `City.IsFranchised`、`Game.GetCorporationFounder` 保留 dropped（MPDLL 没有 corporation 实现）。
+
+## 去掉 VS2008/VS2013 安装要求（2026-12-04）
+
+- 32 位 DLL、proxy、helper 编译不再调用 `vsvars32.bat`：VC9 头/库与 6.0A SDK 头/库已 vendored 到 `third_party/vc9-runtime`（157 头 + 20 库，~28.6 MB），`SP64_VC9_ROOT` / `SP64_SDK6_ROOT` 仅作本地兜底。
+- 删除 VS2010/2012/2013 工程、`MPDLLCompile.props`（唯一 VS2013 引用）与旧 `build_vp_clang.py`；x64 工程仍用 VS2022（v143）。
+- 32 位构建需要：LLVM 19 + Python + 本仓库；不再需要安装 VS2008 或 VS2013。
