@@ -97,3 +97,9 @@ build_sp64.cmd
 - 32 位 DLL、proxy、helper 编译不再调用 `vsvars32.bat`：VC9 头/库与 6.0A SDK 头/库已 vendored 到 `third_party/vc9-runtime`（157 头 + 20 库，~28.6 MB），`SP64_VC9_ROOT` / `SP64_SDK6_ROOT` 仅作本地兜底。
 - 删除 VS2010/2012/2013 工程、`MPDLLCompile.props`（唯一 VS2013 引用）与旧 `build_vp_clang.py`；x64 工程仍用 VS2022（v143）。
 - 32 位构建需要：LLVM 19 + Python + 本仓库；不再需要安装 VS2008 或 VS2013。
+
+## 诊断/报错工具汉化（2026-12-04）
+
+- sp64helper 的弹窗（标题、说明、按钮、各类失败/提示）、`status` 输出、`usage`，以及诊断报告的标题与说明段改为中文；
+- proxy 与 server 的错误报告首行改为中文；技术值、路径、键名与报告正文保持原样。
+- 构建通过，`sp64helper status` 已验证中文输出。
