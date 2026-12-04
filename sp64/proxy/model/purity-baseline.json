@@ -3689,48 +3689,6 @@
   },
   {
    "kind": "lua",
-   "key": "City.IsFranchised",
-   "verdict": "pure",
-   "row_sha1": "cd51ff8696c404652c4bf5ae57700b1effbdb863",
-   "citations": [
-    {
-     "cite": "CvCity.cpp:34386-34389",
-     "path": "CvGameCoreDLL_Expansion2/CvCity.cpp",
-     "line": 23976,
-     "nlines": 4,
-     "text_sha1": "6ef1118133a3a9d156724f1bd38c9bd9c6106b76",
-     "first_sha1": "05b03447beaf4197a10d1bea2afa219cffdd020d"
-    }
-   ],
-   "callees": [
-    "GetCityBuildings",
-    "GetNumBuilding",
-    "HasBuilding"
-   ],
-   "unresolved": [
-    "Lua/CvLuaCity.cpp:5924-5931: text at c43ea1b9f not found at 855476ed7",
-    "CvCorporationClasses.cpp:1703-1706: file not in the DLL source",
-    "CvCity.cpp:25720-25749: text at c43ea1b9f not found at 855476ed7",
-    "CvCorporationClasses.cpp:1734-1746: file not in the DLL source",
-    "CvCity.cpp:34391-34405: text at c43ea1b9f not found at 855476ed7",
-    "CvBuildingClasses.cpp:5577-5590: text at c43ea1b9f not found at 855476ed7"
-   ]
-  },
-  {
-   "kind": "lua",
-   "key": "Game.GetCorporationFounder",
-   "verdict": "pure",
-   "row_sha1": "17837e455f6748c93c06e41e6c2284bf34bf9873",
-   "citations": [],
-   "callees": [],
-   "unresolved": [
-    "Lua/CvLuaGame.cpp:2582-2588: text at c43ea1b9f not found at 855476ed7",
-    "CvGame.cpp:14238-14245: text at c43ea1b9f not found at 855476ed7",
-    "CvCorporationClasses.cpp:1734-1746: file not in the DLL source"
-   ]
-  },
-  {
-   "kind": "lua",
    "key": "Game.GetActivePlayer",
    "verdict": "pure",
    "row_sha1": "7c4007628962968820f534c1f1d29e012f984992",
