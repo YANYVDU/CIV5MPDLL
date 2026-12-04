@@ -42,7 +42,23 @@ ENV_SCRIPTS = {
 
 
 def capture_env(arch):
-    """Run the toolchain's environment script in cmd and return the resulting environment."""
+    """The arch's compiler environment. x86 no longer needs a VS2008 install: the vendored VC9/SDK 6.0A
+    headers and libraries are passed explicitly (SP64_VC9_ROOT / SP64_SDK6_ROOT fall back to a local one)."""
+    if arch == "x86":
+        vend = ROOT.parent / "third_party" / "vc9-runtime"
+        vc9 = pathlib.Path(os.environ.get("SP64_VC9_ROOT", r"C:\Program Files (x86)\Microsoft Visual Studio 9.0"))
+        sdk6 = pathlib.Path(os.environ.get("SP64_SDK6_ROOT", r"C:\Program Files\Microsoft SDKs\Windows\v6.0A"))
+        env = os.environ.copy()
+        if (vend / "include" / "vc9").is_dir():
+            env["INCLUDE"] = ";".join([str(vend / "include" / "sdk6"), str(vend / "include" / "vc9")])
+            env["LIB"] = str(vend / "lib")
+        else:
+            env["INCLUDE"] = ";".join([str(sdk6 / "Include"), str(vc9 / "VC" / "include")])
+            env["LIB"] = ";".join([str(sdk6 / "Lib"), str(vc9 / "VC" / "lib")])
+        extra = [str(LLVM)] + [str(d) for d in CMAKE_DIRS if d.exists()] + [str(NINJA.parent)]
+        env["PATH"] = os.pathsep.join(extra + [env.get("PATH", env.get("Path", ""))])
+        env.pop("Path", None)
+        return env
     out = subprocess.run(f'{ENV_SCRIPTS[arch]} >nul && set', shell=True, capture_output=True, text=True, errors='replace',
                          env=os.environ.copy())
     if out.returncode:
