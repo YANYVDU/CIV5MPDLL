@@ -10,7 +10,7 @@ Usage:  python -I proxy/gen/extract_lua.py --src <fork source> [--lock F | --unl
 
 What it does (stdlib only):
   1. Preprocesses every CvGameCoreDLL_Expansion2/Lua/CvLua*.cpp with clang-cl /E in the DLL's x86
-     configuration (VS2008 headers via vsvars32) and in the x64 server configuration (VS2022 via
+     configuration (the vendored VC9 headers) and in the x64 server configuration (VS2022 via
      vcvars64).  Registrations are read from the macro-expanded text of lines that come from the
      Lua sources themselves (GNU '# N "file"' line markers), so only compiled registrations count.
      The same output also tells which #if segments of each Lua source are active.
@@ -124,14 +124,25 @@ def rel(path):
     return p.replace('\\', '/')
 
 
+def _x86_vendored_env():
+    """INCLUDE/LIB for the 32-bit clang run: the vendored VC9/6.0A set, or a local install as fallback."""
+    vend = os.path.join(os.path.dirname(REPO), 'third_party', 'vc9-runtime')
+    vc9 = os.environ.get('SP64_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0')
+    sdk6 = os.environ.get('SP64_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A')
+    if os.path.isdir(os.path.join(vend, 'include', 'vc9')):
+        return (os.path.join(vend, 'include', 'sdk6') + ';' + os.path.join(vend, 'include', 'vc9'),
+                os.path.join(vend, 'lib'))
+    return (os.path.join(sdk6, 'Include') + ';' + os.path.join(vc9, 'VC', 'include'),
+            os.path.join(sdk6, 'Lib') + ';' + os.path.join(vc9, 'VC', 'lib'))
+
+
 def clang_cmd(arch, src, extra):
     args = ARCH_ARGS[arch] + ['/MD', '/EHsc', '/Zc:wchar_t', '-msse3', '-Wno-everything'] + \
         ['/D' + d for d in DEFINES] + ['/I' + os.path.join(FORK, i) for i in INCLUDES] + extra
     argline = ' '.join('"%s"' % a for a in args)
     if arch == 'x86':
-        # The VS2008 vsvars32 names a Windows SDK that is not installed here; the DLL's headers need 6.0A.
-        sdk = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Include'
-        return 'cmd /d /v:on /s /c "%s >NUL && set "INCLUDE=%s;!INCLUDE!" && %s %s "%s""' % (ENV[arch], sdk, CLANG, argline, src)
+        inc, lib = _x86_vendored_env()
+        return 'cmd /d /s /c "set "INCLUDE=%s" && set "LIB=%s" && %s %s "%s""' % (inc, lib, CLANG, argline, src)
     return 'cmd /d /s /c "%s >NUL && %s %s "%s""' % (ENV[arch], CLANG, argline, src)
 
 

@@ -30,11 +30,11 @@ in each tree after building; `--clean` deletes the tree first; `--target` builds
 
 | Tree (git-ignored) | Side | Toolchain | Language | CRT |
 |---|---|---|---|---|
-| `build/x86/<config>` | proxy / client | clang-cl `-m32`, VS 2008 (VC9) headers and libraries via `vsvars32.bat`, SDK `mt.exe` for the msvcr90 manifest | C++11 (clang-cl's default there: `__cplusplus` 201103, `_MSC_VER` 1500) | `/MD`, msvcr90 |
+| `build/x86/<config>` | proxy / client | clang-cl `-m32`, the vendored `third_party/vc9-runtime` headers and libraries (a local VS2008 install is only a fallback), SDK `mt.exe` for the msvcr90 manifest | C++11 (clang-cl's default there: `__cplusplus` 201103, `_MSC_VER` 1500) | `/MD`, msvcr90 |
 | `build/x64/<config>` | server | clang-cl `-m64`, MSVC 14.4x STL and Windows 10 SDK via `vcvarsall x64` (decision D15) | C++14 | `/MD`, MSVC 14 |
 
-Requirements: LLVM in `C:\Program Files\LLVM\bin` (or `VP_LLVM_BIN`), VS 2022 Community (CMake, Ninja, vcvarsall),
-VS 2008 tools (`VS90COMNTOOLS` or its default path). CMake option `C5_STATIC_CRT=ON` switches to `/MT`. Code in
+Requirements: LLVM in `C:\Program Files\LLVM\bin` (or `VP_LLVM_BIN`), VS 2022 Community (CMake, Ninja, vcvarsall).
+CMake option `C5_STATIC_CRT=ON` switches to `/MT`. Code in
 `ipc/` is C++11 so it builds in both trees (rules: PROTOCOL.md section 11).
 
 What it builds: the `vpipc` static library in both trees; unit tests `test_channel`, `test_layout`,

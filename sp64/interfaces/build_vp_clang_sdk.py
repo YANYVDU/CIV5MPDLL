@@ -15,13 +15,18 @@ class Config(Enum):
 CORE_DLL = 'CvGameCore_Expansion2'
 PROJECT_DIR = Path().resolve()
 SDK_VERSION = '7.0'  # Change this to the appropriate SDK version if different, e.g. 7.0A
-INCLUDE_PATHS = [
-    rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Include',
-    rf'C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC\include'
-]
-LIB_PATHS = [
-    rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Lib'
-]
+_VENDORED = Path(__file__).resolve().parent.parent.parent / 'third_party' / 'vc9-runtime'
+if (_VENDORED / 'include' / 'vc9').is_dir():
+    INCLUDE_PATHS = [str(_VENDORED / 'include' / 'sdk6'), str(_VENDORED / 'include' / 'vc9')]
+    LIB_PATHS = [str(_VENDORED / 'lib')]
+else:
+    INCLUDE_PATHS = [
+        rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Include',
+        rf'C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC\include'
+    ]
+    LIB_PATHS = [
+        rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Lib'
+    ]
 BUILD_DIR = {
     Config.Release: 'clang-build\\Release',
     Config.Debug: 'clang-build\\Debug',
@@ -333,6 +338,10 @@ class TaskMan:
         return self.results
 
 def set_environment(sdk_version: str):
+    if (_VENDORED / 'include' / 'vc9').is_dir():
+        os.environ['INCLUDE'] = ';'.join(INCLUDE_PATHS)
+        os.environ['LIB'] = ';'.join(LIB_PATHS)
+        return
     sdk_path = rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{sdk_version}'
     vs_path = r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC'
     os.environ['INCLUDE'] = f'{sdk_path}\\Include;{vs_path}\\include'

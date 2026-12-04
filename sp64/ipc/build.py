@@ -5,7 +5,7 @@ Usage:  python ipc/build.py [--arch x86|x64|both] [--config Release|Debug] [--te
 Two build trees at the repository root (ignored by git), build/<arch>/<config>, both clang-cl + lld-link + Ninja,
 /MD (dynamic CRT; CMake option C5_STATIC_CRT=ON gives /MT):
   build/x86  the proxy side: clang-cl -m32 against the Visual Studio 2008 (VC9) headers and libraries
-             (vsvars32.bat), msvcr90 - the toolchain of the 32-bit game DLL (build_vp_clang.py), because the proxy
+             (the vendored VC9 headers), msvcr90 - the toolchain of the 32-bit game DLL, because the proxy
              lives in the EXE's process and shares its msvcr90 heap. Language level C++11: clang-cl's default with
              the VC9 headers (__cplusplus 201103, _MSC_VER 1500); the top-level CMAKE_CXX_STANDARD 14 does not
              raise it there, and /std:c++14 would not link against msvcr90 without /Zc:sizedDealloc-
@@ -28,15 +28,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ.setdefault("VSCMD_SKIP_SENDTELEMETRY", "1")
 LLVM = pathlib.Path(os.environ.get("VP_LLVM_BIN", r"D:\Tools\LLVM\bin"))
 VS2022 = pathlib.Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community")
-VS90_TOOLS = pathlib.Path(os.environ.get("VS90COMNTOOLS", r"C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools"))
 CMAKE_DIRS = [pathlib.Path(r"C:\Program Files\CMake\bin"),
               VS2022 / r"Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"]
 NINJA = VS2022 / r"Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
 
-VSVARS32 = VS90_TOOLS / "vsvars32.bat"
 VCVARSALL = VS2022 / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat"
 ENV_SCRIPTS = {
-    "x86": 'call "%s"' % VSVARS32,
     "x64": 'call "%s" x64' % VCVARSALL,
 }
 

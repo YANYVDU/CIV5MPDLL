@@ -24,7 +24,7 @@ its default folder**:
 | Visual Studio Community 2022 | 17.13 (tested 17.13.7) | `C:\Program Files\Microsoft Visual Studio\2022\Community` | workload "Desktop development with C++" with MSVC v143 14.4x (tested 14.43.34808) and "C++ CMake tools for Windows" (CMake 3.30, Ninja 1.12); the Build Tools edition installs to another folder and is not found |
 | Windows SDK | 10.0.26100.0 | `C:\Program Files (x86)\Windows Kits\10` | the Visual Studio component "Windows 11 SDK (10.0.26100.0)" |
 | LLVM | 19.1.7 exactly | `C:\Program Files\LLVM` | `LLVM-19.1.7-win64.exe` from the llvm-project release page `llvmorg-19.1.7` on GitHub |
-| Visual C++ 2008 with SP1 (VC9) and Windows SDK v6.0A | VC9 SP1 | `C:\Program Files (x86)\Microsoft Visual Studio 9.0` (`Common7\Tools\vsvars32.bat`), `C:\Program Files\Microsoft SDKs\Windows\v6.0A\bin\mt.exe` | the 32-bit proxy and helper link the game's own C runtime (msvcr90); Visual C++ 2008 Express Edition with SP1 installs both folders. Microsoft no longer offers it as a public download: use a Microsoft source you have (Visual Studio subscription downloads, or your own installation medium) |
+| VC9 headers and Windows SDK v6.0A headers | vendored | `third_party\vc9-runtime` (the 32-bit DLL, proxy and helper take them from there; `SP64_VC9_ROOT` / `SP64_SDK6_ROOT` fall back to a local install) | no VS2008 install needed: the vendored set is the 157 headers and 20 libraries the 32-bit build uses; the game's own C runtime (msvcr90) is still linked at run time |
 | Python | 3.11 or later (tested 3.11.5) | `python` on `PATH` | standard library only |
 | Memory and disk | 32 GB RAM recommended (the DLL's whole-program link alone peaks at 13.4 GB), 4 GB free disk | | the output folder holds about 1.5 GB |
 
@@ -54,7 +54,7 @@ This folder is `64bit/` at the top of the DLL repository (Community-Patch-DLL), 
 
 ```
 Community-Patch-DLL\
-  CvGameCoreDLL_Expansion2\   CvGameCoreDLLUtil\   CvGameDatabase\   CvLocalization\   ...   build_vp_clang.py
+  CvGameCoreDLL_Expansion2\   CvGameCoreDLLUtil\   CvGameDatabase\   CvLocalization\   ...   tools\build32_clang.py
   64bit\                      <- this folder
 ```
 

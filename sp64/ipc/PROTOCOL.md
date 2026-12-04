@@ -468,7 +468,7 @@ The library is compiled into two very different modules:
 
 | Side | Module | Toolchain | Language | CRT |
 |---|---|---|---|---|
-| client | the 32-bit proxy DLL, loaded into the EXE in the game DLL's slot | clang-cl 19.1.7 `-m32` in the VS 2008 environment (`vsvars32.bat`): VC9 headers and libraries, SDK v6.0A/v7.0A, the same as `build_vp_clang.py` | C++11: clang-cl's default there (`__cplusplus` 201103, `_MSC_VER` 1500, measured 2026-11-10) | `/MD`, msvcr90 (the EXE's heap) |
+| client | the 32-bit proxy DLL, loaded into the EXE in the game DLL's slot | clang-cl 19.1.7 `-m32` with the vendored VC9/SDK 6.0A headers (`third_party/vc9-runtime`) | C++11: clang-cl's default there (`__cplusplus` 201103, `_MSC_VER` 1500, measured 2026-11-10) | `/MD`, msvcr90 (the EXE's heap) |
 | server | the 64-bit server, sharing a heap with the x64 DLL | clang-cl 19.1.7 `-m64` with the MSVC 14.43 STL and SDK 10.0.26100 (D15) | C++14 (`_MSC_VER` 1943) | `/MD`, MSVC 14 |
 
 The proxy must present and consume VC9-layout objects (`CvString`, STL, FireWorks) on the EXE's msvcr90 heap,

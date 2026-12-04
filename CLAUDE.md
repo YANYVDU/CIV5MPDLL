@@ -225,8 +225,8 @@ update_commit_id.bat
 # within one configuration, use release for regressions.
 ```
 
-**Prerequisites**: VS2008 SP1 toolset + VS2013/2022 IDE; for x64 the VP64 toolchain (`%TEMP%\vp64src1`, clang-cl 19 +
-lld-link, closed-library stubs).
+**Prerequisites**: LLVM 19 and Python; the 32-bit builds use the vendored VC9/SDK 6.0A headers under
+`third_party/vc9-runtime` (no VS2008 install), x64 uses the SP64 toolchain; VS2022 is only needed for the IDE project.
 
 ## File Organization
 
