@@ -199,16 +199,24 @@ def dll_args(arch):
 
 def run_in_env(arch, argv, cwd=None):
     """Run argv (list) inside the arch's compiler environment; returns CompletedProcess (text)."""
-    args = ' '.join('"%s"' % a for a in argv)
-    if arch == 'x86':
-        # The VS2008 vsvars32 names a Windows SDK that is not installed here; the DLL's headers need
-        # the 6.0A one (civ5-dll-sdk). x64 uses vcvars64 and its own SDK, so it is left alone.
-        sdk = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Include'
-        cmd = 'cmd /d /v:on /s /c ""%s" >NUL && set "INCLUDE=%s;!INCLUDE!" && %s"' % (ENV_BAT[arch], sdk, args)
-    else:
-        cmd = 'cmd /d /s /c ""%s" >NUL && %s"' % (ENV_BAT[arch], args)
-    # bug 0108: vcvars otherwise starts a background PowerShell for its telemetry
     env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
+    if arch == 'x86':
+        # No VS2008 install needed: the VC9 and 6.0A SDK headers/libraries are vendored under
+        # third_party/vc9-runtime (SP64_VC9_ROOT / SP64_SDK6_ROOT fall back to a local install).
+        vend = os.path.join(os.path.dirname(REPO), 'third_party', 'vc9-runtime')
+        vc9 = os.environ.get('SP64_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0')
+        sdk6 = os.environ.get('SP64_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A')
+        if os.path.isdir(os.path.join(vend, 'include', 'vc9')):
+            inc = [os.path.join(vend, 'include', 'sdk6'), os.path.join(vend, 'include', 'vc9')]
+            lib = [os.path.join(vend, 'lib')]
+        else:
+            inc = [os.path.join(sdk6, 'Include'), os.path.join(vc9, 'VC', 'include')]
+            lib = [os.path.join(sdk6, 'Lib'), os.path.join(vc9, 'VC', 'lib')]
+        env['INCLUDE'] = ';'.join(inc)
+        env['LIB'] = ';'.join(lib)
+        return subprocess.run(argv, capture_output=True, text=True, errors='replace', cwd=cwd, env=env)
+    args = ' '.join('"%s"' % a for a in argv)
+    cmd = 'cmd /d /s /c ""%s" >NUL && %s"' % (ENV_BAT[arch], args)
     return subprocess.run(cmd, capture_output=True, text=True, errors='replace', cwd=cwd, env=env)
 
 

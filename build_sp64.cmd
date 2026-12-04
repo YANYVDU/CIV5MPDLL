@@ -90,7 +90,7 @@ echo [build_sp64] server.exe...
 python sp64\server\build_server.py --src "%DLLSRC%" --out "%SRV%" --config release --offline --unlocked --deps "%DEPS%" --no-proxy --zlib-tarball "%REPO%deps\zlib-1.2.3.tar.gz"
 if errorlevel 1 goto :fail
 
-if not exist "%ProgramFiles(x86)%\Microsoft Visual Studio 9.0\VC\bin\cl.exe" echo [build_sp64] WARNING: Visual C++ 2008 (VC9) is not at its default folder; the 32-bit proxy step needs it
+rem The 32-bit proxy uses the vendored VC9/SDK 6.0A headers under third_party\vc9-runtime (no VS2008 install).
 echo [build_sp64] 32-bit proxy...
 python sp64\proxy\build_proxy.py --src "%DLLSRC%" --gen "%SRV%\gen" --out "%PRX%" --config release --unlocked --jobs %JOBS% --no-purity-test
 if errorlevel 1 goto :fail
