@@ -7,7 +7,7 @@
 // in config.ini; the proxy clears only their view bits). The list here is a copy; proxy/tools/test_cfgini.py compares
 // it with darkred.py so the two cannot drift.
 //
-// The player's own values are kept in vp64-config-side.ini beside config.ini (written atomically: temp file + rename).
+// The player's own values are kept in sp64-config-side.ini beside config.ini (written atomically: temp file + rename).
 // Nothing else in config.ini is touched: other sections and keys, key order, comments, line ends (CRLF or LF as found)
 // and bytes are kept as they are.
 //
@@ -53,7 +53,7 @@ Result On(const std::wstring& configIni);
 // side file and no key of ours set is ok and writes nothing.
 // Without a usable side file (issue 0378, 2026-11-15) config.ini is left as it is: no key is written (a key at 1 may be
 // the player's own value, which only the side file could tell apart from ours); such keys are named "left:<key>", and
-// note says why. An unusable side file is moved aside to vp64-config-side.ini.unusable (kept for a report; `On` would
+// note says why. An unusable side file is moved aside to sp64-config-side.ini.unusable (kept for a report; `On` would
 // refuse it). Ok in both cases.
 Result Off(const std::wstring& configIni);
 
@@ -76,13 +76,13 @@ const std::vector<const char*>& FormerKeys();
 // itself uses. False when no path can be formed (the file itself need not exist).
 bool ConfigIniPath(std::wstring* out);
 
-// The side file's path for a config.ini path: the same folder, vp64-config-side.ini.
+// The side file's path for a config.ini path: the same folder, sp64-config-side.ini.
 std::wstring SidePath(const std::wstring& configIni);
 
 // ---- SP64Options.ini's [Renderer] ServerRenderer (issue 0030; the MC's one-switch ruling of 2026-11-16) -------------
 // sp64helper on / off is the one switch of the shell configuration: on writes our config.ini keys (above) and
 // ServerRenderer = 1 into the patch's options file; off puts both back. The player's file as it was before On, and the
-// bytes On left, are kept in vp64-options-side.ini beside the options file.
+// bytes On left, are kept in sp64-options-side.ini beside the options file.
 //
 // On: ServerRenderer already 1 with a usable side file: nothing written (idempotent). Otherwise the record is written
 //     first (the whole file as hex; "existed=0" when there was none), then the file: the deciding line (the last
@@ -96,7 +96,7 @@ std::wstring SidePath(const std::wstring& configIni);
 //     none). The player edited the file after On: where the deciding line is still On's line it is put back as it was
 //     (removed when On added it), every other edit kept (note says so); ServerRenderer changed by the player after On:
 //     nothing written, keys "kept:ServerRenderer". Then the side file goes. Without a usable side file nothing is
-//     written (note says why; an unusable one is moved aside to vp64-options-side.ini.unusable). keys: "ServerRenderer"
+//     written (note says why; an unusable one is moved aside to sp64-options-side.ini.unusable). keys: "ServerRenderer"
 //     when restored.
 // Status: On = side file and ServerRenderer 1; Off = no side file and ServerRenderer 0 (or no file); Partial otherwise
 //     (the player changed it after On, an unusable side file, or 1 set by hand without the switch).
@@ -138,6 +138,6 @@ const int kVisualAdditionsMax = 1;
 // DefaultPath), else SP64Options.ini beside config.ini (the proxy's Documents folder is config.ini's).
 std::wstring OptionsIniPath(const std::wstring& configIni);
 
-// The side file's path for an options file: the same folder, vp64-options-side.ini.
+// The side file's path for an options file: the same folder, sp64-options-side.ini.
 std::wstring OptionsSidePath(const std::wstring& optionsIni);
 }  // namespace cfgini

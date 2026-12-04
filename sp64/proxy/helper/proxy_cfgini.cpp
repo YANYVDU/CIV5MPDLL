@@ -4,7 +4,7 @@
 //          goes. Without a usable side file config.ini is left as it is and the case is reported (Result.note; keys
 //          at ours named "left:<key>"): a 1 there may be the player's own, and only the side file tells it from ours
 //          (issue 0378, 2026-11-15; until then the stock values were written, "stock:<key>", which reset a player's own
-//          1 to 0). An unusable side file is moved aside to vp64-config-side.ini.unusable.
+//          1 to 0). An unusable side file is moved aside to sp64-config-side.ini.unusable.
 //   Status reads only.
 // Only the value bytes of our keys' lines change (or a line of ours is appended to / removed from [DisableSystems]
 // when the key was absent); every other byte of config.ini stays as it was: other sections, order, comments, line
@@ -45,7 +45,7 @@ bool StockOff(const char* k) { return !strcmp(k, "OverlayDebug") || !strcmp(k, "
 const char* const kOurValue = "1";
 const char* const kAbsent = "<absent>";
 const char* const kSection = "DisableSystems";
-const char* const kSideHeader = "; vp64-config-side.ini: the player's own values of the config.ini keys the Vox Populi 64-bit";
+const char* const kSideHeader = "; sp64-config-side.ini: the player's own values of the config.ini keys the Vox Populi 64-bit";
 const char* const kSideMagic = "[PlayerValues]";
 
 std::string Narrow(const std::wstring& w)
@@ -450,7 +450,19 @@ const std::vector<const char*>& FormerKeys()
 std::wstring SidePath(const std::wstring& configIni)
 {
 	size_t s = configIni.find_last_of(L"\\/");
-	return (s == std::wstring::npos ? std::wstring() : configIni.substr(0, s + 1)) + L"vp64-config-side.ini";
+	const std::wstring dir = (s == std::wstring::npos ? std::wstring() : configIni.substr(0, s + 1));
+	const std::wstring fresh = dir + L"sp64-config-side.ini";
+	// 旧部署的 side 文件仍是旧名：新名不存在时把它迁移过来（改名失败则继续用旧名）。
+	if (GetFileAttributesW(fresh.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::wstring legacy = dir + L"vp64-config-side.ini";
+		if (GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES)
+		{
+			if (MoveFileW(legacy.c_str(), fresh.c_str())) return fresh;
+			return legacy;
+		}
+	}
+	return fresh;
 }
 
 bool ConfigIniPath(std::wstring* out)
@@ -905,7 +917,7 @@ struct OptSide
 
 std::string OptSideText(const OptSide& s)
 {
-	return "; vp64-options-side.ini: SP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
+	return "; sp64-options-side.ini: SP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
 	       "; (the Vox Populi 64-bit patch's one switch, issue 0030). Written by the patch; read by \"sp64helper off\".\r\n"
 	       "; Do not edit. The files are written as hexadecimal bytes.\r\n" +
 	       std::string(kOptSideMagic) + "\r\nexisted=" + (s.existed ? "1" : "0") + "\r\nbefore=" + Hex(s.before) +
@@ -1111,7 +1123,19 @@ std::wstring OptionsIniPath(const std::wstring& configIni)
 std::wstring OptionsSidePath(const std::wstring& optionsIni)
 {
 	size_t s = optionsIni.find_last_of(L"\\/");
-	return (s == std::wstring::npos ? std::wstring() : optionsIni.substr(0, s + 1)) + L"vp64-options-side.ini";
+	const std::wstring dir = (s == std::wstring::npos ? std::wstring() : optionsIni.substr(0, s + 1));
+	const std::wstring fresh = dir + L"sp64-options-side.ini";
+	// 旧部署的 side 文件仍是旧名：新名不存在时把它迁移过来（改名失败则继续用旧名）。
+	if (GetFileAttributesW(fresh.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::wstring legacy = dir + L"vp64-options-side.ini";
+		if (GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES)
+		{
+			if (MoveFileW(legacy.c_str(), fresh.c_str())) return fresh;
+			return legacy;
+		}
+	}
+	return fresh;
 }
 
 Result RendererOn(const std::wstring& optionsIni)

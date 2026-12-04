@@ -984,7 +984,7 @@ std::wstring DoRemove(Popup& p, bool* ok)
 	if (*ok) p.removed = true;
 	if (*ok && untouched)
 		return std::wstring(kRemoveLabel) + L"：补丁已关闭，但你的 config.ini 保持原样：补丁记录的你的设置 "
-		       L"（vp64-config-side.ini）缺失或无法读取。" + ConfigByHandText();
+		       L"（sp64-config-side.ini）缺失或无法读取。" + ConfigByHandText();
 	if (*ok)
 		return std::wstring(kRemoveLabel) + L"：完成。补丁已关闭，你自己的设置已恢复：下次启动就是正常的 32 位游戏。"
 		       L"要重新开启补丁，请运行 sp64helper.exe on（在补丁 DLL 旁边）。";
@@ -1237,7 +1237,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 			else log(L"failed=1 NOT written: " + err);
 			if (offSwitch && untouched)
 				p.lines.push_back(offHead + L" 你的 config.ini 保持原样：补丁记录的你的设置"
-				                  L"（vp64-config-side.ini）缺失或无法读取，所以无法恢复。" +
+				                  L"（sp64-config-side.ini）缺失或无法读取，所以无法恢复。" +
 				                  ConfigByHandText());
 			else if (offSwitch)
 				p.lines.push_back(offHead + L" 你的 config.ini 已恢复为你自己的设置：重新启动游戏，"
@@ -1245,7 +1245,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 			else if (untouched)  // issue 0378: no usable side file; config.ini was left as it is (stage exe-build)
 				p.lines.push_back(std::wstring(kExeBuildHead) + L" 补丁已关闭：下次启动就是正常游戏。"
 				                  L"你的 config.ini 保持原样：补丁记录的你的设置"
-				                  L"（vp64-config-side.ini）缺失或无法读取，所以没有改动它。安装支持此游戏版本的补丁后，"
+				                  L"（sp64-config-side.ini）缺失或无法读取，所以没有改动它。安装支持此游戏版本的补丁后，"
 				                  L"再运行 sp64helper.exe on（在补丁 DLL 旁边）即可重新开启补丁。");
 			else  // stage exe-build
 				p.lines.push_back(std::wstring(kExeBuildHead) + L" 你的 config.ini 已恢复为你自己的设置，补丁已关闭："
