@@ -116,18 +116,17 @@
 
 namespace
 {
-const wchar_t* const kTitle = L"Vox Populi 64-bit patch: error report";
+const wchar_t* const kTitle = L"Vox Populi 64 位补丁：错误报告";
 const wchar_t* const kDefaultHandin =
-	L"Hand it in as a new issue with the report attached: https://github.com/LoneGazebo/Community-Patch-DLL/issues/new";
+	L"请把附带报告作为新 issue 提交：https://github.com/LoneGazebo/Community-Patch-DLL/issues/new";
 const wchar_t* const kPublic =
-	L"Issues there are public: look the report over before you attach it, and leave out anything you do not want to share.";
+	L"该仓库的 issue 是公开的：提交前请先检查报告，并去掉你不想公开的内容。";
 const wchar_t* const kDefaultSummary =
-	L"The report holds the patch's version and file checks, the step that failed and its error, the patch's logs and "
-	L"options, your game's display and graphics settings, and system details (Windows version, graphics card and driver, "
-	L"memory). It holds no saves, no user or computer names and no Steam id.";
+	L"报告包含补丁的版本与文件校验、失败的步骤及其错误、补丁的日志与选项、游戏的显示与图形设置，以及系统信息（Windows 版本、"
+	L"显卡与驱动、内存）。报告不含存档、用户名、计算机名和 Steam id。";
 const wchar_t* const kDump =
-	L"It also holds a memory dump of the patch's server process, which contains the state of the game you were playing.";
-const wchar_t* const kReasonHead = L"The game's 64-bit server stopped with this error: ";   // ticket 0511
+	L"报告还包含补丁服务器进程的内存转储，其中含有你当时正在玩的游戏状态。";
+const wchar_t* const kReasonHead = L"游戏的 64 位服务器因以下错误停止：";   // ticket 0511
 const char* const kStageOffSwitch = "off-switch";   // ticket 0635: proxy_rt.cpp OffD33NoPlay's stage
 const char* const kStageExeBuild = "exe-build";     // ticket 0588: proxy_rt.cpp's EXE-build gate (an unsupported build)
 const char* const kStageSaveMods = "save-mods";     // ticket 0681: proxy_rt.cpp, the server's code save-mod-mismatch
@@ -136,18 +135,16 @@ const char* const kStageNotDx11 = "exe-not-dx11";      // ticket 0863: proxy_ses
 // Ticket 0863 (fork issue #11): the game was started in its DirectX 9 or Touch version, where the patch does not run.
 // Not a failure: the popup's first line says so, nothing is changed, and there is no Remove button.
 const wchar_t* const kNotDx11Head =
-	L"The 64-bit patch runs only in the DirectX 11 version of Civilization V, and this game was started in another "
-	L"version. This is not a failure of the patch, and nothing was changed: the patch stays on.";
+	L"64 位补丁只在《文明 5》的 DirectX 11 版本中运行，而本局游戏是用其他版本启动的。这不是补丁的故障，也没有做任何修改："
+	L"补丁保持开启。";
 // Ticket 0681: the popup's first line for a save made with other mods (the server's summary line follows it); nothing
 // technical before it (MC #10855): the server's reason goes after the summary as its details.
 const wchar_t* const kSaveModsHead =
-	L"This save was made with a different set of mods than the mods active now, so the game could not load it; this is "
-	L"not a failure of the 64-bit patch, which stays on.";
-const wchar_t* const kRemoveLabel = L"Remove 64bit patch";   // D240 (ticket 0682): the failed popup's opt-in off switch
+	L"这个存档所用的模组与当前启用的模组不同，因此游戏无法载入；这不是 64 位补丁的故障，补丁保持开启。";
+const wchar_t* const kRemoveLabel = L"移除 64 位补丁";   // D240 (ticket 0682): the failed popup's opt-in off switch
 // D240 (ticket 0682, MC #10736): the exe-build stage keeps the switch-off, and its popup says why.
 const wchar_t* const kExeBuildHead =
-	L"The 64-bit part of the patch failed, so the game was ended. This version of the patch does not support this build "
-	L"of the game, so the patch could not stay on: every start would end the same way.";
+	L"补丁的 64 位部分失败，游戏已结束。当前补丁版本不支持这个游戏版本，因此补丁无法保持开启：每次启动都会以同样方式结束。";
 const DWORD kDefaultDeadlineS = 180;
 
 // Ticket 0811: how to put config.ini right by hand when the side file is lost (the Remove button's line and stage
@@ -174,13 +171,13 @@ std::wstring ConfigByHandText()
 		{
 			std::wstring r;
 			for (size_t i = 0; i < v.size(); ++i)
-				r += (i == 0 ? L"" : (i + 1 == v.size() ? L" and " : L", ")) + v[i];
+				r += (i == 0 ? L"" : (i + 1 == v.size() ? L" 和 " : L"、")) + v[i];
 			return r;
 		}
 	};
-	return L"Under [DisableSystems] in config.ini, set " + Joiner::Join(zero) +
-	       L" back to 0 by hand (the game's own values) and leave " + Joiner::Join(one) +
-	       L" at 1, or delete config.ini so that the game writes a new one at its next start.";
+	return L"把 config.ini 的 [DisableSystems] 中 " + Joiner::Join(zero) +
+	       L" 手动改回 0（游戏自己的值），把 " + Joiner::Join(one) +
+	       L" 保持为 1；或者删除 config.ini，让游戏下次启动时重写。";
 }
 
 std::wstring Widen(const std::string& s)
@@ -471,7 +468,7 @@ struct Log
 	std::wstring path;
 	void operator()(const std::wstring& line) const
 	{
-		Out(L"failed: " + line);
+		Out(L"失败: " + line);
 		if (path.empty()) return;
 		SYSTEMTIME st;
 		GetLocalTime(&st);
@@ -754,28 +751,28 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 	const std::string want = ManifestProxySha(here + L"\\shell_composite.sha256");
 	bool notProxy = false;
 	if (!FileThere(dll))
-		g.lines.push_back(L"game DLL: none in " + here + L" (the game cannot load the patch from this folder)");
+		g.lines.push_back(L"游戏 DLL: " + here + L" 中没有(游戏无法从这个文件夹加载补丁)");
 	else if (!Sha256OfFile(dll, &dllSha))
-		g.lines.push_back(L"game DLL: " + dll + L" cannot be read (Windows error " + Num(GetLastError()) + L")");
+		g.lines.push_back(L"游戏 DLL: " + dll + L" 无法读取(Windows 错误 " + Num(GetLastError()) + L")");
 	else if (!want.empty() && dllSha == want)
-		g.lines.push_back(L"game DLL: " + dll + L" is the patch's proxy (SHA-256 " + Widen(dllSha.substr(0, 16)) +
-		                  L"..., as shell_composite.sha256 names it)");
+		g.lines.push_back(L"游戏 DLL: " + dll + L" 是补丁的代理(SHA-256 " + Widen(dllSha.substr(0, 16)) +
+		                  L"...，与 shell_composite.sha256 记录一致)");
 	else if (!want.empty())
 	{
 		notProxy = true;
-		g.lines.push_back(L"game DLL: " + dll + L" is NOT the patch's proxy (SHA-256 " + Widen(dllSha.substr(0, 16)) +
-		                  L"..., shell_composite.sha256 names " + Widen(want.substr(0, 16)) + L"...)" +
-		                  (haveKept && dllSha == keptSha ? L"; it is the kept Vox Populi DLL's bytes" : L""));
+		g.lines.push_back(L"游戏 DLL: " + dll + L" 不是补丁的代理(SHA-256 " + Widen(dllSha.substr(0, 16)) +
+		                  L"...，shell_composite.sha256 记录为 " + Widen(want.substr(0, 16)) + L"...)" +
+		                  (haveKept && dllSha == keptSha ? L"；它正是保留的 Vox Populi DLL 的字节" : L""));
 	}
 	else if (haveKept && dllSha == keptSha)
 	{
 		notProxy = true;
-		g.lines.push_back(L"game DLL: " + dll + L" is NOT the patch's proxy: it has the bytes of the kept Vox Populi DLL "
-		                  L"CvGameCore_Expansion2_x86.dll (SHA-256 " + Widen(dllSha.substr(0, 16)) + L"...)");
+		g.lines.push_back(L"游戏 DLL: " + dll + L" 不是补丁的代理：它正是保留的 Vox Populi DLL "
+		                  L"CvGameCore_Expansion2_x86.dll 的字节(SHA-256 " + Widen(dllSha.substr(0, 16)) + L"...)");
 	}
 	else
-		g.lines.push_back(L"game DLL: " + dll + L" (SHA-256 " + Widen(dllSha.substr(0, 16)) +
-		                  L"...) not checked: no shell_composite.sha256 beside the helper names the proxy");
+		g.lines.push_back(L"游戏 DLL: " + dll + L"(SHA-256 " + Widen(dllSha.substr(0, 16)) +
+		                  L"...）未校验：helper 旁边没有 shell_composite.sha256 来指明代理");
 	// other game DLLs under the player's MODS folder (the folder of config.ini: My Games)
 	std::wstring mods;
 	{
@@ -788,29 +785,28 @@ GameDll CheckGameDll(const std::wstring& self, const std::wstring& cfg, bool pat
 	{
 		std::string s;
 		const bool same = haveKept && Sha256OfFile(others[i], &s) && s == keptSha;
-		g.lines.push_back(L"game DLL also in MODS: " + others[i] +
-		                  (same ? L" (the bytes of the Vox Populi DLL kept beside the patch)" : L""));
+		g.lines.push_back(L"MODS 里也有游戏 DLL: " + others[i] +
+		                  (same ? L"(与补丁旁保留的 Vox Populi DLL 字节相同)" : L""));
 	}
-	if (others.empty()) g.lines.push_back(L"game DLL also in MODS: none" + (mods.empty() ? L"" : L" (" + mods + L")"));
+	if (others.empty()) g.lines.push_back(L"MODS 里也有游戏 DLL: 无" + (mods.empty() ? L"" : L" (" + mods + L")"));
 	if (!patchOn) return g;
-	const std::wstring off = L" Or switch the patch off: close the game and run \"sp64helper.exe off\" in " + here +
-	                         L" (it puts your own game settings back).";
+	const std::wstring off = L" 或者关闭补丁：关闭游戏，然后在 " + here +
+	                         L" 中运行 \"sp64helper.exe off\"(它会恢复你自己的游戏设置)。";
 	if (notProxy)
-		g.warning = L"The game's DLL in " + here + L" is no longer the patch's: Vox Populi was probably installed "
-		            L"again over the patch. While config.ini keeps the patch's settings, every game shows a grey or flat "
-		            L"red map without terrain. Run the patch's installer again, after Vox Populi (it puts your own "
-		            L"settings back first)." + off;
+		g.warning = L"游戏 DLL 在 " + here + L" 中已不是补丁的：很可能是 Vox Populi 又覆盖安装到了补丁上。"
+		            L"只要 config.ini 仍是补丁的设置，每局游戏都会显示没有地形的灰色/平板红色地图。"
+		            L"请在 Vox Populi 之后再运行一次补丁安装程序(它会先恢复你自己的设置)。" + off;
 	else if (!others.empty())
 	{
 		const bool inMods = !mods.empty() && here.size() > mods.size() && _wcsnicmp(here.c_str(), mods.c_str(), mods.size()) == 0 &&
 		                    here[mods.size()] == L'\\';
-		g.warning = L"Another game DLL is in your MODS folder (" + others[0] +
-		            (others.size() > 1 ? L" and " + Num((unsigned long)(others.size() - 1)) + L" more" : std::wstring()) +
-		            L"). When the mods that hold it are activated, the game loads that DLL instead of the patch's, and "
-		            L"every game shows a grey or flat red map without terrain while config.ini keeps the patch's settings. " +
-		            (inMods ? L"Keep only one Vox Populi in MODS, and activate only that one."
-		                    : L"With Vox Populi as a modpack, activate nothing in MODS: start games from the main menu, not "
-		                      L"from the Mods menu, or remove the copy in MODS.") +
+		g.warning = L"你的 MODS 文件夹里还有另一个游戏 DLL（" + others[0] +
+		            (others.size() > 1 ? L" 以及另外 " + Num((unsigned long)(others.size() - 1)) + L" 个" : std::wstring()) +
+		            L"）。当承载它的模组被启用时，游戏会加载那个 DLL 而不是补丁的，每局游戏都会显示没有地形的灰色/平板红色地图，"
+		            L"而 config.ini 仍保持补丁的设置。" +
+		            (inMods ? L"请在 MODS 中只保留一个 Vox Populi，并只启用那个。"
+		                    : L"如果 Vox Populi 是 modpack，请不要在 MODS 中启用任何东西：从主菜单开始游戏，而不是从 Mods 菜单，"
+		                      L"或者删除 MODS 中的副本。") +
 		            off;
 	}
 	return g;
@@ -835,8 +831,8 @@ int CmdStatus(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	cfgini::State cst = cfgini::Status(cfg, &d);
 	const wchar_t* names[] = {L"off", L"on", L"partial", L"nofile"};
 	Out(std::wstring(L"status: config.ini ") + names[(int)cst] + L" (" + cfg + L")");
-	if (!d.keys.empty()) Out(L"status: keys that differ: " + Join(d.keys));
-	if (!d.error.empty()) Out(L"status: note: " + Widen(d.error));
+	if (!d.keys.empty()) Out(L"status: 有差异的键: " + Join(d.keys));
+	if (!d.error.empty()) Out(L"status: 注意: " + Widen(d.error));
 	// issue 0030: the switch's second file
 	cfgini::Result od;
 	cfgini::State ost = cfgini::RendererStatus(opt, &od);
@@ -844,32 +840,32 @@ int CmdStatus(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	bool odec = false;
 	int ov = ReadSmallFile(opt, &otext, false) ? cfgini::RendererValue(otext, &odec) : 0;
 	Out(std::wstring(L"status: SP64Options.ini ") + names[(int)ost] + L" (" + opt + L"): ServerRenderer = " + Num(ov) +
-	    (odec ? L"" : L" (default)"));
-	if (!od.error.empty()) Out(L"status: SP64Options.ini note: " + Widen(od.error));
+	    (odec ? L"" : L"（默认）"));
+	if (!od.error.empty()) Out(L"status: SP64Options.ini 注意: " + Widen(od.error));
 	// the switch as a whole: on or off only when both files agree
 	cfgini::State st = cst == cfgini::State::NoFile ? cst
 	                   : cst == ost                 ? cst
 	                                                : cfgini::State::Partial;
-	if (st != cst) Out(std::wstring(L"status: switch ") + names[(int)st] + L" (config.ini and SP64Options.ini differ)");
+	if (st != cst) Out(std::wstring(L"status: 开关 ") + names[(int)st] + L"（config.ini 与 SP64Options.ini 不一致）");
 	std::string mode, failed;
 	bool have = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
-	if (!have) Out(L"status: options file: none at " + ini);
+	if (!have) Out(L"status: 选项文件: 不存在于 " + ini);
 	else
 	{
-		Out(L"status: mode: " + (IniGet(ini, "mode", &mode) ? Widen(mode) : std::wstring(L"(not set)")));
-		Out(L"status: failed: " + (IniGet(ini, "failed", &failed) ? Widen(failed) : std::wstring(L"(not set)")));
+		Out(L"status: 模式: " + (IniGet(ini, "mode", &mode) ? Widen(mode) : std::wstring(L"（未设置）")));
+		Out(L"status: 失败标志: " + (IniGet(ini, "failed", &failed) ? Widen(failed) : std::wstring(L"（未设置）")));
 	}
 	// ticket 0872: the DLL the game would load (K15's grey world); lines only, the exit code stays the switch's
 	const GameDll g = CheckGameDll(ExeDir(), cfg, cst == cfgini::State::On || cst == cfgini::State::Partial);
 	for (size_t i = 0; i < g.lines.size(); ++i) Out(L"status: " + g.lines[i]);
-	if (!g.warning.empty()) Out(L"status: WARNING: " + g.warning);
+	if (!g.warning.empty()) Out(L"status: 警告: " + g.warning);
 	// ticket 0877: overlays (lines only, the exit code stays the switch's)
 	const OverlayCheck oc = CheckOverlays(CompositeLogPath(ExeDir(), cfg));
 	std::string pl = oc.programs;
 	if (!pl.empty() && pl[pl.size() - 1] == '\n') pl.erase(pl.size() - 1);
 	Out(L"status: " + Widen(pl));
-	for (size_t i = 0; i < oc.shellLines.size(); ++i) Out(L"status: last game (shell_composite.log): " + Widen(oc.shellLines[i]));
-	if (!oc.warning.empty()) Out(L"status: WARNING: " + oc.warning);
+	for (size_t i = 0; i < oc.shellLines.size(); ++i) Out(L"status: 上一局(shell_composite.log): " + Widen(oc.shellLines[i]));
+	if (!oc.warning.empty()) Out(L"status: 警告: " + oc.warning);
 	switch (st)
 	{
 	case cfgini::State::Off: return 0;
@@ -956,7 +952,7 @@ void ReportLines(Popup& p, const std::wstring& reportArg, const std::wstring& op
 	}
 	else
 	{
-		p.lines.push_back(L"The error report could not be found at " + p.report + L". The patch's log, sp64proxy.log, says why.");
+		p.lines.push_back(L"在 " + p.report + L" 找不到错误报告。补丁日志 sp64proxy.log 里有原因。");
 	}
 	std::string h;
 	p.lines.push_back(IniGet(options, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin));
@@ -987,14 +983,13 @@ std::wstring DoRemove(Popup& p, bool* ok)
 	p.log(std::wstring(L"Remove 64bit patch pressed: off ") + (*ok ? L"ok: " : L"FAILED: ") + m);
 	if (*ok) p.removed = true;
 	if (*ok && untouched)
-		return std::wstring(kRemoveLabel) + L": the patch is switched off, but your config.ini was left as it is: the patch's "
-		       L"record of your own settings (vp64-config-side.ini) was missing or unreadable. " + ConfigByHandText();
+		return std::wstring(kRemoveLabel) + L"：补丁已关闭，但你的 config.ini 保持原样：补丁记录的你的设置 "
+		       L"（vp64-config-side.ini）缺失或无法读取。" + ConfigByHandText();
 	if (*ok)
-		return std::wstring(kRemoveLabel) + L": done. The patch is switched off and your own settings are back: the next "
-		       L"start is the normal 32-bit game. To switch the patch on again, run sp64helper.exe on (beside the patch's "
-		       L"DLL).";
-	return std::wstring(kRemoveLabel) + L" did not work: " + m + L". Close the game if it still runs, then run "
-	       L"sp64helper.exe off (beside the patch's DLL).";
+		return std::wstring(kRemoveLabel) + L"：完成。补丁已关闭，你自己的设置已恢复：下次启动就是正常的 32 位游戏。"
+		       L"要重新开启补丁，请运行 sp64helper.exe on（在补丁 DLL 旁边）。";
+	return std::wstring(kRemoveLabel) + L" 失败：" + m + L"。如果游戏还在运行，请先关闭它，然后运行 "
+	       L"sp64helper.exe off（在补丁 DLL 旁边）。";
 }
 
 void Remove(HWND button)
@@ -1069,7 +1064,7 @@ int ShowWindowed(Popup& p)
 	                         m, m, W - 2 * m, H - 3 * m - bh, hwnd, NULL, inst, NULL);
 	std::vector<HWND> kids(1, g_edit);
 	int nb = p.remove ? 3 : 2, xb = W - nb * (bw + m);
-	kids.push_back(CreateWindowExW(0, L"BUTTON", L"Open folder", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON |
+	kids.push_back(CreateWindowExW(0, L"BUTTON", L"打开文件夹", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON |
 	                                                                 (p.reportExists ? 0 : WS_DISABLED),
 	                               xb, H - m - bh, bw, bh, hwnd, (HMENU)(INT_PTR)kIdOpen, inst, NULL));
 	if (p.remove)
@@ -1078,7 +1073,7 @@ int ShowWindowed(Popup& p)
 		kids.push_back(CreateWindowExW(0, L"BUTTON", kRemoveLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, xb,
 		                               H - m - bh, bw, bh, hwnd, (HMENU)(INT_PTR)kIdRemove, inst, NULL));
 	}
-	HWND close = CreateWindowExW(0, L"BUTTON", L"Close", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+	HWND close = CreateWindowExW(0, L"BUTTON", L"关闭", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
 	                             W - bw - m, H - m - bh, bw, bh, hwnd, (HMENU)(INT_PTR)kIdClose, inst, NULL);
 	kids.push_back(close);
 	for (size_t i = 0; i < kids.size(); ++i) SendMessageW(kids[i], WM_SETFONT, (WPARAM)g_font, TRUE);
@@ -1171,18 +1166,17 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 	{
 		log(L"nothing restored, nothing set: config.ini still holds the patch's settings");
 		if (notDx11)
-			p.lines.push_back(std::wstring(kNotDx11Head) + L" The game did not close within " + Num(deadlineS) +
-			                  L" seconds; close it, then start the DirectX 11 version.");
+			p.lines.push_back(std::wstring(kNotDx11Head) + L" 游戏在 " + Num(deadlineS) +
+			                  L" 秒内没有关闭；请关闭它，然后启动 DirectX 11 版本。");
 		else if (switchOff)
-			p.lines.push_back((offSwitch ? offHead + L" But the game did not close within "
-			                             : L"The 64-bit part of the patch failed, and the game did not close within ") +
-			                  Num(deadlineS) + L" seconds. Close the game, then run \"sp64helper off\" (beside the patch's DLL) "
-			                  L"so that the next start is the normal game; config.ini was not changed yet.");
+			p.lines.push_back((offSwitch ? offHead + L" 但游戏在 "
+			                             : L"补丁的 64 位部分失败，且游戏在 ") +
+			                  Num(deadlineS) + L" 秒内没有关闭。请关闭游戏，然后运行 \"sp64helper off\"（在补丁 DLL 旁边），"
+			                  L"让下次启动进入正常游戏；config.ini 还没有改动。");
 		else  // D240: no Remove button while the game may still run (the EXE writes config.ini at its start)
-			p.lines.push_back(L"The 64-bit part of the patch failed, and the game did not close within " + Num(deadlineS) +
-			                  L" seconds. The patch stays on: the next start uses the 64-bit patch again. To remove the "
-			                  L"patch instead, close the game, then run \"sp64helper off\" (beside the patch's DLL); the next "
-			                  L"start is then the normal game.");
+			p.lines.push_back(L"补丁的 64 位部分失败，且游戏在 " + Num(deadlineS) +
+			                  L" 秒内没有关闭。补丁保持开启：下次启动仍会使用 64 位补丁。若要移除补丁，"
+			                  L"请先关闭游戏，然后运行 \"sp64helper off\"（在补丁 DLL 旁边）；下次启动就是正常游戏。");
 		code = 3;
 	}
 	else if (notDx11)
@@ -1190,7 +1184,7 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 		// Ticket 0863: the DX9 or Touch EXE of a build the patch supports: the next DirectX 11 start uses the patch.
 		log(L"stage exe-not-dx11: the game was started in its DirectX 9 or Touch version; nothing restored, nothing set, "
 		    L"no Remove button: the patch stays on for the next start of the DirectX 11 version");
-		p.lines.push_back(std::wstring(kNotDx11Head) + L" The game was ended before the map appeared.");
+		p.lines.push_back(std::wstring(kNotDx11Head) + L" 游戏在出现地图之前就被结束了。");
 	}
 	else if (stage == kStageFallbackDll)
 	{
@@ -1199,10 +1193,8 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 		// Remove button, and the way out is a new installation.
 		log(L"stage fallback-dll: nothing restored, nothing set, no Remove button (the 32-bit DLL is needed with the patch "
 		    L"on or off)");
-		p.lines.push_back(L"The game's own 32-bit DLL, which the patch loads in place of its 64-bit part, could not be "
-		                  L"loaded, so the game was ended before it could crash. The installation is partial or damaged (a "
-		                  L"file missing, or taken away by an antivirus program): install the patch again. Nothing was "
-		                  L"changed.");
+		p.lines.push_back(L"补丁用来替代自身 64 位部分的游戏 32 位 DLL 无法加载，所以游戏在崩溃之前就被结束了。"
+		                  L"安装不完整或已损坏（文件缺失，或被杀毒软件移除）：请重新安装补丁。没有做任何修改。");
 	}
 	else if (!switchOff)
 	{
@@ -1228,10 +1220,9 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 		if (!DoOffConfig(cfg, &m, &untouched))
 		{
 			log(L"restore FAILED: " + m + L"; failed= not written");
-			p.lines.push_back((offSwitch ? offHead + L" Your config.ini could NOT be put back ("
-			                             : L"The 64-bit part of the patch failed and the game was ended. Your config.ini could "
-			                               L"NOT be put back (") +
-			                  m + L"). Run \"sp64helper off\" (beside the patch's DLL) before the next start.");
+			p.lines.push_back((offSwitch ? offHead + L" 你的 config.ini 未能恢复（"
+			                             : L"补丁的 64 位部分失败，游戏已结束。你的 config.ini 未能恢复（") +
+			                  m + L"）。请在下次启动前运行 \"sp64helper off\"（在补丁 DLL 旁边）。");
 			code = 4;
 		}
 		else
@@ -1245,26 +1236,24 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 			if (IniSet(ini, "failed", "1", &err)) log(L"failed=1 written to " + ini);
 			else log(L"failed=1 NOT written: " + err);
 			if (offSwitch && untouched)
-				p.lines.push_back(offHead + L" Your config.ini was left as it is: the patch's record of your own settings "
-				                  L"(vp64-config-side.ini) was missing or unreadable, so it could not put them back. " +
+				p.lines.push_back(offHead + L" 你的 config.ini 保持原样：补丁记录的你的设置"
+				                  L"（vp64-config-side.ini）缺失或无法读取，所以无法恢复。" +
 				                  ConfigByHandText());
 			else if (offSwitch)
-				p.lines.push_back(offHead + L" Your config.ini is back to your own settings now: start the game again and "
-				                  L"it plays as the normal game, with the patch off.");
+				p.lines.push_back(offHead + L" 你的 config.ini 已恢复为你自己的设置：重新启动游戏，"
+				                  L"它就会以正常游戏运行，补丁处于关闭状态。");
 			else if (untouched)  // issue 0378: no usable side file; config.ini was left as it is (stage exe-build)
-				p.lines.push_back(std::wstring(kExeBuildHead) + L" The patch is switched off: the next start is the normal game. "
-				                  L"Your config.ini was left as it is: the patch's record of your own settings "
-				                  L"(vp64-config-side.ini) was missing or unreadable, so it changed nothing. sp64helper.exe on "
-				                  L"(beside the patch's DLL) switches the patch on again once a version of the patch that "
-				                  L"supports this game build is installed.");
+				p.lines.push_back(std::wstring(kExeBuildHead) + L" 补丁已关闭：下次启动就是正常游戏。"
+				                  L"你的 config.ini 保持原样：补丁记录的你的设置"
+				                  L"（vp64-config-side.ini）缺失或无法读取，所以没有改动它。安装支持此游戏版本的补丁后，"
+				                  L"再运行 sp64helper.exe on（在补丁 DLL 旁边）即可重新开启补丁。");
 			else  // stage exe-build
-				p.lines.push_back(std::wstring(kExeBuildHead) + L" Your config.ini is back to your own settings and the patch "
-				                  L"is switched off: the next start is the normal game. sp64helper.exe on (beside the patch's "
-				                  L"DLL) switches the patch on again once a version of the patch that supports this game build "
-				                  L"is installed.");
+				p.lines.push_back(std::wstring(kExeBuildHead) + L" 你的 config.ini 已恢复为你自己的设置，补丁已关闭："
+				                  L"下次启动就是正常游戏。安装支持此游戏版本的补丁后，再运行 sp64helper.exe on"
+				                  L"（在补丁 DLL 旁边）即可重新开启补丁。");
 			if (offSwitch)
-				p.lines.push_back(L"To switch the patch back on, run sp64helper.exe on. To switch it off in future, run "
-				                  L"sp64helper.exe off instead of editing sp64proxy.ini by hand; it puts config.ini back for you.");
+				p.lines.push_back(L"要重新开启补丁，请运行 sp64helper.exe on。以后要关闭补丁，请运行 "
+				                  L"sp64helper.exe off，不要手动编辑 sp64proxy.ini；它会帮你恢复 config.ini。");
 		}
 	}
 	ReportLines(p, reportArg, ini);
@@ -1639,8 +1628,8 @@ OverlayCheck CheckOverlays(const std::wstring& compositeLog)
 	OverlayCheck c;
 	std::string err;
 	const std::vector<VpOverlays::Found> running = VpOverlays::RunningPrograms(&err);
-	c.programs = "overlay programs running: " +
-	             (err.empty() ? VpOverlays::Describe(running, "none of the known ones") : "not readable (" + err + ")") + "\n";
+	c.programs = "正在运行的 overlay 程序: " +
+	             (err.empty() ? VpOverlays::Describe(running, "已知的程序都没有运行") : "无法读取（" + err + "）") + "\n";
 	// the compositor's lines: the start and the end of the log (the scan's line comes at its load, in the start)
 	std::string text;
 	bool cut = false;
@@ -1658,13 +1647,13 @@ OverlayCheck CheckOverlays(const std::wstring& compositeLog)
 		}
 	}
 	if (VpOverlays::AnyGrave(running))
-		c.warning = L"RivaTuner Statistics Server (RTSS) is running: with it the 64-bit patch's world stays grey. ";
+		c.warning = L"正在运行 RivaTuner Statistics Server (RTSS)：开着它时，64 位补丁的世界会一直显示为灰色。";
 	else if (!c.shellLines.empty())
-		c.warning = L"In the last game RivaTuner Statistics Server (RTSS) or another overlay was hooked into the game "
-		            L"(shell_composite.log): with RTSS the 64-bit patch's world stays grey. ";
+		c.warning = L"上一局游戏里，RivaTuner Statistics Server (RTSS) 或其他 overlay 挂进了游戏"
+		            L"(shell_composite.log)：开着 RTSS 时，64 位补丁的世界会一直显示为灰色。";
 	if (!c.warning.empty())
-		c.warning += L"Close RivaTuner Statistics Server (and MSI Afterburner, which starts it) before you start the game, "
-		             L"or set RTSS's Application detection level to None for CivilizationV_DX11.exe and server.exe.";
+		c.warning += L"请在启动游戏前关闭 RivaTuner Statistics Server（以及会启动它的 MSI Afterburner），"
+		             L"或者把 RTSS 对 CivilizationV_DX11.exe 和 server.exe 的 Application detection level 设为 None。";
 	return c;
 }
 
@@ -1968,13 +1957,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 	// report.txt
 	std::string r;
-	r += "VP64 diagnostic report (Vox Populi 64-bit patch; made on request by sp64helper report, ticket 0861)\n";
+	r += "VP64 诊断报告（Vox Populi 64 位补丁；由 sp64helper report 按需生成，ticket 0861）\n";
 	r += FmtA("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	          t.wSecond);
 	r += "folder: " + ToUtf8(dir) + "\n";
-	r += "\nThis report was made on request, not after a failure: for a world that draws wrong, a stutter, or anything\n"
-	     "else to look at. It holds the same kinds of files as the patch's error report. Say in the issue what you saw\n"
-	     "and when (the turn, what was on screen), and attach the .zip file of the same name beside this folder.\n";
+	r += "\n本报告是按需生成的，不是故障之后自动生成的：用于地图显示异常、卡顿或任何其他需要检查的问题。\n"
+	     "它包含的文件类型与补丁的错误报告相同。请在 issue 中说明你看到了什么、发生的时间\r\n"
+	     "（回合数、当时屏幕上的内容），并附上本文件夹旁同名的 .zip 文件。\n";
 	r += "\n[patch]\n";
 	r += "helper: " + ToUtf8(self) + "\\sp64helper.exe\n";
 	r += "proxy (the newest run's sp64proxy.log, first line): " +
@@ -2097,7 +2086,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		{
 			std::wstring text;
 			for (size_t i = 0; i < say.size(); ++i) text += (i ? L"\r\n\r\n" : L"") + say[i];
-			MessageBoxW(NULL, text.c_str(), L"Vox Populi 64-bit patch: diagnostic report",
+			MessageBoxW(NULL, text.c_str(), L"Vox Populi 64 位补丁：诊断报告",
 			            MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
 		}
 	}
@@ -2106,13 +2095,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 int Usage()
 {
-	Out(L"usage: sp64helper on|off|status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]");
-	Out(L"usage: sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>] "
+	Out(L"用法: sp64helper on|off|status [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>]");
+	Out(L"用法: sp64helper failed --pid <EXE pid> --report <dir> [--options <sp64proxy.ini>] [--config <config.ini>] "
 	    L"[--vp64-options <SP64Options.ini>] "
 	    L"[--deadline-s N] [--no-ui] [--no-ui-choice open|remove|close]");
-	Out(L"usage: sp64helper popup --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]");
-	Out(L"usage: sp64helper visual-additions on|off|status [--vp64-options <SP64Options.ini>] [--config <config.ini>]");
-	Out(L"usage: sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>] [--no-ui]");
+	Out(L"用法: sp64helper popup --report <dir> [--options <sp64proxy.ini>] [--no-ui] [--no-ui-choice open|close]");
+	Out(L"用法: sp64helper visual-additions on|off|status [--vp64-options <SP64Options.ini>] [--config <config.ini>]");
+	Out(L"用法: sp64helper report [--config <config.ini>] [--options <sp64proxy.ini>] [--vp64-options <SP64Options.ini>] [--no-ui]");
 	return 2;
 }
 
@@ -2150,17 +2139,16 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		std::wstring cfg;
 		LocalFree(argv);
 		if (MessageBoxW(NULL,
-		                L"Make a diagnostic report of the Vox Populi 64-bit patch?\r\n\r\nIt collects the patch's logs of the "
-		                L"last game, its settings, your game's graphics settings and system details (Windows version, graphics "
-		                L"card and driver, memory) into one folder and one zip file under My Games\\Sid Meier's Civilization "
-		                L"5\\SP64\\reports, for an issue about a wrong picture, a stutter or another problem. It holds no "
-		                L"saves, no user or computer names and no Steam id. Close the game first.",
-		                L"Vox Populi 64-bit patch: diagnostic report", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
+		                L"要为 Vox Populi 64 位补丁生成诊断报告吗？\r\n\r\n它会收集补丁最近一局游戏的日志、补丁设置、"
+		                L"游戏的图形设置和系统信息（Windows 版本、显卡与驱动、内存），保存到 My Games\\Sid Meier's Civilization "
+		                L"5\\SP64\\reports 下的一个文件夹和一个 zip 文件，用于报告画面错误、卡顿或其他问题。报告不含存档、"
+		                L"用户名、计算机名和 Steam id。请先关闭游戏。",
+		                L"Vox Populi 64 位补丁：诊断报告", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
 			return 0;
 		if (!cfgini::ConfigIniPath(&cfg))
 		{
-			MessageBoxW(NULL, L"The Documents folder cannot be found, so no report was made.",
-			            L"Vox Populi 64-bit patch: diagnostic report", MB_OK | MB_ICONWARNING);
+			MessageBoxW(NULL, L"找不到 Documents 文件夹，因此没有生成报告。",
+			            L"Vox Populi 64 位补丁：诊断报告", MB_OK | MB_ICONWARNING);
 			return 2;
 		}
 		return CmdReport(cfg, FullPath(ExeDir() + L"\\sp64proxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)), false, true);

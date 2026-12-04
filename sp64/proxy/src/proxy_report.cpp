@@ -703,7 +703,7 @@ bool Write(const Input& in, const std::wstring& root, std::wstring* dir, std::ve
 
 	// report.txt
 	std::string r;
-	r += "VP64 error report (Vox Populi 64-bit patch; decision D119, issue 3521)\n";
+	r += "VP64 错误报告（Vox Populi 64 位补丁；决策 D119，issue 3521）\n";
 	r += Fmt("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	         t.wSecond);
 	r += "folder: " + ProxySession::Utf8(d) + "\n";

@@ -793,8 +793,8 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 	}
 
 	std::string r;
-	r += std::string("VP64 error report (Vox Populi 64-bit patch; decision D119, issue 3521; ") +
-	     (c.exeCrash ? "an EXE crash, ticket 0418" : c.title.c_str()) + ")\n";
+	r += std::string("VP64 错误报告（Vox Populi 64 位补丁；决策 D119，issue 3521；") +
+	     (c.exeCrash ? "EXE 崩溃，ticket 0418" : c.title.c_str()) + ")\n";
 	r += Fmt("written %04u-%02u-%02u %02u:%02u:%02u (local time) by the 64-bit server\n", t.wYear, t.wMonth, t.wDay,
 	         t.wHour, t.wMinute, t.wSecond);
 	r += "folder: " + U8(d) + "\n";
