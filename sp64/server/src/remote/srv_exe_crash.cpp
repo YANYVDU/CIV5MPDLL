@@ -793,13 +793,13 @@ bool WriteReport(const Crash& c, std::wstring* dir)
 	}
 
 	std::string r;
-	r += std::string("VP64 错误报告（Vox Populi 64 位补丁；决策 D119，issue 3521；") +
+	r += std::string("VP64 错误报告（Super Power 64 位补丁；决策 D119，issue 3521；") +
 	     (c.exeCrash ? "EXE 崩溃，ticket 0418" : c.title.c_str()) + ")\n";
 	r += Fmt("written %04u-%02u-%02u %02u:%02u:%02u (local time) by the 64-bit server\n", t.wYear, t.wMonth, t.wDay,
 	         t.wHour, t.wMinute, t.wSecond);
 	r += "folder: " + U8(d) + "\n";
 	if(c.exeCrash)
-		r += "\nThe game's own process (the 32-bit EXE) crashed while the 64-bit patch was running, so the game had to end.\n"
+		r += "\nThe game's own process (the 32-bit EXE) crashed while the Super Power 64-bit patch was running, so the game had to end.\n"
 		     "The 64-bit server was still running and wrote this report. Please send this folder in (the popup says where).\n";
 	else
 		r += "\n" + c.intro;

@@ -1,4 +1,4 @@
-// sp64helper.exe: the config.ini switch and the error popup of the Vox Populi 64-bit patch (issue 3520; decisions D118,
+// sp64helper.exe: the config.ini switch and the error popup of the Super Power 64-bit patch (issue 3520; decisions D118,
 // D119, D120, D122, D125). Built by proxy/build_proxy.py step 5b (x86, static CRT, imports only kernel32, user32, gdi32,
 // shell32) and shipped beside the proxy DLL. No network code (D120).
 //
@@ -62,7 +62,7 @@
 // failed  started by the proxy (issue 3523) after it has written the report folder, when the 64-bit path fails in a
 //         D33 session: waits until the EXE (--pid) has ended (S0, release-driver.md W3c.2: the EXE writes config.ini only
 //         at its start, so a restore after its end stays), then the popup. The patch STAYS ON (D240, ticket 0682):
-//         nothing is restored or set, the next start uses the 64-bit patch again, and Close keeps it so. The popup's
+//         nothing is restored or set, the next start uses the Super Power 64-bit patch again, and Close keeps it so. The popup's
 //         opt-in button "Remove 64bit patch" runs off (config.ini and SP64Options.ini back, mode=off); its result is
 //         added to the popup and to helper.log. Two stages keep the switch-off of before D240 (off's config.ini and
 //         SP64Options.ini parts, then failed=1 in sp64proxy.ini, which the proxy reads as mode=off), with no Remove button
@@ -116,7 +116,7 @@
 
 namespace
 {
-const wchar_t* const kTitle = L"Vox Populi 64 位补丁：错误报告";
+const wchar_t* const kTitle = L"Super Power 64 位补丁：错误报告";
 const wchar_t* const kDefaultHandin =
 	L"请把附带报告作为新 issue 提交：https://github.com/LoneGazebo/Community-Patch-DLL/issues/new";
 const wchar_t* const kPublic =
@@ -1200,13 +1200,13 @@ int CmdFailed(DWORD pid, const std::wstring& reportArg, const std::wstring& cfg,
 	{
 		// D240 (ticket 0682): nothing restored or set; "Remove 64bit patch" is the opt-in off switch, Close keeps it on.
 		log(L"nothing restored, nothing set: the patch stays on (config.ini, SP64Options.ini and " + ini +
-		    L" as they are); the next start uses the 64-bit patch again");
+		    L" as they are); the next start uses the Super Power 64-bit patch again");
 		// Ticket 0681: a save made with other mods: its own plain first line, then the same D240 choice
 		p.lines.push_back(std::wstring(stage == kStageSaveMods
 		                                   ? std::wstring(kSaveModsHead) + L" The game was ended; the next start uses the "
 		                                                                   L"64-bit patch again. \""
 		                                   : std::wstring(L"The 64-bit part of the patch failed, so the game was ended. The "
-		                                                  L"patch stays on: the next start uses the 64-bit patch again. \"")) +
+		                                                  L"patch stays on: the next start uses the Super Power 64-bit patch again. \"")) +
 		                  kRemoveLabel + L"\" switches the patch off and puts your own game settings back, so that the next "
 		                  L"start is the normal 32-bit game (sp64helper.exe on switches it on again later). \"Close\" keeps "
 		                  L"the patch on.");
@@ -1957,7 +1957,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 	// report.txt
 	std::string r;
-	r += "VP64 诊断报告（Vox Populi 64 位补丁；由 sp64helper report 按需生成，ticket 0861）\n";
+	r += "VP64 诊断报告（Super Power 64 位补丁；由 sp64helper report 按需生成，ticket 0861）\n";
 	r += FmtA("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	          t.wSecond);
 	r += "folder: " + ToUtf8(dir) + "\n";
@@ -2086,7 +2086,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 		{
 			std::wstring text;
 			for (size_t i = 0; i < say.size(); ++i) text += (i ? L"\r\n\r\n" : L"") + say[i];
-			MessageBoxW(NULL, text.c_str(), L"Vox Populi 64 位补丁：诊断报告",
+			MessageBoxW(NULL, text.c_str(), L"Super Power 64 位补丁：诊断报告",
 			            MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND);
 		}
 	}
@@ -2139,16 +2139,16 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		std::wstring cfg;
 		LocalFree(argv);
 		if (MessageBoxW(NULL,
-		                L"要为 Vox Populi 64 位补丁生成诊断报告吗？\r\n\r\n它会收集补丁最近一局游戏的日志、补丁设置、"
+		                L"要为 Super Power 64 位补丁生成诊断报告吗？\r\n\r\n它会收集补丁最近一局游戏的日志、补丁设置、"
 		                L"游戏的图形设置和系统信息（Windows 版本、显卡与驱动、内存），保存到 My Games\\Sid Meier's Civilization "
 		                L"5\\SP64\\reports 下的一个文件夹和一个 zip 文件，用于报告画面错误、卡顿或其他问题。报告不含存档、"
 		                L"用户名、计算机名和 Steam id。请先关闭游戏。",
-		                L"Vox Populi 64 位补丁：诊断报告", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
+		                L"Super Power 64 位补丁：诊断报告", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
 			return 0;
 		if (!cfgini::ConfigIniPath(&cfg))
 		{
 			MessageBoxW(NULL, L"找不到 Documents 文件夹，因此没有生成报告。",
-			            L"Vox Populi 64 位补丁：诊断报告", MB_OK | MB_ICONWARNING);
+			            L"Super Power 64 位补丁：诊断报告", MB_OK | MB_ICONWARNING);
 			return 2;
 		}
 		return CmdReport(cfg, FullPath(ExeDir() + L"\\sp64proxy.ini"), FullPath(cfgini::OptionsIniPath(cfg)), false, true);
@@ -2233,7 +2233,7 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		// Ticket 0354: the server refused a save of the other DLL variant (22 / 43 civilizations); the summary line under
 		// this one names both versions.
 		else if (stage == "save-variant")
-			p.lines.push_back(L"This save cannot be loaded with the installed version of the 64-bit patch, so the game had to end.");
+			p.lines.push_back(L"This save cannot be loaded with the installed version of the Super Power 64-bit patch, so the game had to end.");
 		// Ticket 0418: the EXE itself crashed (an exception exit code); the 64-bit server, still running, wrote the report.
 		else if (stage == "exe-crash")
 			p.lines.push_back(L"The game itself crashed (the game's own process, not the 64-bit server), so the game had to end.");

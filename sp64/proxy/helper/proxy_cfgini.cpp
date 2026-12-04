@@ -734,7 +734,7 @@ const OptSpec kRendererSpec = {kOptKey, kOptSection, 0, 1, 0};  // [Renderer] Se
 const size_t kOptMaxBytes = 64 * 1024;  // Sp64Opt::kMaxFileBytes: a larger file is not read by the proxy
 const char* const kOptSideMagic = "[OptionsBefore]";
 const char* const kOptNewFile =
-	"; SP64Options.ini - options of the Vox Populi 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
+	"; SP64Options.ini - options of the Super Power 64-bit patch (written by \"sp64helper on\"; every option is\r\n"
 	"; described in OPTIONS.md, shipped with the patch).\r\n";
 
 std::vector<Line> SplitAnyLines(const std::string& t)  // LF, CRLF or CR, as Sp64Opt::Parse
@@ -918,7 +918,7 @@ struct OptSide
 std::string OptSideText(const OptSide& s)
 {
 	return "; sp64-options-side.ini: SP64Options.ini as it was before \"sp64helper on\" set [Renderer] ServerRenderer = 1\r\n"
-	       "; (the Vox Populi 64-bit patch's one switch, issue 0030). Written by the patch; read by \"sp64helper off\".\r\n"
+	       "; (the Super Power 64-bit patch's one switch, issue 0030). Written by the patch; read by \"sp64helper off\".\r\n"
 	       "; Do not edit. The files are written as hexadecimal bytes.\r\n" +
 	       std::string(kOptSideMagic) + "\r\nexisted=" + (s.existed ? "1" : "0") + "\r\nbefore=" + Hex(s.before) +
 	       "\r\nafter=" + Hex(s.after) + "\r\nreplaced=" + Hex(s.replaced) + "\r\n";
@@ -1064,7 +1064,7 @@ Result SetOptionLine(const std::wstring& optionsIni, const char* section, const 
 	std::string out;
 	if (!exists)
 	{
-		out = "; SP64Options.ini - options of the Vox Populi 64-bit patch (written by sp64helper; every option is\r\n"
+		out = "; SP64Options.ini - options of the Super Power 64-bit patch (written by sp64helper; every option is\r\n"
 		      "; described in OPTIONS.md, shipped with the patch).\r\n\r\n[" +
 		      std::string(section) + "]\r\n" + line + "\r\n";
 	}

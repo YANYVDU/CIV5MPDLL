@@ -703,18 +703,18 @@ bool Write(const Input& in, const std::wstring& root, std::wstring* dir, std::ve
 
 	// report.txt
 	std::string r;
-	r += "VP64 错误报告（Vox Populi 64 位补丁；决策 D119，issue 3521）\n";
+	r += "VP64 错误报告（Super Power 64 位补丁；决策 D119，issue 3521）\n";
 	r += Fmt("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	         t.wSecond);
 	r += "folder: " + ProxySession::Utf8(d) + "\n";
 	if (in.nonFatal)   // ticket 0487: a failure the game goes on after (the stage names what was not done)
-		r += "\nA part of the 64-bit patch could not do its work; the game went on with the 64-bit patch (see [failure]\n"
+		r += "\nA part of the Super Power 64-bit patch could not do its work; the game went on with the Super Power 64-bit patch (see [failure]\n"
 		     "for what was left undone). Please send this folder in (the popup says where).\n";
 	else if (in.stage == "off-switch")   // ticket 0635 (MC #9080): the patch switched off with config.ini in its form
 		r += "\nThe patch is switched off, but config.ini was still in the form the patch uses, so the game was ended before "
 		     "it drew a broken map; config.ini is put back to your own settings and the next start is the normal game.\n";
 	else if (in.stage == "exe-not-dx11")   // ticket 0863: the DX9 or Touch EXE of a supported build; not a failure
-		r += Fmt("\nThe game was started in its DirectX 9 or Touch version, and the 64-bit patch runs only in the DirectX 11\n"
+		r += Fmt("\nThe game was started in its DirectX 9 or Touch version, and the Super Power 64-bit patch runs only in the DirectX 11\n"
 		         "version. This is not a failure of the patch, and nothing was changed: the patch stays on, and the next\n"
 		         "start of the DirectX 11 version uses it. %s There is nothing to send in.\n",
 		         in.d33 ? "This start was ended before the map appeared, because with the patch's settings this version of\n"
@@ -727,7 +727,7 @@ bool Write(const Input& in, const std::wstring& root, std::wstring* dir, std::ve
 		     "folder in (the popup says where).\n";
 	else if (in.bootEnded)   // ticket 0721: the 64-bit boot failed and no 32-bit DLL was there to go on with
 		r += "\nThe 64-bit part of the patch failed at the start of the game (see [failure]) and there was no 32-bit DLL\n"
-		     "to go on with, so the game was ended at once. The patch stays on: the next start uses the 64-bit patch\n"
+		     "to go on with, so the game was ended at once. The patch stays on: the next start uses the Super Power 64-bit patch\n"
 		     "again, unless \"Remove 64bit patch\" was chosen in the popup (helper.log in this folder says which). Please\n"
 		     "send this folder in (the popup says where).\n";
 	else if (in.stage == "exe-build" && in.d33)   // ticket 0588: kept switched off after it (D240, ticket 0682)
@@ -737,7 +737,7 @@ bool Write(const Input& in, const std::wstring& root, std::wstring* dir, std::ve
 		     "where).\n";
 	else if (in.d33)   // D240 (ticket 0682): the patch stays on unless the player chose "Remove 64bit patch"
 		r += "\nThe 64-bit part of the patch failed while the game ran with the patch's memory settings, so the game was\n"
-		     "ended (the 32-bit game cannot play under them). The patch stays on: the next start uses the 64-bit patch\n"
+		     "ended (the 32-bit game cannot play under them). The patch stays on: the next start uses the Super Power 64-bit patch\n"
 		     "again, unless \"Remove 64bit patch\" was chosen in the popup (helper.log in this folder says which). Please\n"
 		     "send this folder in (the popup says where).\n";
 	else
