@@ -126,6 +126,8 @@ build_sp64.cmd
 验证（2026-12-05）：
 
 - `build_sp64.cmd` 全链路通过（server、proxy、shell、x64 DLL、kit）。
-- `python -I sp64/proxy/tests/luamultret/test_luamultret.py --scratch DIR --no-asan`：24/24 通过。ASan 部分在本机初始化即失败（`AddressSanitizer: CHECK failed: interception_win.cpp:172`），与本次改动无关。
+- `python -I sp64/proxy/tests/luamultret/test_luamultret.py --scratch DIR`：5/5 通过（MSVC x86 / VS 2022 + 源码 Lua 5.1.4，不依赖 VS2008；ASan 用 `--asan` 另跑，本机 ASan 初始化即失败，与本次改动无关）。
 - `python -I sp64/server/tests/wbpath/run_wbpath_test.py --out DIR`：34/34 通过。
 - 模态框与冻结守卫没有单元测试：需要带 EXE 的实机场景（`shell/tests/test_lockstep.py` 与进游戏弹框），留待实机验收。
+
+已知不一致（待修，与本次合入无关）：`sp64/proxy/build_proxy.py` 仍用 `capture_env(tc.ENV_BAT['x86'])`（VS2008 的 vsvars32.bat），而 `toolchain.run_in_env('x86')` 已改为 vendored 头；vendored 树只有 100 个 VC9 头（真实安装 180 个，缺 `errno.h`、`codeanalysis/sourceannotations.h` 等）。所以“proxy 不再需要 VS2008”目前只对 `run_in_env` 成立，代理产品构建仍要求 VS2008。

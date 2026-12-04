@@ -5,7 +5,7 @@
 // proxy_luamultret.h (it looks for the handler, puts it below the callee, calls lua_pcall, takes the handler off at
 // the index -1 - nRet). The negative checks call it with LUA_MULTRET directly, as kRtE_LuaCall did before, and see
 // the last result lost: that is the fault, and it shows the stand-in has it.
-// Built and run by test_luamultret.py (the proxy's toolchain, and MSVC ASan). Prints
+// Built and run by test_luamultret.py (MSVC x86 of VS 2022, and MSVC ASan with --asan). Prints
 // "luamultret_test: N/M checks passed"; exit 0 only when all pass.
 #include <stdio.h>
 #include <string.h>
