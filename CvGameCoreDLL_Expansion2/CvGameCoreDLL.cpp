@@ -46,6 +46,13 @@ extern "C" {
     void __cdecl __std_terminate() { abort(); }
 }
 void __cdecl operator delete(void* ptr, unsigned int) throw() { ::operator delete(ptr); }
+#if defined(VP32_CLANG)
+// clang-cl emits sized array deallocation; the VS2008 CRT has no such overload.
+void __cdecl operator delete[](void* ptr, unsigned int) throw() { ::operator delete[](ptr); }
+// StackWalker's _MSC_VER >= 1900 branch asks the VS2015+ CRT for the current exception context; the VS2008 CRT
+// has no such export, and StackWalker already copes with NULL (it falls back to the EXE's exception record).
+extern "C" void** __cdecl __current_exception_context() { return nullptr; }
+#endif
 
 //------------------------------------------------------------------------------
 BOOL APIENTRY DllMain(HANDLE hModule,

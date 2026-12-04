@@ -86,29 +86,27 @@ LIB_DIRS = ['CvWorldBuilderMap\\lib', 'CvGameCoreDLLUtil\\lib', 'CvLocalization\
 
 
 def compiler_env():
-    """The VS2008 vsvars32 environment plus the 6.0A SDK headers (as proxy/gen/toolchain.py does)."""
-    # one string: cmd parses the outer quotes itself (a list would double-quote them)
-    cmd = 'cmd /d /c ""%s" >nul && set"' % VS2008_BAT
-    out = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
-    if out.returncode != 0:
-        sys.exit('vsvars32.bat failed: %s' % out.stderr)
-    env = {}
-    for line in out.stdout.splitlines():
-        if '=' in line:
-            k, v = line.split('=', 1)
-            env[k] = v
-    base = dict(env)
-    base['INCLUDE'] = SDK6_INCLUDE + ';' + env.get('INCLUDE', '')
-    base['LIB'] = SDK6_LIB + ';' + env.get('LIB', '')
-    base['VSCMD_SKIP_SENDTELEMETRY'] = '1'
-    return base
+    """VC9 headers/libraries and the 6.0A SDK, passed explicitly: no VS2008 install needed once
+    third_party/vc9-runtime is present (VP32_VC9_ROOT / VP32_SDK6_ROOT override the roots)."""
+    vc9 = Path(os.environ.get('VP32_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0'))
+    sdk6 = Path(os.environ.get('VP32_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A'))
+    inc = [str(sdk6 / 'Include'), str(vc9 / 'VC' / 'include')]
+    lib = [str(sdk6 / 'Lib'), str(vc9 / 'VC' / 'lib')]
+    vendored = HERE.parent / 'third_party' / 'vc9-runtime'
+    if (vendored / 'include').is_dir():
+        inc.insert(0, str(vendored / 'include'))
+        lib.insert(0, str(vendored / 'lib'))
+    env = dict(os.environ)
+    env['INCLUDE'] = ';'.join(inc)
+    env['LIB'] = ';'.join(lib)
+    env['VSCMD_SKIP_SENDTELEMETRY'] = '1'
+    return env
 
 
 def sources_of(src):
-    proj = src / 'CvGameCoreDLL_Expansion2' / 'CvGameCoreDLL_Expansion2.vs2010.vcxproj'
-    text = proj.read_text(encoding='utf-8', errors='replace')
-    rel = re.findall(r'<ClCompile Include="([^"]+)"', text)
-    return [src / 'CvGameCoreDLL_Expansion2' / r for r in rel if r.lower().endswith('.cpp')]
+    lst = src / 'CvGameCoreDLL_Expansion2' / 'dll-sources.txt'
+    rel = [l.strip() for l in lst.read_text(encoding='utf-8').splitlines() if l.strip()]
+    return [src / 'CvGameCoreDLL_Expansion2' / r for r in rel]
 
 
 def main():
@@ -137,6 +135,7 @@ def main():
 
     inc = ['/I' + str(src / i) for i in INCLUDES] + ['/I' + x for x in a.extra_include]
     flags = ['-m32', '/c', '/MD', '/EHsc', '/Zc:wchar_t', '-msse3', '-Wno-everything', '/D_USE_DECLSPECS_FOR_SAL=1',
+             '/clang:-fno-threadsafe-statics',
              '/FI' + str(HERE / 'vp32_prelude.h'), '/FI' + 'CvGameCoreDLLPCH.h', '/Fo' + str(obj) + '\\']
     flags += ['/D' + d for d in DEFINES] + inc
     if a.no_fireworks_lib:
