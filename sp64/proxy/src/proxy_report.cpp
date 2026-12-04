@@ -511,7 +511,14 @@ bool Root(std::wstring* out)
 	if (!ProxySession::ConfigIniPath(&cfg)) return false;
 	const size_t cut = cfg.find_last_of(L"\\/");
 	if (cut == std::wstring::npos) return false;
-	*out = cfg.substr(0, cut) + L"\\VP64\\reports";
+	std::wstring fresh = cfg.substr(0, cut) + L"\\SP64\\reports";
+	// 旧部署的报告在 VP64\reports：新目录不存在但旧目录存在时读旧。
+	if (GetFileAttributesW(fresh.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::wstring legacy = cfg.substr(0, cut) + L"\\VP64\\reports";
+		if (GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES) fresh = legacy;
+	}
+	*out = fresh;
 	return true;
 }
 

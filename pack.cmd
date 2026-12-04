@@ -1,11 +1,11 @@
 @echo off
-rem pack.cmd - pack the 64-bit artifacts that build_vp64.cmd already produced into the game MODS.
+rem pack.cmd - pack the 64-bit artifacts that build_sp64.cmd already produced into the game MODS.
 rem No DLL is rebuilt (release.cmd -SkipX64 -Pack); extra arguments are forwarded to release.ps1.
 setlocal
 cd /d "%~dp0"
 
-if not exist "BuildTemp\vp64-kit\VP64\CvGameCore_Expansion2_x64.dll" (
-    echo [pack] BuildTemp\vp64-kit is missing: run build_vp64.cmd first
+if not exist "BuildTemp\vp64-kit\SP64\CvGameCore_Expansion2_x64.dll" (
+    echo [pack] BuildTemp\vp64-kit is missing: run build_sp64.cmd first
     if not defined SP64_NO_PAUSE pause
     exit /b 1
 )

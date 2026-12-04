@@ -492,7 +492,8 @@ std::wstring PlayerDir(std::string* how)
 		while(!d.empty() && (d[d.size() - 1] == L'\\' || d[d.size() - 1] == L'/'))
 			d.erase(d.size() - 1);
 		const std::wstring runRoot = DirOf(d), vp64 = DirOf(runRoot), logs = DirOf(vp64);
-		if(!logs.empty() && _wcsicmp(BaseOf(runRoot).c_str(), L"run") == 0 && _wcsicmp(BaseOf(vp64).c_str(), L"VP64") == 0 &&
+		const bool x64DirOk = _wcsicmp(BaseOf(vp64).c_str(), L"SP64") == 0 || _wcsicmp(BaseOf(vp64).c_str(), L"VP64") == 0;
+		if(!logs.empty() && _wcsicmp(BaseOf(runRoot).c_str(), L"run") == 0 && x64DirOk &&
 		   _wcsicmp(BaseOf(logs).c_str(), L"Logs") == 0 && !DirOf(logs).empty())
 		{
 			*how = "the run folder (<player>\\Logs\\SP64\\run\\<boot>)";
@@ -1277,7 +1278,7 @@ std::string Work()
 	}
 	c.playerDir = PlayerDir(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
-	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\VP64\\reports";
+	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\SP64\\reports";
 	SrvLog("%s", Scrub(Fmt("remote: LOUD: exe-crash: %s; writing the D119 report under %s and starting sp64helper popup "
 	                       "(%s; player folder from %s; ticket 0418)",
 	                       clause.c_str(), U8(c.root).c_str(), why.c_str(), c.playerDirHow.c_str())).c_str());
@@ -1446,7 +1447,7 @@ std::string ReportServerFailure(const ServerFailure& f, bool* pOn)
 	*pOn = true;
 	c.playerDir = PlayerDir(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
-	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\VP64\\reports";
+	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\SP64\\reports";
 	SrvLog("%s", Scrub(Fmt("%s: writing the D119 report under %s and starting sp64helper popup (%s; player folder from %s; "
 	                       "ticket 0422)",
 	                       c.stage.c_str(), U8(c.root).c_str(), why.c_str(), c.playerDirHow.c_str())).c_str());

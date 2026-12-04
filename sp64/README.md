@@ -67,3 +67,10 @@ build_sp64.cmd
 ## 真实游戏验收（2026-12-04）
 
 把当前 kit 部署到 MODS 后进游戏：读档并跑了一回合，正常（用户确认）。
+
+## 3a 部署目录改名（2026-12-04）
+
+- 插件部署目录 `VP64\` → `SP64\`：proxy/helper 的默认目录、`x64_dir`、报告/通知/诊断目录都改用 SP64；旧部署目录不存在时双向回退（先 `SP64`、再 `VP64`）。
+- `build_sp64.cmd` 的 kit 布局、`release.ps1` 的部署 ini/打包清单、`bundle-release-kit.ps1`、`pack.cmd` 同步为 `SP64\`。
+- 旧的 `DLL\VP64\` 已移到 `_review_tmp\vp64-dir-migrated-20261204`，避免被旧配置选中旧二进制。
+- 实测：部署后读档跑一回合正常。

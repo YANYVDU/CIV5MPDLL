@@ -112,7 +112,7 @@ echo.
 echo [build_sp64] plugin kit...
 set "KIT=%REPO%BuildTemp\vp64-kit"
 if exist "%KIT%" rmdir /s /q "%KIT%"
-mkdir "%KIT%\VP64"
+mkdir "%KIT%\SP64"
 copy /y "%PRX%\bin\CvGameCore_Expansion2.dll" "%KIT%\" >nul
 copy /y "%PRX%\bin\sp64helper.exe" "%KIT%\" >nul
 copy /y "%PRX%\bin\CvGameCore_Expansion2.pdb" "%KIT%\" >nul
@@ -120,14 +120,14 @@ copy /y "%SHELL%\bin\shell_composite.dll" "%KIT%\" >nul
 copy /y "%SHELL%\bin\shell_composite.ini" "%KIT%\" >nul
 copy /y "%REPO%sp64\sp64proxy.ini" "%KIT%\" >nul
 if exist "%REPO%(1) CIV5MPDLL\DLL\sp64proxy.ini" copy /y "%REPO%(1) CIV5MPDLL\DLL\sp64proxy.ini" "%KIT%\" >nul
-copy /y "%SRV%\bin\server.exe" "%KIT%\VP64\" >nul
-copy /y "%SRV%\bin\CvGameDatabase_x64.dll" "%KIT%\VP64\" >nul
-copy /y "%SRV%\bin\CvLocalization_x64.dll" "%KIT%\VP64\" >nul
-copy /y "%SRV%\bin\lua51_x64.dll" "%KIT%\VP64\" >nul
-copy /y "%REPO%BuildOutput\VS2022_Releasex64\CvGameCore_Expansion2.dll" "%KIT%\VP64\CvGameCore_Expansion2_x64.dll" >nul
-python sp64\proxy\tools\derive_purity.py --src "%DLLSRC%" --dll "%KIT%\VP64\CvGameCore_Expansion2_x64.dll" --out "%KIT%\VP64"
+copy /y "%SRV%\bin\server.exe" "%KIT%\SP64\" >nul
+copy /y "%SRV%\bin\CvGameDatabase_x64.dll" "%KIT%\SP64\" >nul
+copy /y "%SRV%\bin\CvLocalization_x64.dll" "%KIT%\SP64\" >nul
+copy /y "%SRV%\bin\lua51_x64.dll" "%KIT%\SP64\" >nul
+copy /y "%REPO%BuildOutput\VS2022_Releasex64\CvGameCore_Expansion2.dll" "%KIT%\SP64\CvGameCore_Expansion2_x64.dll" >nul
+python sp64\proxy\tools\derive_purity.py --src "%DLLSRC%" --dll "%KIT%\SP64\CvGameCore_Expansion2_x64.dll" --out "%KIT%\SP64"
 if errorlevel 1 goto :fail
-if exist "%KIT%\VP64\report.tsv" del "%KIT%\VP64\report.tsv"
+if exist "%KIT%\SP64\report.tsv" del "%KIT%\SP64\report.tsv"
 python sp64\proxy\tools\shell_manifest.py write --proxy "%KIT%\CvGameCore_Expansion2.dll" --composite "%KIT%\shell_composite.dll" --out "%KIT%\shell_composite.sha256"
 if errorlevel 1 goto :fail
 

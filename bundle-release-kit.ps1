@@ -44,12 +44,12 @@ $kitFiles = @(
     'shell_composite.sha256',
     'sp64helper.exe',
     'sp64proxy.ini',
-    'VP64\server.exe',
-    'VP64\CvGameCore_Expansion2_x64.dll',
-    'VP64\CvGameDatabase_x64.dll',
-    'VP64\CvLocalization_x64.dll',
-    'VP64\lua51_x64.dll',
-    'VP64\purity.tsv')
+    'SP64\server.exe',
+    'SP64\CvGameCore_Expansion2_x64.dll',
+    'SP64\CvGameDatabase_x64.dll',
+    'SP64\CvLocalization_x64.dll',
+    'SP64\lua51_x64.dll',
+    'SP64\purity.tsv')
 
 # ---------------------------------------------------------------- 找来源
 # A source-built run leaves the plugin folder here: use it before the deployed MODS copy.
@@ -129,7 +129,7 @@ $readme += '===================================='
 $readme += ''
 $readme += 'This kit holds what the CIV5MPDLL repository cannot build: the 32-bit proxy'
 $readme += '(CvGameCore_Expansion2.dll), the compositor (shell_composite.*), sp64helper.exe and'
-$readme += 'the whole VP64\ runtime (server.exe, the x64 game core, its dependency DLLs, purity.tsv).'
+$readme += 'the whole SP64\ runtime (server.exe, the x64 game core, its dependency DLLs, purity.tsv).'
 $readme += 'The two game-core DLLs are built from source; these come from the x64 toolchain tree.'
 $readme += ''
 $readme += ('kit label   : ' + $Label)
@@ -146,7 +146,7 @@ $readme += '3. from the repository root run:'
 $readme += '     release.cmd -Pack -PluginSource D:\vp64-kit'
 $readme += '   (32-bit build needs VS2008 SP1 + SDK 6.0A + VS2022 + LLVM clang-cl;'
 $readme += '    the 64-bit build additionally needs the x64 toolchain tree - this kit spares you that,'
-$readme += '    because VP64\CvGameCore_Expansion2_x64.dll and purity.tsv ship here and match each other.)'
+$readme += '    because SP64\CvGameCore_Expansion2_x64.dll and purity.tsv ship here and match each other.)'
 $readme += ''
 $readme += 'Files (sha256, size, path)'
 $readme += '--------------------------'

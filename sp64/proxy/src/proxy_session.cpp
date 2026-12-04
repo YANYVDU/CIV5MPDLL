@@ -656,7 +656,7 @@ std::wstring NoticeFilePath(const std::wstring& configIni)
 {
 	const size_t k = configIni.find_last_of(L"\\/");
 	if (k == std::wstring::npos) return std::wstring();
-	return configIni.substr(0, k) + L"\\VP64\\exe-build-notices.txt";
+	return configIni.substr(0, k) + L"\\SP64\\exe-build-notices.txt";
 }
 
 namespace

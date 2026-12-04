@@ -273,7 +273,17 @@ void ParseSettings(const std::string& text, bool found, const std::string& iniPa
 		}
 	}
 	s.fallbackDll = ResolvePath(proxyDir, fallback.empty() ? std::string("CvGameCore_Expansion2_x86.dll") : fallback);
-	s.x64Dir = ResolvePath(proxyDir, x64Dir.empty() ? std::string("VP64") : x64Dir);
+	s.x64Dir = ResolvePath(proxyDir, x64Dir.empty() ? std::string("SP64") : x64Dir);
+	// 目录名迁移期：配置名不存在时，依次探测 SP64、VP64（旧部署）。
+	if (U8::Attributes(s.x64Dir) == INVALID_FILE_ATTRIBUTES)
+	{
+		static const char* const kFallbacks[] = {"SP64", "VP64"};
+		for (const char* name : kFallbacks)
+		{
+			const std::string cand = ResolvePath(proxyDir, std::string(name));
+			if (U8::Attributes(cand) != INVALID_FILE_ATTRIBUTES) { s.x64Dir = cand; break; }
+		}
+	}
 	s.serverExe = serverExe.empty() ? s.x64Dir + "\\server.exe" : ResolvePath(proxyDir, serverExe);
 	s.runRoot = runRoot.empty() ? s.x64Dir + "\\run" : ResolvePath(proxyDir, runRoot);
 	s.x64Dll = s.x64Dir + "\\" + X64DllName(s.x64Dir, std::string());  // issue 2606

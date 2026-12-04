@@ -1771,7 +1771,13 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	SYSTEMTIME t;
 	GetLocalTime(&t);
 	const std::wstring cfgDir = DirOfW(cfg);
-	const std::wstring root = cfgDir + L"\\VP64\\reports";
+	std::wstring root = cfgDir + L"\\SP64\\reports";
+	// 旧部署的报告在 VP64\reports：新目录不存在但旧目录存在时读旧。
+	if (!IsDir(root))
+	{
+		const std::wstring legacy = cfgDir + L"\\VP64\\reports";
+		if (IsDir(legacy)) root = legacy;
+	}
 	if (cfgDir.empty() || !MakeDirsW(root))
 	{
 		Out(L"report: FAILED: the reports folder " + root + L" cannot be created (Windows error " + Num(GetLastError()) +
@@ -1797,7 +1803,17 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	// where the patch's files are, by the proxy's rules (sp64proxy.ini beside the helper and the proxy)
 	const std::wstring self = ExeDir();
 	std::string v;
-	const std::wstring x64Dir = ResolveW(self, IniGet(ini, "x64_dir", &v) && !v.empty() ? Widen(v) : std::wstring(L"VP64"));
+	std::wstring x64Dir = ResolveW(self, IniGet(ini, "x64_dir", &v) && !v.empty() ? Widen(v) : std::wstring(L"SP64"));
+	// 目录名迁移期：配置名不存在时，依次探测 SP64、VP64（旧部署）。
+	if (!IsDir(x64Dir))
+	{
+		static const wchar_t* const kFallbacks[] = {L"SP64", L"VP64"};
+		for (size_t i = 0; i < sizeof(kFallbacks) / sizeof(kFallbacks[0]); ++i)
+		{
+			const std::wstring cand = ResolveW(self, kFallbacks[i]);
+			if (IsDir(cand)) { x64Dir = cand; break; }
+		}
+	}
 	const std::wstring user = UserFolderFor(self + L"\\vpproxy.log", cfg);
 	std::wstring runRoot;
 	std::wstring runRule;
@@ -2137,7 +2153,7 @@ int main()  // narrow entry: a wide one does not link with VC9 libcmt + lld (rel
 		                L"Make a diagnostic report of the Vox Populi 64-bit patch?\r\n\r\nIt collects the patch's logs of the "
 		                L"last game, its settings, your game's graphics settings and system details (Windows version, graphics "
 		                L"card and driver, memory) into one folder and one zip file under My Games\\Sid Meier's Civilization "
-		                L"5\\VP64\\reports, for an issue about a wrong picture, a stutter or another problem. It holds no "
+		                L"5\\SP64\\reports, for an issue about a wrong picture, a stutter or another problem. It holds no "
 		                L"saves, no user or computer names and no Steam id. Close the game first.",
 		                L"Vox Populi 64-bit patch: diagnostic report", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
 			return 0;

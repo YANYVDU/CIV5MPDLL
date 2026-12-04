@@ -926,7 +926,16 @@ static void ChooseRecordDir(const wchar_t* outDir)
 	wchar_t pat[MAX_PATH], best[MAX_PATH] = L"";
 	const size_t ol = wcslen(outDir);
 	const wchar_t* sep = (ol && (outDir[ol - 1] == L'\\' || outDir[ol - 1] == L'/')) ? L"" : L"\\";
-	_snwprintf_s(pat, _TRUNCATE, L"%s%sVP64\\run\\*-%lu-*", outDir, sep, GetCurrentProcessId());
+	// 新部署的 run 目录在 SP64\run；旧部署（旧代理）仍是 VP64\run，新目录不存在时回退。
+	wchar_t runDir[MAX_PATH];
+	_snwprintf_s(runDir, _TRUNCATE, L"%s%sSP64\\run", outDir, sep);
+	if (GetFileAttributesW(runDir) == INVALID_FILE_ATTRIBUTES)
+	{
+		wchar_t legacy[MAX_PATH];
+		_snwprintf_s(legacy, _TRUNCATE, L"%s%sVP64\\run", outDir, sep);
+		if (GetFileAttributesW(legacy) != INVALID_FILE_ATTRIBUTES) wcscpy_s(runDir, legacy);
+	}
+	_snwprintf_s(pat, _TRUNCATE, L"%s\\*-%lu-*", runDir, GetCurrentProcessId());
 	wchar_t mid[32]; _snwprintf_s(mid, _TRUNCATE, L"-%lu-", GetCurrentProcessId());
 	WIN32_FIND_DATAW fd;
 	HANDLE h = FindFirstFileW(pat, &fd);
@@ -944,7 +953,7 @@ static void ChooseRecordDir(const wchar_t* outDir)
 	}
 	if (best[0])
 	{
-		_snwprintf_s(g_recordDir, _TRUNCATE, L"%s%sVP64\\run\\%s", outDir, sep, best);
+		_snwprintf_s(g_recordDir, _TRUNCATE, L"%s\\%s", runDir, best);
 		g_recordInRun = true;
 	}
 	else
