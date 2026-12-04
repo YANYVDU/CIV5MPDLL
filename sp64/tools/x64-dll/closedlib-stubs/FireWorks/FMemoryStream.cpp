@@ -25,6 +25,30 @@ FMemoryStream::FMemoryStream()
 {
 }
 
+FMemoryStream::FMemoryStream(int size, const void* data, bool bRealloc)
+	: FDataStream()
+	, m_pStart(NULL)
+	, m_pData(NULL)
+	, m_pStop(NULL)
+	, m_pEndOfBuffer(NULL)
+	, m_bRealloc(bRealloc)
+	, m_bReallocMin(false)
+	, m_uMemoryPool(2)
+	, m_uMemoryTag(0)
+{
+	Init(size, data, bRealloc);
+}
+
+char* FMemoryStream::GetBuf()
+{
+	return m_pStart;
+}
+
+const char* FMemoryStream::GetBuf() const
+{
+	return m_pStart;
+}
+
 FMemoryStream::~FMemoryStream(void)
 {
 	if(m_bRealloc)
