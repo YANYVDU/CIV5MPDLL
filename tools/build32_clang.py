@@ -93,9 +93,9 @@ def compiler_env():
     inc = [str(sdk6 / 'Include'), str(vc9 / 'VC' / 'include')]
     lib = [str(sdk6 / 'Lib'), str(vc9 / 'VC' / 'lib')]
     vendored = HERE.parent / 'third_party' / 'vc9-runtime'
-    if (vendored / 'include').is_dir():
-        inc.insert(0, str(vendored / 'include'))
-        lib.insert(0, str(vendored / 'lib'))
+    if (vendored / 'include' / 'vc9').is_dir():
+        inc = [str(vendored / 'include' / 'vc9'), str(vendored / 'include' / 'sdk6')] + inc
+        lib = [str(vendored / 'lib')] + lib
     env = dict(os.environ)
     env['INCLUDE'] = ';'.join(inc)
     env['LIB'] = ';'.join(lib)
@@ -123,6 +123,7 @@ def main():
     ap.add_argument('--linker', choices=['lld', 'link'], default='lld')
     ap.add_argument('--drop-lib', action='append', default=[])
     ap.add_argument('--keep-going', action='store_true')
+    ap.add_argument('--show-includes', action='store_true', help='write out/headers.txt with every header the sources pull in')
     a = ap.parse_args()
     src = Path(a.src).resolve()
     out = Path(a.out).resolve()
@@ -138,6 +139,8 @@ def main():
              '/clang:-fno-threadsafe-statics',
              '/FI' + str(HERE / 'vp32_prelude.h'), '/FI' + 'CvGameCoreDLLPCH.h', '/Fo' + str(obj) + '\\']
     flags += ['/D' + d for d in DEFINES] + inc
+    if a.show_includes:
+        flags.append('/showIncludes')
     if a.no_fireworks_lib:
         # FireWorksWin32.lib is dropped: the DLL must free FString buffers the way the game EXE
         # allocates them (the EXE's own memory hooks / small-object allocator), see
@@ -155,11 +158,17 @@ def main():
         stubs.append(Path(extra))
     objs = []
 
+    seen = []
+
     def build(one):
         o = obj / (one.stem + '.obj')
         f = [x for x in flags if not ('closedlib-stubs' in str(one) and x.startswith('/FI'))]
         argv = [CLANG] + f + [str(one)]
         r = subprocess.run(argv, capture_output=True, text=True, errors='replace', env=env)
+        if r.returncode == 0 and a.show_includes:
+            for line in (r.stdout + r.stderr).splitlines():
+                if 'including file:' in line:
+                    seen.append(line.split('including file:', 1)[1].strip())
         return one, o, r
 
     failed = []
@@ -181,6 +190,10 @@ def main():
                     break
     if failed:
         sys.exit('compile failed for %d file(s); %d object(s) made in %.0f s' % (len(failed), len(objs), time.time() - t0))
+    if a.show_includes:
+        heads = out / 'headers.txt'
+        heads.write_text('\n'.join(sorted(set(seen))) + '\n', encoding='utf-8')
+        print('headers: %d -> %s' % (len(set(seen)), heads))
 
     # link
     libs = []
