@@ -116,11 +116,14 @@
 
 namespace
 {
+int g_lang = 0;  // 0 简体中文, 1 English (the GUI's choice; the command lines default to Chinese)
 const wchar_t* const kTitle = L"Super Power 64 位补丁：错误报告";
-const wchar_t* const kDefaultHandin =
-	L"请把附带报告作为新 issue 提交：https://github.com/LoneGazebo/Community-Patch-DLL/issues/new";
-const wchar_t* const kPublic =
-	L"该仓库的 issue 是公开的：提交前请先检查报告，并去掉你不想公开的内容。";
+const wchar_t* const kDefaultHandin[2] = {
+	L"请把 .zip 文件上传到 QQ 群的反馈文件夹（群文件 → 反馈）。",
+	L"Upload the .zip file to the QQ group's feedback folder (Group Files → Feedback)."};
+const wchar_t* const kPublic[2] = {
+	L"反馈时请说明你看到了什么、发生的时间（回合数、当时屏幕上的内容）。",
+	L"Also say what you saw and when (the turn, what was on screen)."};
 const wchar_t* const kDefaultSummary =
 	L"报告包含补丁的版本与文件校验、失败的步骤及其错误、补丁的日志与选项、游戏的显示与图形设置，以及系统信息（Windows 版本、"
 	L"显卡与驱动、内存）。报告不含存档、用户名、计算机名和 Steam id。";
@@ -955,8 +958,8 @@ void ReportLines(Popup& p, const std::wstring& reportArg, const std::wstring& op
 		p.lines.push_back(L"在 " + p.report + L" 找不到错误报告。补丁日志 sp64proxy.log 里有原因。");
 	}
 	std::string h;
-	p.lines.push_back(IniGet(options, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin));
-	p.lines.push_back(kPublic);
+	p.lines.push_back(IniGet(options, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin[g_lang]));
+	p.lines.push_back(kPublic[g_lang]);
 }
 
 void OpenFolder(const std::wstring& dir, bool noUi)
@@ -2065,17 +2068,30 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	std::vector<std::wstring> say;
 	if (!grey.empty()) say.push_back(L"WARNING: " + grey);   // ticket 0872: first, it may be the whole answer
 	if (!oc.warning.empty()) say.push_back(L"WARNING: " + oc.warning);   // ticket 0877: likewise (RTSS)
-	say.push_back(L"A diagnostic report was written to " + dir + L" (report.txt and " + Num((unsigned long)attached.size()) +
-	              L" file(s)).");
-	if (zipped)
-		say.push_back(L"The same files are in one zip file, ready to attach: " + zip + L" (" +
-		              Num((unsigned long)zbytes.size()) + L" bytes).");
+	if (g_lang == 0)
+		say.push_back(L"诊断报告已写入 " + dir + L"（report.txt 和 " + Num((unsigned long)attached.size()) + L" 个文件）。");
 	else
-		say.push_back(L"The zip file " + zip + L" could not be written (Windows error " + Num(err) +
-		              L"); attach the folder's files instead.");
+		say.push_back(L"A diagnostic report was written to " + dir + L" (report.txt and " + Num((unsigned long)attached.size()) +
+		              L" file(s)).");
+	if (zipped)
+	{
+		if (g_lang == 0)
+			say.push_back(L"同样内容已打包成一个 zip 文件，可直接上传：" + zip + L"（" + Num((unsigned long)zbytes.size()) + L" 字节）。");
+		else
+			say.push_back(L"The same files are in one zip file, ready to attach: " + zip + L" (" +
+			              Num((unsigned long)zbytes.size()) + L" bytes).");
+	}
+	else
+	{
+		if (g_lang == 0)
+			say.push_back(L"zip 文件 " + zip + L" 未能写入（Windows 错误 " + Num(err) + L"）；请直接上传文件夹里的文件。");
+		else
+			say.push_back(L"The zip file " + zip + L" could not be written (Windows error " + Num(err) +
+			              L"); attach the folder's files instead.");
+	}
 	std::string h;
-	say.push_back(IniGet(ini, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin));
-	say.push_back(kPublic);
+	say.push_back(IniGet(ini, "handin", &h) && !h.empty() ? Widen(h) : std::wstring(kDefaultHandin[g_lang]));
+	say.push_back(kPublic[g_lang]);
 	for (size_t i = 0; i < say.size(); ++i) Out(L"report: " + say[i]);
 	if (noUi) Out(zipped ? L"open: explorer /select," + zip : L"open: explorer " + dir);
 	else
@@ -2236,6 +2252,7 @@ static LRESULT CALLBACK GuiProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (id == 1001 && code == CBN_SELCHANGE)
         {
             g->lang = (int)SendMessageW(g->combo, CB_GETCURSEL, 0, 0);
+            g_lang = g->lang;
             GuiApplyText(*g);
         }
         else if (id == 1003) GuiGenerateLog(*g);
@@ -2251,6 +2268,7 @@ static LRESULT CALLBACK GuiProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static int ShowMainGui(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt)
 {
     MainGuiState g;
+    g_lang = 0;
     g.lang = 0;
     g.hwnd = g.combo = g.label = g.status = g.btnLog = g.btnSwitch = NULL;
     g.cfg = cfg;
