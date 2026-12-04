@@ -52,7 +52,6 @@ DEST = os.path.join(REPO, r'proxy\model\lua.json')
 
 CLANG = r'"D:\Tools\LLVM\bin\clang-cl.exe"'
 ENV = {
-    'x86': r'"C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat"',
     'x64': r'"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"',
 }
 INCLUDES = ['CvGameCoreDLL_Expansion2', r'CvWorldBuilderMap\include', r'CvGameCoreDLLUtil\include',
@@ -63,7 +62,7 @@ DEFINES = ['FXS_IS_DLL', 'WIN32', '_WINDOWS', '_USRDLL', 'EXTERNAL_PAUSING', 'CV
            'FINAL_RELEASE', '_CRT_SECURE_NO_WARNINGS', '_WINDLL', 'NDEBUG', 'STRONG_ASSUMPTIONS',
            'VPRELEASE_ERRORMSG']
 ARCH_ARGS = {
-    'x86': ['-m32'],
+    'x86': ['-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1'],
     'x64': ['-m64', '/std:c++14', '/D_HAS_AUTO_PTR_ETC=1', '/D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS',
             '/DVP_OUT_OF_PROCESS'],
 }
@@ -125,15 +124,13 @@ def rel(path):
 
 
 def _x86_vendored_env():
-    """INCLUDE/LIB for the 32-bit clang run: the vendored VC9/6.0A set, or a local install as fallback."""
+    """INCLUDE/LIB for the 32-bit clang run: the vendored VC9/6.0A set (third_party/vc9-runtime); no VS 2008 install."""
     vend = os.path.join(os.path.dirname(REPO), 'third_party', 'vc9-runtime')
-    vc9 = os.environ.get('SP64_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0')
-    sdk6 = os.environ.get('SP64_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A')
-    if os.path.isdir(os.path.join(vend, 'include', 'vc9')):
-        return (os.path.join(vend, 'include', 'sdk6') + ';' + os.path.join(vend, 'include', 'vc9'),
-                os.path.join(vend, 'lib'))
-    return (os.path.join(sdk6, 'Include') + ';' + os.path.join(vc9, 'VC', 'include'),
-            os.path.join(sdk6, 'Lib') + ';' + os.path.join(vc9, 'VC', 'lib'))
+    if not os.path.isdir(os.path.join(vend, 'include', 'vc9')):
+        raise SystemExit('third_party/vc9-runtime is missing (%s): the 32-bit run takes the VC9 / 6.0A headers and '
+                         'libraries from there; no VS 2008 install is used' % vend)
+    return (os.path.join(vend, 'include', 'sdk6') + ';' + os.path.join(vend, 'include', 'vc9'),
+            os.path.join(vend, 'lib'))
 
 
 def clang_cmd(arch, src, extra):
@@ -148,7 +145,8 @@ def clang_cmd(arch, src, extra):
 
 def clang_env():
     """Environment for a clang_cmd() process. VSCMD_SKIP_SENDTELEMETRY: vcvars otherwise starts a background
-    PowerShell for its telemetry (bug 0108; issue 0147). vsvars32.bat (x86, VS 2008) ignores it."""
+    PowerShell for its telemetry (bug 0108; issue 0147). The x86 run sets INCLUDE/LIB from the vendored tree and
+    needs no Visual Studio 2008 install."""
     return dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
 
 

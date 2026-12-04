@@ -37,7 +37,7 @@ def check(name, ok, detail=''):
 
 
 def build(d):
-    common = [tc.CLANG, '-m32', '/MD', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld', '/I' + str(SRC)]
+    common = [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MD', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld', '/I' + str(SRC)]
     src = str(HERE / 'thread_stop_test.cpp')
     dll = d / 'thread_stop_test.dll'
     exe = d / 'thread_stop_host.exe'

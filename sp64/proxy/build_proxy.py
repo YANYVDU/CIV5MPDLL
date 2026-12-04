@@ -3,8 +3,8 @@
     python proxy/build_proxy.py --out <dir> --src <fork source> [--gen <generated dir>] [--config release|debug]
                                 [--unlocked] [--jobs N] [--repo-commit <commit>]
 
-The proxy is `CvGameCore_Expansion2.dll` for the 32-bit EXE: x86, clang-cl -m32 in the VS 2008 environment (VC9
-headers, msvcr90, C++11 language at most), the DLL's include dirs and defines (proxy/gen/toolchain.py), exporting only
+The proxy is `CvGameCore_Expansion2.dll` for the 32-bit EXE: x86, clang-cl -m32 with the vendored VC9 headers
+(third_party/vc9-runtime, no VS 2008 install; msvcr90, C++11 language at most), the DLL's include dirs and defines (proxy/gen/toolchain.py), exporting only
 DllGetGameContext and importing lua51_Win32.dll like the real DLL (the engine's Lua module is used).
 
 Steps (each logged to <out>/build-proxy.log; summary in <out>/build-proxy.json):
@@ -20,7 +20,7 @@ Steps (each logged to <out>/build-proxy.log; summary in <out>/build-proxy.json):
 2b. exebuild  tools/exebuild/emit_header.py --out <out>/gen-exebuild (ticket 4960, epic 0590, D202): the EXE address
             header vp_exe_tables.gen.h from the local per-build tables (setting exe_tables); the build fails, naming the
             setting, without it. <out>/gen-exebuild and exebuild/include are on the include path.
-3. vpipc    ipc/src/*.cpp compiled for x86 (/MD, VC9) into <out>/obj/vpipc_x86.lib.
+3. vpipc    ipc/src/*.cpp compiled for x86 (/MD, the vendored VC9 headers) into <out>/obj/vpipc_x86.lib.
 4. compile  <gen>/common/vp_ids.gen.cpp, <gen>/proxy/*.cpp and proxy/src/*.cpp with the DLL's flags; first
             <out>/obj/buildinfo/vp_build_info.h (proxy/gen/build_info.py: repo commit, dirty flag, DLL pin; issue
             2704), which sp64proxy.log's first line reports with the proxy's own SHA-256 (proxy/include/vp_buildid.h).
@@ -29,7 +29,7 @@ Steps (each logged to <out>/build-proxy.log; summary in <out>/build-proxy.json):
             the first word of <repo>/.repo-commit, else "unknown (archive: ...)" with a LOUD line in the build log.
 5. link     lld-link /DLL with a .def exporting DllGetGameContext only: <out>/bin/CvGameCore_Expansion2.dll + .pdb;
             the msvcr90 side-by-side manifest is written by the linker to a file and embedded as resource id 2 with
-            the SDK v6.0A mt.exe (llvm-mt cannot: research/03-dll-engine-boundary/ipc-design-and-measurements.md 7.3).
+            the Windows SDK mt.exe (10/11, found by toolchain.find_mt; SP64_MT names one; llvm-mt cannot: research/03-dll-engine-boundary/ipc-design-and-measurements.md 7.3).
 5b. helper  proxy/helper/sp64helper.cpp + proxy_cfgini.cpp (issue 3520: config.ini on/off/status, the failure popup;
             D119, D125) -> <out>/bin/sp64helper.exe: x86,
             static CRT, GUI subsystem, imports only kernel32, user32, gdi32 and shell32 (checked; no network, D120).
@@ -79,7 +79,6 @@ import linkcheck  # noqa: E402  tools/x64-dll/linkcheck.py (one-off 9023, P10)
 LLVM_BIN = Path(tc.CLANG).parent
 LLVM_LIB = LLVM_BIN / 'llvm-lib.exe'
 READOBJ = LLVM_BIN / 'llvm-readobj.exe'
-SDK_MT = Path(os.environ.get('SP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A') / 'bin' / 'mt.exe'
 VPIPC_DEFS = ['WIN32_LEAN_AND_MEAN', 'NOMINMAX', '_WIN32_WINNT=0x0601', '_CRT_SECURE_NO_WARNINGS']
 DLL_NAME = 'CvGameCore_Expansion2.dll'
 # Imports the proxy may have: the CRT (msvcr90 and msvcp90, the VC9 STL: both in the Microsoft.VC90.CRT assembly the
@@ -376,23 +375,6 @@ def full_purity_test(src, info, dll, out, skip):
     return dict(rec, stamp=str(stamp))
 
 
-def capture_env(bat):
-    cp = subprocess.run('cmd /d /s /c ""%s" >NUL && set"' % bat, capture_output=True, text=True, errors='replace')
-    env = {}
-    for line in cp.stdout.splitlines():
-        if '=' in line:
-            k, v = line.split('=', 1)
-            env[k] = v
-    if 'INCLUDE' not in env:
-        raise BuildError('could not capture the VS 2008 environment from %s' % bat)
-    sdk = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A'
-    if sdk + r'\Include' not in env.get('INCLUDE', ''):
-        env['INCLUDE'] = sdk + r'\Include;' + env.get('INCLUDE', '')
-    if sdk + r'\Lib' not in env.get('LIB', ''):
-        env['LIB'] = sdk + r'\Lib;' + env.get('LIB', '')
-    return env
-
-
 def run(cmd, env, cwd=None):
     cp = subprocess.run(cmd, capture_output=True, text=True, errors='replace', env=env, cwd=cwd)
     out = '\n'.join(l for l in (cp.stdout + cp.stderr).splitlines()
@@ -582,7 +564,7 @@ def main():
         exegen = out / 'gen-exebuild'
         emit_exe_tables(exegen)
 
-        env = x64build.repro_env(capture_env(tc.ENV_BAT['x86']))   # issue 0115: SOURCE_DATE_EPOCH
+        env = x64build.repro_env(tc.x86_env())   # issue 0115: SOURCE_DATE_EPOCH; the vendored VC9/6.0A tree
         obj = out / 'obj'
         bin_ = out / 'bin'
         for d in (obj / 'vpipc', obj / 'proxy', bin_):
@@ -595,7 +577,7 @@ def main():
         repro = x64build.repro_cl_args((REPO, 'VPREPO'), (src, 'VPSRC'), (out, 'VPOUT'), (gen.parent, 'VPGEN'))
 
         # 3. vpipc
-        vflags = ['-m32', '/MD', '/EHsc', '/W3', '/Zc:wchar_t', '-msse3'] + opt + dbg + repro + \
+        vflags = tc.ARCH_ARGS['x86'] + ['/MD', '/EHsc', '/W3', '/Zc:wchar_t', '-msse3'] + opt + dbg + repro + \
             ['/I' + str(REPO / 'ipc' / 'include'), '/I' + str(REPO / 'ipc' / 'src')] + ['/D' + d for d in VPIPC_DEFS] +             stl_setting_args(obj)   # ticket 0609: vpipc is linked into the proxy, one module
         vtus = [(p, obj / 'vpipc' / (p.stem + '.obj'), vflags) for p in sorted((REPO / 'ipc' / 'src').glob('*.cpp'))]
         log('[vpipc] %d sources' % len(vtus))
@@ -668,14 +650,13 @@ def main():
         mtext = manifest.read_text(errors='replace')
         if 'Microsoft.VC90.CRT' not in mtext:
             raise BuildError('the manifest has no Microsoft.VC90.CRT dependency:\n' + mtext)
-        if not SDK_MT.exists():
-            raise BuildError('SDK v6.0A mt.exe not found at %s' % SDK_MT)
-        rc, o = run([str(SDK_MT), '-nologo', '-manifest', str(manifest), '-outputresource:%s;#2' % dll], env)
+        mt = tc.find_mt()
+        rc, o = run([str(mt), '-nologo', '-manifest', str(manifest), '-outputresource:%s;#2' % dll], env)
         if rc:
             LOG.append(o)
             raise BuildError('mt.exe exited %d: %s' % (rc, o[-2000:]))
         dep = re.search(r"name='Microsoft\.VC90\.CRT' version='([^']+)'", mtext)
-        log('[manifest] embedded as resource id 2 with %s (Microsoft.VC90.CRT %s)' % (SDK_MT, dep.group(1) if dep else '?'))
+        log('[manifest] embedded as resource id 2 with %s (Microsoft.VC90.CRT %s)' % (mt, dep.group(1) if dep else '?'))
 
         # 5b. helper (issue 3520): the error popup sp64helper.exe, shipped beside the DLL
         helper = build_helper(env, obj, bin_, opt, repro, a.config)

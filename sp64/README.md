@@ -94,7 +94,7 @@ build_sp64.cmd
 
 ## 去掉 VS2008/VS2013 安装要求（2026-12-04）
 
-- 32 位 DLL、proxy、helper 编译不再调用 `vsvars32.bat`：VC9 头/库与 6.0A SDK 头/库已 vendored 到 `third_party/vc9-runtime`（157 头 + 20 库，~28.6 MB），`SP64_VC9_ROOT` / `SP64_SDK6_ROOT` 仅作本地兜底。
+- 32 位 DLL、proxy、helper 编译不再调用 `vsvars32.bat`：VC9 头/库与 6.0A SDK 头/库已 vendored 到 `third_party/vc9-runtime`（当时 157 头 + 20 库，~28.6 MB；2026-12-05 已补全，见下文「全量去除 VS2008」）。
 - 删除 VS2010/2012/2013 工程、`MPDLLCompile.props`（唯一 VS2013 引用）与旧 `build_vp_clang.py`；x64 工程仍用 VS2022（v143）。
 - 32 位构建需要：LLVM 19 + Python + 本仓库；不再需要安装 VS2008 或 VS2013。
 
@@ -130,4 +130,14 @@ build_sp64.cmd
 - `python -I sp64/server/tests/wbpath/run_wbpath_test.py --out DIR`：34/34 通过。
 - 模态框与冻结守卫没有单元测试：需要带 EXE 的实机场景（`shell/tests/test_lockstep.py` 与进游戏弹框），留待实机验收。
 
-已知不一致（待修，与本次合入无关）：`sp64/proxy/build_proxy.py` 仍用 `capture_env(tc.ENV_BAT['x86'])`（VS2008 的 vsvars32.bat），而 `toolchain.run_in_env('x86')` 已改为 vendored 头；vendored 树只有 100 个 VC9 头（真实安装 180 个，缺 `errno.h`、`codeanalysis/sourceannotations.h` 等）。所以“proxy 不再需要 VS2008”目前只对 `run_in_env` 成立，代理产品构建仍要求 VS2008。
+## 全量去除 VS2008（2026-12-05）
+
+- 所有 x86 构建/测试不再调用 `vsvars32.bat`，也不再读机器上的 VS2008 路径：`toolchain.x86_env()` 只给 `third_party/vc9-runtime` 的 INCLUDE/LIB，构建入口（proxy、helper、32 位 DLL、ipc、测试、gen 工具）都用它；
+- 每个 x86 clang-cl 调用都带 `/clang:-fms-compatibility-version=15.00`：clang-cl 报告 `_MSC_VER 1500` 并生成 VC9 代码（没有 `__Init_thread_*` 魔术静态、`___std_terminate`、sized delete——VC9 的 CRT 里没有这些），再配 `/D_USE_DECLSPECS_FOR_SAL=1` 走 vendored `sal.h` 的 `__declspec` 路径；
+- vendored 树补全：VC9 include 由 100 个补到完整 219 个（含 `errno.h`、`codeanalysis/sourceannotations.h`），SDK 6.0A 按 x86 构建实际需要的头补齐（`cderr.h`、`commdlg.h`、`winsock.h` 等 20 个）；
+- manifest 的 `mt.exe` 改用 Windows SDK 10/11（`toolchain.find_mt()`，`SP64_MT` 可指定；llvm-mt 不支持 `-outputresource`），不再是 SDK 6.0A 的；
+- 研究/导出工具（`run_ab`、`save-width-census`、`cleanbuild`、exebuild 测试）同步改为 vendored 环境；
+- 验证：`build_sp64` 全链路（server、proxy、shell、x64 DLL、kit）通过，proxy 的产品构建在纯 vendored 环境下链接成功（sha256 见构建日志）；
+- 32 位闭源库版本也已在无 VS2008/VS2013 的环境下链接成功：`tools/build32_clang.py --src .`（`--linker` 默认 `auto`，闭源库用 VS2022 的 link.exe /LTCG；`comsuppw.lib` 已 vendored，`tools/x86/msvc2013_math_helpers.cpp` 提供闭源对象要的 `__ftol3`），产物 `BuildTemp\build32-final\CvGameCore_Expansion2.dll` 9,320,960 字节；
+- 32 位测试/研究工具（proxy 测试、`run_ab`、`save-width-census`、exebuild 测试、`cleanbuild`）同步改为 vendored 环境；
+- 已知限制：这些测试的 ASan 部分在本机初始化即失败（`interception_win.cpp:172`，与本次改动无关）；`--no-fireworks-lib` 的 open 替换路线（openfires）还需要补 FLua/PlayerVoteTypes 桩才能链接，属另一项工作。

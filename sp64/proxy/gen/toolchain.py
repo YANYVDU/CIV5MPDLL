@@ -1,7 +1,7 @@
 """Shared toolchain settings for the proxy generator scripts (epic 2100).
 
 Both configurations mirror the DLL's own builds:
-  x86 = build_vp_clang.py in the fork (clang-cl -m32 in the VS 2008 environment: VC9 headers, C++11 default)
+  x86 = clang-cl -m32 with the vendored VC9/6.0A headers and libraries (third_party/vc9-runtime; no VS 2008 install)
   x64 = tools/x64-dll/build.py (clang-cl -m64 with the MSVC 14.4x STL from vcvars64, /std:c++14, VP_OUT_OF_PROCESS)
 Every Windows path is a raw string (COMMON.md rule 12).
 
@@ -160,12 +160,10 @@ CLANG = os.path.join(_LLVM_DIR, 'clang-cl.exe')
 LLD_LINK = os.path.join(_LLVM_DIR, 'lld-link.exe')
 
 
-def _pick_vcvars(arch):
-    env = os.environ.get('SP64_VCVARS64' if arch == 'x64' else 'SP64_VCVARS32')
+def _pick_vcvars_x64():
+    env = os.environ.get('SP64_VCVARS64')
     if env and os.path.isfile(env):
         return env
-    if arch == 'x86':
-        return r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
     for base in (r'C:\Program Files\Microsoft Visual Studio\2022', r'C:\Program Files (x86)\Microsoft Visual Studio\2022'):
         for ed in ('Community', 'Professional', 'Enterprise', 'BuildTools'):
             p = os.path.join(base, ed, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat')
@@ -175,9 +173,51 @@ def _pick_vcvars(arch):
 
 
 ENV_BAT = {
-    'x86': _pick_vcvars('x86'),
-    'x64': _pick_vcvars('x64'),
+    'x64': _pick_vcvars_x64(),
 }
+
+# The vendored VC9 / Windows SDK 6.0A headers and libraries (third_party/vc9-runtime): every x86 build and test takes
+# them from there. No Visual Studio 2008 install is consulted or needed; the tree also carries the VS 2008 standard C
+# headers (errno.h, cassert, codeanalysis/sourceannotations.h, ...) so that a test may compile C sources (Lua) too.
+VENDORED_X86 = os.path.join(os.path.dirname(REPO), 'third_party', 'vc9-runtime')
+
+
+def x86_env():
+    """The x86 compiler environment (INCLUDE/LIB) of the vendored tree. A plain dict: no shell, no vsvars32.bat."""
+    inc = [os.path.join(VENDORED_X86, 'include', 'sdk6'), os.path.join(VENDORED_X86, 'include', 'vc9')]
+    lib = os.path.join(VENDORED_X86, 'lib')
+    if not os.path.isdir(inc[1]):
+        raise RuntimeError('third_party/vc9-runtime is missing (%s): the x86 builds and tests take the VC9 / 6.0A '
+                           'headers and libraries from there; no VS 2008 install is used' % VENDORED_X86)
+    env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
+    env['INCLUDE'] = ';'.join(inc)
+    env['LIB'] = lib
+    return env
+
+
+def find_mt():
+    """The Windows SDK's mt.exe (10 or 11, x86; SP64_MT names one): the linker manifest is embedded as a resource with
+    -outputresource, which llvm-mt does not implement. No SDK 6.0A tool is used."""
+    p = os.environ.get('SP64_MT')
+    if p:
+        if os.path.isfile(p):
+            return p
+        raise RuntimeError('SP64_MT %s: no such file' % p)
+    import shutil
+    for base in (r'C:\Program Files (x86)\Windows Kits\10\bin', r'C:\Program Files\Windows Kits\10\bin',
+                 r'C:\Program Files (x86)\Windows Kits\11\bin', r'C:\Program Files\Windows Kits\11\bin',
+                 r'C:\Program Files (x86)\Windows Kits\12\bin', r'C:\Program Files\Windows Kits\12\bin'):
+        if not os.path.isdir(base):
+            continue
+        for ver in sorted((d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))), reverse=True):
+            cand = os.path.join(base, ver, 'x86', 'mt.exe')
+            if os.path.isfile(cand):
+                return cand
+    found = shutil.which('mt.exe')
+    if found:
+        return found
+    raise RuntimeError('no mt.exe found: install a Windows 10/11 SDK or set SP64_MT (llvm-mt cannot embed a manifest '
+                       'resource); the VS 2008 / SDK 6.0A copy is no longer used')
 INCLUDES = ['CvGameCoreDLL_Expansion2', r'CvWorldBuilderMap\include', r'CvGameCoreDLLUtil\include',
     r'ThirdPartyLibs\protobuf25\include',
             r'CvLocalization\include', r'CvGameDatabase\include', r'FirePlace\include',
@@ -186,7 +226,10 @@ DEFINES = ['FXS_IS_DLL', 'WIN32', '_WINDOWS', '_USRDLL', 'EXTERNAL_PAUSING', 'CV
            'FINAL_RELEASE', '_CRT_SECURE_NO_WARNINGS', '_WINDLL', 'NDEBUG', 'STRONG_ASSUMPTIONS',
            'VPRELEASE_ERRORMSG']
 ARCH_ARGS = {
-    'x86': ['-m32'],
+    # MSVC 9 compatibility (report _MSC_VER 1500, the VC9 code generation: no __Init_thread_* magic statics, no
+    # ___std_terminate, no sized delete - VC9's CRT has none of them) and the vendored sal.h's __declspec path
+    # (the attribute one expands MSVC-only [SA_...] syntax that clang cannot parse)
+    'x86': ['-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1'],
     'x64': ['-m64', '/std:c++14', '/D_HAS_AUTO_PTR_ETC=1', '/D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS',
             '/DVP_OUT_OF_PROCESS'],
 }
@@ -202,20 +245,7 @@ def run_in_env(arch, argv, cwd=None):
     """Run argv (list) inside the arch's compiler environment; returns CompletedProcess (text)."""
     env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
     if arch == 'x86':
-        # No VS2008 install needed: the VC9 and 6.0A SDK headers/libraries are vendored under
-        # third_party/vc9-runtime (SP64_VC9_ROOT / SP64_SDK6_ROOT fall back to a local install).
-        vend = os.path.join(os.path.dirname(REPO), 'third_party', 'vc9-runtime')
-        vc9 = os.environ.get('SP64_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0')
-        sdk6 = os.environ.get('SP64_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A')
-        if os.path.isdir(os.path.join(vend, 'include', 'vc9')):
-            inc = [os.path.join(vend, 'include', 'sdk6'), os.path.join(vend, 'include', 'vc9')]
-            lib = [os.path.join(vend, 'lib')]
-        else:
-            inc = [os.path.join(sdk6, 'Include'), os.path.join(vc9, 'VC', 'include')]
-            lib = [os.path.join(sdk6, 'Lib'), os.path.join(vc9, 'VC', 'lib')]
-        env['INCLUDE'] = ';'.join(inc)
-        env['LIB'] = ';'.join(lib)
-        return subprocess.run(argv, capture_output=True, text=True, errors='replace', cwd=cwd, env=env)
+        return subprocess.run(argv, capture_output=True, text=True, errors='replace', cwd=cwd, env=x86_env())
     args = ' '.join('"%s"' % a for a in argv)
     cmd = 'cmd /d /s /c ""%s" >NUL && %s"' % (ENV_BAT[arch], args)
     return subprocess.run(cmd, capture_output=True, text=True, errors='replace', cwd=cwd, env=env)

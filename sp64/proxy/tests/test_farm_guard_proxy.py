@@ -52,7 +52,7 @@ def build(s):
     d = s / 'bin'
     d.mkdir(parents=True, exist_ok=True)
     out = d / EXE
-    cp = rt.tc.run_in_env('x86', [rt.tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '/W3', '-fuse-ld=lld', '/D_CRT_SECURE_NO_WARNINGS',
+    cp = rt.tc.run_in_env('x86', [rt.tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '/W3', '-fuse-ld=lld', '/D_CRT_SECURE_NO_WARNINGS',
                                   '/DPROXY_FARM_GUARD_NO_SHELL'] + INCS + [str(x) for x in SRCS] + ['/Fe' + str(out)],
                           cwd=str(d))
     text = cp.stdout + cp.stderr

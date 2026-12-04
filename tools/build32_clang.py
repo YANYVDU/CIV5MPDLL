@@ -1,13 +1,19 @@
-# build32_clang.py - build the 32-bit CvGameCore_Expansion2.dll with clang-cl -m32 against the VC9 (VS2008)
-# headers and libraries, without MSBuild and without VS2013's cl 18.00.
+# build32_clang.py - build the 32-bit CvGameCore_Expansion2.dll with clang-cl -m32 against the vendored VC9 /
+# 6.0A headers and libraries (third_party/vc9-runtime; no VS 2008 or VS 2013 install), without MSBuild.
 #
 #   python build32_clang.py --src D:\Git\CIV5\dyy\CIV5MPDLL_32 --out %TEMP%\mpdll32-clang [--jobs 12]
-#                           [--no-fireworks-lib] [--extra-lib <path.lib>] [--keep-going]
+#                           [--no-fireworks-lib] [--linker auto|lld|link] [--extra-lib <path.lib>] [--keep-going]
 #
 # The flags, defines and the compiler environment are the ones proxy/gen/toolchain.py uses for the proxy (proven
-# by the shipped x86 proxy): clang-cl -m32 inside VS2008's vsvars32, the 6.0A SDK headers, /MD (msvcr90),
-# /EHsc, /Zc:wchar_t, -msse3. The source list and the include directories come from the 32-bit project file
-# (CvGameCoreDLL_Expansion2.vs2010.vcxproj), so this build always matches what MSBuild would compile.
+# by the shipped x86 proxy): clang-cl -m32 -fms-compatibility-version=15.00 against the vendored VC9 / 6.0A SDK
+# headers and libraries (no VS 2008 install), /MD (msvcr90), /EHsc, /Zc:wchar_t, -msse3.
+#
+# The closed libraries (FireWorksWin32.lib, CvWorldBuilderMapWin32.lib, ...) carry /GL objects, which lld-link
+# refuses: the default --linker auto then links with the VS 2022 link.exe (/LTCG). Their VS 2013 CRT needs
+# comsuppw.lib (vendored) and __ftol3 (tools/x86/msvc2013_math_helpers.cpp), so the closed build needs neither
+# VS 2008 nor VS 2013: clang-cl, Python, VS 2022 and this repository. The source list and the include directories come from the
+# 32-bit project file (CvGameCoreDLL_Expansion2.vs2010.vcxproj), so this build always matches what MSBuild would
+# compile.
 #
 # Phase 1 of the no-closed-libs plan: --no-fireworks-lib drops FirePlace\lib\FireWorksWin32.lib from the link
 # and compiles the open replacements in <toolchain>\64bit\tools\x64-dll\closedlib-stubs\FireWorks instead
@@ -47,9 +53,6 @@ def _pick_llvm_dir():
 _LLVM_DIR = _pick_llvm_dir()
 CLANG = os.path.join(_LLVM_DIR, 'clang-cl.exe')
 LLD = os.path.join(_LLVM_DIR, 'lld-link.exe')
-VS2008_BAT = os.environ.get('VP64_VCVARS32') or r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
-SDK6_INCLUDE = os.path.join(os.environ.get('VP64_SDK6') or r'C:\Program Files\Microsoft SDKs\Windows\v6.0A', 'Include')
-SDK6_LIB = r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\Lib'
 def _pick_msvc_link():
     import glob
     env = os.environ.get('VP64_MSVC_LINK')
@@ -86,19 +89,14 @@ LIB_DIRS = ['CvWorldBuilderMap\\lib', 'CvGameCoreDLLUtil\\lib', 'CvLocalization\
 
 
 def compiler_env():
-    """VC9 headers/libraries and the 6.0A SDK, passed explicitly: no VS2008 install needed once
-    third_party/vc9-runtime is present (VP32_VC9_ROOT / VP32_SDK6_ROOT override the roots)."""
-    vc9 = Path(os.environ.get('VP32_VC9_ROOT', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0'))
-    sdk6 = Path(os.environ.get('VP32_SDK6_ROOT', r'C:\Program Files\Microsoft SDKs\Windows\v6.0A'))
-    inc = [str(sdk6 / 'Include'), str(vc9 / 'VC' / 'include')]
-    lib = [str(sdk6 / 'Lib'), str(vc9 / 'VC' / 'lib')]
+    """VC9 headers/libraries and the 6.0A SDK from the vendored tree (third_party/vc9-runtime): no VS 2008 install."""
     vendored = HERE.parent / 'third_party' / 'vc9-runtime'
-    if (vendored / 'include' / 'vc9').is_dir():
-        inc = [str(vendored / 'include' / 'vc9'), str(vendored / 'include' / 'sdk6')] + inc
-        lib = [str(vendored / 'lib')] + lib
+    if not (vendored / 'include' / 'vc9').is_dir():
+        sys.exit('build32_clang: third_party/vc9-runtime is missing (%s): the 32-bit build takes the VC9 / 6.0A headers '
+                 'and libraries from there; no VS 2008 install is used' % vendored)
     env = dict(os.environ)
-    env['INCLUDE'] = ';'.join(inc)
-    env['LIB'] = ';'.join(lib)
+    env['INCLUDE'] = ';'.join([str(vendored / 'include' / 'vc9'), str(vendored / 'include' / 'sdk6')])
+    env['LIB'] = str(vendored / 'lib')
     env['VSCMD_SKIP_SENDTELEMETRY'] = '1'
     return env
 
@@ -120,7 +118,9 @@ def main():
     ap.add_argument('--extra-lib', action='append', default=[])
     ap.add_argument('--extra-include', action='append', default=[])
     ap.add_argument('--exclude', action='append', default=[])
-    ap.add_argument('--linker', choices=['lld', 'link'], default='lld')
+    ap.add_argument('--linker', choices=['auto', 'lld', 'link'], default='auto',
+                    help='auto: link.exe for the closed libraries (their /GL objects need its /LTCG), lld for the '
+                         'open replacement sources')
     ap.add_argument('--drop-lib', action='append', default=[])
     ap.add_argument('--keep-going', action='store_true')
     ap.add_argument('--show-includes', action='store_true', help='write out/headers.txt with every header the sources pull in')
@@ -132,10 +132,11 @@ def main():
     t0 = time.time()
 
     env = compiler_env()
-    print('clang-cl env: INCLUDE starts with 6.0A, LIB entries %d' % len(env.get('LIB', '').split(';')))
+    print('clang-cl env: the vendored VC9/6.0A tree, LIB entries %d' % len(env.get('LIB', '').split(';')))
 
     inc = ['/I' + str(src / i) for i in INCLUDES] + ['/I' + x for x in a.extra_include]
-    flags = ['-m32', '/c', '/MD', '/EHsc', '/Zc:wchar_t', '-msse3', '-Wno-everything', '/D_USE_DECLSPECS_FOR_SAL=1',
+    flags = ['-m32', '/c', '/MD', '/EHsc', '/Zc:wchar_t', '-msse3', '-Wno-everything',
+             '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1',
              '/clang:-fno-threadsafe-statics',
              '/FI' + str(HERE / 'vp32_prelude.h'), '/FI' + 'CvGameCoreDLLPCH.h', '/Fo' + str(obj) + '\\']
     flags += ['/D' + d for d in DEFINES] + inc
@@ -148,6 +149,10 @@ def main():
         flags.append('/DVP32_STRING_BLOCK_HOOK')
 
     srcs = [s for s in sources_of(src) if not any(re.search(x, s.name) for x in a.exclude)]
+    if not a.no_fireworks_lib:
+        # the closed libraries' objects call __ftol3/__ltod3 from the VS 2013 CRT: the helper file provides them, so
+        # the closed build needs no VS 2008/VS 2013 install either (link.exe of VS 2022 is used)
+        srcs.append(HERE / 'x86' / 'msvc2013_math_helpers.cpp')
     print('sources: %d' % len(srcs))
     if a.no_fireworks_lib:
         stubs = list((Path(a.stubs) / 'FireWorks').glob('*.cpp')) + list((Path(a.stubs) / 'common').glob('*.cpp'))
@@ -218,8 +223,12 @@ def main():
         libs.append(extra)
 
     dll = out / 'CvGameCore_Expansion2.dll'
-    argv = [LINK_EXE if a.linker == 'link' else LLD, '/DLL', '/OUT:' + str(dll), '/DEF:' + str(src / 'CvGameCoreDLL_Expansion2' / 'CvGameCoreDLL.def'),
-            '/DEBUG', '/OPT:REF', '/OPT:ICF', '/NOLOGO', '/LTCG', '/ERRORLIMIT:50'] + [str(o) for o in objs] + libs + \
+    # The closed libraries' objects are /GL: lld-link refuses them ('not a native COFF file'), link.exe links them with
+    # /LTCG. Without the closed libraries (--no-fireworks-lib + stubs) lld is enough.
+    use_link = a.linker == 'link' or (a.linker == 'auto' and not a.no_fireworks_lib)
+    linker = LINK_EXE if use_link else LLD
+    argv = [linker, '/DLL', '/OUT:' + str(dll), '/DEF:' + str(src / 'CvGameCoreDLL_Expansion2' / 'CvGameCoreDLL.def'),
+            '/DEBUG', '/OPT:REF', '/OPT:ICF', '/NOLOGO', '/LTCG'] + ([] if use_link else ['/ERRORLIMIT:50']) + [str(o) for o in objs] + libs + \
            ['kernel32.lib', 'user32.lib', 'gdi32.lib', 'winspool.lib', 'comdlg32.lib', 'advapi32.lib',
             'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'odbc32.lib', 'odbccp32.lib']
     r = subprocess.run(argv, capture_output=True, text=True, errors='replace', env=env)

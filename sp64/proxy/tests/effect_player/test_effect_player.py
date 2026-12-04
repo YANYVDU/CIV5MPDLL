@@ -61,7 +61,7 @@ def run_unit(argv, label, cwd, env=None, expect_fail=False, summary=r'effect_pla
 
 
 def build_clang(d, exe, sources, defs):
-    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
+    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
                        ['/D' + x for x in defs] + ['/I' + str(SRC), '/I' + str(COMMON)] + [str(x) for x in sources] +
                        ['/Fe' + str(exe)], cwd=str(d))
     return cp

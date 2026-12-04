@@ -29,10 +29,11 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 CLANG = r'D:\Tools\LLVM\bin\clang-cl.exe'
 VCVARS64 = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat'
-VS90 = os.path.join(os.environ.get('VS90COMNTOOLS', r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools' + '\\'), 'vsvars32.bat')
+VENDORED = Path(__file__).resolve().parents[4] / 'third_party' / 'vc9-runtime'
 
 INCLUDE_DIRS = ['CvGameCoreDLL_Expansion2', 'CvWorldBuilderMap\\include', 'CvGameCoreDLLUtil\\include',
                 'CvLocalization\\include', 'CvGameDatabase\\include', 'FirePlace\\include',
@@ -46,11 +47,11 @@ COMMON = ['/Zs', '/EHsc', '/fp:precise', '/Zc:wchar_t', '/clang:-fno-caret-diagn
           '-Wno-invalid-offsetof', '-Wno-tautological-constant-out-of-range-compare', '-Wno-comment',
           '-Wno-enum-constexpr-conversion']
 ARCH_ARGS = {
-    'x86': ['-m32', '-msse3', '/MD'],
+    'x86': ['-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '-msse3', '/MD'],
     'x64': ['-m64', '/MD', '/std:c++14', '-Wno-c++11-narrowing', '/D_HAS_AUTO_PTR_ETC=1',
             '/D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS', '/D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING'],
 }
-ENV_BAT = {'x86': VS90, 'x64': VCVARS64}
+ENV_BAT = {'x64': VCVARS64}
 
 FDS_BLOCK = r'''
 #if defined(FDATASTREAM_WIDTH_AUDIT)
@@ -190,7 +191,12 @@ def main():
     archs = ['x86', 'x64'] if a.arch == 'both' else [a.arch]
     results = {}
     for arch in archs:
-        env = env_for(ENV_BAT[arch], a.out)
+        if arch == "x86":
+            env = dict(os.environ)
+            env["INCLUDE"] = ";".join([str(VENDORED / "include" / "sdk6"), str(VENDORED / "include" / "vc9")])
+            env["LIB"] = str(VENDORED / "lib")
+        else:
+            env = env_for(ENV_BAT[arch], a.out)
         args = COMMON + ARCH_ARGS[arch] + [f'/D{p}' for p in PREDEFS] + [f'/I"{os.path.join(tree, d)}"' for d in INCLUDE_DIRS]
         base = f'"{CLANG}" ' + ' '.join(args)
 

@@ -100,7 +100,6 @@ def toolchain_paths() -> list:
     proxy/gen/toolchain.py, proxy/build_proxy.py, render/build.py, models/build.py, shell/build.cmd)."""
     llvm = Path(r'D:\Tools\LLVM\bin')
     vs = Path(r'C:\Program Files\Microsoft Visual Studio\2022\Community')
-    vc9 = Path(r'C:\Program Files (x86)\Microsoft Visual Studio 9.0')
     sdk = Path(r'C:\Program Files (x86)\Windows Kits\10')
     return [
         ('LLVM clang-cl', llvm / 'clang-cl.exe'),
@@ -115,9 +114,8 @@ def toolchain_paths() -> list:
          'CMake' / 'bin' / 'cmake.exe'),
         ('Windows SDK 10.0.26100.0 headers', sdk / 'Include' / '10.0.26100.0' / 'um' / 'windows.h'),
         ('Windows SDK 10.0.26100.0 fxc', sdk / 'bin' / '10.0.26100.0' / 'x64' / 'fxc.exe'),
-        ('VC++ 2008 vsvars32.bat', vc9 / 'Common7' / 'Tools' / 'vsvars32.bat'),
-        ('VC++ 2008 compiler (VC9)', vc9 / 'VC' / 'bin' / 'cl.exe'),
-        ('Windows SDK v6.0A mt.exe (with VC++ 2008)', Path(r'C:\Program Files\Microsoft SDKs\Windows\v6.0A\bin\mt.exe')),
+        ('vendored VC9 / 6.0A headers and libraries', ROOT / 'third_party' / 'vc9-runtime' / 'lib' / 'libcmt.lib'),
+        ('Windows SDK 10 mt.exe', sdk / 'bin' / '10.0.26100.0' / 'x86' / 'mt.exe'),
     ]
 
 

@@ -57,7 +57,7 @@ def test_proxy_toolchain(s):
     d = s / 'proxy'
     d.mkdir(parents=True, exist_ok=True)
     exe = d / 'wheel_test.exe'
-    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
+    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
                        ['/I' + str(SRC), '/I' + str(EXEBUILD_INCLUDE)] + [str(x) for x in SOURCES] + ['/Fe' + str(exe)],
                        cwd=str(d))
     if not check('proxy toolchain: built (clang-cl -m32, VC9 headers)', cp.returncode == 0 and exe.exists(),

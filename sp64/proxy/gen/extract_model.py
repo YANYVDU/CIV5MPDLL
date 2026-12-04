@@ -410,7 +410,7 @@ def main(argv=None):
         'generated_by': 'proxy/gen/extract_model.py',
         'generated_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
         'source': {'fork_path': tc.FORK.replace('\\', '/'), 'commit': tc.PINNED_COMMIT},
-        'toolchains': {'x86': 'clang-cl 19.1.7 -m32, VS 2008 (VC9) headers via vsvars32.bat, DLL release defines',
+        'toolchains': {'x86': 'clang-cl 19.1.7 -m32 -fms-compatibility-version=15.00, the vendored VC9 headers, DLL release defines',
                        'x64': 'clang-cl 19.1.7 -m64, MSVC 14.4x STL via vcvars64.bat, /std:c++14, VP_OUT_OF_PROCESS'},
         'slot_method': 'clang -Xclang -fdump-vtable-layouts, "VFTable indices" blocks, per arch [C]',
         'interfaces': model_ifaces,

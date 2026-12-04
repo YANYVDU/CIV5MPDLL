@@ -71,7 +71,7 @@ def run_unit(argv, label, cwd, scratch, env=None, expect_fail=False, show=False)
 
 
 def clang(d, exe, sources, defs=()):
-    return tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
+    return tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
                          ['/D' + x for x in defs] + ['/I' + str(SRC), '/I' + str(OPT_INC)] +
                          [str(x) for x in sources] + ['/Fe' + str(exe)], cwd=str(d))
 

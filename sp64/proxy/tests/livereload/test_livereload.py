@@ -76,7 +76,7 @@ def test_proxy_toolchain(s, lua_src):
     d = s / 'proxy'
     d.mkdir(parents=True, exist_ok=True)
     exe = d / 'livereload_test.exe'
-    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld',
+    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld',
                                '/I' + str(SRC), '/I' + str(REPO / 'proxy' / 'include'), '/I' + str(lua_src)] + exebuild_flags(s) +
                        [str(x) for x in sources(lua_src)] +
                        ['/Fe' + str(exe)], cwd=str(d))

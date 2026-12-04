@@ -54,7 +54,7 @@ def test_proxy_toolchain(s, lua_src):
     d = s / 'proxy'
     d.mkdir(parents=True, exist_ok=True)
     exe = d / 'inert_test.exe'
-    cp = TL.tc.run_in_env('x86', [TL.tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld',
+    cp = TL.tc.run_in_env('x86', [TL.tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld',
                                   '/I' + str(SRC), '/I' + str(lua_src)] + [str(x) for x in sources(lua_src)] +
                           ['/Fe' + str(exe)], cwd=str(d))
     if not check('proxy toolchain: built (clang-cl -m32, VC9 headers)', cp.returncode == 0 and exe.exists(),

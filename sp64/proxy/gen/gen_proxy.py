@@ -245,7 +245,7 @@ def dec_out_proxy(p):
 
 
 def emit_proxy_cpp(it):
-    L = [HEADER, '// x86 proxy side of %s. Built with clang-cl -m32 in the VS 2008 environment (VC9, _MSC_VER 1500).' %
+    L = [HEADER, '// x86 proxy side of %s. Built with clang-cl -m32 against the vendored VC9 headers (_MSC_VER 1500).' %
          it.name,
          '#include "CvGameCoreDLLPCH.h"', '#include <string.h>', '#include "proxy_%s.gen.h"' % it.name, '',
          '#if !defined(_MSC_VER) || _MSC_VER != 1500 || !defined(_M_IX86)',

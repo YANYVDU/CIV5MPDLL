@@ -83,14 +83,15 @@ def test_static_sources_never_change_the_setting():
 
 
 def toolchain_present():
-    return Path(tc.ENV_BAT['x86']).is_file() and Path(tc.CLANG).is_file() and Path(tc.LLD_LINK).is_file()
+    return (Path(tc.VENDORED_X86) / 'include' / 'vc9').is_dir() and Path(tc.CLANG).is_file() and \
+        Path(tc.LLD_LINK).is_file()
 
 
 def _cc(d, name, text, extra):
     src = d / (name + '.cpp')
     src.write_text(text, encoding='ascii')
     obj = d / (name + '.obj')
-    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/nologo', '/c', '/MD', '/EHsc', '/O2', '-Wno-everything'] + extra +
+    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/nologo', '/c', '/MD', '/EHsc', '/O2', '-Wno-everything'] + extra +
                        [str(src), '/Fo' + str(obj)], cwd=str(d))
     return cp.returncode, (cp.stdout + cp.stderr), obj
 

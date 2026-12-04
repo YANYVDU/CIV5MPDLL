@@ -13,7 +13,8 @@
 2. **工具链（一次性）**
    - VS2022（含 C++、CMake、Ninja，默认 Community 路径；Professional/Enterprise 也会自动找）
    - LLVM clang-cl 19（`D:\Tools\LLVM\bin` 或 `C:\Program Files\LLVM\bin`；也可用 `VP64_LLVM_BIN` 指定）
-   - VS2008 SP1（VC9）+ Windows SDK 6.0A（mt.exe）：32 位代理与 helper 链接 msvcr90 必需
+   - 无需 VS2008：VC9 / 6.0A 头与库已 vendored 到 `third_party\vc9-runtime`（`-fms-compatibility-version=15.00` 报告 _MSC_VER 1500）；
+     联机清单（manifest）用 Windows SDK 10/11 的 mt.exe（`SP64_MT` 可指定）
    - Python 3.11+
 
 3. **一条命令构建全部 64 位件（约 4 分钟）**

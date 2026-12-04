@@ -69,7 +69,7 @@ def text(p):
 def clang(out, srcs, extra=()):
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cp = rt.tc.run_in_env('x86', [rt.tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '/W3', '-fuse-ld=lld',
+    cp = rt.tc.run_in_env('x86', [rt.tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '/W3', '-fuse-ld=lld',
                                   '/D_CRT_SECURE_NO_WARNINGS', '/I' + str(SRC)] + list(extra) + [str(s) for s in srcs] +
                           ['/Fe' + str(out), 'user32.lib'], cwd=str(out.parent))
     return cp.returncode == 0 and out.exists(), (cp.stdout + cp.stderr)[-3000:]

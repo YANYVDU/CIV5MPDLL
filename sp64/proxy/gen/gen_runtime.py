@@ -87,7 +87,8 @@ that side, mechanical or not; a non-mechanical method without one calls a genera
 the generated body is also emitted as a forwarder (ProxyFwd_, ServerFwd_, EngFwd_). Every hook is declared (also
 for mechanical methods), so a hand-written one compiles against the generated header.
 
---compile-check compiles every generated .cpp without linking: x86 with clang-cl -m32 in the VS 2008 environment
+--compile-check compiles every generated .cpp without linking: x86 with clang-cl -m32 -fms-compatibility-version=15.00
+against the vendored VC9 headers
 and the DLL's flags (toolchain.dll_args, include paths under --src), x64 with server/build_server.py's flags for
 server/src/*.cpp (/W3 /WX, /Od). Objects under --objdir. Exit code 1 on any compile error.
 """
@@ -1656,18 +1657,6 @@ def summary(m, ifs, hooks, stale, special_hooked, lines):
 
 
 # =============================================================================================== compile check
-def capture_env(bat):
-    cp = subprocess.run('cmd /d /s /c ""%s" >NUL && set"' % bat, capture_output=True, text=True, errors='replace')
-    env = {}
-    for line in cp.stdout.splitlines():
-        if '=' in line:
-            k, v = line.split('=', 1)
-            env[k] = v
-    if 'INCLUDE' not in env:
-        raise SystemExit('could not read the environment of %s' % bat)
-    return env
-
-
 def load_x64build():
     spec = importlib.util.spec_from_file_location('x64build', os.path.join(REPO, 'tools', 'x64-dll', 'build.py'))
     mod = importlib.util.module_from_spec(spec)
@@ -1698,7 +1687,7 @@ def compile_check(out, src, objdir, jobs, hooks=()):
     x64_args += ['-Wno-' + w for w in xb.CL_SUPPRESS] + ['-Wno-deprecated-declarations', '-Wno-microsoft-include',
                                                          '-Wno-pragma-pack', '-Wno-unused-value',
                                                          '-Wno-overloaded-virtual', '-Wno-invalid-offsetof']
-    env86 = capture_env(tc.ENV_BAT['x86'])
+    env86 = tc.x86_env()
     env64 = xb.load_vcvars_env(lambda s, echo=True: None,xb.Path(objdir) / 'vcvars-env.json')
     tus = [('x86', os.path.join(common, 'vp_ids.gen.cpp')), ('x64', os.path.join(common, 'vp_ids.gen.cpp'))]
     tus += [('x86', os.path.join(pdir, f)) for f in sorted(os.listdir(pdir)) if f.endswith('.cpp')]

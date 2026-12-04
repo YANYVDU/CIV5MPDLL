@@ -14,19 +14,12 @@ class Config(Enum):
 
 CORE_DLL = 'CvGameCore_Expansion2'
 PROJECT_DIR = Path().resolve()
-SDK_VERSION = '7.0'  # Change this to the appropriate SDK version if different, e.g. 7.0A
 _VENDORED = Path(__file__).resolve().parent.parent.parent / 'third_party' / 'vc9-runtime'
-if (_VENDORED / 'include' / 'vc9').is_dir():
-    INCLUDE_PATHS = [str(_VENDORED / 'include' / 'sdk6'), str(_VENDORED / 'include' / 'vc9')]
-    LIB_PATHS = [str(_VENDORED / 'lib')]
-else:
-    INCLUDE_PATHS = [
-        rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Include',
-        rf'C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC\include'
-    ]
-    LIB_PATHS = [
-        rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{SDK_VERSION}\Lib'
-    ]
+if not (_VENDORED / 'include' / 'vc9').is_dir():
+    raise SystemExit('build_vp_clang_sdk: third_party/vc9-runtime is missing (%s): the 32-bit build takes the VC9 / 6.0A '
+                     'headers and libraries from there; no VS 2008 install is used' % _VENDORED)
+INCLUDE_PATHS = [str(_VENDORED / 'include' / 'sdk6'), str(_VENDORED / 'include' / 'vc9')]
+LIB_PATHS = [str(_VENDORED / 'lib')]
 BUILD_DIR = {
     Config.Release: 'clang-build\\Release',
     Config.Debug: 'clang-build\\Debug',
@@ -338,15 +331,8 @@ class TaskMan:
         return self.results
 
 def set_environment(sdk_version: str):
-    if (_VENDORED / 'include' / 'vc9').is_dir():
-        os.environ['INCLUDE'] = ';'.join(INCLUDE_PATHS)
-        os.environ['LIB'] = ';'.join(LIB_PATHS)
-        return
-    sdk_path = rf'C:\Program Files (x86)\Microsoft SDKs\Windows\v{sdk_version}'
-    vs_path = r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\VC'
-    os.environ['INCLUDE'] = f'{sdk_path}\\Include;{vs_path}\\include'
-    os.environ['LIB'] = f'{sdk_path}\\Lib;{vs_path}\\lib'
-    os.environ['PATH'] = f'{sdk_path}\\Bin;{vs_path}\\bin;' + os.environ['PATH']
+    os.environ['INCLUDE'] = ';'.join(INCLUDE_PATHS)
+    os.environ['LIB'] = ';'.join(LIB_PATHS)
 
 def print_environment():
     print("INCLUDE:", os.environ.get('INCLUDE', 'Not Set'))
@@ -354,7 +340,8 @@ def print_environment():
     print("PATH:", os.environ.get('PATH', 'Not Set'))
 
 def build_cl_config_args(config: Config) -> list[str]:
-    args = ['-m32', '-msse3', '/c', '/MD', '/GS', '/EHsc', '/fp:precise', '/Zc:wchar_t', '/Zi', '/FS']
+    args = ['-m32', '-msse3', '/c', '/MD', '/GS', '/EHsc', '/fp:precise', '/Zc:wchar_t', '/Zi', '/FS',
+            '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1']
     if config == Config.Release:
         args.append('/Ox')
         args.append('/Ob2')

@@ -96,7 +96,7 @@ def test_proxy_toolchain(s, binding_dirs):
         d = s / ('proxy-' + label)
         d.mkdir(parents=True, exist_ok=True)
         exe = d / 'combat_hold_test.exe'
-        cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
+        cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld'] +
                            ['/D' + x for x in defs] + ['/I' + str(SRC), '/I' + str(EXEBUILD_INCLUDE)] +
                            ['/I' + str(i) for i in incs] + [str(x) for x in SOURCES] + ['/Fe' + str(exe)], cwd=str(d))
         if not check('%s, proxy toolchain: built (clang-cl -m32, VC9 headers)' % label, cp.returncode == 0 and exe.exists(),

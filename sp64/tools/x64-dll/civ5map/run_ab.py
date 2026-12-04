@@ -13,7 +13,7 @@ Steps (all output under DIR; the map files and the database are only read):
       closed-x86  wbdump.cpp + the fork's CvWorldBuilderMapWin32.obj + FireWorksWin32.obj   (the reference)
       ours-x86    wbdump.cpp + closedlib-stubs/CvWorldBuilderMap/*.cpp + FireWorksWin32.obj
       ours-x64    wbdump.cpp + build_stubs.py's CvWorldBuilderMap.lib and FireWorks.lib
-    (x86 in the VS 2008 environment with the DLL's flags and its PCH's _SECURE_SCL=0, x64 as build_stubs.py);
+    (x86 against the vendored VC9 headers with the DLL's flags and its PCH's _SECURE_SCL=0, x64 as build_stubs.py);
  3. run each over every map: by default every .Civ5Map under the Steam install and the Hormigas map pack and
     Play The World Extended folders of the MODS folder; plus negative inputs written to DIR/neg (a missing file,
     truncations of the largest map, an unknown version);
@@ -59,7 +59,7 @@ import descriptor  # noqa: E402
 STEAM = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization V")
 MODS = Path.home() / 'Documents' / 'My Games' / "Sid Meier's Civilization 5" / 'MODS'
 MOD_MAPS = ['Hormigas Enhanced Map Pack (43 Civs) (v 1)', 'Play The World Extended (Brave New World Edition) (v 3)']
-VS2008 = Path(r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat')
+VENDORED = Path(__file__).resolve().parents[4] / 'third_party' / 'vc9-runtime'
 X86_DEFINES = ['FXS_IS_DLL', 'WIN32', '_WINDOWS', '_USRDLL', 'EXTERNAL_PAUSING', 'CVGAMECOREDLL_EXPORTS',
                'FINAL_RELEASE', '_CRT_SECURE_NO_WARNINGS', '_WINDLL', 'NDEBUG', 'STRONG_ASSUMPTIONS',
                'VPRELEASE_ERRORMSG', '_SECURE_SCL=0', '_HAS_ITERATOR_DEBUGGING=0']
@@ -94,14 +94,11 @@ def run(cmd, env=None, cwd=None, timeout=None):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
-def vs2008_env():
-    out = subprocess.run('cmd /d /s /c ""%s" >NUL && set"' % VS2008, capture_output=True, text=True,
-                         errors='replace', env=dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')).stdout
-    env = dict(os.environ)
-    for line in out.splitlines():
-        if '=' in line:
-            k, v = line.split('=', 1)
-            env[k] = v
+def vendored_env():
+    """The vendored VC9/6.0A headers and libraries; no VS 2008 install."""
+    env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
+    env['INCLUDE'] = ';'.join([str(VENDORED / 'include' / 'sdk6'), str(VENDORED / 'include' / 'vc9')])
+    env['LIB'] = str(VENDORED / 'lib')
     return env
 
 
@@ -172,9 +169,10 @@ def build(a, out, log):
         exes['ours-x64-asan'] = exe
         log('linked %s (AddressSanitizer)' % exe)
 
-    # x86: VS 2008 headers and libraries, the DLL's flags.
-    env86 = vs2008_env()
-    args86 = ['-m32', '/nologo', '/c', '/MD', '/EHsc', '/Zc:wchar_t', '/O2', '-msse3', '-Wno-everything', '/Z7']
+    # x86: the vendored VC9 headers and libraries, the DLL's flags.
+    env86 = vendored_env()
+    args86 = ['-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/nologo', '/c',
+              '/MD', '/EHsc', '/Zc:wchar_t', '/O2', '-msse3', '-Wno-everything', '/Z7']
     args86 += ['/D' + d for d in X86_DEFINES] + ['/I' + str(a.src / i) for i in X86_INCLUDES]
     args86 += ['/I' + str(STUBS / 'FireWorks'), '/I' + str(STUBS / 'common')]
     common = []

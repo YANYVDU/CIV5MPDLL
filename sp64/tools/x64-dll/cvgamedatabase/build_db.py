@@ -120,6 +120,8 @@ def unpack_sqlite(zip_path, out):
 def base_args(arch, config):
     args = ['-m64' if arch == 'x64' else '-m32', '/c', '/nologo', '/MD', '/GS', '/EHsc', '/fp:precise',
             '/Zc:wchar_t', '/Z7', '-fdiagnostics-absolute-paths']
+    if arch == 'x86':
+        args += ['/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1']
     args += ['/O2'] if config == 'release' else ['/Od']
     return args
 

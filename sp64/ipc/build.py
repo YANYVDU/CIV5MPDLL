@@ -4,8 +4,8 @@ Usage:  python ipc/build.py [--arch x86|x64|both] [--config Release|Debug] [--te
 
 Two build trees at the repository root (ignored by git), build/<arch>/<config>, both clang-cl + lld-link + Ninja,
 /MD (dynamic CRT; CMake option C5_STATIC_CRT=ON gives /MT):
-  build/x86  the proxy side: clang-cl -m32 against the Visual Studio 2008 (VC9) headers and libraries
-             (the vendored VC9 headers), msvcr90 - the toolchain of the 32-bit game DLL, because the proxy
+  build/x86  the proxy side: clang-cl -m32 against the vendored VC9 headers and libraries
+             (third_party/vc9-runtime), msvcr90 - the toolchain of the 32-bit game DLL, because the proxy
              lives in the EXE's process and shares its msvcr90 heap. Language level C++11: clang-cl's default with
              the VC9 headers (__cplusplus 201103, _MSC_VER 1500); the top-level CMAKE_CXX_STANDARD 14 does not
              raise it there, and /std:c++14 would not link against msvcr90 without /Zc:sizedDealloc-
@@ -39,19 +39,16 @@ ENV_SCRIPTS = {
 
 
 def capture_env(arch):
-    """The arch's compiler environment. x86 no longer needs a VS2008 install: the vendored VC9/SDK 6.0A
-    headers and libraries are passed explicitly (SP64_VC9_ROOT / SP64_SDK6_ROOT fall back to a local one)."""
+    """The arch's compiler environment. x86 takes the vendored VC9/SDK 6.0A headers and libraries (third_party/
+    vc9-runtime); no VS 2008 install is consulted."""
     if arch == "x86":
         vend = ROOT.parent / "third_party" / "vc9-runtime"
-        vc9 = pathlib.Path(os.environ.get("SP64_VC9_ROOT", r"C:\Program Files (x86)\Microsoft Visual Studio 9.0"))
-        sdk6 = pathlib.Path(os.environ.get("SP64_SDK6_ROOT", r"C:\Program Files\Microsoft SDKs\Windows\v6.0A"))
+        if not (vend / "include" / "vc9").is_dir():
+            sys.exit("ipc/build.py: third_party/vc9-runtime is missing (%s): the x86 build takes the VC9 / 6.0A headers "
+                     "and libraries from there; no VS 2008 install is used" % vend)
         env = os.environ.copy()
-        if (vend / "include" / "vc9").is_dir():
-            env["INCLUDE"] = ";".join([str(vend / "include" / "sdk6"), str(vend / "include" / "vc9")])
-            env["LIB"] = str(vend / "lib")
-        else:
-            env["INCLUDE"] = ";".join([str(sdk6 / "Include"), str(vc9 / "VC" / "include")])
-            env["LIB"] = ";".join([str(sdk6 / "Lib"), str(vc9 / "VC" / "lib")])
+        env["INCLUDE"] = ";".join([str(vend / "include" / "sdk6"), str(vend / "include" / "vc9")])
+        env["LIB"] = str(vend / "lib")
         extra = [str(LLVM)] + [str(d) for d in CMAKE_DIRS if d.exists()] + [str(NINJA.parent)]
         env["PATH"] = os.pathsep.join(extra + [env.get("PATH", env.get("Path", ""))])
         env.pop("Path", None)

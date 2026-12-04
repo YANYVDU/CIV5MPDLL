@@ -89,7 +89,7 @@ def test_unit(s):
     d = s / 'unit'
     d.mkdir(parents=True, exist_ok=True)
     exe = d / 'purity_unit.exe'
-    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld', '/I' + str(SRC),
+    cp = tc.run_in_env('x86', [tc.CLANG, '-m32', '/clang:-fms-compatibility-version=15.00', '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/O2', '/EHsc', '-Wno-everything', '-fuse-ld=lld', '/I' + str(SRC),
                                str(RT / 'purity_unit.cpp'), str(SRC / 'proxy_purity.cpp'), '/Fe' + str(exe)], cwd=str(d))
     if not check('unit: built with the proxy toolchain (clang-cl -m32, VC9 headers)', cp.returncode == 0 and exe.exists(),
                  cp.stdout[-2000:] + cp.stderr[-2000:]):

@@ -37,7 +37,6 @@ OLD_EXE = GOLDEN / 'civ5-steam-build4390913-ws' / 'CivilizationV_DX11.exe'
 NEW_EXE = GOLDEN / 'civ5-steam-build26577625-ws' / 'CivilizationV_DX11.exe'
 NEW = '26577625'
 CLANG = r'D:\Tools\LLVM\bin\clang-cl.exe'
-VS2008 = r'C:\Program Files (x86)\Microsoft Visual Studio 9.0\Common7\Tools\vsvars32.bat'
 VCVARS64 = r'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat'
 INCLUDE = REPO / 'exebuild' / 'include'
 IN_EXPORT = not (REPO / 'tracker').is_dir()   # ticket 0857: the exported 64bit/ folder
@@ -694,17 +693,21 @@ def compile_run(arch, src, gen, out_dir, extra=()):
     exe = out_dir / f'{Path(src).stem}_{arch}.exe'
     obj = out_dir / f'{Path(src).stem}_{arch}.obj'
     inc = ['/I' + str(INCLUDE), '/I' + str(gen)]
-    if arch == 'x86':   # the proxy's toolchain: clang-cl -m32 in the VS 2008 environment, here held to C++03
-        need(Path(VS2008), 'VS 2008 environment')
-        argv = [CLANG, '-m32', '/clang:-std=c++03', '/MT', '/EHsc', '/W4', '/WX', '-Wno-unused-parameter',
+    if arch == 'x86':   # the proxy's toolchain: clang-cl -m32 with the vendored VC9 headers, here held to C++03
+        argv = [CLANG, '-m32', '/clang:-std=c++03', '/clang:-fms-compatibility-version=15.00',
+                '/D_USE_DECLSPECS_FOR_SAL=1', '/MT', '/EHsc', '/W4', '/WX', '-Wno-unused-parameter',
                 '-fuse-ld=lld'] + inc + list(extra) + [str(src), '/Fe' + str(exe), '/Fo' + str(obj)]
-        bat = VS2008
+        vendored = Path(REPO).parent / 'third_party' / 'vc9-runtime'
+        env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
+        env['INCLUDE'] = ';'.join([str(vendored / 'include' / 'sdk6'), str(vendored / 'include' / 'vc9')])
+        env['LIB'] = str(vendored / 'lib')
+        cmd = argv
     else:               # an x64 MSVC cl (the server's and render/'s compiler family)
         need(Path(VCVARS64), 'VS 2022 vcvars64')
         argv = ['cl', '/nologo', '/MT', '/EHsc', '/W4', '/WX'] + inc + list(extra) + \
             [str(src), '/Fe' + str(exe), '/Fo' + str(obj)]
-        bat = VCVARS64
-    cmd = 'cmd /d /s /c ""%s" >NUL && %s"' % (bat, ' '.join('"%s"' % a for a in argv))
+        env = dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1')
+        cmd = 'cmd /d /s /c ""%s" >NUL && %s"' % (VCVARS64, ' '.join('"%s"' % a for a in argv))
     # Ticket 4966 (lead's report of one failure at 23:16 under load, text not kept): the output folder is pytest's own
     # tmp_path (never shared between runs); the compile gets 600 s and one retry when the link could not write or open
     # its output (a scanner holding the new file: LNK1104 / "cannot open"), and every failure message names its cause.
@@ -712,7 +715,7 @@ def compile_run(arch, src, gen, out_dir, extra=()):
     for attempt in (1, 2):
         try:
             cp = subprocess.run(cmd, capture_output=True, text=True, errors='replace', cwd=str(out_dir), timeout=600,
-                                env=dict(os.environ, VSCMD_SKIP_SENDTELEMETRY='1'))
+                                env=env)
         except subprocess.TimeoutExpired:
             pytest.fail(f'{arch} compile of {Path(src).name} timed out after 600 s (machine under load?)')
         text = cp.stdout + cp.stderr

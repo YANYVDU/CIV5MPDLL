@@ -109,7 +109,7 @@ default. Server-side DLL -> engine methods have no hooks: `RemoteGen_<MD>` metho
 ones log `SrvRt::Unserved`, and a hand-written subclass overrides them. The summary lists hooks found, hooks that
 match no method (stale) and hooks of special methods (ignored).
 
-**--compile-check** compiles every generated .cpp without linking, objects under `--objdir` (required with it): x86 with clang-cl -m32 in the VS 2008 environment and the DLL's
+**--compile-check** compiles every generated .cpp without linking, objects under `--objdir` (required with it): x86 with clang-cl -m32 against the vendored VC9 headers and the DLL's
 flags (`toolchain.dll_args`, include paths under `--src`) plus `proxy/src`, `proxy/include`, `ipc/include`; x64 with
 `server/build_server.py`'s flags for `server/src/*.cpp` (/W3 /WX, `/Od` instead of `/O2`) plus `server/src`,
 `server/src/remote`, `proxy/include`, `ipc/include`. Then a symbol check (llvm-nm): every generated name an object

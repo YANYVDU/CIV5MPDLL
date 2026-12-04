@@ -30,7 +30,7 @@ in each tree after building; `--clean` deletes the tree first; `--target` builds
 
 | Tree (git-ignored) | Side | Toolchain | Language | CRT |
 |---|---|---|---|---|
-| `build/x86/<config>` | proxy / client | clang-cl `-m32`, the vendored `third_party/vc9-runtime` headers and libraries (a local VS2008 install is only a fallback), SDK `mt.exe` for the msvcr90 manifest | C++11 (clang-cl's default there: `__cplusplus` 201103, `_MSC_VER` 1500) | `/MD`, msvcr90 |
+| `build/x86/<config>` | proxy / client | clang-cl `-m32` with `-fms-compatibility-version=15.00` against the vendored `third_party/vc9-runtime` headers and libraries, the Windows SDK 10/11 `mt.exe` for the msvcr90 manifest | C++11 (clang-cl's default there: `__cplusplus` 201103, `_MSC_VER` 1500) | `/MD`, msvcr90 |
 | `build/x64/<config>` | server | clang-cl `-m64`, MSVC 14.4x STL and Windows 10 SDK via `vcvarsall x64` (decision D15) | C++14 | `/MD`, MSVC 14 |
 
 Requirements: LLVM in `C:\Program Files\LLVM\bin` (or `VP_LLVM_BIN`), VS 2022 Community (CMake, Ninja, vcvarsall).
