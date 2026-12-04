@@ -63,3 +63,7 @@ build_sp64.cmd
 ## 读档验证（2026-12-04）
 
 用 `sp64/server/run_server.py` 读 `帕卡尔_0013 BC-3090.Civ5Save`（复制到 ASCII 路径），DB 用游戏编译的 `cache\Civ5DebugDatabase.db`：exit 0，phase load ok，result passed（turn 13，27 个 unserved 全在 allowlist）。
+
+## 真实游戏验收（2026-12-04）
+
+把当前 kit 部署到 MODS 后进游戏：读档并跑了一回合，正常（用户确认）。
