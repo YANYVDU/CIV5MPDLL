@@ -444,8 +444,15 @@ def row_cited_at(evidence):
     return marks[0].strip()
 
 
-def make_baseline(fork, out_path):
-    audited = GitTree(fork, AUDITED_AT)
+def make_baseline(fork, out_path, audit_src=None):
+    if audit_src:
+        audited = DirTree(audit_src)
+        audited_at = source_label(audit_src, None)
+        if not re.fullmatch(r'[0-9a-f]{40}', audited_at):
+            raise Refused('--audit-src needs a git checkout (its HEAD is the audited_at label): %s' % audited_at)
+    else:
+        audited = GitTree(fork, AUDITED_AT)
+        audited_at = AUDITED_AT
     a_lines = Lines(audited)
     cited_trees = {}
 
@@ -481,7 +488,7 @@ def make_baseline(fork, out_path):
                 at = find_window(a_lines.get(pa), want, a - 1)
                 if at is None or len(want) != b - a + 1:
                     e['unresolved'].append('%s:%d-%d: text at %s not found at %s' % (name, a, b, cited_at[:9],
-                                                                                     AUDITED_AT[:9]))
+                                                                                     audited_at[:9]))
                     continue
                 e['citations'].append({'cite': '%s:%d-%d' % (name, a, b), 'path': pa, 'line': at + 1,
                                        'nlines': len(want), 'text_sha1': sha1('\n'.join(want)),
@@ -491,7 +498,7 @@ def make_baseline(fork, out_path):
             called |= names
             entries.append(e)
     idx = index_definitions(audited)
-    doc = {'format': 1, 'generated_by': 'proxy/tools/derive_purity.py --make-baseline', 'audited_at': AUDITED_AT,
+    doc = {'format': 1, 'generated_by': 'proxy/tools/derive_purity.py --make-baseline', 'audited_at': audited_at,
            'lists': [{k: s[k] for k in ('file', 'kind', 'cited_at')} | {'keep': list(s['keep'])} for s in LISTS],
            'note': 'one entry per kept row: its citations located at audited_at (path, first line, line count, SHA-1 of '
                    'the comment-stripped, whitespace-folded lines) and the function names those lines call; '
@@ -662,7 +669,9 @@ def main(argv=None):
     ap.add_argument('--baseline', default=None, help='default: <model dir>/purity-baseline.json')
     ap.add_argument('--model-dir', default=None, help='the audited lists (default proxy/model; the tests use copies)')
     ap.add_argument('--make-baseline', action='store_true')
-    ap.add_argument('--fork', help='--make-baseline: a fork clone holding the audited and cited commits')
+    ap.add_argument('--fork', help='--make-baseline: a fork clone holding the cited commits (and the audit commit '
+                                   'without --audit-src)')
+    ap.add_argument('--audit-src', help='--make-baseline: audit this git checkout instead of the fork commit')
     ap.add_argument('--baseline-out', default=None, help='--make-baseline: where to write (default --baseline)')
     a = ap.parse_args(argv)
     global MODEL
@@ -673,7 +682,7 @@ def main(argv=None):
         if a.make_baseline:
             if not a.fork or not os.path.isdir(a.fork):
                 raise Refused('--make-baseline needs --fork <fork clone>')
-            return make_baseline(a.fork, os.path.abspath(a.baseline_out) if a.baseline_out else baseline)
+            return make_baseline(a.fork, os.path.abspath(a.baseline_out) if a.baseline_out else baseline, a.audit_src)
         for opt in ('src', 'dll', 'out'):
             if not getattr(a, opt):
                 raise Refused('--%s is required' % opt)

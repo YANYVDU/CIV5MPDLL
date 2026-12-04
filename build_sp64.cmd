@@ -125,7 +125,7 @@ copy /y "%SRV%\bin\CvGameDatabase_x64.dll" "%KIT%\SP64\" >nul
 copy /y "%SRV%\bin\CvLocalization_x64.dll" "%KIT%\SP64\" >nul
 copy /y "%SRV%\bin\lua51_x64.dll" "%KIT%\SP64\" >nul
 copy /y "%REPO%BuildOutput\VS2022_Releasex64\CvGameCore_Expansion2.dll" "%KIT%\SP64\CvGameCore_Expansion2_x64.dll" >nul
-python sp64\proxy\tools\derive_purity.py --src "%DLLSRC%" --dll "%KIT%\SP64\CvGameCore_Expansion2_x64.dll" --out "%KIT%\SP64"
+python sp64\proxy\tools\derive_purity.py --src "%REPO:~0,-1%" --dll "%KIT%\SP64\CvGameCore_Expansion2_x64.dll" --out "%KIT%\SP64"
 if errorlevel 1 goto :fail
 if exist "%KIT%\SP64\report.tsv" del "%KIT%\SP64\report.tsv"
 python sp64\proxy\tools\shell_manifest.py write --proxy "%KIT%\CvGameCore_Expansion2.dll" --composite "%KIT%\shell_composite.dll" --out "%KIT%\shell_composite.sha256"
