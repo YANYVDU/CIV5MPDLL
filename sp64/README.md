@@ -1,3 +1,5 @@
+> 64 位补丁参考仓库：https://github.com/artemigkh/Community-Patch-DLL
+
 # sp64/ — SP 的 64 位补丁源码
 
 这是 SP 版 64 位补丁的源码树，从 `x64-build-src` 分支的 `64bit/`（VP64 工具链）分离出来，
