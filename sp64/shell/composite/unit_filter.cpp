@@ -319,6 +319,7 @@ static volatile LONG g_mTapBits;            // this frame: the bits whose draws 
 static volatile LONG g_mTapAll;             // model_tap_passed (TEST ONLY)
 static int g_mapCache = 1;                  // ticket 0719, model_map_cache: 0 direct, 1 cached, 2 cached and verified (TEST ONLY)
 static char g_mapCacheNote[96];             // ticket 0719: a CONFIG ERROR line for a bad value (logged at the first Present)
+static int g_skipPalMap = 1;                // model_skip_pal_map: 1 (default) = never tap/drop skinned draws (AMD workaround, VP issue #52)
 static int g_mHold = 1;                     // ticket 0788: 1 the hold of a newly droppable key (HoldSeenBefore); 0 by C5_SHELL_MODEL_HOLD=0 (diagnostic)
 // ticket 0758: how OnUnmap reads a cached map's tail from the driver's pointer (tail_read.h TAILREAD_*), chosen once at the
 // init: the CPU's best (TailReadLevel) by default; model_tail_stream (TEST ONLY) = 0 (memcpy), sse41 or avx2 (at most the
@@ -537,6 +538,8 @@ static BOOL CALLBACK InitOnce(PINIT_ONCE, PVOID, PVOID*)
 	else if (!wcscmp(v, L"0")) g_mapCache = 0;
 	else if (!_wcsicmp(v, L"verify")) g_mapCache = 2;
 	else { g_mapCache = 1; _snprintf_s(g_mapCacheNote, _TRUNCATE, "CONFIG ERROR model_map_cache='%ls' (0, 1 or verify): 1", v); }
+	ReadKey(L"model_skip_pal_map", v, 64);   // AMD workaround (VP issue #52): leave the skinned draws to the EXE
+	g_skipPalMap = !_wcsicmp(v, L"0") ? 0 : 1;
 	g_tailCpu = TailReadLevel();   // ticket 0758 (see g_tailLevel)
 	StreamKey(L"model_tail_stream", g_tailLevel, g_tailVerify, g_tailKeySet, g_tailNote, sizeof(g_tailNote));
 	ReadKey(L"model_direct_stream", v, 64);   // ticket 0878: "all" is this key's own value (see g_directAll); the rest as the tail's
@@ -2263,6 +2266,7 @@ static bool ModelDraw(ID3D11DeviceContext* c, UfCtx* s, const UfDrawArgs& a, uin
 			palSh = SourceSh(s, palRes, 16, palPend);
 			if (!palSh || palEnd > palSh->bytes) complete = false;
 			else palSrc = palSh->data;
+			if (g_skipPalMap) complete = false;   // AMD workaround (VP issue #52): let the EXE draw the skinned parts
 		}
 		if (!complete)
 		{
