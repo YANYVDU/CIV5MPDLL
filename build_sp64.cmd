@@ -28,9 +28,8 @@ set "JOBS=%NUMBER_OF_PROCESSORS%"
 rem ---- toolchain paths (change these two on a machine that differs) ----
 rem ---- toolchain paths: SP64_LLVM_BIN / SP64_VS_CMAKE override; the two common folders are tried ----
 if defined SP64_LLVM_BIN set "LLVM_BIN=%SP64_LLVM_BIN%"
-if not defined LLVM_BIN set "LLVM_BIN=D:\Tools\LLVM\bin"
-if not exist "%LLVM_BIN%\clang-cl.exe" set "LLVM_BIN=C:\Program Files\LLVM\bin"
-if not exist "%LLVM_BIN%\clang-cl.exe" for %%i in (clang-cl.exe) do set "LLVM_BIN=%%~dp$PATH:i"
+if not defined LLVM_BIN for %%i in (clang-cl.exe) do set "LLVM_BIN=%%~dp$PATH:i"
+if not defined LLVM_BIN (echo [build_sp64] FAILED: clang-cl.exe not found: set SP64_LLVM_BIN to the LLVM bin folder, or put it on PATH & goto :fail)
 if exist "%LLVM_BIN%\clang-cl.exe" set "PATH=%LLVM_BIN%;%PATH%"
 set "VS_CMAKE="
 if defined SP64_VS_CMAKE set "VS_CMAKE=%SP64_VS_CMAKE%"

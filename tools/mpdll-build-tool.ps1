@@ -168,6 +168,13 @@ function Invoke-Step([string]$title, [string]$cmdLine) {
     $psi.StandardOutputEncoding = [System.Text.Encoding]::Default
     $psi.EnvironmentVariables['PATH'] = $childPath
     $psi.EnvironmentVariables['SP64_NO_PAUSE'] = '1'
+    # LLVM 位置不写死在脚本里：从进程/用户/系统环境变量取；GUI 从旧资源管理器启动时也能拿到
+    if (-not $psi.EnvironmentVariables.ContainsKey('SP64_LLVM_BIN')) {
+        $llvm = $env:SP64_LLVM_BIN
+        if (-not $llvm) { $llvm = [Environment]::GetEnvironmentVariable('SP64_LLVM_BIN', 'User') }
+        if (-not $llvm) { $llvm = [Environment]::GetEnvironmentVariable('SP64_LLVM_BIN', 'Machine') }
+        if ($llvm) { $psi.EnvironmentVariables['SP64_LLVM_BIN'] = $llvm }
+    }
 
     $code = -1
     $proc = New-Object System.Diagnostics.Process
