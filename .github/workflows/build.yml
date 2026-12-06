@@ -154,6 +154,13 @@ jobs:
       - name: Build 32-bit DLL and pack mod
         shell: pwsh
         run: |
+          # Workaround: civ5-mod-builder's mkdir call is missing await, so the modinfo write races the
+          # directory creation and fails with ENOENT. Pre-create the mod output folder (name/version
+          # read from the project file) to bypass the race.
+          $proj = Get-Content "(1) CIV5MPDLL/(1) CIV5MPDLL.civ5proj" -Raw
+          $modName = [regex]::Match($proj, '<Name>(.*?)</Name>').Groups[1].Value
+          $modVer  = [regex]::Match($proj, '<ModVersion>(.*?)</ModVersion>').Groups[1].Value
+          New-Item -ItemType Directory -Force -Path (Join-Path "$env:GITHUB_WORKSPACE\mod_output" "$modName (v $modVer)") | Out-Null
           ./release.ps1 -SkipX64 -Pack -Stamp -Jobs $env:NUMBER_OF_PROCESSORS -Out32 "$env:GITHUB_WORKSPACE\BuildOutput\x86-release" -ModsDir "$env:GITHUB_WORKSPACE\mod_output"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
