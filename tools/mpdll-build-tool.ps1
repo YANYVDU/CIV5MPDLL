@@ -1,10 +1,12 @@
 ﻿# mpdll-build-tool.ps1 - MPDLL 编译 / 打包 / 发布 小工具（WinForms 图形界面）
 # 用法：双击 tools\mpdll-build-tool.cmd，或
 #       powershell -STA -ExecutionPolicy Bypass -File tools\mpdll-build-tool.ps1
-#       powershell -STA -File tools\mpdll-build-tool.ps1 -SelfTest   # 只做界面自检，不显示窗口
+#       powershell -STA -File tools\mpdll-build-tool.ps1 -SelfTest          # 只做界面自检
+#       powershell -STA -File tools\mpdll-build-tool.ps1 -RunCommand 'echo hi'  # 命令行跑一步
 param(
     [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot),
-    [switch]$SelfTest
+    [switch]$SelfTest,
+    [string]$RunCommand = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,12 +15,20 @@ Add-Type -AssemblyName System.Drawing
 
 $repo = (Resolve-Path -LiteralPath $RepoRoot).Path
 $modRoot = Join-Path $repo '(1) CIV5MPDLL'
-$modDll = Join-Path $modRoot 'DLL'
 $projPath = Join-Path $modRoot '(1) CIV5MPDLL.civ5proj'
 $customMods = Join-Path $repo 'CvGameCoreDLL_Expansion2\CustomMods.h'
 $userDocs = Join-Path $env:USERPROFILE 'Documents\My Games\Sid Meier''s Civilization 5'
 $modsDir = Join-Path $userDocs 'MODS'
 $logPath = Join-Path $env:TEMP 'mpdll-build-tool.log'
+
+# 子进程 PATH：GUI 从资源管理器启动时 PATH 可能比开发终端少，这里把常用工具补上
+$extraPaths = @(
+    'C:\Users\123\AppData\Local\Programs\Python\Python312',
+    'C:\Program Files\Git\cmd',
+    'D:\Tools\LLVM\bin',
+    'D:\nodejs'
+) | Where-Object { Test-Path -LiteralPath $_ }
+$childPath = ($extraPaths + $env:PATH) -join ';'
 
 # ---------------------------------------------------------------- 界面
 $form = New-Object System.Windows.Forms.Form
@@ -26,14 +36,11 @@ $form.Text = 'MPDLL 编译 / 打包 / 发布工具'
 $form.Size = New-Object System.Drawing.Size(1000, 700)
 $form.StartPosition = 'CenterScreen'
 $form.MinimumSize = New-Object System.Drawing.Size(820, 560)
-
-$font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
-$form.Font = $font
+$form.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
 
 $top = New-Object System.Windows.Forms.Panel
 $top.Dock = 'Top'
 $top.Height = 120
-$top.Padding = New-Object System.Windows.Forms.Padding(8)
 $form.Controls.Add($top)
 
 $lblRepo = New-Object System.Windows.Forms.Label
@@ -80,17 +87,9 @@ $btnApplyVersion.Location = New-Object System.Drawing.Point(392, 60)
 $btnApplyVersion.Size = New-Object System.Drawing.Size(90, 26)
 $top.Controls.Add($btnApplyVersion)
 
-$lblMods = New-Object System.Windows.Forms.Label
-$lblMods.Text = ('MODS: ' + $modsDir)
-$lblMods.Location = New-Object System.Drawing.Point(500, 64)
-$lblMods.AutoSize = $true
-$top.Controls.Add($lblMods)
-
-# 操作按钮
 $actions = New-Object System.Windows.Forms.Panel
 $actions.Dock = 'Top'
 $actions.Height = 96
-$actions.Padding = New-Object System.Windows.Forms.Padding(8)
 $form.Controls.Add($actions)
 
 function New-ActionButton($text, $x, $y, $w, $h) {
@@ -112,6 +111,7 @@ $btnCache = New-ActionButton '清缓存' 10 46 90 30
 $btnClean = New-ActionButton '删除旧包' 108 46 90 30
 $btnOpenMods = New-ActionButton '打开 MODS' 206 46 100 30
 $btnOpenOut = New-ActionButton '打开输出目录' 314 46 110 30
+$btnEnv = New-ActionButton '环境检查' 432 46 110 30
 
 $logBox = New-Object System.Windows.Forms.RichTextBox
 $logBox.Dock = 'Fill'
@@ -130,9 +130,8 @@ $statusLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
 $status.Items.Add($statusLabel) | Out-Null
 $form.Controls.Add($status)
 
-# ---------------------------------------------------------------- 辅助
 $script:allButtons = @($btnX86, $btnX64, $btnAll, $btnSp64, $btnPack, $btnRelease,
-    $btnCache, $btnClean, $btnOpenMods, $btnOpenOut, $btnRefresh, $btnApplyVersion)
+    $btnCache, $btnClean, $btnOpenMods, $btnOpenOut, $btnEnv, $btnRefresh, $btnApplyVersion)
 
 function Append-Log([string]$text) {
     if ($null -eq $text) { $text = '' }
@@ -153,26 +152,44 @@ function Invoke-Step([string]$title, [string]$cmdLine) {
     Append-Log ('==== ' + $title + ' ====')
     Append-Log ('> ' + $cmdLine)
     Set-Busy $true $title
-    $oldPause = $env:SP64_NO_PAUSE
-    $env:SP64_NO_PAUSE = '1'
-    $code = 0
+
+    # 把 stderr 合并进 stdout（在 cmd 层做），只同步读 stdout 一行行刷到界面，
+    # 不用 DataReceived 事件（5.1 下事件线程回调会静默终止脚本）。
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'cmd.exe'
+    $psi.Arguments = '/c ' + $cmdLine + ' 2>&1'
+    $psi.WorkingDirectory = $repo
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $false
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::Default
+    $psi.EnvironmentVariables['PATH'] = $childPath
+    $psi.EnvironmentVariables['SP64_NO_PAUSE'] = '1'
+
+    $code = -1
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
     try {
-        Push-Location $repo
-        & cmd.exe /c "$cmdLine" 2>&1 | ForEach-Object {
-            Append-Log ([string]$_)
+        [void]$proc.Start()
+        $reader = $proc.StandardOutput
+        while (-not $reader.EndOfStream) {
+            $line = $reader.ReadLine()
+            if ($null -ne $line) { Append-Log $line }
             [System.Windows.Forms.Application]::DoEvents()
         }
-        $code = $LASTEXITCODE
+        $proc.WaitForExit()
+        $code = $proc.ExitCode
     }
     catch {
         Append-Log ('[异常] ' + $_.Exception.Message)
         $code = -1
     }
     finally {
-        Pop-Location
-        if ($null -eq $oldPause) { Remove-Item Env:SP64_NO_PAUSE -ErrorAction SilentlyContinue }
-        else { $env:SP64_NO_PAUSE = $oldPause }
+        if (-not $proc.HasExited) { try { $proc.Kill() } catch { } }
+        $proc.Dispose()
     }
+
     if ($code -eq 0) { Append-Log ('[完成] ' + $title) }
     else { Append-Log ('[失败] ' + $title + '（退出码 ' + $code + '）') }
     Set-Busy $false '就绪'
@@ -208,7 +225,9 @@ function Read-Versions {
 function Refresh-Info {
     $g = Get-GitInfo
     $lblRepo.Text = '仓库: ' + $repo
-    $dirtyText = if ($g.Dirty -gt 0) { '  工作区有 ' + $g.Dirty + ' 项未提交（打包会带上）' } elseif ($g.Dirty -eq 0) { '  工作区干净' } else { '' }
+    $dirtyText = ''
+    if ($g.Dirty -gt 0) { $dirtyText = '  工作区有 ' + $g.Dirty + ' 项未提交（打包会带上）' }
+    elseif ($g.Dirty -eq 0) { $dirtyText = '  工作区干净' }
     $lblGit.Text = '分支: ' + $g.Branch + ' @ ' + $g.Hash + $dirtyText
     $v = Read-Versions
     $txtModVersion.Text = $v.Mod
@@ -230,8 +249,7 @@ function Apply-Versions {
         if ($bom) { $offset = 3 }
         $text = [Text.Encoding]::UTF8.GetString($bytes, $offset, $bytes.Length - $offset)
         $text = [regex]::Replace($text, '<ModVersion>\s*\d+\s*</ModVersion>', '<ModVersion>' + $modText + '</ModVersion>')
-        $enc = New-Object System.Text.UTF8Encoding($bom)
-        [IO.File]::WriteAllText($projPath, $text, $enc)
+        [IO.File]::WriteAllText($projPath, $text, (New-Object System.Text.UTF8Encoding($bom)))
 
         $hm = [IO.File]::ReadAllText($customMods)
         $hm = [regex]::Replace($hm, 'MOD_DLL_VERSION_NUMBER\s*\(\(uint\)\s*\d+\s*\)', 'MOD_DLL_VERSION_NUMBER ((uint) ' + $dllText + ')')
@@ -250,21 +268,25 @@ function Confirm-Step([string]$text) {
     return ($r -eq 'Yes')
 }
 
+function Cmd-Release([string]$extra) {
+    return ('"' + (Join-Path $repo 'release.cmd') + '" ' + $extra)
+}
+
 # ---------------------------------------------------------------- 事件
 $btnRefresh.Add_Click({ Refresh-Info })
 $btnApplyVersion.Add_Click({ Apply-Versions })
 
-$btnX86.Add_Click({ [void](Invoke-Step '编译 32 位' '"' + (Join-Path $repo 'release.cmd') + '" -SkipX64') })
-$btnX64.Add_Click({ [void](Invoke-Step '编译 64 位' '"' + (Join-Path $repo 'release.cmd') + '" -SkipX86') })
-$btnAll.Add_Click({ [void](Invoke-Step '编译 32+64 位' '"' + (Join-Path $repo 'release.cmd') + '"') })
-$btnSp64.Add_Click({ [void](Invoke-Step '构建 64 位补丁套件' '"' + (Join-Path $repo 'build_sp64.cmd') + '"') })
-$btnPack.Add_Click({ [void](Invoke-Step '打包（带哈希）' '"' + (Join-Path $repo 'release.cmd') + '" -Pack -Stamp') })
+$btnX86.Add_Click({ [void](Invoke-Step '编译 32 位' (Cmd-Release '-SkipX64')) })
+$btnX64.Add_Click({ [void](Invoke-Step '编译 64 位' (Cmd-Release '-SkipX86')) })
+$btnAll.Add_Click({ [void](Invoke-Step '编译 32+64 位' (Cmd-Release '')) })
+$btnSp64.Add_Click({ [void](Invoke-Step '构建 64 位补丁套件' ('"' + (Join-Path $repo 'build_sp64.cmd') + '"')) })
+$btnPack.Add_Click({ [void](Invoke-Step '打包（带哈希）' (Cmd-Release '-Pack -Stamp')) })
 
 $btnRelease.Add_Click({
         if (-not (Confirm-Step "将依次执行：`n  1. build_sp64.cmd（64 位补丁套件，约 5-10 分钟）`n  2. release.cmd -Pack -Stamp（全量编译 + 打包）`n`n继续？")) { return }
         $rc = Invoke-Step '构建 64 位补丁套件' ('"' + (Join-Path $repo 'build_sp64.cmd') + '"')
         if ($rc -ne 0) { Append-Log '套件构建失败，停止。'; return }
-        [void](Invoke-Step '全量编译 + 打包' ('"' + (Join-Path $repo 'release.cmd') + '" -Pack -Stamp'))
+        [void](Invoke-Step '全量编译 + 打包' (Cmd-Release '-Pack -Stamp'))
     })
 
 $btnCache.Add_Click({
@@ -273,8 +295,7 @@ $btnCache.Add_Click({
         $total = 0
         foreach ($d in $targets) {
             if (-not (Test-Path -LiteralPath $d)) { continue }
-            $items = @(Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue)
-            foreach ($it in $items) {
+            foreach ($it in @(Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue)) {
                 try { Remove-Item -LiteralPath $it.FullName -Recurse -Force -ErrorAction Stop; $total++ } catch { }
             }
         }
@@ -286,7 +307,7 @@ $btnClean.Add_Click({
             Where-Object { $_.Name -like '(1) CIV5MPDLL*' } | Sort-Object LastWriteTime -Descending)
         if ($pkgs.Count -le 1) { Append-Log '没有需要删除的旧包（最多只有一个）。'; return }
         $keep = $pkgs[0]
-        $del = $pkgs | Select-Object -Skip 1
+        $del = @($pkgs | Select-Object -Skip 1)
         $names = ($del | ForEach-Object { '  ' + $_.Name }) -join "`n"
         if (-not (Confirm-Step ("保留：" + $keep.Name + "`n`n删除以下 " + $del.Count + " 个旧包？`n" + $names))) { return }
         foreach ($p in $del) {
@@ -296,6 +317,7 @@ $btnClean.Add_Click({
     })
 
 $btnOpenMods.Add_Click({ if (Test-Path -LiteralPath $modsDir) { Invoke-Item $modsDir } })
+$btnEnv.Add_Click({ [void](Invoke-Step '环境检查' 'where python & where clang-cl & where cmake & where ninja & where git & where tar') })
 $btnOpenOut.Add_Click({
         $obj = Join-Path $repo 'BuildOutput'
         if (Test-Path -LiteralPath $obj) { Invoke-Item $obj }
@@ -303,8 +325,15 @@ $btnOpenOut.Add_Click({
     })
 
 # ---------------------------------------------------------------- 启动
-Append-Log 'MPDLL 构建工具已启动。选择操作按钮开始；日志同步写入 ' + $logPath
+Append-Log ('MPDLL 构建工具已启动。仓库: ' + $repo)
+Append-Log ('PATH 补充: ' + ($extraPaths -join '; '))
+Append-Log ('日志同步写入: ' + $logPath)
 Refresh-Info
+
+if ($RunCommand -ne '') {
+    $code = Invoke-Step '命令行' $RunCommand
+    exit $code
+}
 
 if ($SelfTest) {
     Write-Host 'SELFTEST OK'
