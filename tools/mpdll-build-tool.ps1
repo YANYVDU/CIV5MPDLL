@@ -17,18 +17,20 @@ $repo = (Resolve-Path -LiteralPath $RepoRoot).Path
 $modRoot = Join-Path $repo '(1) CIV5MPDLL'
 $projPath = Join-Path $modRoot '(1) CIV5MPDLL.civ5proj'
 $customMods = Join-Path $repo 'CvGameCoreDLL_Expansion2\CustomMods.h'
-$userDocs = Join-Path $env:USERPROFILE 'Documents\My Games\Sid Meier''s Civilization 5'
+# 全部路径都从运行环境推导：脚本位置、当前用户的“文档”、TEMP，不写死盘符或用户名
+$userDocs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Sid Meier''s Civilization 5'
 $modsDir = Join-Path $userDocs 'MODS'
 $logPath = Join-Path $env:TEMP 'mpdll-build-tool.log'
 
-# 子进程 PATH：GUI 从资源管理器启动时 PATH 可能比开发终端少，这里把常用工具补上
-$extraPaths = @(
-    'C:\Users\123\AppData\Local\Programs\Python\Python312',
-    'C:\Program Files\Git\cmd',
-    'D:\Tools\LLVM\bin',
-    'D:\nodejs'
-) | Where-Object { Test-Path -LiteralPath $_ }
-$childPath = ($extraPaths + $env:PATH) -join ';'
+# 子进程 PATH：只在能找到时把 python / git / clang-cl 所在目录补到前面（不写死安装位置）
+$extraPaths = @()
+foreach ($name in @('python', 'git', 'clang-cl')) {
+    $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd -and $cmd.Source) { $extraPaths += (Split-Path -Parent $cmd.Source) }
+}
+if ($env:SP64_LLVM_BIN -and (Test-Path -LiteralPath $env:SP64_LLVM_BIN)) { $extraPaths += $env:SP64_LLVM_BIN }
+$extraPaths = @($extraPaths | Sort-Object -Unique)
+$childPath = (@($extraPaths) + @($env:PATH)) -join ';'
 
 # ---------------------------------------------------------------- 界面
 $form = New-Object System.Windows.Forms.Form
