@@ -76,8 +76,8 @@ jobs:
           echo "- Workflow: ${{ steps.filter.outputs.workflow == 'true' && '✅' || '❌' }}" >> $GITHUB_STEP_SUMMARY
           echo "- Dependencies: ${{ steps.filter.outputs.dependencies == 'true' && '✅' || '❌' }}" >> $GITHUB_STEP_SUMMARY
 
-  build-x64:
-    name: Build SP64 (x64)
+  build:
+    name: Build 32-bit + SP64 (x64)
     needs: detect-changes
     if: ${{ github.event_name == 'workflow_dispatch' || needs.detect-changes.outputs.dll-source == 'true' || needs.detect-changes.outputs.workflow == 'true' || needs.detect-changes.outputs.dependencies == 'true' }}
     runs-on: windows-2022
@@ -88,6 +88,10 @@ jobs:
       LLVM_VERSION: '19.1.7'
       LLVM_DIR: 'C:\LLVM19'
     steps:
+      # release.ps1 edits the .civ5proj with LF anchors: keep the repository's LF line endings.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -125,6 +129,8 @@ jobs:
           }
           & (Join-Path $bin 'clang-cl.exe') --version
           "SP64_LLVM_BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # tools\build32_clang.py (the 32-bit DLL) reads VP64_LLVM_BIN
+          "VP64_LLVM_BIN=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Modify Civ number
         if: ${{ inputs.build_43Civ == 'true' }}
@@ -140,6 +146,32 @@ jobs:
       - name: Build SP64 kit (release)
         shell: cmd
         run: call build_sp64.cmd
+
+      # release.ps1 -SkipX64: takes the x64 core and the kit built above, builds the 32-bit DLL
+      # (tools\build32_clang.py, clang-cl -m32 + vendored VC9 headers + open FireWorks stubs) as
+      # DLL\CvGameCore_Expansion2_x86.openfires.dll, copies the kit into (1) CIV5MPDLL\DLL, checks both
+      # DLLs' ABI (32-bit: MSVCR90 only) and packs the mod with tools\civ5-mod-builder.exe.
+      - name: Build 32-bit DLL and pack mod
+        shell: pwsh
+        run: |
+          ./release.ps1 -SkipX64 -Pack -Stamp -Jobs $env:NUMBER_OF_PROCESSORS -Out32 "$env:GITHUB_WORKSPACE\BuildOutput\x86-release" -ModsDir "$env:GITHUB_WORKSPACE\mod_output"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package mod zip
+        id: package_mod
+        shell: pwsh
+        run: |
+          $modFolder = Get-ChildItem "./mod_output" -Directory | Select-Object -First 1
+          if (-not $modFolder) { Write-Error "No mod folder found in mod_output"; exit 1 }
+          foreach ($f in 'CvGameCore_Expansion2.dll','CvGameCore_Expansion2_x86.openfires.dll','sp64proxy.ini','SP64/server.exe','SP64/CvGameCore_Expansion2_x64.dll') {
+            if (-not (Test-Path (Join-Path $modFolder.FullName "DLL/$f"))) { Write-Error "packed mod is missing DLL/$f"; exit 1 }
+          }
+          Get-Content (Join-Path $modFolder.FullName 'DLL/sp64proxy.ini')
+          $zipPath = Join-Path (Get-Location) "$($modFolder.Name).zip"
+          Compress-Archive -Path $modFolder.FullName -DestinationPath $zipPath -CompressionLevel Optimal
+          Write-Output "Packed $zipPath"
+          # Spaces are risky in GitHub artifact names, so expose a space-free variant.
+          "ARTIFACT_NAME=$($modFolder.Name -replace '[ ()]', '-')" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build x64 game core (debug)
         if: ${{ inputs.build_debug == 'true' }}
@@ -161,6 +193,22 @@ jobs:
           Get-ChildItem $kit -Recurse -File | ForEach-Object { "{0,12:N0}  {1}" -f $_.Length, $_.FullName.Substring((Resolve-Path $kit).Path.Length + 1) }
           $shortSha = $env:GITHUB_SHA.Substring(0, 7)
           "KIT_NAME=SP64-kit-$shortSha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload mod zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package_mod.outputs.ARTIFACT_NAME }}
+          path: '*.zip'
+          if-no-files-found: error
+
+      - name: Upload 32-bit game core (release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MPDLL_x86_Release
+          path: |
+            BuildOutput/x86-release/CvGameCore_Expansion2.dll
+            BuildOutput/x86-release/CvGameCore_Expansion2.pdb
+          if-no-files-found: error
 
       - name: Upload SP64 kit
         uses: actions/upload-artifact@v4
