@@ -144,6 +144,7 @@ CvBeliefEntry::CvBeliefEntry() :
 	m_piGoldenAgeGreatPersonRateModifier(NULL),
 	m_piCapitalYieldChange(NULL),
 	m_piCoastalCityYieldChange(NULL),
+	m_piRiverCityYieldChange(NULL),
 	m_piGreatWorkYieldChange(NULL),
 	m_piYieldFromKills(NULL),
 	m_piYieldFromBarbarianKills(NULL),
@@ -204,6 +205,7 @@ CvBeliefEntry::~CvBeliefEntry()
 	SAFE_DELETE_ARRAY(m_piGoldenAgeGreatPersonRateModifier);
 	SAFE_DELETE_ARRAY(m_piCapitalYieldChange);
 	SAFE_DELETE_ARRAY(m_piCoastalCityYieldChange);
+	SAFE_DELETE_ARRAY(m_piRiverCityYieldChange);
 	SAFE_DELETE_ARRAY(m_piGreatWorkYieldChange);
 	SAFE_DELETE_ARRAY(m_piYieldFromKills);
 	SAFE_DELETE_ARRAY(m_piYieldFromBarbarianKills);
@@ -793,6 +795,11 @@ int CvBeliefEntry::GetCapitalYieldChange(int i) const
 int CvBeliefEntry::GetCoastalCityYieldChange(int i) const
 {
 	return m_piCoastalCityYieldChange ? m_piCoastalCityYieldChange[i] : 0;
+}
+
+int CvBeliefEntry::GetRiverCityYieldChange(int i) const
+{
+	return m_piRiverCityYieldChange ? m_piRiverCityYieldChange[i] : 0;
 }
 
 int CvBeliefEntry::GetGreatWorkYieldChange(int i) const
@@ -1562,6 +1569,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 	kUtility.PopulateArrayByValue(m_piGoldenAgeGreatPersonRateModifier, "GreatPersons", "Belief_GoldenAgeGreatPersonRateModifier", "GreatPersonType", "BeliefType", szBeliefType, "Modifier");
 	kUtility.SetYields(m_piCapitalYieldChange, "Belief_CapitalYieldChanges", "BeliefType", szBeliefType);
 	kUtility.SetYields(m_piCoastalCityYieldChange, "Belief_CoastalCityYieldChanges", "BeliefType", szBeliefType);
+	kUtility.SetYields(m_piRiverCityYieldChange, "Belief_RiverCityYieldChange", "BeliefType", szBeliefType);
 	kUtility.SetYields(m_piGreatWorkYieldChange, "Belief_GreatWorkYieldChanges", "BeliefType", szBeliefType);
 	kUtility.SetYields(m_piYieldFromKills, "Belief_YieldFromKills", "BeliefType", szBeliefType);
 	kUtility.SetYields(m_piYieldFromBarbarianKills, "Belief_YieldFromBarbarianKills", "BeliefType", szBeliefType);
@@ -2594,6 +2602,23 @@ int CvReligionBeliefs::GetCoastalCityYieldChange(int iPopulation, YieldTypes eYi
 		if(iPopulation >= pBeliefEntry->GetMinPopulation())
 		{
 			rtnValue += pBeliefEntry->GetCoastalCityYieldChange(eYield);
+		}
+	}
+
+	return rtnValue;
+}
+
+int CvReligionBeliefs::GetRiverCityYieldChange(int iPopulation, YieldTypes eYield) const
+{
+	CvBeliefXMLEntries* pBeliefs = GC.GetGameBeliefs();
+	int rtnValue = 0;
+
+	for (BeliefList::const_iterator i = m_ReligionBeliefs.begin(); i != m_ReligionBeliefs.end(); i++)
+	{
+		CvBeliefEntry* pBeliefEntry = pBeliefs->GetEntry(*i);
+		if(iPopulation >= pBeliefEntry->GetMinPopulation())
+		{
+			rtnValue += pBeliefEntry->GetRiverCityYieldChange(eYield);
 		}
 	}
 

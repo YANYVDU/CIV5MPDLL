@@ -9051,6 +9051,9 @@ void CvCity::UpdateReligion(ReligionTypes eNewMajority)
 				if (isCoastal()) {
 					iReligionYieldChange += pReligion->m_Beliefs.GetCoastalCityYieldChange(getPopulation(), eYield);
 				}
+				if (plot()->isRiver()) {
+					iReligionYieldChange += pReligion->m_Beliefs.GetRiverCityYieldChange(getPopulation(), eYield);
+				}
 #endif
 				if(eTerrain != NO_TERRAIN)
 				{
@@ -9067,6 +9070,9 @@ void CvCity::UpdateReligion(ReligionTypes eNewMajority)
 						}
 						if (isCoastal()) {
 							iReligionYieldChange += pSecondaryPantheon->GetCoastalCityYieldChange(eYield);
+						}
+						if (plot()->isRiver()) {
+							iReligionYieldChange += pSecondaryPantheon->GetRiverCityYieldChange(eYield);
 						}
 #endif
 					}
