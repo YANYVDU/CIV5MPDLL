@@ -8899,6 +8899,8 @@ void CvCity::processSpecialist(SpecialistTypes eSpecialist, int iChange)
 //	--------------------------------------------------------------------------------
 void CvCity::initFreeUnit(CvPlayer& owningPlayer, UnitTypes eUnit, int iCount, bool bToCivType)
 {
+	if (eUnit == NO_UNIT)
+		return;
 	int iFreeUnitLoop = 0;
 	CvUnit* pFreeUnit = NULL;
 	CvUnitEntry* pkUnitInfo = GC.getUnitInfo(eUnit);
