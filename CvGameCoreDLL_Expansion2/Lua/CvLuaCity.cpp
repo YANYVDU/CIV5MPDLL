@@ -2649,7 +2649,7 @@ int CvLuaCity::lCanBuyPlot(lua_State* L)
 {
 	CvCity* pkCity = GetInstance(L);
 	CvPlot* pPlot = pkCity->GetNextBuyablePlot();
-	lua_pushboolean(L, pkCity->CanBuyPlot(pPlot->getX(), pPlot->getY()));
+	lua_pushboolean(L, pPlot != NULL && pkCity->CanBuyPlot(pPlot->getX(), pPlot->getY()));
 	return 1;
 }
 
