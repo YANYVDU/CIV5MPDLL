@@ -723,6 +723,15 @@
 //   GameEvents.TradeRouteMove.Add(function(iX, iY, iUnit, iOwner, iOriginalPlayer, iOriginalCity, iDestPlayer, iDestCity) end)
 #define MOD_EVENTS_TRADE_ROUTE_MOVE                 (gCustomMods.isEVENTS_TRADE_ROUTE_MOVE())
 
+// Vanilla (base game) Lua GameEvents raised from core code on every call, with no check for
+// registered listeners.  Raising these is expensive with an out-of-process script system
+// (SP64 remote mode), so they can be switched off for builds that do not use them.
+// Leave at 1 if any third-party mod registers these events.
+//   GameEvents.CanDeclareWar.Add(function(iTeam, iAgainstTeam) return true end)
+#define MOD_EVENTS_VANILLA_CAN_DECLARE_WAR          (gCustomMods.isEVENTS_VANILLA_CAN_DECLARE_WAR())
+//   GameEvents.GetFounderBenefitsReligion.Add(function(iPlayer) return iReligion end)
+#define MOD_EVENTS_VANILLA_FOUNDER_BENEFITS          (gCustomMods.isEVENTS_VANILLA_FOUNDER_BENEFITS())
+
 // Minor bug fixes (missing catch-all else clauses, etc) (v30 onwards)
 #define MOD_BUGFIX_MINOR 							(true)
 // Minor bug fixes in the Lua API (v86 onwards)
@@ -1713,6 +1722,8 @@ public:
 	MOD_OPT_DECL(EVENTS_BATTLES_DAMAGE);
 	MOD_OPT_DECL(EVENTS_BATTLES_CUSTOM_DAMAGE);
 	MOD_OPT_DECL(EVENTS_TRADE_ROUTE_MOVE);
+	MOD_OPT_DECL(EVENTS_VANILLA_CAN_DECLARE_WAR);
+	MOD_OPT_DECL(EVENTS_VANILLA_FOUNDER_BENEFITS);
 	
 	MOD_OPT_DECL(API_RELIGION_EXTENSIONS);
 	MOD_OPT_DECL(API_PLAYER_LOGS);
