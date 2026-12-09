@@ -93,6 +93,8 @@ void SyncPlayer()
 {
 	if(GC.getGame().isNetworkMultiPlayer())
 	{
+		if (GC.getMap().IsVisibilityHashesDirty())
+			GC.getMap().RecomputeVisibilityHashes();
 		PlayerTypes eAuthoritativePlayerID = GC.getGame().getActivePlayer();
 		CvPlayer& authoritativePlayer = GET_PLAYER(eAuthoritativePlayerID);
 		const FAutoArchive& archive = authoritativePlayer.getSyncArchive();
@@ -168,6 +170,7 @@ CvPlayerAI* CvPlayer::Provide(PlayerTypes player) {
 CvPlayer::CvPlayer() :
 	m_syncArchive(*this)
 	, m_iStartingX("CvPlayer::m_iStartingX", m_syncArchive)
+	, m_iTeamVisibilityHash("CvPlayer::m_iTeamVisibilityHash", m_syncArchive)
 	, m_iStartingY("CvPlayer::m_iStartingY", m_syncArchive)
 	, m_iTotalPopulation("CvPlayer::m_iTotalPopulation", m_syncArchive, true)
 	, m_iTotalLand("CvPlayer::m_iTotalLand", m_syncArchive)
@@ -1448,6 +1451,8 @@ void CvPlayer::uninit()
 void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 {
 	m_syncArchive.reset();
+	m_iTeamVisibilityHash = 0;
+	GC.getMap().SetVisibilityHashesDirty();
 	//--------------------------------
 	// Uninit class
 	uninit();
@@ -23920,6 +23925,8 @@ void CvPlayer::setTeam(TeamTypes eTeam)
 	GET_TEAM(getTeam()).changeNumCities(getNumCities());
 	GET_TEAM(getTeam()).changeTotalPopulation(getTotalPopulation());
 	GET_TEAM(getTeam()).changeTotalLand(getTotalLand());
+
+	SetTeamVisibilityHash(static_cast<int>(GET_TEAM(getTeam()).GetVisibilityHash()));
 }
 
 
@@ -36575,6 +36582,11 @@ bool CvPlayer::IsEverConqueredBy(PlayerTypes ePlayer)
 }
 
 //	------------------------------------------------------------------------------------------------
+void CvPlayer::SetTeamVisibilityHash(int iHash)
+{
+	m_iTeamVisibilityHash = iHash;
+}
+
 const FAutoArchive& CvPlayer::getSyncArchive() const
 {
 	return m_syncArchive;

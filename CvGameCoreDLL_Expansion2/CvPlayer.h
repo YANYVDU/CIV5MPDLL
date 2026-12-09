@@ -2420,6 +2420,7 @@ public:
 	virtual int GetNumUnitsNeededToBeBuilt() = 0;
 	const FAutoArchive& getSyncArchive() const;
 	FAutoArchive& getSyncArchive();
+	void SetTeamVisibilityHash(int iHash);
 	void disconnected();
 	void reconnected();
 	bool hasBusyUnitUpdatesRemaining() const;
@@ -2735,6 +2736,7 @@ protected:
 	FAutoVariable<LeaderHeadTypes, CvPlayer> m_ePersonalityType;
 
 	FAutoVariable<int, CvPlayer> m_iStartingX;
+	FAutoVariable<int, CvPlayer> m_iTeamVisibilityHash;
 	FAutoVariable<int, CvPlayer> m_iStartingY;
 	FAutoVariable<int, CvPlayer> m_iTotalPopulation;
 	FAutoVariable<int, CvPlayer> m_iTotalLand;
