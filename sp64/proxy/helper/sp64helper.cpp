@@ -1042,7 +1042,7 @@ int ShowWindowed(Popup& p)
 	wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512) /* IDC_ARROW */);
 	wc.hIcon = LoadIconW(NULL, MAKEINTRESOURCEW(32515) /* IDI_WARNING */);
 	wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-	wc.lpszClassName = L"VP64HelperPopup";
+	wc.lpszClassName = L"SP64HelperPopup";
 	RegisterClassW(&wc);
 	UINT dpi = 96;
 	HDC dc = GetDC(NULL);
