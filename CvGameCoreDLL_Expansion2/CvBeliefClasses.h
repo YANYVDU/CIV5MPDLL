@@ -136,6 +136,7 @@ public:
 	int GetGoldenAgeGreatPersonRateModifier(int i) const;
 	int GetCapitalYieldChange(int i) const;
 	int GetCoastalCityYieldChange(int i) const;
+	int GetRiverCityYieldChange(int i) const;
 	int GetGreatWorkYieldChange(int i) const;
 	int GetYieldFromKills(YieldTypes eYield) const;
 	int GetYieldFromBarbarianKills(YieldTypes eYield) const;
@@ -323,6 +324,7 @@ protected:
 	int* m_piGoldenAgeGreatPersonRateModifier;
 	int* m_piCapitalYieldChange;
 	int* m_piCoastalCityYieldChange;
+	int* m_piRiverCityYieldChange;
 	int* m_piGreatWorkYieldChange;
 	int* m_piYieldFromKills;
 	int* m_piYieldFromBarbarianKills;
@@ -639,6 +641,7 @@ public:
 	int GetGoldenAgeGreatPersonRateModifier(GreatPersonTypes eGreatPerson) const;
 	int GetCapitalYieldChange(int iPopulation, YieldTypes eYield) const;
 	int GetCoastalCityYieldChange(int iPopulation, YieldTypes eYield) const;
+	int GetRiverCityYieldChange(int iPopulation, YieldTypes eYield) const;
 	int GetGreatWorkYieldChange(int iPopulation, YieldTypes eYield) const;
 	int GetYieldFromBarbarianKills(YieldTypes eYield) const;
 	int GetYieldFromKills(YieldTypes eYield) const;
