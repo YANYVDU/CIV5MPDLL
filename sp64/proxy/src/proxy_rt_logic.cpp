@@ -391,8 +391,11 @@ std::string ServerConfigText(const Settings& s, const std::string& runDir)
 	}
 	t += "loc_db=" + locDb + "\n";
 	t += "game_dir=" + s.gameDir + "\n";
-	// dll_logs: sp64proxy.ini dll_logs=1 (test switch) or the player's LoggingEnabled = 1, as the stock game logs
-	t += std::string("dll_logs=") + ((s.dllLogs || logging == 1) ? "1" : "0") + "\n";
+	// dll_logs: sp64proxy.ini dll_logs=1 (test switch) or the player's LoggingEnabled = 1, as the stock game logs;
+	// dll_log_flags follows it: the server's own default 15 would keep AI/AI-perf logging on for every player.
+	const bool keepDllLogs = s.dllLogs || logging == 1;
+	t += std::string("dll_logs=") + (keepDllLogs ? "1" : "0") + "\n";
+	t += std::string("dll_log_flags=") + (keepDllLogs ? "15" : "0") + "\n";
 	t += std::string("fail_on_unexpected=") + (s.strict ? "1" : "0") + "\n";
 	if (!s.serverAllow.empty()) t += "unexpected_allow=" + s.serverAllow + "\n";
 	_snprintf_s(n, sizeof(n), _TRUNCATE, "%u", s.connectTimeoutMs);
