@@ -87,6 +87,7 @@ CvTeam* CvTeam::Provide(TeamTypes team) {
 CvTeam::CvTeam()
 {
 	m_abCanLaunch = NULL;
+	m_uiVisibilityHash = 0;
 	m_abVictoryAchieved = NULL;
 	m_abSmallAwardAchieved = NULL;
 
@@ -143,11 +144,33 @@ void CvTeam::init(TeamTypes eID)
 
 
 //	--------------------------------------------------------------------------------
+uint CvTeam::GetVisibilityHash() const
+{
+	return m_uiVisibilityHash;
+}
+
+void CvTeam::SetVisibilityHash(uint uiHash)
+{
+	m_uiVisibilityHash = uiHash;
+	for (int iI = 0; iI < MAX_PLAYERS; iI++)
+	{
+		if (GET_PLAYER((PlayerTypes)iI).getTeam() == GetID())
+			GET_PLAYER((PlayerTypes)iI).SetTeamVisibilityHash(static_cast<int>(uiHash));
+	}
+}
+
+void CvTeam::ChangeVisibilityHash(uint uiChange)
+{
+	if (uiChange != 0)
+		SetVisibilityHash(m_uiVisibilityHash + uiChange);
+}
+
 void CvTeam::uninit()
 {
 
 	//Free the batch-allocated memory
 	m_BatchData.Free();
+	m_uiVisibilityHash = 0;
 
 	//Set the ptrs to null
 	m_abCanLaunch = NULL;
