@@ -7287,7 +7287,14 @@ int CvGlobals::getInfoTypeForString(const char* szType, bool hideAssert) const
 		return -1;
 
 
-	InfosMap::const_iterator it = m_infosMap.find(szType);
+	// find() takes a std::string key, so find(szType) builds a temporary std::string on every call: a heap
+	// allocation and its free for every key longer than the STL inline buffer ("UNITCOMBAT_RECON" from
+	// CvUnit::visibilityRange, on every call). The key is copied into a buffer of this thread instead, which
+	// keeps its capacity, so once it has grown to the longest key no allocation happens. Per thread, so two
+	// threads never share it; the same key, the same find, the same result.
+	static thread_local std::string s_strInfoKey;
+	s_strInfoKey.assign(szType);
+	InfosMap::const_iterator it = m_infosMap.find(s_strInfoKey);
 	if(it!=m_infosMap.end())
 	{
 		return it->second;
