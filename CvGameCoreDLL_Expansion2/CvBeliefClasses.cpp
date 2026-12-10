@@ -123,24 +123,9 @@ CvBeliefEntry::CvBeliefEntry() :
 	m_piCuttingInstantYield(NULL),
 #endif
 	m_piResourceQuantityModifiers(NULL),
-	m_ppiImprovementYieldChanges(NULL),
-	m_ppiImprovementAdjacentCityYieldChanges(NULL),
-	m_ppiBuildingClassYieldChanges(NULL),
 	m_paiBuildingClassHappiness(NULL),
 	m_paiBuildingClassTourism(NULL),
-	m_ppaiFeatureYieldChange(NULL),
 #if defined(MOD_API_UNIFIED_YIELDS)
-	m_ppiCityYieldFromUnimprovedFeature(NULL),
-	m_ppiUnimprovedFeatureYieldChanges(NULL),
-#endif
-	m_ppaiResourceYieldChange(NULL),
-	m_ppaiTerrainYieldChange(NULL),
-	m_ppaiTerrainYieldChangeAdditive(NULL),
-	m_ppaiTerrainCityYieldChanges(NULL),
-#if defined(MOD_API_UNIFIED_YIELDS)
-	m_ppiTradeRouteYieldChange(NULL),
-	m_ppiSpecialistYieldChange(NULL),
-	m_ppiGreatPersonExpendedYield(NULL),
 	m_piGoldenAgeGreatPersonRateModifier(NULL),
 	m_piCapitalYieldChange(NULL),
 	m_piCoastalCityYieldChange(NULL),
@@ -148,9 +133,6 @@ CvBeliefEntry::CvBeliefEntry() :
 	m_piGreatWorkYieldChange(NULL),
 	m_piYieldFromKills(NULL),
 	m_piYieldFromBarbarianKills(NULL),
-#endif
-#if defined(MOD_RELIGION_PLOT_YIELDS)
-	m_ppiPlotYieldChange(NULL),
 #endif
 	m_piExtraFlavorValue(NULL),
 	m_piCivilizationFlavorValue(NULL),
@@ -224,26 +206,8 @@ CvBeliefEntry::~CvBeliefEntry()
 	SAFE_DELETE_ARRAY(m_pbFaithPurchaseUnitEraEnabled);
     SAFE_DELETE_ARRAY(m_pbBuildingClassEnabled);
 
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiImprovementYieldChanges);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiImprovementAdjacentCityYieldChanges);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiBuildingClassYieldChanges);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppaiFeatureYieldChange);
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiCityYieldFromUnimprovedFeature);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiUnimprovedFeatureYieldChanges);
-#endif
-	CvDatabaseUtility::SafeDelete2DArray(m_ppaiResourceYieldChange);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppaiTerrainYieldChange);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppaiTerrainYieldChangeAdditive);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppaiTerrainCityYieldChanges);
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiTradeRouteYieldChange);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiSpecialistYieldChange);
-	CvDatabaseUtility::SafeDelete2DArray(m_ppiGreatPersonExpendedYield);
-#endif
 #if defined(MOD_RELIGION_PLOT_YIELDS)
 	if (MOD_RELIGION_PLOT_YIELDS) {
-		CvDatabaseUtility::SafeDelete2DArray(m_ppiPlotYieldChange);
 	}
 #endif
 }
@@ -1258,7 +1222,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiImprovementYieldChanges[ImprovementID][YieldID] = yield;
+			m_ppiImprovementYieldChanges.Set(ImprovementID, YieldID, yield);
 		}
 	}
 	//AdjacentImprovementYieldChanges
@@ -1307,7 +1271,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiImprovementAdjacentCityYieldChanges[ImprovementID][YieldID] = yield;
+			m_ppiImprovementAdjacentCityYieldChanges.Set(ImprovementID, YieldID, yield);
 		}
 	}
 
@@ -1330,7 +1294,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int iYieldID = pResults->GetInt(1);
 			const int iYieldChange = pResults->GetInt(2);
 
-			m_ppiBuildingClassYieldChanges[BuildingClassID][iYieldID] = iYieldChange;
+			m_ppiBuildingClassYieldChanges.Set(BuildingClassID, iYieldID, iYieldChange);
 		}
 	}
 
@@ -1353,7 +1317,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppaiFeatureYieldChange[FeatureID][YieldID] = yield;
+			m_ppaiFeatureYieldChange.Set(FeatureID, YieldID, yield);
 		}
 	}
 
@@ -1377,7 +1341,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiCityYieldFromUnimprovedFeature[FeatureID][YieldID] = yield;
+			m_ppiCityYieldFromUnimprovedFeature.Set(FeatureID, YieldID, yield);
 		}
 	}
 
@@ -1400,7 +1364,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiUnimprovedFeatureYieldChanges[FeatureID][YieldID] = yield;
+			m_ppiUnimprovedFeatureYieldChanges.Set(FeatureID, YieldID, yield);
 		}
 	}
 #endif
@@ -1424,7 +1388,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppaiResourceYieldChange[ResourceID][YieldID] = yield;
+			m_ppaiResourceYieldChange.Set(ResourceID, YieldID, yield);
 		}
 	}
 
@@ -1447,7 +1411,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppaiTerrainYieldChange[TerrainID][YieldID] = yield;
+			m_ppaiTerrainYieldChange.Set(TerrainID, YieldID, yield);
 		}
 	}
 	//TerrainYieldChangesAdditive
@@ -1469,7 +1433,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppaiTerrainYieldChangeAdditive[TerrainID][YieldID] = yield;
+			m_ppaiTerrainYieldChangeAdditive.Set(TerrainID, YieldID, yield);
 		}
 	}
 
@@ -1492,7 +1456,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppaiTerrainCityYieldChanges[TerrainID][YieldID] = yield;
+			m_ppaiTerrainCityYieldChanges.Set(TerrainID, YieldID, yield);
 		}
 	}
 	
@@ -1516,7 +1480,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiTradeRouteYieldChange[DomainID][YieldID] = yield;
+			m_ppiTradeRouteYieldChange.Set(DomainID, YieldID, yield);
 		}
 	}
 	
@@ -1539,7 +1503,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiSpecialistYieldChange[SpecialistID][YieldID] = yield;
+			m_ppiSpecialistYieldChange.Set(SpecialistID, YieldID, yield);
 		}
 	}
 	
@@ -1562,7 +1526,7 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiGreatPersonExpendedYield[GreatPersonID][YieldID] = yield;
+			m_ppiGreatPersonExpendedYield.Set(GreatPersonID, YieldID, yield);
 		}
 	}
 	
@@ -1596,32 +1560,11 @@ bool CvBeliefEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 			const int YieldID = pResults->GetInt(1);
 			const int yield = pResults->GetInt(2);
 
-			m_ppiPlotYieldChange[PlotID][YieldID] = yield;
+			m_ppiPlotYieldChange.Set(PlotID, YieldID, yield);
 		}
 	}
 #endif
 
-	// Empty tables share one read-only all-zero block (CvDatabaseUtility::Share2DArrayIfZero).
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiImprovementYieldChanges);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiImprovementAdjacentCityYieldChanges);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiBuildingClassYieldChanges);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppaiFeatureYieldChange);
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiCityYieldFromUnimprovedFeature);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiUnimprovedFeatureYieldChanges);
-#endif
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppaiResourceYieldChange);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppaiTerrainYieldChange);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppaiTerrainYieldChangeAdditive);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppaiTerrainCityYieldChanges);
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiTradeRouteYieldChange);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiSpecialistYieldChange);
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiGreatPersonExpendedYield);
-#endif
-#if defined(MOD_RELIGION_PLOT_YIELDS)
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiPlotYieldChange);
-#endif
 
 	return true;
 }

@@ -5177,7 +5177,6 @@ CvFeatureInfo::CvFeatureInfo() :
 #if defined(MOD_API_UNIFIED_YIELDS)
 	m_piCoastalLandYieldChange(NULL),
 	m_piFreshWaterChange(NULL),
-	m_ppiTechYieldChanges(NULL),
 #endif
 	m_pi3DAudioScriptFootstepIndex(NULL),
 	m_pbTerrain(NULL),
@@ -5193,10 +5192,6 @@ CvFeatureInfo::~CvFeatureInfo()
 #if defined(MOD_API_UNIFIED_YIELDS)
 	SAFE_DELETE_ARRAY(m_piCoastalLandYieldChange);
 	SAFE_DELETE_ARRAY(m_piFreshWaterChange);
-	if(m_ppiTechYieldChanges != NULL)
-	{
-		CvDatabaseUtility::SafeDelete2DArray(m_ppiTechYieldChanges);
-	}
 #endif
 	SAFE_DELETE_ARRAY(m_pi3DAudioScriptFootstepIndex);
 	SAFE_DELETE_ARRAY(m_pbTerrain);
@@ -5587,7 +5582,7 @@ bool CvFeatureInfo::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 
 			const int yield = pResults->GetInt(2);
 
-			m_ppiTechYieldChanges[tech_idx][yield_idx] = yield;
+			m_ppiTechYieldChanges.Set(tech_idx, yield_idx, yield);
 		}
 	}
 #endif
@@ -5597,10 +5592,6 @@ bool CvFeatureInfo::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 	// Determine of this feature is clearable - set each time the game is started
 	m_bClearable = false;
 
-	// Empty tables share one read-only all-zero block (CvDatabaseUtility::Share2DArrayIfZero).
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiTechYieldChanges);
-#endif
 
 	return true;
 }
@@ -5766,7 +5757,6 @@ CvTerrainInfo::CvTerrainInfo() :
 #if defined(MOD_API_UNIFIED_YIELDS)
 	m_piCoastalLandYieldChange(NULL),
 	m_piFreshWaterChange(NULL),
-	m_ppiTechYieldChanges(NULL),
 #endif
 	m_pi3DAudioScriptFootstepIndex(NULL)
 {
@@ -5780,10 +5770,6 @@ CvTerrainInfo::~CvTerrainInfo()
 #if defined(MOD_API_UNIFIED_YIELDS)
 	SAFE_DELETE_ARRAY(m_piCoastalLandYieldChange);
 	SAFE_DELETE_ARRAY(m_piFreshWaterChange);
-	if(m_ppiTechYieldChanges != NULL)
-	{
-		CvDatabaseUtility::SafeDelete2DArray(m_ppiTechYieldChanges);
-	}
 #endif
 	SAFE_DELETE_ARRAY(m_pi3DAudioScriptFootstepIndex);
 }
@@ -5999,17 +5985,13 @@ bool CvTerrainInfo::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 
 			const int yield = pResults->GetInt(2);
 
-			m_ppiTechYieldChanges[tech_idx][yield_idx] = yield;
+			m_ppiTechYieldChanges.Set(tech_idx, yield_idx, yield);
 		}
 	}
 #endif
 
 	m_strEffectTypeTag = kResults.GetText("EffectTypeTag");
 
-	// Empty tables share one read-only all-zero block (CvDatabaseUtility::Share2DArrayIfZero).
-#if defined(MOD_API_UNIFIED_YIELDS)
-	CvDatabaseUtility::Share2DArrayIfZero(m_ppiTechYieldChanges);
-#endif
 
 	return true;
 }
