@@ -36,7 +36,7 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Super Power"
             VALUE "FileDescription", "CIV5MPDLL 64-bit patch helper"
-            VALUE "FileVersion", "1.0.0.0"
+            VALUE "FileVersion", "1.1.0.0"
             VALUE "InternalName", "sp64helper"
             VALUE "LegalCopyright", "Super Power project; built for the Civilization V modding terms"
             VALUE "OriginalFilename", "sp64helper.exe"
