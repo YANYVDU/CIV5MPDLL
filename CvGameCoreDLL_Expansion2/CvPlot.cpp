@@ -8188,6 +8188,11 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		{
 			setLayoutDirty(true);
 		}
+#if defined(SP64_RENDER_EVENTS)
+		// Ticket 0792 follow-up: tell the out-of-process renderer, which cannot see the layout flag, so a removed
+		// improvement's landmark (an ancient ruin) leaves the server's model store at once.
+		SP64_RENDER_EVENT(SP64_RENDER_EVENT_IMPROVEMENT_CHANGED, GetPlotIndex(), eNewValue, eOldImprovement, 0, 0);
+#endif
 	}
 
 	if (eOldImprovement != eNewValue )

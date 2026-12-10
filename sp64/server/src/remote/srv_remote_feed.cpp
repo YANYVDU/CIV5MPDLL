@@ -1174,6 +1174,37 @@ void OnPlotChangedMessage(int iPlot)
 	}
 }
 
+// Ticket 0792 follow-up: the improvement-removed message (kind 1003 with a[0] < 0). Records the plot for the
+// models scene, which evicts that plot's landmark instances at once; also marks it dirty so the getters refresh.
+static std::vector<int> s_improvementRemoved;
+static SRWLOCK s_improvementLock = SRWLOCK_INIT;
+void OnImprovementRemovedMessage(int iPlot)
+{
+	if(iPlot < 0)
+		return;
+	try
+	{
+		InterlockedIncrement64(&s_nMsgMarks);
+		MarkDirtyByMessage((int32_t)iPlot);
+		AcquireSRWLockExclusive(&s_improvementLock);
+		s_improvementRemoved.push_back(iPlot);
+		ReleaseSRWLockExclusive(&s_improvementLock);
+	}
+	catch(...)
+	{
+		NoteException("the DLL's improvement message (kind 1003)");
+	}
+}
+
+std::vector<int> TakeImprovementRemoved()
+{
+	std::vector<int> out;
+	AcquireSRWLockExclusive(&s_improvementLock);
+	out.swap(s_improvementRemoved);
+	ReleaseSRWLockExclusive(&s_improvementLock);
+	return out;
+}
+
 void OnBorder(ICvPlot1* pPlot)
 {
 	if(!SrvFeed::Enabled())
