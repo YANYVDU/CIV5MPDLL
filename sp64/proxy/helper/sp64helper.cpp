@@ -2280,6 +2280,15 @@ static const wchar_t* const kGuiAdvNoFile[2] = {
     L"还没有 SP64Options.ini：先启动一次游戏，让补丁生成它，再回来改。",
     L"There is no SP64Options.ini yet: start the game once so the patch writes it, then come back."};
 
+// The option texts are written for players, not for programmers: what happens, and when to change it. A row with labels
+// is a drop-down (关/开 and the like); a row without is a number box.
+static const wchar_t* const kLblOnOffZh[2] = {L"关", L"开"};
+static const wchar_t* const kLblOnOffEn[2] = {L"Off", L"On"};
+static const wchar_t* const kLblLeaderZh[3] = {L"不显示", L"需要时显示", L"全部加载"};
+static const wchar_t* const kLblLeaderEn[3] = {L"Not shown", L"When needed", L"All loaded"};
+static const wchar_t* const kLblDumpZh[3] = {L"不生成", L"只生成小文件（推荐）", L"生成完整内存（很大）"};
+static const wchar_t* const kLblDumpEn[3] = {L"None", L"Small file only (recommended)", L"Whole memory (very large)"};
+
 struct AdvRow
 {
     const char* section;      // SP64Options.ini section; unused when cfgIni
@@ -2287,34 +2296,47 @@ struct AdvRow
     int minV, maxV, defV;
     bool cfgIni;              // config.ini's [CIV5MPDLL] instead of SP64Options.ini
     const wchar_t* title[2];  // 0 简体中文, 1 English
-    const wchar_t* desc[2];   // one line, said in the row and as its tooltip
+    const wchar_t* desc[2];   // one line, said in the row
+    const wchar_t* const* labels[2];  // the value's names, minV..maxV; NULL: a number box
 };
 
 static const AdvRow kAdvRows[] = {
-    {"Renderer", "ServerRenderer", 0, 1, 0, false, {L"64 位渲染（总开关）", L"64-bit renderer (master)"},
-     {L"0 = 地图交给游戏自己画。画面异常时先设为 0", L"0 = the game draws its own map; the first switch to try on a picture fault"}},
-    {"Renderer", "ServerUnits", 0, 1, 0, false, {L"服务器绘制单位", L"Server draws the units"},
-     {L"1 = 单位由补丁画（需上面的总开关为 1）；错位/闪烁时设 0", L"1 = the patch draws units (needs the master on); 0 if units are misplaced"}},
-    {"Renderer", "WhiteFogMask", 0, 1, 1, false, {L"白色战争迷雾", L"White fog of war"},
-     {L"1 = 默认；地图发黑或雾面残留时设 0", L"1 = default; 0 when the map stays black or the fog sticks"}},
-    {"Renderer", "HideTreadEffect", 0, 1, 1, false, {L"隐藏履带特效", L"Hide tread effect"},
-     {L"1 = 隐藏原版的履带粒子（默认）；0 = 还原", L"1 = the stock tread particles are hidden (default); 0 restores them"}},
-    {"Renderer", "ModelStore", 0, 1, 1, false, {L"模型几何缓存", L"Model geometry cache"},
-     {L"1 = 默认；模型缺失或花屏时设 0", L"1 = default; 0 if models are missing or garbled"}},
-    {"Performance", "AiUpdateTickMs", -1, 100, 0, false, {L"AI 帧间停顿（毫秒）", L"AI pause per frame (ms)"},
-     {L"0 = 关（默认）；-1 = 自动；AI 回合卡顿时设 0", L"0 = off (default); -1 = auto; 0 if AI turns stall"}},
-    {"Performance", "RenderFrameJobs", -1, 8, -1, false, {L"渲染线程数", L"Render threads"},
-     {L"-1 = 自动（默认）；0 = 不并行；卡顿或黑块时设 0", L"-1 = auto (default); 0 = no workers; 0 on stutter or black tiles"}},
-    {"Proxy", "KeyboardHookThread", 0, 1, 1, false, {L"键盘钩子独立线程", L"Keyboard hook thread"},
-     {L"1 = 默认；Alt+Enter 或快捷键失效时设 0", L"1 = default; 0 if Alt+Enter or hotkeys stop working"}},
-    {"Proxy", "LeaderScenes", 0, 2, 0, false, {L"领袖场景", L"Leader scenes"},
-     {L"0 = 关（默认）；1 = 按需；2 = 全部；领袖处黑屏时设 0", L"0 = off (default); 1 = on demand; 2 = all; 0 on a black leader screen"}},
-    {"Extras", "EnableVisualAdditions", 0, 1, 0, false, {L"视觉附加（总开关）", L"Visual additions (master)"},
-     {L"1 = 启用驻军/泊船/道路等外观增强；0 = 关（默认）", L"1 = garrisons, moored ships, road looks and more; 0 = off (default)"}},
-    {"Logs", "KeepRuns", 1, 100, 3, false, {L"日志保留份数", L"Run folders kept"},
-     {L"每份几十 MB；C 盘紧张设 1，排查问题时设 10", L"Tens of MB each; 1 when the disk is tight, 10 while diagnosing"}},
-    {"CIV5MPDLL", "CrashMiniDumps", 0, 2, 1, true, {L"崩溃转储", L"Crash dump"},
-     {L"0 = 不写；1 = 只写线程栈（默认）；2 = 全内存（很大）", L"0 = none; 1 = thread stacks only (default); 2 = whole memory (very large)"}},
+    {"Renderer", "ServerRenderer", 0, 1, 0, false, {L"由补丁绘制画面（总开关）", L"The patch draws the map (master)"},
+     {L"关掉后地图由游戏自己画；画面出错、卡住时先关它", L"Off: the game draws its own map. Try this first on a picture fault"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Renderer", "ServerUnits", 0, 1, 0, false, {L"由补丁绘制单位", L"The patch draws the units"},
+     {L"单位位置不对、闪烁或消失时关掉（需总开关也开）", L"On: units and cities come from the patch (needs the master on); off if they are misplaced or flicker"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Renderer", "WhiteFogMask", 0, 1, 1, false, {L"模型贴图正常（白雾遮罩）", L"Models keep their textures (white fog mask)"},
+     {L"关掉后建筑、资源、树会变暗红色（雾效果关闭时）", L"On: buildings, wonders, resources and trees keep their colours; off: dark red once the game's fog drawing is off"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Renderer", "HideTreadEffect", 0, 1, 1, false, {L"隐藏坦克履带滚动", L"Hide the tank tread effect"},
+     {L"关掉会还原履带滚动，但履带可能和坦克对不上", L"On: no scrolling treads (the hull is unchanged); off: as the game draws them, they can lag behind the tank"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Renderer", "ModelStore", 0, 1, 1, false, {L"缓存模型（少闪一下）", L"Keep models cached (less flashing)"},
+     {L"关掉后城市和改良设施可能闪一下（省内存）", L"On: cities and improvements stop flashing away for a frame, at some tens of MB; off: they may vanish for a moment"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Performance", "AiUpdateTickMs", -1, 100, 0, false, {L"电脑回合的节奏（毫秒）", L"AI turn pacing (ms)"},
+     {L"0 最快（默认）；数字越大越慢越平滑；-1 同原版", L"0 = the fastest AI turns (default); larger is slower but smoother; -1 = as stock"},
+     {NULL, NULL}},
+    {"Performance", "RenderFrameJobs", -1, 8, -1, false, {L"画面准备用几个线程", L"Threads that prepare the picture"},
+     {L"-1 自动（默认）；卡顿、闪黑、花屏时填 0，更稳稍慢", L"-1 = automatic (default); fill in 0 on stutter, flashing or garbled tiles: one thread only, steadier and a little slower"},
+     {NULL, NULL}},
+    {"Proxy", "KeyboardHookThread", 0, 1, 1, false, {L"键盘钩子单独线程", L"Keyboard hook on its own thread"},
+     {L"关掉后切出去打字可能卡；快捷键出问题才关", L"On: typing in other programs stays smooth; turn it off only if Alt+Enter or hotkeys misbehave"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Proxy", "LeaderScenes", 0, 2, 0, false, {L"领袖 3D 场景（占内存）", L"Leader 3D scenes (memory)"},
+     {L"全部加载最占内存，大后期更容易内存不足崩溃", L"Not shown = the least memory (default); when needed = loaded at the diplomacy screen; all = loaded at the start, likelier to run out of memory late in a game"},
+     {kLblLeaderZh, kLblLeaderEn}},
+    {"Extras", "EnableVisualAdditions", 0, 1, 0, false, {L"额外外观效果（总开关）", L"Extra visuals (master)"},
+     {L"关掉后驻军、泊船、道路样式等额外外观全部关闭", L"On: garrisons, moored ships, road looks and more; off: all of them off (default)"},
+     {kLblOnOffZh, kLblOnOffEn}},
+    {"Logs", "KeepRuns", 1, 100, 3, false, {L"保留几份日志（占硬盘）", L"Diagnostic logs kept (disk space)"},
+     {L"数字越大越占硬盘（每份几十 MB）", L"Bigger takes more disk (tens of MB each): 1 when the disk is tight, 10 when you send us a report"},
+     {NULL, NULL}},
+    {"CIV5MPDLL", "CrashMiniDumps", 0, 2, 1, true, {L"崩溃时记录内存（占硬盘）", L"Memory dump on a crash (disk space)"},
+     {L"完整内存可能几个 GB，只在我们要你开时用", L"None = no disk use; small file (recommended) = tens of MB, enough to diagnose; whole memory = several GB, only when we ask for it"},
+     {kLblDumpZh, kLblDumpEn}},
 };
 static const int kAdvCount = (int)(sizeof(kAdvRows) / sizeof(kAdvRows[0]));
 
@@ -2333,7 +2355,7 @@ static std::wstring AdvNum(int v)
     return v >= 0 ? Num((unsigned long)v) : (std::wstring(L"-") + Num((unsigned long)(-v)));
 }
 
-static bool AdvIsBinary(const AdvRow& r) { return r.minV == 0 && r.maxV == 1; }
+static bool AdvHasLabels(const AdvRow& r) { return r.labels[0] != NULL; }
 
 // The value in force: the file's line if it has one in range, else the default (as the options parser does).
 static int AdvCurrent(const std::wstring& cfg, const std::wstring& opt, const AdvRow& r, bool* deciding)
@@ -2347,10 +2369,11 @@ static int AdvCurrent(const std::wstring& cfg, const std::wstring& opt, const Ad
 
 static int AdvReadControl(const AdvRow& r, HWND h)
 {
-    if (AdvIsBinary(r))
+    if (AdvHasLabels(r))
     {
         const LRESULT i = SendMessageW(h, CB_GETCURSEL, 0, 0);
-        return i == 0 ? r.minV : (i == 1 ? r.maxV : r.defV);
+        const int v = r.minV + (int)(i < 0 ? (r.defV - r.minV) : i);
+        return v < r.minV ? r.minV : (v > r.maxV ? r.maxV : v);
     }
     wchar_t b[32] = L"";
     GetWindowTextW(h, b, 32);
@@ -2359,7 +2382,7 @@ static int AdvReadControl(const AdvRow& r, HWND h)
 
 static void AdvFillControl(const AdvRow& r, HWND h, int v)
 {
-    if (AdvIsBinary(r)) SendMessageW(h, CB_SETCURSEL, (WPARAM)(v == r.maxV ? 1 : 0), 0);
+    if (AdvHasLabels(r)) SendMessageW(h, CB_SETCURSEL, (WPARAM)(v - r.minV), 0);
     else SetWindowTextW(h, AdvNum(v).c_str());
 }
 
@@ -2465,7 +2488,7 @@ static LRESULT CALLBACK AdvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         RECT rc;
         GetClientRect(hwnd, &rc);
         const int m = MulDiv(12, dpi, 96), rowH = MulDiv(30, dpi, 96), bh = MulDiv(30, dpi, 96);
-        const int ctlX = MulDiv(190, dpi, 96), ctlW = MulDiv(56, dpi, 96), descX = MulDiv(258, dpi, 96);
+        const int ctlX = MulDiv(190, dpi, 96), ctlW = MulDiv(150, dpi, 96), descX = MulDiv(350, dpi, 96);
         HWND intro = CreateWindowExW(0, L"STATIC", kGuiAdvIntro[a->lang], WS_CHILD | WS_VISIBLE | SS_LEFT, m, m,
                                      rc.right - 2 * m, MulDiv(36, dpi, 96), hwnd, NULL, inst, NULL);
         const int y0 = m + MulDiv(44, dpi, 96);
@@ -2480,14 +2503,14 @@ static LRESULT CALLBACK AdvProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                      m + descX, y + MulDiv(7, dpi, 96), rc.right - m - (m + descX), MulDiv(20, dpi, 96),
                                      hwnd, NULL, inst, NULL);
             HWND c;
-            if (AdvIsBinary(r))
+            if (AdvHasLabels(r))
             {
                 c = CreateWindowExW(0, L"COMBOBOX", NULL, WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST |
                                                          WS_VSCROLL,
                                     m + ctlX, y + MulDiv(3, dpi, 96), ctlW, MulDiv(120, dpi, 96), hwnd,
                                     (HMENU)(INT_PTR)(3000 + i), inst, NULL);
-                SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)L"0");
-                SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)L"1");
+                for (int v = r.minV; v <= r.maxV; ++v)
+                    SendMessageW(c, CB_ADDSTRING, 0, (LPARAM)r.labels[a->lang][v - r.minV]);
             }
             else
                 c = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_RIGHT, m + ctlX,
@@ -2558,7 +2581,7 @@ static void GuiAdvanced(MainGuiState& g)
     UINT dpi = 96;
     HDC dc = GetDC(NULL);
     if (dc) { dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); }
-    const int W = MulDiv(660, dpi, 96);
+    const int W = MulDiv(760, dpi, 96);
     const int H = MulDiv(12, dpi, 96) + MulDiv(44, dpi, 96) + kAdvCount * MulDiv(30, dpi, 96) +
                   MulDiv(8 + 24 + 8 + 30 + 12, dpi, 96);
     RECT r = {0, 0, W, H};
