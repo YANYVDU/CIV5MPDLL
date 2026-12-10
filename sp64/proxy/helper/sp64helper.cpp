@@ -2722,6 +2722,30 @@ static LRESULT CALLBACK GuiProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+// Where a new window goes (2026-12-11): the middle of the work area of the monitor the pointer is on, so neither the
+// taskbar nor a second screen's edge cuts it off. The main window used to open at (100, 100), the top left corner.
+static void GuiCenterOnScreen(int ww, int wh, int* px, int* py)
+{
+    POINT pt;
+    if (!GetCursorPos(&pt))
+    {
+        pt.x = 0;
+        pt.y = 0;
+    }
+    RECT work;
+    MONITORINFO mi;
+    mi.cbSize = sizeof(mi);
+    const HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (mon && GetMonitorInfoW(mon, &mi))
+        work = mi.rcWork;
+    else
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    int x = work.left + ((work.right - work.left) - ww) / 2;
+    int y = work.top + ((work.bottom - work.top) - wh) / 2;
+    *px = x < work.left ? work.left : x;
+    *py = y < work.top ? work.top : y;
+}
+
 static int ShowMainGui(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt)
 {
     MainGuiState g;
@@ -2749,8 +2773,10 @@ static int ShowMainGui(const std::wstring& cfg, const std::wstring& ini, const s
     const int W = MulDiv(430, dpi, 96), H = MulDiv(220, dpi, 96);
     RECT r = {0, 0, W, H};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU, FALSE);
+    int x = 0, y = 0;
+    GuiCenterOnScreen(r.right - r.left, r.bottom - r.top, &x, &y);
     HWND hwnd = CreateWindowExW(WS_EX_TOPMOST, wc.lpszClassName, kGuiWindowTitle[g.lang],
-                                WS_CAPTION | WS_SYSMENU | WS_POPUP, 100, 100, r.right - r.left, r.bottom - r.top,
+                                WS_CAPTION | WS_SYSMENU | WS_POPUP, x, y, r.right - r.left, r.bottom - r.top,
                                 NULL, NULL, wc.hInstance, &g);
     if (!hwnd) return 1;
     ShowWindow(hwnd, SW_SHOWNORMAL);
