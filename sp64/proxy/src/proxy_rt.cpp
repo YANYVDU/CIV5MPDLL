@@ -28,6 +28,7 @@
 #include "proxy_queue_guard.h"   // ticket 0492: the UI queue guard's counters in the end lines and the report
 #include "proxy_luaexec.h"       // ticket 0805: the Lua values of this image made inert at the orderly shutdown
 #include "proxy_thread_stop.h"   // ticket 0820: the vpipc monitor's stop under the loader lock
+#include "proxy_miles_guard.h"  // VP64 ticket 5352: the Miles Ogg plug-in's failed stream open
 #include "sp64_options.h"   // the options file's path for the report
 #include "proxy_u8.h"       // ticket 0920: every path here is UTF-8 and opened with the wide call
 #include <tlhelp32.h>
@@ -3792,6 +3793,10 @@ extern "C" ICvGameContext1* DllGetGameContext()
 				const Sp64Opt::ExtraState wheel = ProxyRtInt::ProxyOptions().Extra(Sp64Opt::kFixSmoothWheel);
 				ProxyWheel::Install(wheel.on, wheel.why == Sp64Opt::kExtraCategoryOff ? "EnableBugfixes = 0" : "FixSmoothWheel = 0");
 			}
+			// VP64 ticket 5352 (fork #66, K67): the Miles Ogg plug-in's decoder context is cleared before use, so a
+			// failed Ogg stream open fails cleanly instead of crashing the game; always on, no key (it changes nothing
+			// but that crash). The plug-in is loaded by the front end's audio start-up, before this call.
+			ProxyMilesGuard::Install();
 			// Ticket 5109 (VP64): the watch of this (main) thread's modal boxes; the server's install waits leave their time out
 			Log("boot: %s", ProxyExeBox::Start(GetCurrentThreadId(), TitleLog));
 			// Ticket 0680: the patch runs: [Shell] WindowTitlePrefix in front of the game window's title (proxy_pack.h)
@@ -3840,6 +3845,11 @@ void DetachOnUnload()
 	{
 		char line[600];  // ticket 0755: the PeekMessageW import slot back to its previous value (nothing when not installed)
 		if (ProxyWheel::OnUnload(line, sizeof(line))) Log("detach: %s", line);
+	}
+	{
+		char line[600];  // VP64 ticket 5352: the Ogg plug-in's AIL_mem_alloc_lock import slot back to its previous
+		                 // value (nothing when not installed); the slot is given back before the drain wait
+		if (ProxyMilesGuard::OnUnload(line, sizeof(line))) Log("detach: %s", line);
 	}
 	{
 		char line[600];  // ticket 5109: the watch of the EXE's boxes (nothing left when Shutdown stopped it)
