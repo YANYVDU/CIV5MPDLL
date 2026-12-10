@@ -2652,16 +2652,16 @@ static LRESULT CALLBACK GuiProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g->logStatus = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE,
                                        m, m + MulDiv(92, dpi, 96), MulDiv(400, dpi, 96), MulDiv(20, dpi, 96),
                                        hwnd, (HMENU)(INT_PTR)1006, inst, NULL);
-        g->btnLogToggle = CreateWindowExW(0, L"BUTTON", kGuiLogToggleOff[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                          m, m + MulDiv(118, dpi, 96), MulDiv(190, dpi, 96), bh,
-                                          hwnd, (HMENU)(INT_PTR)1005, inst, NULL);
+        // 2026-12-11: the button grid, clockwise from the top left - report, switch, logging, advanced settings.
         g->btnLog = CreateWindowExW(0, L"BUTTON", kGuiLogLabel[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                    m + MulDiv(200, dpi, 96), m + MulDiv(118, dpi, 96), MulDiv(190, dpi, 96), bh,
+                                    m, m + MulDiv(118, dpi, 96), MulDiv(190, dpi, 96), bh,
                                     hwnd, (HMENU)(INT_PTR)1003, inst, NULL);
         g->btnSwitch = CreateWindowExW(0, L"BUTTON", kGuiSwitchLabel[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                       m, m + MulDiv(160, dpi, 96), MulDiv(190, dpi, 96), bh,
+                                       m + MulDiv(200, dpi, 96), m + MulDiv(118, dpi, 96), MulDiv(190, dpi, 96), bh,
                                        hwnd, (HMENU)(INT_PTR)1004, inst, NULL);
-        // 2026-12-11: the fourth cell of the button grid (the one that was empty), the advanced settings.
+        g->btnLogToggle = CreateWindowExW(0, L"BUTTON", kGuiLogToggleOff[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                          m, m + MulDiv(160, dpi, 96), MulDiv(190, dpi, 96), bh,
+                                          hwnd, (HMENU)(INT_PTR)1005, inst, NULL);
         g->btnAdvanced = CreateWindowExW(0, L"BUTTON", kGuiAdvancedLabel[g->lang], WS_CHILD | WS_VISIBLE | WS_TABSTOP |
                                                                                       BS_PUSHBUTTON,
                                          m + MulDiv(200, dpi, 96), m + MulDiv(160, dpi, 96), MulDiv(190, dpi, 96), bh,
