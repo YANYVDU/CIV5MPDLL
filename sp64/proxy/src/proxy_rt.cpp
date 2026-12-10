@@ -1208,6 +1208,14 @@ static bool SaveBodyAttach(FDataStream* s, std::string& why)
 	}
 	if (got < 16)
 	{
+		// vp64 patch (2026-12-10): a load whose body stream is empty (0 bytes) has no game data at all to serve: the
+		// engine's stream held none (a save file that is a header and a pregame section only, its game section never
+		// written; or a stream already at its end). LOUD, because the exact pulls then serve nothing and the DLL's
+		// first read of the body fails: the server names the cause (save-corrupt, srv_remote_savevariant.cpp).
+		if (got == 0)
+			LogErr("SaveBody: stream %p: the engine's save body is EMPTY at its start (0 bytes read): this load has no "
+			       "game data (the save file holds a header and a pregame section only), so no prefetch and the exact "
+			       "pulls serve nothing", (void*)s);
 		why = "the stream is shorter than 16 bytes";
 		return false;
 	}
@@ -3532,7 +3540,22 @@ void StreamOutRet(vpipc::Reader& r, FDataStream& s)
 {
 	uint32_t len = 0;
 	const uint8_t* p = r.bytes(&len);
-	if (!r.ok() || !p) return;
+	if (!r.ok()) return;
+	// vp64 patch (2026-12-10): a save's body reaches the engine's file stream here (ICvGame1::Write and its section
+	// writes). Zero bytes back from the server means the DLL wrote nothing: the save the game is writing then holds a
+	// header and a pregame section only, and a later load of it cannot be read (run 20261210-110708: the load that
+	// died read a 16276-byte file, its 1589-byte header and 14687 bytes after it, no body pieces). Say it at the save,
+	// not at the load.
+	if (!len)
+	{
+		static int s_iEmpty = 0;
+		if (s_iEmpty++ < 8)
+			LogErr("StreamOutRet: an out stream came back EMPTY (0 bytes) from the server (engine stream %p): if this "
+			       "was a save's body write, the file on disk gets a header and a pregame section but no game data and "
+			       "cannot be loaded afterwards", (void*)&s);
+		return;
+	}
+	if (!p) return;
 	for (uint32_t off = 0; off < len; off += kStreamOutPiece)
 		s.WriteIt(len - off < kStreamOutPiece ? len - off : kStreamOutPiece, p + off);
 }
