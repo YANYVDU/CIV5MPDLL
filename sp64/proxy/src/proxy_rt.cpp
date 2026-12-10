@@ -958,6 +958,49 @@ struct ServerHungRegister  // proxy_shell.cpp's sink reaches the route through P
 	ServerHungRegister() { ProxyShell::g_serverHung = &ProxyRtInt::ServerHung; }
 } g_serverHungRegister;
 
+// Ticket 5367 (K68, fork #68; D118, D223), ported from VP64 0.1b8: the EXE asked a DLL object for its sync archive
+// (proxy_sync_archive.cpp's four hooks). It does so only on another machine's out-of-sync check, and a machine on the
+// 64-bit path sends none (the server's send*SyncCheck are not served), so the sender runs the game without the patch
+// (or with it switched off): a mixed lobby. The EXE's compare indexes the returned archive's variable list with the
+// peer's indexes and no bound check, so no archive the proxy could return is safe (an empty one is read past its end
+// too; research/03 sync-archives-multiplayer.md 5). The game ends here, on the first call: the line naming the
+// interface and the object, the report with the player's reason, sp64helper failed (whatever the session's kind: the
+// game is ended either way, so the helper waits for the EXE's end and then shows its popup), then the end (exit code
+// 3). Never returns.
+const char* const kMixedLobbyWords =
+    "A player in this multiplayer game is not running the Super Power 64-bit patch, and games that mix players with and "
+    "without the patch are not supported yet, so the game was ended. Play with the 64-bit patch on every machine or on "
+    "none.";
+volatile LONG g_mixedLobby = 0;
+void MixedLobbyRoute(const char* key, const char* what, vpipc::Handle h)
+{
+	if (InterlockedCompareExchange(&g_mixedLobby, 1, 0) != 0)
+		for (;;) Sleep(INFINITE);  // another thread is ending the game: never return to its compare
+	if (g_logFile == INVALID_HANDLE_VALUE) OpenLog();
+	LogErr("multiplayer: %s called for the %s of handle (type 0x%X, id %d): another machine in this network game sent an "
+	       "out-of-sync check, which only a game without the 64-bit patch sends (a mixed lobby); the EXE's compare would "
+	       "index the archive with that machine's variable indexes and the proxy has no archive for it (fork #68): the "
+	       "report, sp64helper failed, then the end of the game (ticket 5367)",
+	       key ? key : "?", what ? what : "object", (unsigned)h.type, (int)h.id);
+	std::string sessionWhy;
+	ProxySession::SessionKind(ProxySession::ReadMasks(), &sessionWhy);
+	if (InterlockedCompareExchange(&g_reported, 1, 0) == 0)
+	{
+		char d[400];
+		_snprintf_s(d, sizeof(d), _TRUNCATE, "the call: %s for the %s of handle type 0x%X id %d: another machine in this "
+		            "network game sent an out-of-sync check (only a game without the 64-bit patch sends one)",
+		            key ? key : "?", what ? what : "object", (unsigned)h.type, (int)h.id);
+		SetFail("multiplayer", "mixed-lobby", d);
+		g_failSummary = kMixedLobbyWords;
+		ReportFailure(ProxySession::kD33, sessionWhy);  // the helper's "failed": the game ends whatever the session
+	}
+	else
+		LogErr("multiplayer: the report of this load of the proxy was written already: not a second one (ticket 5367)");
+	// no play (D118, ticket 5367)
+	Fatal(3, "a player in this multiplayer game is not on the SP64 64-bit patch, so the game was ended");
+	for (;;) Sleep(INFINITE);  // Fatal ends the process; nothing returns to the EXE's compare
+}
+
 void Count(Ctr& c, uint32_t out, uint32_t in, const LARGE_INTEGER& t0)
 {
 	LARGE_INTEGER t1;
@@ -2583,6 +2626,12 @@ void Log(const char* fmt, ...)
 void ServerHung(const char* reason)   // ticket 0691
 {
 	ServerHungRoute(reason);
+}
+
+void MixedLobbyStop(const char* key, const char* what, vpipc::Handle h)   // ticket 5367
+{
+	MixedLobbyRoute(key, what, h);
+	for (;;) Sleep(INFINITE);
 }
 
 void LogFlush()
