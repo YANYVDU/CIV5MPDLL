@@ -449,7 +449,7 @@ const char kExtrasComment[] =
 	"; gameplay changes are off until you switch them on. Every extra is described in OPTIONS.md.\r\n";
 
 const char kHeader[] =
-	"; SP64Options.ini - options of the Vox Populi 64-bit patch.\r\n"
+	"; SP64Options.ini - options of the Super Power 64-bit patch.\r\n"
 	";\r\n"
 	"; Edit this file with any text editor (Notepad is fine) while the game is closed;\r\n"
 	"; the patch reads it when the game starts.\r\n"
