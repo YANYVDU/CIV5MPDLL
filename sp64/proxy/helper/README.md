@@ -9,6 +9,7 @@ proxy_cfgini.cpp/.h      [SP64] on/off/status in the game's config.ini (D125)
 sp64helper.rc            the EXE's resources: version info, manifest, icon (plan A)
 sp64helper.manifest      asInvoker + supportedOS, embedded as RT_MANIFEST id 1
 sp64helper.ico           16, 24, 32, 48, 64, 128 and 256 px; the 256 frame is PNG-encoded
+sp64helper-icon.png      the .ico source art (648x648), kept so the icon can be regenerated
 ```
 
 ## Why the resources exist (plan A)
@@ -56,21 +57,20 @@ python -I sp64/proxy/tests/test_helper_build.py
 ```
 
 The test also holds the resource and import rules above, and a failed check fails the build. Measured 2026-12-10:
-662,016 bytes, SHA-256 `4c27514dcfe2a54e308f59fd6ffa2fc461012c99518524cac7ce329e62ec437d` from both folders (the first build
-with the resources changed the hash once, as plan A predicts).
+662,016 bytes with the first icon, then 655,872 bytes with the 648×648 one, SHA-256
+`5d214ecaa61078544b337ba319bec9f73d91f1c54da227790c7dbe2867d19300` from both folders (every change to the icon or the
+version changes the hash once, as plan A predicts; nothing else does).
 
 ## Regenerating the icon
 
-The `.ico` comes from the project's SP emblem (globe with the golden V and the 超级大国 banner), 219×215 RGBA, stretched to
-a square and resampled with Pillow (`Image.LANCZOS`) into the seven frames above:
+The `.ico` comes from the project's SP emblem — `sp64helper-icon.png` in this folder (648×648 RGB, the globe with the
+golden V and the 超级大国 banner; the original file the project keeps is `2e1d6121030b51284af662e93c76fec1_0.png`) —
+resampled with Pillow (`Image.LANCZOS`) into the seven frames above. The source is square, so nothing is stretched:
 
 ```python
 SIZES = (16, 24, 32, 48, 64, 128, 256)
-im = Image.open(src).convert("RGBA")
-side = max(im.size)
-canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-canvas.paste(im.resize((side, side), Image.LANCZOS), (0, 0))
-frames = [canvas.resize((s, s), Image.LANCZOS) for s in SIZES]
+im = Image.open("sp64helper-icon.png").convert("RGBA")
+frames = [im.resize((s, s), Image.LANCZOS) for s in SIZES]
 frames[-1].save("sp64helper.ico", format="ICO", sizes=[(s, s) for s in SIZES], append_images=frames[:-1])
 ```
 

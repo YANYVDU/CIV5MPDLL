@@ -155,7 +155,7 @@ build_sp64.cmd
 | `.rc` 不 include | `rc.exe` 自身没有默认 include 目录，vendored 的 SDK 6.0A 头又要 `sal.h`，所以常量按名字写死、不进头文件：这一步只依赖一个工具，`.res` 在任一台机器上字节一致 |
 | B 可复现 | 此前 5b 步自己起循环、用绝对 `/Fo` 编译两个 obj，构建目录名经 CodeView `S_OBJNAME` 进了 EXE，两次构建哈希必然不同；改为走 `compile_all`（`S_OBJNAME` 相对 `<out>/obj`，issue 0115 的既有机制）后，不同目录两次构建 `sp64helper.exe` 完全一致 |
 | 验收 | `python -I sp64/proxy/tests/test_helper_build.py`：静态规则（.rc 不 include、.ico 尺寸与 32bpp、manifest asInvoker/supportedOS、构建接线）+ 两次构建哈希一致 + 三个导入 DLL；失败即失败 |
-| 实测 | 662,016 字节（原 472,064，+185 KB 资源），sha256 `4c27514dcfe2a54e308f59fd6ffa2fc461012c99518524cac7ce329e62ec437d`（两个不同输出目录一致），导入仍只有 `kernel32/user32/gdi32/shell32` |
+| 实测 | 655,872 字节（原 472,064，+184 KB 资源），sha256 `5d214ecaa61078544b337ba319bec9f73d91f1c54da227790c7dbe2867d19300`（两个不同输出目录一致），导入仍只有 `kernel32/user32/gdi32/shell32` |
 | E 分发 | `release.ps1` 末尾打印 helper 的 sha256（原来只有 32/64 位 DLL）；玩家侧「把 `...\MODS\(1) CIV5MPDLL (v 69)\DLL\` 加进 360 信任区」、申诉模板、图标再生步骤写在 `proxy/helper/README.md` |
 
 helper 版本号从此独立于模组版本：只有在 helper 本体真改动时才递增 `sp64helper.rc` 的 `FILEVERSION`，否则不重编、哈希与云信誉保持不变。
