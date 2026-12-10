@@ -2338,7 +2338,10 @@ static int ShowMainGui(const std::wstring& cfg, const std::wstring& ini, const s
     wc.lpfnWndProc = GuiProc;
     wc.hInstance = GetModuleHandleW(NULL);
     wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512));
-    wc.hIcon = LoadIconW(NULL, MAKEINTRESOURCEW(32512));
+    // Plan A of the 360 false-positive plan: the icon of sp64helper.rc (resource id 1) titles the window and the taskbar;
+    // IDI_APPLICATION stays the fallback for a build that ran without the .rc step.
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));
+    if (!wc.hIcon) wc.hIcon = LoadIconW(NULL, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = L"Sp64HelperGui";
     RegisterClassW(&wc);
