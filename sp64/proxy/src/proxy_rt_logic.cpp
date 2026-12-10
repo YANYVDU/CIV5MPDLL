@@ -87,7 +87,7 @@ std::string UserLogsDir(const std::string& path, const std::string& configIni)
 
 // ================================================================================================ settings
 Settings::Settings()
-	: iniFound(false), modeOn(false), keepRuns(10), keepRunsSet(false), locDbSet(false), dllLogs(false), onDeathExit(true), strict(false),
+	: iniFound(false), modeOn(false), keepRuns(3), keepRunsSet(false), locDbSet(false), dllLogs(false), onDeathExit(true), strict(false),
 	  connectTimeoutMs(60000), replySpinUs(0), idleSpinUs(0), singleThreadHost(false), counters(true),
 	  localAnswers(true), localVerify(false), plotCache(true), keepTemp(false), testSlotPoll(0), luaMirror(false), pack(false), failed(false),
 	  uiBridge(false), uiBridgeTest(false)
