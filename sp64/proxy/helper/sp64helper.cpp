@@ -14,7 +14,7 @@
 //
 // report  (ticket 0861) the diagnostic report on demand, for a problem that is not a failure (a wrong picture, a
 //         stutter): the error report's kind of folder, made by the player after the game. Written to
-//         <folder of config.ini>\VP64\reports\<yyyymmdd-hhmmss>-diagnostic[-n]\ (the error reports' root, a name of
+//         <folder of config.ini>\SP64\reports\<yyyymmdd-hhmmss>-diagnostic[-n]\ (the error reports' root, a name of
 //         its own) and the same files in one stored zip beside it, <that folder>.zip. It holds report.txt (the switch's
 //         state as status reads it, the run folders, the system lines of proxy_report.cpp SystemText without the EXE's
 //         own process, what was attached and what not, the server's *.dmp named but never copied) and copies of
@@ -1759,7 +1759,7 @@ std::string CrlfA(const std::string& s)
 	return o;
 }
 
-// The report verb. cfg: config.ini (its folder holds GraphicsSettingsDX11.ini, VP64\reports, and in the modpack form
+// The report verb. cfg: config.ini (its folder holds GraphicsSettingsDX11.ini, SP64\reports, and in the modpack form
 // the Logs folder); ini: sp64proxy.ini (x64_dir=, run_root=, log=, handin=); opt: SP64Options.ini. noUi: print the lines
 // only (the tests; COMMON rule 14); box: a message box at the end (started without a console: a double-click).
 int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstring& opt, bool noUi, bool box)
@@ -1768,12 +1768,8 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 	GetLocalTime(&t);
 	const std::wstring cfgDir = DirOfW(cfg);
 	std::wstring root = cfgDir + L"\\SP64\\reports";
-	// 旧部署的报告在 VP64\reports：新目录不存在但旧目录存在时读旧。
-	if (!IsDir(root))
-	{
-		const std::wstring legacy = cfgDir + L"\\VP64\\reports";
-		if (IsDir(legacy)) root = legacy;
-	}
+	// 2026-12-11: always the patch's own folder; the old deployment's VP64\reports used to win on a machine that has
+	// it, so the folder the player was told to send in was the wrong one.
 	if (cfgDir.empty() || !MakeDirsW(root))
 	{
 		Out(L"report: FAILED: the reports folder " + root + L" cannot be created (Windows error " + Num(GetLastError()) +
@@ -1964,7 +1960,7 @@ int CmdReport(const std::wstring& cfg, const std::wstring& ini, const std::wstri
 
 	// report.txt
 	std::string r;
-	r += "VP64 诊断报告（Super Power 64 位补丁；由 sp64helper report 按需生成，ticket 0861）\n";
+	r += "Super Power 64 位补丁 诊断报告（由 sp64helper report 按需生成，ticket 0861）\n";
 	r += FmtA("written %04u-%02u-%02u %02u:%02u:%02u (local time)\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
 	          t.wSecond);
 	r += "folder: " + ToUtf8(dir) + "\n";
