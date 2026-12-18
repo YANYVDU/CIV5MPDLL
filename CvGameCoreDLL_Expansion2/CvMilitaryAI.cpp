@@ -12,6 +12,7 @@
 #include "CvDiplomacyAI.h"
 #include "CvEconomicAI.h"
 #include "CvMilitaryAI.h"
+#include "SPMilitaryPlan.h"
 #include "CvGrandStrategyAI.h"
 #include "CvCitySpecializationAI.h"
 #include "Fireworks/FVariableSystem.h"
@@ -469,6 +470,114 @@ void CvMilitaryAI::SetTurnStrategyAdopted(MilitaryAIStrategyTypes eStrategy, int
 	}
 }
 
+enum SPLandRole { SP_OTHER, SP_LINE, SP_MOBILE, SP_RANGED, SP_ANTIAIR };
+
+static SPLandRole GetSPLandRole(CvUnit& unit, int armor)
+{
+	// The design role survives temporary AI assignments made by SP scripts.
+	const CvUnitEntry& info = unit.getUnitInfo();
+	const int role = info.GetDefaultUnitAIType();
+	if(role == UNITAI_EXPLORE || role == UNITAI_MISSILE_AIR)
+		return SP_OTHER;
+	// Flak also has a ground attack. Embarking can temporarily disable interception.
+	if(unit.GetAirInterceptRange() > 0 && unit.GetNumInterceptions() > 0 && unit.getInterceptChance() > 0)
+		return SP_ANTIAIR;
+	if(role == UNITAI_FAST_ATTACK || (role == UNITAI_ATTACK && info.GetUnitAIType(UNITAI_FAST_ATTACK)) ||
+		(armor >= 0 && info.GetUnitCombatType() == armor))
+		return SP_MOBILE;
+	if(role != UNITAI_COUNTER && unit.IsCanAttackRanged())
+		return SP_RANGED;
+	return SP_LINE; // Includes fast infantry and short-range anti-tank units.
+}
+
+// Collect one snapshot before purchases and operations. Read cached diplomacy
+// estimates for known rivals and only inspect enemy formations in sight.
+static void PlanSPLandForces(CvPlayer& player, SPMilitaryPlan& plan)
+{
+	CvDiplomacyAI& diplo = *player.GetDiplomacyAI();
+	CvTeam& team = GET_TEAM(player.getTeam());
+	const int armor = GC.getInfoTypeForString("UNITCOMBAT_ARMOR", true);
+	const int elapsed = GC.getGame().getElapsedGameTurns();
+	const int recoveryTurns = max(1, GC.getGame().getGameSpeedInfo().getPeaceDealDuration() / 2);
+	bool preparing = false;
+	bool recovering = false;
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		const PlayerTypes other = (PlayerTypes)i;
+		if(other == player.GetID() || !diplo.IsPlayerValid(other))
+			continue;
+		CvPlayer& rival = GET_PLAYER(other);
+		const TeamTypes otherTeam = rival.getTeam();
+		const bool close = player.GetProximityToPlayer(other) >= PLAYER_PROXIMITY_CLOSE;
+		const bool atWar = team.isAtWar(otherTeam);
+		if(!atWar)
+		{
+			const int peace = team.GetTurnMadePeaceTreatyWithTeam(otherTeam);
+			if(peace >= 0 && elapsed >= peace && elapsed - peace < recoveryTurns)
+				recovering = true;
+			if(close)
+				plan.nearbyThreat = max(plan.nearbyThreat, (int)diplo.GetMilitaryThreat(other) - (int)THREAT_MINOR);
+
+			// A guarded approach or a stale preparation goal alone is not an attack.
+			if(team.isForcePeace(otherTeam))
+				continue;
+			const MajorCivApproachTypes approach = diplo.GetMajorCivApproach(other, false);
+			const bool intent = approach == MAJOR_CIV_APPROACH_WAR ||
+				(approach == MAJOR_CIV_APPROACH_DECEPTIVE && diplo.IsGoingForWorldConquest());
+			if(!diplo.IsMusteringForAttack(other) && !(diplo.GetWarGoal(other) == WAR_GOAL_PREPARE && intent))
+				continue;
+			preparing = true;
+		}
+		else
+		{
+			++plan.fronts;
+			const WarStateTypes state = diplo.GetWarState(other);
+			if(state == WAR_STATE_DEFENSIVE || state == WAR_STATE_NEARLY_DEFEATED)
+				plan.fallingBack = true;
+			if(diplo.GetWarDamageLevel(other) >= WAR_DAMAGE_LEVEL_MAJOR)
+				plan.heavyLosses = true;
+
+			int loop;
+			for(CvUnit* unit = rival.firstUnit(&loop); unit; unit = rival.nextUnit(&loop))
+			{
+				if(unit->getDomainType() != DOMAIN_LAND || !unit->plot() ||
+					!unit->plot()->isVisible(player.getTeam(), false) || unit->isInvisible(player.getTeam(), false))
+					continue;
+				const SPLandRole role = GetSPLandRole(*unit, armor);
+				if(role == SP_MOBILE)
+					++plan.visibleMobile;
+				else if(role == SP_RANGED)
+					++plan.visibleRanged;
+			}
+		}
+		// A distant opponent needs less land mass than a neighbouring one.
+		const int bonus = (close ? 2 : 0) + (diplo.GetPlayerMilitaryStrengthComparedToUs(other) >= STRENGTH_STRONG ? 3 : 0);
+		plan.opponentBonus = max(plan.opponentBonus, bonus);
+	}
+
+	plan.SelectPhase(preparing, recovering);
+	int loop;
+	for(CvCity* city = player.firstCity(&loop); city; city = player.nextCity(&loop))
+	{
+		if(city->getThreatValue() > 0)
+			++plan.threatenedCities;
+	}
+	plan.era = (int)player.GetCurrentEra();
+	plan.production = player.calculateTotalYield(YIELD_PRODUCTION);
+	plan.income = player.calculateGoldRate() - player.GetEconomicAidExpensePerTurn();
+	plan.gold = player.GetTreasury()->GetGold();
+	const int manpower = GC.getInfoTypeForString("RESOURCE_MANPOWER", true);
+	plan.manpower = manpower >= 0 ? player.getNumResourceAvailable((ResourceTypes)manpower, true) : 1;
+#if defined(MOD_TROOPS_AND_CROPS_FOR_SP)
+	plan.limitedTroops = MOD_TROOPS_AND_CROPS_FOR_SP && !GC.getGame().isOption(GAMEOPTION_SP_CORPS_MODE_DISABLE);
+	if(plan.limitedTroops)
+	{
+		plan.freeTroops = player.GetDomainTroopsActive();
+		plan.totalTroops = player.GetDomainTroopsTotal();
+	}
+#endif
+}
+
 /// Process through all the military activities for a player's turn
 void CvMilitaryAI::DoTurn()
 {
@@ -478,8 +587,16 @@ void CvMilitaryAI::DoTurn()
 	UpdateThreats();
 	UpdateWars();
 	UpdateBaseData();
+
+	SPMilitaryPlan plan = {};
+	plan.rawTarget = m_iRecommendedMilitarySize;
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+	{
+		PlanSPLandForces(*m_pPlayer, plan);
+		m_iRecommendedMilitarySize = plan.Target(m_iMandatoryReserveSize, m_iNumLandUnits, m_pPlayer->getNumCities());
+	}
 	UpdateDefenseState();
-	UpdateMilitaryStrategies();
+	UpdateMilitaryStrategies(plan);
 
 	if(!m_pPlayer->isHuman())
 	{
@@ -490,7 +607,7 @@ void CvMilitaryAI::DoTurn()
 		DisbandObsoleteUnits();
 	}
 
-	LogMilitaryStatus();
+	LogMilitaryStatus(plan);
 
 	if(GetArmyBeingBuilt() != NO_ARMY_TYPE)
 	{
@@ -2104,11 +2221,8 @@ void CvMilitaryAI::UpdateBaseData()
 
 		if (pLoopUnit->getDomainType() == DOMAIN_LAND)
 		{
-			// SP can assign a temporary AI role when spawning a unit. Use its design
-			// role instead, so reassignment does not change the army composition.
-			const CvUnitEntry& kUnit = pLoopUnit->getUnitInfo();
-			const int iRole = kUnit.GetDefaultUnitAIType();
-			if(bSPArmy && (iRole == UNITAI_EXPLORE || iRole == UNITAI_MISSILE_AIR))
+			const SPLandRole role = bSPArmy ? GetSPLandRole(*pLoopUnit, iArmor) : SP_OTHER;
+			if(bSPArmy && role == SP_OTHER)
 				continue;
 
 			m_iNumLandUnits++;
@@ -2119,17 +2233,13 @@ void CvMilitaryAI::UpdateBaseData()
 
 			if(bSPArmy)
 			{
-				// SP flak also has a ground ranged attack. Count intercept capability
-				// even when embarking temporarily prevents it from being used.
-				if(pLoopUnit->GetAirInterceptRange() > 0 && pLoopUnit->GetNumInterceptions() > 0 && pLoopUnit->getInterceptChance() > 0)
+				if(role == SP_ANTIAIR)
 					m_iNumAntiAirUnits++;
-				else if(iRole == UNITAI_FAST_ATTACK || (iRole == UNITAI_ATTACK && kUnit.GetUnitAIType(UNITAI_FAST_ATTACK)) ||
-					(iArmor >= 0 && kUnit.GetUnitCombatType() == iArmor))
+				else if(role == SP_MOBILE)
 					m_iNumMobileLandUnits++;
-				else if(iRole != UNITAI_COUNTER && pLoopUnit->IsCanAttackRanged())
+				else if(role == SP_RANGED)
 					m_iNumRangedLandUnits++;
 				else
-					// Includes fast infantry and short-range anti-tank units.
 					m_iNumMeleeLandUnits++;
 			}
 			else if (pLoopUnit->IsCanAttackRanged())
@@ -2495,9 +2605,21 @@ void CvMilitaryAI::WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarStat
 }
 
 /// Start or stop military strategies to get flavors set properly
-void CvMilitaryAI::UpdateMilitaryStrategies()
+void CvMilitaryAI::UpdateMilitaryStrategies(const SPMilitaryPlan& plan)
 {
 	AI_PERF_FORMAT("Military-AI-perf.csv", ("UpdateMilitaryStrategies, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), m_pPlayer->getCivilizationShortDescription()) );
+
+	const bool planned = plan.phase != SPMilitaryPlan::LEGACY;
+	const bool shortArmy = m_eLandDefenseState >= DEFENSE_STATE_NEEDED;
+	int rangedDemand = 0;
+	int mobileDemand = 0;
+	if(planned)
+	{
+		const int ranged = m_pPlayer->GetGrandStrategyAI()->GetPersonalityAndGrandStrategy((FlavorTypes)GC.getInfoTypeForString("FLAVOR_RANGED"));
+		const int mobile = m_pPlayer->GetGrandStrategyAI()->GetPersonalityAndGrandStrategy((FlavorTypes)GC.getInfoTypeForString("FLAVOR_MOBILE"));
+		rangedDemand = plan.RoleDemand(ranged, m_iNumRangedLandUnits, m_iNumMeleeLandUnits, false, shortArmy);
+		mobileDemand = plan.RoleDemand(mobile, m_iNumMobileLandUnits, m_iNumMeleeLandUnits, true, shortArmy);
+	}
 
 	int iStrategiesLoop = 0;
 
@@ -2565,6 +2687,16 @@ void CvMilitaryAI::UpdateMilitaryStrategies()
 			}
 		}
 
+		// A treaty should release stale wartime production pressure immediately.
+		// A genuine home shortfall will still pass the ordinary defense test.
+		if(plan.phase == SPMilitaryPlan::RECOVERY && IsUsingStrategy(eStrategy))
+		{
+			const CvString name = pStrategy->GetType();
+			if(name == "MILITARYAISTRATEGY_EMPIRE_DEFENSE" || name == "MILITARYAISTRATEGY_EMPIRE_DEFENSE_CRITICAL" ||
+				name == "MILITARYAISTRATEGY_NEED_RANGED_EARLY")
+				bTestStrategyEnd = true;
+		}
+
 		// Check Strategy Triggers
 		// Functionality and existence of specific Strategies is hardcoded here, but data is stored in XML so it's easier to modify
 
@@ -2613,15 +2745,16 @@ void CvMilitaryAI::UpdateMilitaryStrategies()
 				else if(strStrategyName == "MILITARYAISTRATEGY_LOSING_WARS")
 					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_LosingWars(m_pPlayer);
 				else if(strStrategyName == "MILITARYAISTRATEGY_NEED_RANGED")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_NeedRangedUnits(m_pPlayer, m_iNumRangedLandUnits, m_iNumMeleeLandUnits);
+					bStrategyShouldBeActive = planned ? rangedDemand < 0 : MilitaryAIHelpers::IsTestStrategy_NeedRangedUnits(m_pPlayer, m_iNumRangedLandUnits, m_iNumMeleeLandUnits);
 				else if(strStrategyName == "MILITARYAISTRATEGY_ENOUGH_RANGED")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_EnoughRangedUnits(m_pPlayer, m_iNumRangedLandUnits, m_iNumMeleeLandUnits);
+					bStrategyShouldBeActive = planned ? rangedDemand > 0 : MilitaryAIHelpers::IsTestStrategy_EnoughRangedUnits(m_pPlayer, m_iNumRangedLandUnits, m_iNumMeleeLandUnits);
 				else if(strStrategyName == "MILITARYAISTRATEGY_NEED_RANGED_EARLY")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_NeedRangedDueToEarlySneakAttack(m_pPlayer);
+					bStrategyShouldBeActive = planned ? (plan.phase == SPMilitaryPlan::PREPARE && rangedDemand < 0) :
+						MilitaryAIHelpers::IsTestStrategy_NeedRangedDueToEarlySneakAttack(m_pPlayer);
 				else if(strStrategyName == "MILITARYAISTRATEGY_NEED_MOBILE")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_NeedMobileUnits(m_pPlayer, m_iNumMobileLandUnits, m_iNumMeleeLandUnits);
+					bStrategyShouldBeActive = planned ? mobileDemand < 0 : MilitaryAIHelpers::IsTestStrategy_NeedMobileUnits(m_pPlayer, m_iNumMobileLandUnits, m_iNumMeleeLandUnits);
 				else if(strStrategyName == "MILITARYAISTRATEGY_ENOUGH_MOBILE")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_EnoughMobileUnits(m_pPlayer, m_iNumMobileLandUnits, m_iNumMeleeLandUnits);
+					bStrategyShouldBeActive = planned ? mobileDemand > 0 : MilitaryAIHelpers::IsTestStrategy_EnoughMobileUnits(m_pPlayer, m_iNumMobileLandUnits, m_iNumMeleeLandUnits);
 				else if(strStrategyName == "MILITARYAISTRATEGY_NEED_AIR")
 					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_NeedAirUnits(m_pPlayer, m_iNumAirUnits, m_iNumMeleeLandUnits);
 				else if(strStrategyName == "MILITARYAISTRATEGY_ENOUGH_AIR")
@@ -4220,7 +4353,7 @@ void CvMilitaryAI::LogStrategy(MilitaryAIStrategyTypes eStrategy, bool bValue)
 }
 
 /// Log some military status info each turn
-void CvMilitaryAI::LogMilitaryStatus()
+void CvMilitaryAI::LogMilitaryStatus(const SPMilitaryPlan& plan)
 {
 	if(GC.getLogging() && GC.getAILogging())
 	{
@@ -4268,7 +4401,7 @@ void CvMilitaryAI::LogMilitaryStatus()
 			static bool bHeaderWritten = false;
 			if(!bHeaderWritten)
 			{
-				pDecisions->Msg("turn,player,cities,wars,threat,land,committed,melee,mobile,ranged,aa,reserve,target,land_state,navy,naval_target,naval_state,air,army,strategies");
+				pDecisions->Msg("turn,player,cities,wars,threat,land,committed,melee,mobile,ranged,aa,reserve,target,land_state,navy,naval_target,naval_state,air,army,strategies,phase,raw_target,fronts,nearby_threat,threatened_cities,opponent_bonus,heavy_losses,falling_back,visible_ranged,visible_mobile,production,net_income,gold,manpower,troop_limit,free_troops,total_troops");
 				bHeaderWritten = true;
 			}
 
@@ -4282,12 +4415,15 @@ void CvMilitaryAI::LogMilitaryStatus()
 					strategies += m_pAIStrategies->GetEntry(i)->GetType();
 				}
 			}
-			pDecisions->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
+			pDecisions->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
 				GC.getGame().getGameTurn(), m_pPlayer->GetID(), m_pPlayer->getNumCities(), GetNumberCivsAtWarWith(),
 				m_iTotalThreatWeight, m_iNumLandUnits, m_iNumLandUnitsInArmies, m_iNumMeleeLandUnits,
 				m_iNumMobileLandUnits, m_iNumRangedLandUnits, m_iNumAntiAirUnits, m_iMandatoryReserveSize,
 				m_iRecommendedMilitarySize, m_eLandDefenseState, m_iNumNavalUnits, iNavalSize,
-				m_eNavalDefenseState, m_iNumAirUnits, m_eArmyTypeBeingBuilt, strategies.c_str());
+				m_eNavalDefenseState, m_iNumAirUnits, m_eArmyTypeBeingBuilt, strategies.c_str(), plan.Name(), plan.rawTarget,
+				plan.fronts, plan.nearbyThreat, plan.threatenedCities, plan.opponentBonus, (int)plan.heavyLosses, (int)plan.fallingBack,
+				plan.visibleRanged, plan.visibleMobile, plan.production, plan.income, plan.gold, plan.manpower,
+				(int)plan.limitedTroops, plan.freeTroops, plan.totalTroops);
 		}
 
 		// Most threatened city

@@ -10,6 +10,8 @@
 #ifndef CIV5_MILITARY_AI_H
 #define CIV5_MILITARY_AI_H
 
+struct SPMilitaryPlan;
+
 enum DefenseState
 {
     NO_DEFENSE_STATE = -1,
@@ -299,7 +301,7 @@ private:
 	void UpdateWars();
 	void UpdateDefenseState();
 	void WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
-	void UpdateMilitaryStrategies();
+	void UpdateMilitaryStrategies(const SPMilitaryPlan& plan);
 	void UpdateOperations();
 	void MakeEmergencyPurchases();
 	void MakeOffensivePurchases();
@@ -310,7 +312,7 @@ private:
 	// Logging functions
 	void LogStrategy(MilitaryAIStrategyTypes eStrategy, bool bValue);
 	void LogWarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
-	void LogMilitaryStatus();
+	void LogMilitaryStatus(const SPMilitaryPlan& plan);
 	void LogAvailableForces();
 	void LogScrapUnit(UnitHandle pUnit, bool bDeficit, bool bConquest);
 	void LogAttackTargets(AIOperationTypes eAIOperationType, PlayerTypes eEnemy, CvWeightedVector<CvMilitaryTarget, SAFE_ESTIMATE_NUM_CITIES* 10, true>& weightedTargetList);
