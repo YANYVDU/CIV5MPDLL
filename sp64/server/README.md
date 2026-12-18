@@ -75,6 +75,21 @@ its provenance. A standalone server build may have copied an older core from its
   new game and `--ai-logs --setup sp64/server/tests/core/military_roles.lua --steps 1`. Pass the JSON
   result's `folder` to `python sp64/server/tests/core/check_military.py FOLDER`. The setup creates
   test units and is only for a fresh isolated game.
+- With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
+  land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
+  `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half
+  of the game-speed peace duration) or `peace`, in that order. Other configurations use `legacy`.
+  The reserve is never reduced. A target equal to reserve is valid when resources are tight, in
+  recovery or before settling. The remaining columns describe the pre-purchase decision, including
+  visible enemy units, active opponents (`fronts`), net income after aid and the shared troop pool.
+  A zero `troop_limit` means this pool is disabled. The old `wars` column still records diplomatic
+  war states, which can lag actual team war declarations. See `CvGameCoreDLL_Expansion2/SPMilitaryPlan.h`
+  for the integer limits and production heuristics. No new game state is serialized.
+- For the policy boundary tests compile `sp64/server/tests/core/military_plan.cpp` as a standalone
+  executable with assertions enabled, then run it. For example, in a Visual Studio developer shell
+  from the repository root, use `cl /EHsc /W4 sp64/server/tests/core/military_plan.cpp` followed by
+  `.\military_plan.exe`. This checks budget bounds, phase precedence, resource shortages and
+  role preferences independently of the unit placement fixture.
 - Automation should require exit 0 and JSON `ok: true`. Unexpected engine stubs, slot decoding failures,
   Lua errors, missing scripts, incomplete turns, undelivered messages and timeouts fail the test.
   `folder` holds the staged inputs, `launcher.log` and `run/` with the logs, copied DB and summaries.

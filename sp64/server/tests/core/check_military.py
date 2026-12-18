@@ -19,8 +19,24 @@ def verify_roles(run):
         land, committed, reserve, target = (int(row[k]) for k in ('land', 'committed', 'reserve', 'target'))
         if sum(int(row[k]) for k in ('melee', 'mobile', 'ranged', 'aa')) != land:
             raise ValueError(f'missing or double-counted land unit: {row}')
-        if not 0 <= committed <= land or target <= reserve:
-            raise ValueError(f'bad commitments or no strike force: {row}')
+        raw = int(row['raw_target'])
+        if not 0 <= committed <= land or not reserve <= target <= raw or raw <= reserve:
+            raise ValueError(f'bad commitments, target or missing Smart AI strike force: {row}')
+        if row['phase'] not in ('peace', 'prepare', 'war', 'recovery'):
+            raise ValueError(f'missing SP military plan: {row}')
+        if (row['phase'] == 'war') != (int(row['fronts']) > 0):
+            raise ValueError(f'war status disagrees with active opponents: {row}')
+        if row['phase'] == 'recovery' or int(row['cities']) == 0:
+            if target != reserve:
+                raise ValueError(f'unexpected discretionary force: {row}')
+        if int(row['troop_limit']) and target > max(reserve, land + max(0, int(row['free_troops']))):
+            raise ValueError(f'overcommitted troop pool: {row}')
+        if int(row['manpower']) <= 0 and target > max(reserve, land):
+            raise ValueError(f'expanding without manpower: {row}')
+        flags = set(row['strategies'].split('|'))
+        for role in ('MOBILE', 'RANGED'):
+            if {f'MILITARYAISTRATEGY_NEED_{role}', f'MILITARYAISTRATEGY_ENOUGH_{role}'} <= flags:
+                raise ValueError(f'conflicting role strategies: {row}')
         if land - committed < reserve:
             state = 3
         elif land < target:
