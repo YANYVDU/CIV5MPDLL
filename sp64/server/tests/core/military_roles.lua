@@ -1,4 +1,4 @@
--- SP v11, default Tiny Continents scenario. See test_military.py for the log check.
+-- SP v11, default Tiny Continents scenario. See check_military.py for the log check.
 -- Replace only the first AI's starting land troops in this disposable new game.
 local player = assert(Players[1])
 assert(Game.GetGameTurn() == 0 and player:IsAlive() and not player:IsHuman())
