@@ -81,3 +81,46 @@ struct SPFrontline
 			(cover > 0 && adjacent <= 1 && damage * 2 < postCaptureHP);
 	}
 };
+
+// Integer policy shared by campaign target selection and city assaults.
+// The caller supplies a visible objective and the acting major's own war state.
+struct SPWarObjective
+{
+	static int Value(int population, bool capital, bool home, bool wonder)
+	{
+		return 5 + (population >= 12 ? 3 : population / 4) + (capital ? 5 : 0) +
+			(home ? 2 : 0) + (wonder ? 1 : 0);
+	}
+
+	// Discount costly marches when the front is stretched. Preserve the
+	// original ordering of short, well-supported operations in a healthy war.
+	static int CampaignPercent(int value, int path, int strengthRatio, bool majorLosses, bool defensive)
+	{
+		const int cost = (majorLosses ? 3 : 0) + (defensive ? 3 : 0) +
+			(path >= 15 ? 3 : path >= 10 ? 1 : 0) + (strengthRatio < 75 ? 3 : strengthRatio < 100 ? 1 : 0);
+		const int gap = cost - (value - 5);
+		return gap <= 0 ? 100 : gap >= 8 ? 36 : 100 - 8 * gap;
+	}
+
+	// Reversals matter only while a visible enemy can take the city back.
+	// A clear route or enough fresh support opens the attack again.
+	static int Cost(const SPFrontline& front, int postHP, int reversal, bool fragile, bool strained)
+	{
+		if(!front.adjacent && !front.approaching)
+			return 0;
+		const int exposure = front.damage >= postHP * 2 ? 6 : front.damage >= postHP ? 4 :
+			front.damage * 2 >= postHP ? 2 : 0;
+		const int risk = exposure + 2 * front.adjacent + front.approaching + front.fire +
+			(reversal == 2 ? 5 : reversal) + (fragile ? 2 : 0) + (strained ? 2 : 0) - 2 * front.cover;
+		return risk > 0 ? risk : 0;
+	}
+
+	static bool BreakContact(int health, int enemies, int friends, bool outside)
+	{
+		if(!enemies)
+			return false;
+		if(health <= 40)
+			return true;
+		return outside && enemies >= friends + 2 && (health <= 65 || (friends == 0 && enemies >= 3));
+	}
+};

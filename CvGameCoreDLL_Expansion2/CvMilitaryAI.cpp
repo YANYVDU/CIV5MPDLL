@@ -13,6 +13,7 @@
 #include "CvEconomicAI.h"
 #include "CvMilitaryAI.h"
 #include "SPMilitaryPlan.h"
+#include "SPFrontline.h"
 #include "CvGrandStrategyAI.h"
 #include "CvCitySpecializationAI.h"
 #include "Fireworks/FVariableSystem.h"
@@ -1512,6 +1513,24 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 	uliRtnValue *= (unsigned long long)iEconomicValue;
 
 	uliRtnValue /= 10;
+
+	// At war, screen out expensive, poorly supported operations in favour
+	// of worthwhile objectives. Do not read new information through fog.
+	CvCity* objective = target.m_pTargetCity;
+	const PlayerTypes enemy = objective->getOwner();
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman() &&
+		enemy >= 0 && enemy < MAX_MAJOR_CIVS && GET_TEAM(m_pPlayer->getTeam()).isAtWar(objective->getTeam()) &&
+		objective->plot()->isVisible(m_pPlayer->getTeam(), false))
+	{
+		const int value = SPWarObjective::Value(objective->getPopulation(), objective->isCapital() || objective->IsOriginalCapital(),
+			objective->getOriginalOwner() == m_pPlayer->GetID(), objective->getNumWorldWonders() > 0);
+		const CvDiplomacyAI& diplo = *m_pPlayer->GetDiplomacyAI();
+		const WarStateTypes state = diplo.GetWarState(enemy);
+		const int weight = SPWarObjective::CampaignPercent(value, target.m_iPathLength, iRatio,
+			diplo.GetWarDamageLevel(enemy) >= WAR_DAMAGE_LEVEL_MAJOR, state == WAR_STATE_DEFENSIVE || state == WAR_STATE_NEARLY_DEFEATED);
+		// Scale without overflowing even at the top of the unsigned range.
+		uliRtnValue = uliRtnValue / 100 * weight + (uliRtnValue % 100) * weight / 100;
+	}
 
 	// 64 bits up to here: the product passed 32 bits for large late-game cities, and masking the
 	// wrapped value produced an arbitrary (sometimes very small) score for the fattest target.
