@@ -47,6 +47,12 @@ class SiegeActions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'repeated supporting shot'):
             self.check(self.defer, self.flank, self.shot.replace('unit=70', 'unit=71'))
 
+    def test_zero_hp_before_melee_capture(self):
+        rally = self.rally.replace('hp=1 remaining=1', 'hp=0 remaining=0')
+        self.assertEqual(self.check(self.defer, rally)['Rally'], 1)
+        with self.assertRaisesRegex(ValueError, 'health'):
+            self.check(self.defer, self.shot.replace('hp=18', 'hp=0'))
+
     def test_invalid_targets(self):
         for bad in (self.shot.replace('hp=18', 'hp=1'), self.flank.replace('tx=40', 'tx=39'),
                     self.rally.replace('ty=20', 'ty=19'), self.resume.replace('remaining=1', 'remaining=0')):

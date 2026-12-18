@@ -37,7 +37,10 @@ def check_pressure(message, key, pauses, used, counts, location):
         raise ValueError(f'{location}: {action} without a delay or suppression at this city')
     if ((x, y) == (tx, ty)) != (action in ('Bombard', 'Resume')):
         raise ValueError(f'{location}: incorrect target for {action}')
-    if int(hp) < 1 or int(remaining) < 1 or (action == 'Bombard' and int(hp) == 1):
+    # SP can report zero remaining city HP while ownership is unchanged.
+    # A reserve may still approach, but the AI must not fire at that city.
+    if (min(int(hp), int(remaining)) < 0 or (action == 'Bombard' and int(hp) <= 1)
+            or (action == 'Resume' and int(remaining) < 1)):
         raise ValueError(f'{location}: invalid city health for {action}')
     if action in ('Bombard', 'Attrition'):
         if (key, unit) in used:
