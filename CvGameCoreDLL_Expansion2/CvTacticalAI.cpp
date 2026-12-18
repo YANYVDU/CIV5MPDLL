@@ -1249,6 +1249,7 @@ void SPReformLine(CvTacticalAI& ai, int id)
 				continue;
 			UnitHandle fresh = rear->getBestDefender(player->GetID());
 			if(!fresh || !SPFreeDefender(ai, fresh.pointer(), true) || !fresh->ReadyToMove() || fresh->hasMoved() ||
+				std::find(ai.m_CurrentTurnUnits.begin(), ai.m_CurrentTurnUnits.end(), fresh->GetID()) == ai.m_CurrentTurnUnits.end() ||
 				fresh->getDomainType() != unit->getDomainType() || fresh->getDamage() * 5 > fresh->GetMaxHitPoints() ||
 				fresh->GetBaseCombatStrength() * 4 < unit->GetBaseCombatStrength() * 3 ||
 				!from->isValidDomainForAction(*fresh.pointer()) || !fresh->canEnterTerrain(*from))
@@ -1269,9 +1270,9 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	CvPlot* destination = swap;
 	if(!swap)
 	{
-		// Preserve an irreplaceable screen. A unit that is merely tired
-		// needs relief before it can leave the line.
-		if((screening || !withdraw) && relief == -1)
+		// A city screen or a unit fit to hold must swap directly. Only
+		// leave an empty post if disengaging is worthwhile on its own.
+		if(screening || !withdraw)
 			return;
 		std::vector<std::pair<int, int> > choices;
 		for(int dx = -2; dx <= 2; ++dx)
@@ -7413,7 +7414,19 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 	{
 		if(captureOnly)
 			return;
-		// Free hybrids to bombard, but do not reposition or queue a melee wave.
+		// A released hybrid now contributes a shot rather than its melee estimate.
+		for(size_t i = 0; capturer != -1 && i < m_CurrentMoveUnits.size(); ++i)
+		{
+			if(m_CurrentMoveUnits[i].GetID() != capturer)
+				continue;
+			CvUnit* unit = m_pPlayer->getUnit(capturer);
+			if(unit && unit->IsCanAttackRanged())
+			{
+				m_CurrentMoveUnits[i].SetExpectedSelfDamage(0);
+				m_CurrentMoveUnits[i].SetExpectedTargetDamage(unit->GetRangeCombatDamage(NULL, pTargetPlot->getPlotCity(), false));
+			}
+			break;
+		}
 		capturer = -1;
 	}
 	int iDamageRemaining = (pTarget->GetAuxIntData() * (100 + GC.getAI_TACTICAL_OVERKILL_PERCENT())) / 100;
@@ -7805,6 +7818,11 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 							// Already adjacent?
 							if (plotDistance(pUnit->getX(), pUnit->getY(), pTargetPlot->getX(), pTargetPlot->getY()) <= 1)
 							{
+								// A newly adjacent attacker can have different health and cover.
+								if(spSiege && (!IsSPEnemyCity(m_pPlayer, *pTarget, pTargetPlot) ||
+									(pUnit->GetID() != capturer && SPContainSiege(*this, pTargetPlot->getPlotCity(), pUnit->GetID(),
+										SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), pUnit->GetID()).pressure))))
+									continue;
 								// Queue up this attack
 								if(QueueAttack((void*)pUnit.pointer(), pTarget, false /*bRanged*/, false /*bCity*/))
 								{
