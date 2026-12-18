@@ -22,6 +22,30 @@ FRONT = re.compile(
 )
 
 
+PRESSURE = re.compile(
+    r'SP5 (Attrition|Bombard|Rally|Resume) x=(\d+) y=(\d+) unit=(\d+) '
+    r'tx=(\d+) ty=(\d+) hp=(-?\d+) remaining=(-?\d+)'
+)
+
+
+def check_pressure(message, key, pauses, used, counts, location):
+    match = PRESSURE.fullmatch(message)
+    if not match:
+        raise ValueError(f'{location}: malformed siege action')
+    action, x, y, unit, tx, ty, hp, remaining = match.groups()
+    if (key, x, y) not in pauses:
+        raise ValueError(f'{location}: {action} without a delay or suppression at this city')
+    if ((x, y) == (tx, ty)) != (action in ('Bombard', 'Resume')):
+        raise ValueError(f'{location}: incorrect target for {action}')
+    if int(hp) < 1 or int(remaining) < 1 or (action == 'Bombard' and int(hp) == 1):
+        raise ValueError(f'{location}: invalid city health for {action}')
+    if action in ('Bombard', 'Attrition'):
+        if (key, unit) in used:
+            raise ValueError(f'{location}: repeated supporting shot by processed unit {unit}')
+        used.add((key, unit))
+    counts[action] += 1
+
+
 def check_front(message, key, posts, deferred, counts, location):
     match = FRONT.fullmatch(message)
     if not match:
@@ -65,6 +89,7 @@ def verify_siege(run):
     counts = Counter()
     active = {}
     posts, deferred = set(), set()
+    pauses, used = set(), set()
     path = run / 'Logs' / 'playertacticalailog.csv'
     with path.open(encoding='utf-8-sig', errors='replace') as log:
         for number, line in enumerate(log, 1):
@@ -78,6 +103,15 @@ def verify_siege(run):
             key = turn, actor
             if msg.startswith('SP4 '):
                 check_front(msg, key, posts, deferred, counts, f'{path}:{number}')
+                action, x, y, unit = FRONT.fullmatch(msg).groups()[:4]
+                if action in ('Defer', 'Suppress'):
+                    pauses.add((key, x, y))
+                if action == 'Suppress':
+                    used.add((key, unit))
+                active.pop(key, None)
+                continue
+            if msg.startswith('SP5 '):
+                check_pressure(msg, key, pauses, used, counts, f'{path}:{number}')
                 active.pop(key, None)
                 continue
             if msg.startswith('Attacking city of '):
@@ -129,6 +163,8 @@ if __name__ == '__main__':
     ap.add_argument('--require-combined', action='store_true', help='require a ranged then non-ranged launch series')
     ap.add_argument('--require-fronts', action='store_true',
                     help='require a transfer, recent garrison and counterattack decision across all runs')
+    ap.add_argument('--require-pressure', action='store_true',
+                    help='require attrition, bombardment and a reserve arrival after a pause across all runs')
     args = ap.parse_args()
     total = Counter()
     for folder in args.folder:
@@ -139,6 +175,8 @@ if __name__ == '__main__':
         fields = ['plans', 'own', 'launched', 'combined']
         if args.require_fronts:
             fields.extend(['transfers', 'Hold', 'Screen', 'Garrison', 'deferrals', 'Suppress', 'Cover'])
+        if args.require_pressure:
+            fields.extend(['Attrition', 'Bombard', 'Rally', 'Resume'])
         print(folder.name, ' '.join(f'{k}={counts[k]}' for k in fields))
         total.update(counts)
     if total['own']:
@@ -152,3 +190,5 @@ if __name__ == '__main__':
             raise SystemExit('Need a reserve transfer and a recently acquired city garrison across these runs')
         if not total['deferrals'] and not total['Suppress']:
             raise SystemExit('No counterattack decision before a siege across these runs')
+    if args.require_pressure and not all(total[k] for k in ('Attrition', 'Bombard', 'Rally')):
+        raise SystemExit('Need attrition, bombardment and rally actions after a pause across these runs')

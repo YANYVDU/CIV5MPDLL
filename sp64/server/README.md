@@ -90,6 +90,11 @@ its provenance. A standalone server build may have copied an older core from its
   The checker rejects duplicate post assignments. It counts repeated `Defer` evaluations once
   per city, acting civilization and turn. The standalone `sp64/server/tests/core/sp_frontline.cpp`
   uses the same build procedure as `military_plan.cpp` below to test the policy boundaries.
+- Add `--require-pressure` for runs covering all three support actions after an SP4 delay or
+  suppression. `SP5 Attrition` targets a visible counterattacker, `Bombard` targets the city above
+  one hit point and `Rally` records a reinforcement arriving at its post. The checker requires
+  a preceding pause for that civilization, city and turn. `Resume` is a renewed attack decision
+  after checking the remaining force. Check the launch sequence and capture log separately.
 - With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
   land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
   `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half

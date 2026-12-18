@@ -60,6 +60,13 @@ struct SPFrontline
 		return !hasOccupier || (cover < 2 && adjacent + approaching + fire > cover + 1);
 	}
 
+	// Do not feed an isolated finisher into overwhelming counterfire.
+	// Stay one ring back until the attackers have been thinned out.
+	bool StageOutside(int postCaptureHP) const
+	{
+		return (adjacent || approaching) && damage >= 2 * postCaptureHP;
+	}
+
 	// A credible finish requires the current volley, not fire already spent
 	// clearing the flanks. Fire support alone cannot recapture a city.
 	bool CanResume(int remaining, int expected, int postCaptureHP) const

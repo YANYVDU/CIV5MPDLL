@@ -828,7 +828,7 @@ bool SPSiegeShot(CvTacticalAI& ai, CvPlot* center, int occupier, bool bombard)
 
 // A siege reserve must be able to occupy the city. Prefer a free approach
 // with movement left. Fall back to a safe second-ring post if the line is full.
-int SPRallySiege(CvTacticalAI& ai, CvPlot* center)
+int SPRallySiege(CvTacticalAI& ai, CvPlot* center, bool outerOnly)
 {
 	CvPlayer* player = ai.m_pPlayer;
 	std::vector<std::pair<int, int> > reserves;
@@ -859,9 +859,10 @@ int SPRallySiege(CvTacticalAI& ai, CvPlot* center)
 				continue;
 			if(post->getNumDefenders(player->GetID()))
 			{
-				// Do not keep pulling reserves on repeated capture/damage passes.
+				// A shot also costs moves. setXY records the actual move slice,
+				// including arrival by a hybrid that then fired from its post.
 				UnitHandle ally = post->getBestDefender(player->GetID());
-				if(ally && ally->TurnProcessed() && ally->hasMoved() && !ally->getNumAttacksMadeThisTurn() &&
+				if(ally && ally->TurnProcessed() && ally->hasMoved() && ally->getLastMoveTurn() == GC.getGame().getTurnSlice() &&
 					ai.m_pMap->GetCell(post->GetPlotIndex())->IsFriendlyTurnEndTile() &&
 					!ally->isNoCapture() && ally->IsCanAttackWithMove() &&
 					!ally->isEmbarked() && ally->GetCurrHitPoints() * 2 >= ally->GetMaxHitPoints())
@@ -876,7 +877,7 @@ int SPRallySiege(CvTacticalAI& ai, CvPlot* center)
 					++contacts;
 			}
 			const bool adjacent = SPDistance(center, post) == 1;
-			if(contacts > (adjacent ? 1 : 0))
+			if((outerOnly && adjacent) || contacts > (adjacent ? 1 : 0))
 				continue;
 			const int cost = (adjacent ? 0 : 20000) + contacts * 10000 + min(9999, player->GetPlotDanger(*post));
 			posts.push_back(std::make_pair(cost, post->GetPlotIndex()));
@@ -973,7 +974,7 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvTacticalTarget& target, CvPlot* center
 
 	if(!IsSPEnemyCity(player, target, center))
 		return true;
-	if(!suppressed || required <= 1)
+	if(!suppressed || required <= 1 || front.pressure.StageOutside(afterCapture))
 		SPSiegeShot(ai, center, occupier, false);
 	if(!IsSPEnemyCity(player, target, center))
 		return true;
@@ -984,7 +985,8 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvTacticalTarget& target, CvPlot* center
 	// Do not strip the field army on repeated tactical passes. Stop bringing
 	// units forward once there is both an occupier and adequate local cover.
 	const SPFront cleared = SPInspectFront(player, center->getPlotCity(), occupier);
-	const int reinforcement = cleared.pressure.NeedsRally(occupier != -1) ? SPRallySiege(ai, center) : -1;
+	const int reinforcement = cleared.pressure.NeedsRally(occupier != -1) ?
+		SPRallySiege(ai, center, cleared.pressure.StageOutside(afterCapture)) : -1;
 	if(!IsSPEnemyCity(player, target, center) || ai.PlotAlreadyTargeted(center) != -1)
 		return true;
 

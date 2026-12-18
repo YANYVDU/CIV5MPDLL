@@ -45,6 +45,31 @@ int main()
 	assert(front.Exposed(100, false));
 	assert(!front.Exposed(101, false));
 
+	// Cover can make a new volley worthwhile, but cannot substitute for
+	// damage this turn or protect a city facing lethal counterfire.
+	assert(front.NeedsRally(false));
+	assert(front.NeedsRally(true));
+	assert(!front.CanResume(10, 10, 100));
+	front.cover = 1;
+	assert(!front.NeedsRally(true));
+	assert(front.NeedsRally(false));
+	assert(!front.CanResume(10, 9, 100));
+	assert(front.CanResume(10, 10, 100));
+	front.damage = 100;
+	assert(!front.CanResume(1, 90, 100));
+	assert(front.StageOutside(50));
+	assert(!front.StageOutside(51));
+	front.adjacent = front.approaching = 0;
+	front.fire = 3;
+	assert(front.CanResume(1, 1, 100));
+	assert(!front.StageOutside(50));
+	assert(!front.CanResume(0, 1, 100));
+	front.adjacent = 1;
+	front.damage = 50;
+	assert(!front.CanResume(15, 15, 100));
+	front.damage = 49;
+	assert(front.CanResume(15, 15, 100));
+
 	for(int a = 0; a <= 6; ++a)
 	for(int b = 0; b <= 6; ++b)
 	for(int f = 0; f <= 6; ++f)
@@ -60,5 +85,12 @@ int main()
 		SPFrontline guarded = {a,b,f,c+1,d};
 		assert(!guarded.WaitForSupport(true) || p.WaitForSupport(true));
 		assert(!guarded.Exposed(100, false) || p.Exposed(100, false));
+		assert(p.NeedsRally(false));
+		assert(!guarded.NeedsRally(true) || p.NeedsRally(true));
+		assert(!p.CanResume(20, 19, 100));
+		assert(!p.CanResume(20, 20, 100) || guarded.CanResume(20, 20, 100));
+		assert(!p.CanResume(20, 20, 100) || p.CanResume(20, 21, 100));
+		assert(!p.CanResume(20, 20, 100) || p.CanResume(20, 20, 150));
+		assert(!(a + b && d >= 100) || !p.CanResume(20, 1000, 100));
 	}
 }
