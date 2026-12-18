@@ -70,6 +70,31 @@ int main()
 	front.damage = 49;
 	assert(front.CanResume(15, 15, 100));
 
+	const int outpost = SPWarObjective::Value(3, false, false, false);
+	const int capital = SPWarObjective::Value(16, true, true, true);
+	assert(capital > outpost);
+	assert(SPWarObjective::Value(4, false, false, false) > outpost);
+	assert(SPWarObjective::CampaignPercent(outpost, 9, 100, false, false) == 100);
+	assert(SPWarObjective::CampaignPercent(outpost, 15, 74, true, true) == 36);
+	assert(SPWarObjective::CampaignPercent(capital, 15, 74, true, true) > 36);
+	assert(SPWarObjective::CampaignPercent(outpost, 10, 100, false, false) >
+		SPWarObjective::CampaignPercent(outpost, 10, 100, true, false));
+
+	SPFrontline counter = {1, 0, 0, 0, 50};
+	assert(SPWarObjective::Cost(counter, 100, 0, false, false) <= outpost);
+	assert(SPWarObjective::Cost(counter, 100, 2, false, false) > outpost);
+	assert(SPWarObjective::Cost(counter, 100, 2, false, false) < capital);
+	counter.adjacent = 0;
+	assert(SPWarObjective::Cost(counter, 100, 2, true, true) == 0);
+	assert(!SPWarObjective::BreakContact(10, 0, 0, true));
+	assert(SPWarObjective::BreakContact(40, 1, 1, false));
+	assert(!SPWarObjective::BreakContact(41, 1, 1, false));
+	assert(!SPWarObjective::BreakContact(60, 2, 0, false));
+	assert(SPWarObjective::BreakContact(65, 2, 0, true));
+	assert(!SPWarObjective::BreakContact(66, 2, 0, true));
+	assert(SPWarObjective::BreakContact(100, 3, 0, true));
+	assert(!SPWarObjective::BreakContact(100, 3, 1, true));
+
 	for(int a = 0; a <= 6; ++a)
 	for(int b = 0; b <= 6; ++b)
 	for(int f = 0; f <= 6; ++f)
@@ -92,5 +117,12 @@ int main()
 		assert(!p.CanResume(20, 20, 100) || p.CanResume(20, 21, 100));
 		assert(!p.CanResume(20, 20, 100) || p.CanResume(20, 20, 150));
 		assert(!(a + b && d >= 100) || !p.CanResume(20, 1000, 100));
+		const int risk = SPWarObjective::Cost(p, 100, 1, false, false);
+		assert(risk >= 0);
+		assert(SPWarObjective::Cost(guarded, 100, 1, false, false) <= risk);
+		assert(SPWarObjective::Cost(p, 100, 2, false, false) >= risk);
+		assert(SPWarObjective::Cost(p, 100, 1, true, false) >= risk);
+		assert(SPWarObjective::Cost(p, 100, 1, false, true) >= risk);
+		assert(SPWarObjective::Cost(p, 150, 1, false, false) <= risk);
 	}
 }

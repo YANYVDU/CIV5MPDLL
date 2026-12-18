@@ -95,6 +95,14 @@ its provenance. A standalone server build may have copied an older core from its
   one hit point and `Rally` records a reinforcement arriving at its post. The checker requires
   a preceding pause for that civilization, city and turn. `Resume` is a renewed attack decision
   after checking the remaining force. Check the launch sequence and capture log separately.
+- Add `--require-maneuvers` to require both SP6 assault assessments, a rotation and a withdrawal.
+  `Contain` keeps melee units out while allowing ranged attacks. `Commit` permits an attack.
+  Neither assessment proves that a unit attacked. The `recent` field is 0 for no recent loss,
+  1 for a recent loss and 2 if our own previous acquisition also occurred within two turns of
+  that loss. `Rotate` requires an actual replacement at the old position. `Withdraw` records
+  an exit without relief. Both require a lower map danger score at the destination. The checker
+  rejects repeated assignments on a turn. Run offline tests with
+  `python -B -m unittest discover -s sp64/server/tests/core -p "test_check*.py"`.
 - With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
   land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
   `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half

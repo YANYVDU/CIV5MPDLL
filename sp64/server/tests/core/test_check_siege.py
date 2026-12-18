@@ -53,6 +53,24 @@ class SiegeActions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'health'):
             self.check(self.defer, self.shot.replace('hp=18', 'hp=0'))
 
+    def test_cost_gates_melee(self):
+        contain = 'SP6 Contain x=5 y=4 unit=-1 value=6 cost=7 recent=2 cover=0 damage=130'
+        commit = contain.replace('Contain', 'Commit').replace('cost=7', 'cost=6')
+        self.assertEqual(self.check(contain, commit)['Commit'], 1)
+        with self.assertRaisesRegex(ValueError, 'conflicts'):
+            self.check(contain.replace('cost=7', 'cost=5'))
+
+    def test_confirmed_relief_and_exit(self):
+        swap = 'SP6 Rotate x=1 y=2 unit=4 tx=2 ty=2 relief=5 hp=35 danger=900 safe=10'
+        exit_order = 'SP6 Withdraw x=3 y=3 unit=6 tx=4 ty=3 relief=-1 hp=95 danger=600 safe=0'
+        self.assertEqual(self.check(swap, exit_order)['Withdraw'], 1)
+        with self.assertRaisesRegex(ValueError, 'reassigned'):
+            self.check(swap, exit_order.replace('unit=6', 'unit=5'))
+        for bad in (swap.replace('relief=5', 'relief=-1'), swap.replace('safe=10', 'safe=900'),
+                    swap.replace('tx=2', 'tx=1'), exit_order.replace('relief=-1', 'relief=4')):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.check(bad)
+
     def test_invalid_targets(self):
         for bad in (self.shot.replace('hp=18', 'hp=1'), self.flank.replace('tx=40', 'tx=39'),
                     self.rally.replace('ty=20', 'ty=19'), self.resume.replace('remaining=1', 'remaining=0')):

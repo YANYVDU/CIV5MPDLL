@@ -49,6 +49,41 @@ def check_pressure(message, key, pauses, used, counts, location):
     counts[action] += 1
 
 
+ASSESS = re.compile(
+    r'SP6 (Commit|Contain) x=\d+ y=\d+ unit=-?\d+ value=(\d+) cost=(\d+) '
+    r'recent=[012] cover=\d+ damage=\d+'
+)
+MANEUVER = re.compile(
+    r'SP6 (Rotate|Withdraw) x=(\d+) y=(\d+) unit=(\d+) tx=(\d+) ty=(\d+) '
+    r'relief=(-?\d+) hp=(\d+) danger=(\d+) safe=(\d+)'
+)
+
+
+def check_maneuver(message, key, assigned, counts, location):
+    assessment = ASSESS.fullmatch(message)
+    if assessment:
+        action, value, cost = assessment.groups()
+        if (action == 'Contain') != (int(cost) > int(value)):
+            raise ValueError(f'{location}: siege assessment conflicts with cost')
+        counts[action] += 1
+        return
+    match = MANEUVER.fullmatch(message)
+    if not match:
+        raise ValueError(f'{location}: malformed SP6 order')
+    action, x, y, unit, tx, ty, relief, hp, danger, safe = match.groups()
+    if (x, y) == (tx, ty) or int(danger) <= int(safe) or int(hp) > 100:
+        raise ValueError(f'{location}: withdrawal without a safer destination')
+    if (action == 'Rotate' and (int(relief) < 0 or int(hp) > 55)) or (action == 'Withdraw' and relief != '-1'):
+        raise ValueError(f'{location}: invalid replacement for {action}')
+    for uid in (unit, relief):
+        if uid == '-1':
+            continue
+        if (key, uid) in assigned:
+            raise ValueError(f'{location}: reassigned unit {uid} on the same turn')
+        assigned.add((key, uid))
+    counts[action] += 1
+
+
 def check_front(message, key, posts, deferred, counts, location):
     match = FRONT.fullmatch(message)
     if not match:
@@ -93,6 +128,7 @@ def verify_siege(run):
     active = {}
     posts, deferred = set(), set()
     pauses, used = set(), set()
+    assigned = set()
     path = run / 'Logs' / 'playertacticalailog.csv'
     with path.open(encoding='utf-8-sig', errors='replace') as log:
         for number, line in enumerate(log, 1):
@@ -104,6 +140,10 @@ def verify_siege(run):
                 continue
             counts['rows'] += 1
             key = turn, actor
+            if msg.startswith('SP6 '):
+                check_maneuver(msg, key, assigned, counts, f'{path}:{number}')
+                # The cost check can occur between an attack plan and its queue.
+                continue
             if msg.startswith('SP4 '):
                 check_front(msg, key, posts, deferred, counts, f'{path}:{number}')
                 action, x, y, unit = FRONT.fullmatch(msg).groups()[:4]
@@ -168,6 +208,8 @@ if __name__ == '__main__':
                     help='require a transfer, recent garrison and counterattack decision across all runs')
     ap.add_argument('--require-pressure', action='store_true',
                     help='require attrition, bombardment and a reserve arrival after a pause across all runs')
+    ap.add_argument('--require-maneuvers', action='store_true',
+                    help='require containment, a viable assault, a rotation and a withdrawal across these runs')
     args = ap.parse_args()
     total = Counter()
     for folder in args.folder:
@@ -180,6 +222,8 @@ if __name__ == '__main__':
             fields.extend(['transfers', 'Hold', 'Screen', 'Garrison', 'deferrals', 'Suppress', 'Cover'])
         if args.require_pressure:
             fields.extend(['Attrition', 'Bombard', 'Rally', 'Resume'])
+        if args.require_maneuvers:
+            fields.extend(['Commit', 'Contain', 'Rotate', 'Withdraw'])
         print(folder.name, ' '.join(f'{k}={counts[k]}' for k in fields))
         total.update(counts)
     if total['own']:
@@ -195,3 +239,5 @@ if __name__ == '__main__':
             raise SystemExit('No counterattack decision before a siege across these runs')
     if args.require_pressure and not all(total[k] for k in ('Attrition', 'Bombard', 'Rally')):
         raise SystemExit('Need attrition, bombardment and rally actions after a pause across these runs')
+    if args.require_maneuvers and not all(total[k] for k in ('Contain', 'Commit', 'Rotate', 'Withdraw')):
+        raise SystemExit('Need both assault decisions, a rotation and a withdrawal across these runs')
