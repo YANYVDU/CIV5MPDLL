@@ -2094,6 +2094,8 @@ void CvMilitaryAI::UpdateBaseData()
 	m_iNumLandUnitsInArmies = 0;
 	m_iNumNavalUnitsInArmies = 0;
 
+	const bool bSPArmy = MOD_SP_SMART_AI && m_pPlayer->isMajorCiv();
+	const int iArmor = bSPArmy ? GC.getInfoTypeForString("UNITCOMBAT_ARMOR", true) : -1;
 	for(pLoopUnit = m_pPlayer->firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = m_pPlayer->nextUnit(&iLoop))
 	{
 		// Don't count civilians or exploration units
@@ -2102,14 +2104,35 @@ void CvMilitaryAI::UpdateBaseData()
 
 		if (pLoopUnit->getDomainType() == DOMAIN_LAND)
 		{
-			m_iNumLandUnits++;
+			// SP can assign a temporary AI role when spawning a unit. Use its design
+			// role instead, so reassignment does not change the army composition.
+			const CvUnitEntry& kUnit = pLoopUnit->getUnitInfo();
+			const int iRole = kUnit.GetDefaultUnitAIType();
+			if(bSPArmy && (iRole == UNITAI_EXPLORE || iRole == UNITAI_MISSILE_AIR))
+				continue;
 
+			m_iNumLandUnits++;
 			if (pLoopUnit->getArmyID() != FFreeList::INVALID_INDEX)
 			{
 				m_iNumLandUnitsInArmies++;
 			}
 
-			if (pLoopUnit->IsCanAttackRanged())
+			if(bSPArmy)
+			{
+				// SP flak also has a ground ranged attack. Count intercept capability
+				// even when embarking temporarily prevents it from being used.
+				if(pLoopUnit->GetAirInterceptRange() > 0 && pLoopUnit->GetNumInterceptions() > 0 && pLoopUnit->getInterceptChance() > 0)
+					m_iNumAntiAirUnits++;
+				else if(iRole == UNITAI_FAST_ATTACK || (iRole == UNITAI_ATTACK && kUnit.GetUnitAIType(UNITAI_FAST_ATTACK)) ||
+					(iArmor >= 0 && kUnit.GetUnitCombatType() == iArmor))
+					m_iNumMobileLandUnits++;
+				else if(iRole != UNITAI_COUNTER && pLoopUnit->IsCanAttackRanged())
+					m_iNumRangedLandUnits++;
+				else
+					// Includes fast infantry and short-range anti-tank units.
+					m_iNumMeleeLandUnits++;
+			}
+			else if (pLoopUnit->IsCanAttackRanged())
 			{
 				m_iNumRangedLandUnits++;
 			}
@@ -2174,15 +2197,16 @@ void CvMilitaryAI::UpdateBaseData()
 	iNumUnitsWanted += m_pPlayer->GetNumUnitsWithUnitAI(UNITAI_SETTLE, true);
 
 #if defined(MOD_AI_SMART_V3)
-	int iDifficulty = MOD_AI_SMART_V3 ? 200 - GC.getGame().getHandicapInfo().getAIUnitCostPercent() : 100;
-	// Lets add the percentage difference based on unit maintenance.
-	iNumUnitsWanted = (iNumUnitsWanted * iDifficulty) / 100;
+	// The maintenance multiplier applies to both reserves and strike forces.
+	// It is independent of the flat difficulty bonus used by the original AI.
+	const int iMilitaryScale = MOD_AI_SMART_V3 ? 200 - GC.getGame().getHandicapInfo().getAIUnitCostPercent() : 100;
+	iNumUnitsWanted = (iNumUnitsWanted * iMilitaryScale) / 100;
 #endif
 	m_iMandatoryReserveSize = (int)((float)iNumUnitsWanted * fMultiplier);
 
 	// add in a few for the difficulty level (all above Chieftain are boosted)
 #if defined(MOD_AI_SMART_V3)
-	iDifficulty = MOD_AI_SMART_V3 ? 0 : max(0,GC.getGame().getHandicapInfo().GetID() - 1);
+	const int iDifficulty = MOD_AI_SMART_V3 ? 0 : max(0,GC.getGame().getHandicapInfo().GetID() - 1);
 #else
 	int iDifficulty = max(0,GC.getGame().getHandicapInfo().GetID() - 1);
 #endif
@@ -2237,7 +2261,7 @@ void CvMilitaryAI::UpdateBaseData()
 #if defined(MOD_AI_SMART_V3)
 		if (MOD_AI_SMART_V3)
 		{
-			iNumUnitsWanted = (iNumUnitsWanted * iDifficulty) / 125;
+			iNumUnitsWanted = (iNumUnitsWanted * iMilitaryScale) / 125;
 
 			iNumUnitsWanted = (int)((float)iNumUnitsWanted * fMultiplier);
 
@@ -2273,22 +2297,21 @@ void CvMilitaryAI::UpdateDefenseState()
 {
 	AI_PERF_FORMAT("Military-AI-perf.csv", ("UpdateDefenseState, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), m_pPlayer->getCivilizationShortDescription()) );
 
-	int iLandUnitsNotInArmies;
-	int iNavalUnitsNotInArmies;
+	// Committed units cannot fill the home reserve, but already count towards
+	// the national strike force. Subtract them only for the critical check.
+	const bool bSPArmy = MOD_SP_SMART_AI && m_pPlayer->isMajorCiv();
+	const int iReserveUnits = bSPArmy ? m_iNumLandUnits - m_iNumLandUnitsInArmies : m_iNumLandUnits;
+	const int iNavalUnitsNotInArmies = m_iNumNavalUnits;
 
-	// Derive data we'll need
-	iLandUnitsNotInArmies = m_iNumLandUnits;
-	iNavalUnitsNotInArmies = m_iNumNavalUnits;
-
-	if(iLandUnitsNotInArmies < m_iMandatoryReserveSize)
+	if(iReserveUnits < m_iMandatoryReserveSize)
 	{
 		m_eLandDefenseState = DEFENSE_STATE_CRITICAL;
 	}
-	else if(iLandUnitsNotInArmies < m_iRecommendedMilitarySize)
+	else if(m_iNumLandUnits < m_iRecommendedMilitarySize)
 	{
 		m_eLandDefenseState = DEFENSE_STATE_NEEDED;
 	}
-	else if(iLandUnitsNotInArmies < m_iRecommendedMilitarySize * 5 / 4)
+	else if(m_iNumLandUnits < m_iRecommendedMilitarySize * 5 / 4)
 	{
 		m_eLandDefenseState = DEFENSE_STATE_NEUTRAL;
 	}
