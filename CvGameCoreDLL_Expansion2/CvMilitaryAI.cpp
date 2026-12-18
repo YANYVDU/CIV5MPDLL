@@ -2693,7 +2693,8 @@ void CvMilitaryAI::UpdateMilitaryStrategies(const SPMilitaryPlan& plan)
 		{
 			const CvString name = pStrategy->GetType();
 			if(name == "MILITARYAISTRATEGY_EMPIRE_DEFENSE" || name == "MILITARYAISTRATEGY_EMPIRE_DEFENSE_CRITICAL" ||
-				name == "MILITARYAISTRATEGY_NEED_RANGED_EARLY")
+				name == "MILITARYAISTRATEGY_NEED_RANGED_EARLY" || name == "MILITARYAISTRATEGY_WAR_MOBILIZATION" ||
+				name == "MILITARYAISTRATEGY_AT_WAR")
 				bTestStrategyEnd = true;
 		}
 
@@ -2729,9 +2730,9 @@ void CvMilitaryAI::UpdateMilitaryStrategies(const SPMilitaryPlan& plan)
 				else if(strStrategyName == "MILITARYAISTRATEGY_NEED_NAVAL_UNITS_CRITICAL")
 					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_NeedNavalUnitsCritical(m_pPlayer);
 				else if(strStrategyName == "MILITARYAISTRATEGY_WAR_MOBILIZATION")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_WarMobilization(eStrategy, m_pPlayer);
+					bStrategyShouldBeActive = plan.phase != SPMilitaryPlan::RECOVERY && MilitaryAIHelpers::IsTestStrategy_WarMobilization(eStrategy, m_pPlayer);
 				else if(strStrategyName == "MILITARYAISTRATEGY_AT_WAR")
-					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_AtWar(m_pPlayer);
+					bStrategyShouldBeActive = plan.phase != SPMilitaryPlan::RECOVERY && MilitaryAIHelpers::IsTestStrategy_AtWar(m_pPlayer);
 				else if(strStrategyName == "MILITARYAISTRATEGY_MINOR_CIV_GENERAL_DEFENSE")
 					bStrategyShouldBeActive = MilitaryAIHelpers::IsTestStrategy_MinorCivGeneralDefense();
 				else if(strStrategyName == "MILITARYAISTRATEGY_MINOR_CIV_THREAT_ELEVATED")
