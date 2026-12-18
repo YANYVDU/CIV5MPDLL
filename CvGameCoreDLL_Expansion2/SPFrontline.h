@@ -52,4 +52,25 @@ struct SPFrontline
 	{
 		return recentlyLost && adjacent && adjacent + approaching + fire > cover + 1;
 	}
+
+	// Keep a single approach open for an occupier and a second unit to
+	// protect it. A thin screen is sufficient after the visible threat falls.
+	bool NeedsRally(bool hasOccupier) const
+	{
+		return !hasOccupier || (cover < 2 && adjacent + approaching + fire > cover + 1);
+	}
+
+	// A credible finish requires the current volley, not fire already spent
+	// clearing the flanks. Fire support alone cannot recapture a city.
+	bool CanResume(int remaining, int expected, int postCaptureHP) const
+	{
+		if(remaining < 1 || expected < remaining)
+			return false;
+		if(!adjacent && !approaching)
+			return true;
+		if(damage >= postCaptureHP)
+			return false;
+		return adjacent + approaching + fire <= cover + 1 ||
+			(cover > 0 && adjacent <= 1 && damage * 2 < postCaptureHP);
+	}
 };
