@@ -82,6 +82,14 @@ its provenance. A standalone server build may have copied an older core from its
   requires a ranged launch followed by a non-ranged launch in the same attack series. These log
   entries precede mission dispatch and cannot establish hits or captures. Only completed turns
   and major civilizations other than slot zero count. Each major must have a unique short name.
+- Add `--require-fronts` to the siege check for wartime runs covering a reserve transfer,
+  a recent garrison and an assault delayed or redirected against a counterattacker. In
+  `playertacticalailog.csv`, `SP4` marks decisions for the two rings around each city. `Hold`
+  covers the acquisition turn and two following turns. `Garrison` and `Screen` retain defenders,
+  `Reserve` and `Relieve` log arrivals, and `Suppress` and `Cover` record supporting fire.
+  The checker rejects duplicate post assignments. It counts repeated `Defer` evaluations once
+  per city, acting civilization and turn. The standalone `sp64/server/tests/core/sp_frontline.cpp`
+  uses the same build procedure as `military_plan.cpp` below to test the policy boundaries.
 - With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
   land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
   `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half

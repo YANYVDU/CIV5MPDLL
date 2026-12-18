@@ -16,6 +16,34 @@ QUEUE = re.compile(r'Queued attack with .+, To X: (\d+), To Y: (\d+), From X:')
 LAUNCH = re.compile(r'Made (initial|follow-on) (ranged )?attack with .+, vs\. target at X: (\d+), Y: (\d+)')
 
 
+FRONT = re.compile(
+    r'SP4 (Hold|Screen|Reserve|Garrison|Relieve|Defer|Suppress|Cover) x=(\d+) y=(\d+) unit=(-?\d+) '
+    r'adjacent=(\d+) approaching=(\d+) fire=(\d+) cover=(\d+) damage=(\d+)'
+)
+
+
+def check_front(message, key, posts, deferred, counts, location):
+    match = FRONT.fullmatch(message)
+    if not match:
+        raise ValueError(f'{location}: malformed frontline decision')
+    action, x, y, unit, adjacent, closing, fire, cover, _ = match.groups()
+    if action == 'Defer':
+        if not int(adjacent) or int(adjacent) + int(closing) + int(fire) <= int(cover) + 1:
+            raise ValueError(f'{location}: unsupported reason for delaying an assault')
+        # Both capture and damage passes may evaluate the same city more than once.
+        deferred.add((key, x, y))
+        return
+    if int(unit) < 0:
+        raise ValueError(f'{location}: no unit assigned to {action}')
+    if action in ('Suppress', 'Cover'):
+        counts[action] += 1
+        return
+    if (key, unit) in posts:
+        raise ValueError(f'{location}: defender {unit} assigned twice this turn')
+    posts.add((key, unit))
+    counts[action] += 1
+
+
 def ai_majors(run):
     # The log uses civilization short descriptions, not player IDs. Resolve them
     # from this run's database and exclude slot zero even during autoplay.
@@ -36,6 +64,7 @@ def verify_siege(run):
     majors = ai_majors(run)
     counts = Counter()
     active = {}
+    posts, deferred = set(), set()
     path = run / 'Logs' / 'playertacticalailog.csv'
     with path.open(encoding='utf-8-sig', errors='replace') as log:
         for number, line in enumerate(log, 1):
@@ -47,6 +76,10 @@ def verify_siege(run):
                 continue
             counts['rows'] += 1
             key = turn, actor
+            if msg.startswith('SP4 '):
+                check_front(msg, key, posts, deferred, counts, f'{path}:{number}')
+                active.pop(key, None)
+                continue
             if msg.startswith('Attacking city of '):
                 plan = PLAN.fullmatch(msg)
                 if not plan:
@@ -85,6 +118,8 @@ def verify_siege(run):
                 del active[key]
     if not counts['rows']:
         raise ValueError(f'{path}: no major AI records in completed turns')
+    counts['deferrals'] = len(deferred)
+    counts['transfers'] = counts['Reserve'] + counts['Relieve']
     return counts
 
 
@@ -92,6 +127,8 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('folder', type=Path, nargs='+', help='folder from a successful check_core.py result')
     ap.add_argument('--require-combined', action='store_true', help='require a ranged then non-ranged launch series')
+    ap.add_argument('--require-fronts', action='store_true',
+                    help='require a transfer, recent garrison and counterattack decision across all runs')
     args = ap.parse_args()
     total = Counter()
     for folder in args.folder:
@@ -99,7 +136,10 @@ if __name__ == '__main__':
             counts = verify_siege(folder / 'run')
         except (ValueError, KeyError, OSError, sqlite3.Error) as error:
             ap.error(f'{folder}: {error}')
-        print(folder.name, ' '.join(f'{k}={counts[k]}' for k in ('plans', 'own', 'launched', 'combined')))
+        fields = ['plans', 'own', 'launched', 'combined']
+        if args.require_fronts:
+            fields.extend(['transfers', 'Hold', 'Screen', 'Garrison', 'deferrals', 'Suppress', 'Cover'])
+        print(folder.name, ' '.join(f'{k}={counts[k]}' for k in fields))
         total.update(counts)
     if total['own']:
         raise SystemExit(f"Found {total['own']} attack plans targeting the acting player's own cities")
@@ -107,3 +147,8 @@ if __name__ == '__main__':
         raise SystemExit('No city plans with a logged attack launch across these runs')
     if args.require_combined and not total['combined']:
         raise SystemExit('No ranged then non-ranged siege launch series across these runs')
+    if args.require_fronts:
+        if not total['transfers'] or not total['Hold']:
+            raise SystemExit('Need a reserve transfer and a recently acquired city garrison across these runs')
+        if not total['deferrals'] and not total['Suppress']:
+            raise SystemExit('No counterattack decision before a siege across these runs')
