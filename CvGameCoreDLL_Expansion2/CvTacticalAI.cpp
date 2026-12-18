@@ -608,11 +608,13 @@ void SPLogFront(CvTacticalAI& ai, const char* action, CvPlot* center, int id, co
 	ai.LogTacticalMessage(message);
 }
 
-bool SPFreeDefender(CvTacticalAI& ai, CvUnit* unit)
+bool SPFreeDefender(CvTacticalAI& ai, CvUnit* unit, bool allowShips = false)
 {
 	return unit && unit->getArmyID() == FFreeList::INVALID_INDEX && !unit->TurnProcessed() &&
-		unit->AI_getUnitAIType() != UNITAI_EXPLORE && !unit->isDelayedDeath() && !unit->isFighting() && unit->canMove() && !unit->isEmbarked() &&
-		unit->getDomainType() == DOMAIN_LAND && unit->IsCanDefend() && !ai.IsInQueuedAttack(unit);
+		unit->AI_getUnitAIType() != UNITAI_EXPLORE && unit->AI_getUnitAIType() != UNITAI_EXPLORE_SEA &&
+		!unit->isDelayedDeath() && !unit->isFighting() && unit->canMove() && !unit->isEmbarked() &&
+		(unit->getDomainType() == DOMAIN_LAND || (allowShips && unit->getDomainType() == DOMAIN_SEA)) &&
+		unit->IsCanDefend() && !ai.IsInQueuedAttack(unit);
 }
 
 bool SPCanFire(CvTacticalAI& ai, CvUnit* unit, CvPlot* threat)
@@ -622,20 +624,10 @@ bool SPCanFire(CvTacticalAI& ai, CvUnit* unit, CvPlot* threat)
 		unit->canRangeStrikeAt(threat->getX(), threat->getY());
 }
 
-// Redirect one supporting shot before committing to a costly occupation.
-// Return true if the caller must discard the current forecast and target list.
-bool SPPrepareAssault(CvTacticalAI& ai, CvCity* city)
+// Redirect a supporting shot without moving the shooter or spending the occupier.
+bool SPCoverFire(CvTacticalAI& ai, CvPlot* center, const SPFront& front, int occupier, bool mustKill, const char* action)
 {
 	CvPlayer* player = ai.m_pPlayer;
-	CvPlot* center = city->plot();
-	const int occupier = ChooseSPCapturer(player, center, ai.m_CurrentMoveUnits);
-	const SPFront front = SPInspectFront(player, city, occupier);
-	const bool recentLoss = SPRecentCity(city) && city->getPreviousOwner() == player->GetID();
-	const int hp = city->GetMaxHitPoints();
-	const int afterCapture = max(1, hp - hp * GC.getCITY_CAPTURE_DAMAGE_PERCENT() / 100);
-	if(!front.pressure.Exposed(afterCapture, recentLoss))
-		return false;
-
 	CvUnit* enemy = SPVisibleEnemy(player, front.threat);
 	int shooter = -1;
 	int best = 0;
@@ -644,10 +636,10 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvCity* city)
 		for(std::list<int>::const_iterator it = ai.m_CurrentTurnUnits.begin(); it != ai.m_CurrentTurnUnits.end(); ++it)
 		{
 			CvUnit* unit = player->getUnit(*it);
-			if(*it == occupier || !SPFreeDefender(ai, unit) || !SPCanFire(ai, unit, front.threat))
+			if(*it == occupier || !SPFreeDefender(ai, unit, true) || !SPCanFire(ai, unit, front.threat))
 				continue;
 			const int damage = unit->GetRangeCombatDamage(enemy, NULL, false);
-			if(damage > best && (damage >= enemy->GetCurrHitPoints() || recentLoss))
+			if(damage > best && (damage >= enemy->GetCurrHitPoints() || !mustKill))
 			{
 				shooter = *it;
 				best = damage;
@@ -663,10 +655,29 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvCity* city)
 		if(!unit || unit->isDelayedDeath() || unit->getMoves() < moves || unit->isOutOfAttacks() || unit->isFighting())
 		{
 			ai.UnitProcessed(shooter);
-			SPLogFront(ai, "Suppress", center, shooter, front);
+			SPLogFront(ai, action, center, shooter, front);
 			return true;
 		}
 	}
+	return false;
+}
+
+// Redirect one supporting shot before committing to a costly occupation.
+// Return true to discard this forecast and advance to the next target.
+bool SPPrepareAssault(CvTacticalAI& ai, CvCity* city)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	CvPlot* center = city->plot();
+	const int occupier = ChooseSPCapturer(player, center, ai.m_CurrentMoveUnits);
+	const SPFront front = SPInspectFront(player, city, occupier);
+	const bool recentLoss = SPRecentCity(city) && city->getPreviousOwner() == player->GetID();
+	const int hp = city->GetMaxHitPoints();
+	const int afterCapture = max(1, hp - hp * GC.getCITY_CAPTURE_DAMAGE_PERCENT() / 100);
+	if(!front.pressure.Exposed(afterCapture, recentLoss))
+		return false;
+
+	if(SPCoverFire(ai, center, front, occupier, !recentLoss, "Suppress"))
+		return true;
 	if(front.pressure.WaitForSupport(recentLoss))
 	{
 		SPLogFront(ai, "Defer", center, occupier, front);
@@ -748,7 +759,7 @@ CvPlot* SPScreenPost(CvPlayer* player, CvPlot* center, CvPlot* threat)
 	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
 	{
 		CvPlot* post = plotDirection(center->getX(), center->getY(), (DirectionTypes)dir);
-		if(!post || post->getOwner() != player->GetID() || post->isCity() || post->isWater() ||
+		if(!post || !post->isVisible(player->getTeam(), false) || post->getOwner() != player->GetID() || post->isCity() || post->isWater() ||
 			post->isMountain() || post->isImpassable() || SPDistance(post, threat) != 1 ||
 			post->isVisibleEnemyUnit(player->GetID()))
 			continue;
@@ -782,23 +793,37 @@ void SPDefendCity(CvTacticalAI& ai, CvCity* city, bool justTaken)
 		if(!front.threat)
 			return;
 		const int id = SPSendReserve(ai, center, true);
-		if(id == -1)
+		city = center->getPlotCity();
+		if(!city || city->getOwner() != player->GetID())
 			return;
-		SPLogFront(ai, "Reserve", center, id, front);
-		city->SetLastTurnGarrisonAssigned(turn);
-		SPHoldPost(ai, center, id, front.threat);
-		return;
+		if(id != -1)
+		{
+			SPLogFront(ai, "Reserve", center, id, front);
+			city->SetLastTurnGarrisonAssigned(turn);
+			SPHoldPost(ai, center, id, front.threat);
+			return;
+		}
+		// A naval capture can leave the land garrison empty. Nearby ships
+		// can still cover the beachhead while a land defender is unavailable.
+		if(recent)
+			SPCoverFire(ai, center, front, -1, false, "Cover");
 	}
-
-	// A capture can restore movement even to a previously processed unit.
-	const int id = guard->GetID();
-	if(guard->getArmyID() != FFreeList::INVALID_INDEX || guard->isDelayedDeath() || ai.IsInQueuedAttack(guard))
-		return;
-	if(!justTaken && !SPFreeDefender(ai, guard))
-		return;
-	city->SetLastTurnGarrisonAssigned(turn);
-	SPLogFront(ai, recent ? "Hold" : "Garrison", center, id, front);
-	SPHoldPost(ai, center, id, front.threat);
+	else
+	{
+		// A capture can restore movement even to a previously processed unit.
+		// A guard still assigned to an army remains under its command. Its
+		// presence does not preclude a screen from independent units.
+		if(guard->getArmyID() == FFreeList::INVALID_INDEX && !guard->isDelayedDeath() &&
+			!ai.IsInQueuedAttack(guard) && (justTaken || SPFreeDefender(ai, guard)))
+		{
+			const int id = guard->GetID();
+			city->SetLastTurnGarrisonAssigned(turn);
+			SPLogFront(ai, recent ? "Hold" : "Garrison", center, id, front);
+			SPHoldPost(ai, center, id, front.threat);
+		}
+		else if(!recent)
+			return;
+	}
 
 	// A shot or conquest callback can remove defenders and change the board.
 	city = center->getPlotCity();
@@ -806,7 +831,8 @@ void SPDefendCity(CvTacticalAI& ai, CvCity* city, bool justTaken)
 		return;
 	front = SPInspectFront(player, city, -1);
 	if(!front.threat || (!front.pressure.adjacent && !front.pressure.approaching) ||
-		(!recent && !front.pressure.adjacent && city->getDamage() * 2 < city->GetMaxHitPoints()))
+		(!recent && (front.pressure.cover >= 2 ||
+			(city->getDamage() + front.pressure.damage) * 2 < city->GetMaxHitPoints())))
 		return;
 	CvPlot* post = SPScreenPost(player, center, front.threat);
 	if(!post)
@@ -819,7 +845,7 @@ void SPDefendCity(CvTacticalAI& ai, CvCity* city, bool justTaken)
 		SPLogFront(ai, "Screen", center, blocker->GetID(), front);
 		SPHoldPost(ai, post, blocker->GetID(), front.threat);
 	}
-	else if(front.pressure.cover < 2)
+	else if(front.pressure.cover < 2 && city->GetGarrisonedUnit())
 	{
 		const int reserve = SPSendReserve(ai, post, false);
 		if(reserve != -1)
@@ -844,8 +870,9 @@ void SPDefendFronts(CvTacticalAI& ai)
 			continue;
 		const SPFront front = SPInspectFront(player, city, -1);
 		const bool recent = SPRecentCity(city) && GET_TEAM(player->getTeam()).isAtWar(GET_PLAYER(city->getPreviousOwner()).getTeam());
+		const int hp = max(1, city->GetMaxHitPoints());
 		const int priority = front.pressure.Priority(recent, city->GetGarrisonedUnit() != NULL,
-			100 * city->getDamage() / max(1, city->GetMaxHitPoints()));
+			100 * city->getDamage() / hp, 100 * min(hp, front.pressure.damage) / hp);
 		if(priority > 0)
 			fronts.push_back(std::make_pair(-priority, city->GetID()));
 	}

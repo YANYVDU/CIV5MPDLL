@@ -16,11 +16,20 @@ struct SPFrontline
 	}
 
 	// Empty outposts under direct attack take priority over quiet new holdings.
-	int Priority(bool recent, bool occupied, int damagePercent) const
+	int Priority(bool recent, bool occupied, int damagePercent, int incomingPercent) const
 	{
-		if(!recent && !adjacent && !(approaching && (fire || damagePercent >= 25 || !occupied)))
-			return 0;
-		return 1 + 6 * adjacent + 3 * approaching + 2 * fire + damagePercent / 20 +
+		// Leave normal tactics in charge if the city can easily absorb the
+		// visible attack. Do not tie up a field army over token damage.
+		if(!recent)
+		{
+			if(!adjacent && !approaching)
+				return 0;
+			if(damagePercent + incomingPercent < (occupied ? 25 : 15))
+				return 0;
+			if(!adjacent && occupied && !fire && damagePercent < 25)
+				return 0;
+		}
+		return 1 + 6 * adjacent + 3 * approaching + 2 * fire + (damagePercent + incomingPercent) / 20 +
 			(recent ? 4 : 0) + (occupied ? 0 : 3);
 	}
 
