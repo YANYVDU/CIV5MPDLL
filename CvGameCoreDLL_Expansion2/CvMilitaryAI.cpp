@@ -4237,6 +4237,36 @@ void CvMilitaryAI::LogMilitaryStatus()
 		strTemp.Format("%d, %d, %d, %d, %d, %d, %d, ", m_iNumLandUnits, m_iNumLandUnitsInArmies, m_iRecommendedMilitarySize, m_iMandatoryReserveSize, m_iNumNavalUnits, m_iNumNavalUnitsInArmies, iNavalSize);
 		strOutBuf += strTemp;
 
+		// One machine-readable row per major AI turn. Keep the existing mixed log intact.
+		// Strength is the snapshot used to make decisions, before purchases and disbands.
+		if(m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+		{
+			FILogFile* pDecisions = LOGFILEMGR.GetLog("MilitaryDecisions.csv", FILogFile::kDontTimeStamp);
+			static bool bHeaderWritten = false;
+			if(!bHeaderWritten)
+			{
+				pDecisions->Msg("turn,player,cities,wars,threat,land,committed,melee,mobile,ranged,aa,reserve,target,land_state,navy,naval_target,naval_state,air,army,strategies");
+				bHeaderWritten = true;
+			}
+
+			CvString strategies;
+			for(int i = 0; i < m_pAIStrategies->GetNumMilitaryAIStrategies(); ++i)
+			{
+				if(m_pabUsingStrategy[i])
+				{
+					if(!strategies.empty())
+						strategies += "|";
+					strategies += m_pAIStrategies->GetEntry(i)->GetType();
+				}
+			}
+			pDecisions->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
+				GC.getGame().getGameTurn(), m_pPlayer->GetID(), m_pPlayer->getNumCities(), GetNumberCivsAtWarWith(),
+				m_iTotalThreatWeight, m_iNumLandUnits, m_iNumLandUnitsInArmies, m_iNumMeleeLandUnits,
+				m_iNumMobileLandUnits, m_iNumRangedLandUnits, m_iNumAntiAirUnits, m_iMandatoryReserveSize,
+				m_iRecommendedMilitarySize, m_eLandDefenseState, m_iNumNavalUnits, iNavalSize,
+				m_eNavalDefenseState, m_iNumAirUnits, m_eArmyTypeBeingBuilt, strategies.c_str());
+		}
+
 		// Most threatened city
 		pCity = GetMostThreatenedCity();
 		if(pCity != NULL)
