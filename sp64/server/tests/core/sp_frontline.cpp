@@ -84,6 +84,11 @@ int main()
 	assert(SPWarObjective::Cost(counter, 100, 0, false, false) <= outpost);
 	assert(SPWarObjective::Cost(counter, 100, 2, false, false) > outpost);
 	assert(SPWarObjective::Cost(counter, 100, 2, false, false) < capital);
+	counter.damage = 200;
+	assert(SPWarObjective::Cost(counter, 100, 0, false, false) == outpost);
+	assert(SPWarObjective::Cost(counter, 100, 1, false, false) > outpost);
+	assert(SPWarObjective::Cost(counter, 100, 0, true, false) > outpost);
+	assert(SPWarObjective::Cost(counter, 100, 0, false, true) > outpost);
 	counter.adjacent = 0;
 	assert(SPWarObjective::Cost(counter, 100, 2, true, true) == 0);
 	assert(!SPWarObjective::BreakContact(10, 0, 0, true));
@@ -120,6 +125,7 @@ int main()
 		const int risk = SPWarObjective::Cost(p, 100, 1, false, false);
 		assert(risk >= 0);
 		assert(SPWarObjective::Cost(guarded, 100, 1, false, false) <= risk);
+		assert(SPWarObjective::Cost(p, 100, 0, false, false) <= risk);
 		assert(SPWarObjective::Cost(p, 100, 2, false, false) >= risk);
 		assert(SPWarObjective::Cost(p, 100, 1, true, false) >= risk);
 		assert(SPWarObjective::Cost(p, 100, 1, false, true) >= risk);

@@ -110,7 +110,11 @@ struct SPWarObjective
 			return 0;
 		const int exposure = front.damage >= postHP * 2 ? 6 : front.damage >= postHP ? 4 :
 			front.damage * 2 >= postHP ? 2 : 0;
-		const int risk = exposure + 2 * front.adjacent + front.approaching + front.fire +
+		// Raw strike estimates can be very high against a depleted city.
+		// Treat them as less reliable without a recent reversal, unless
+		// the prospective occupier or the war effort is already weakened.
+		const int forecast = !reversal && !fragile && !strained ? exposure / 2 : exposure;
+		const int risk = forecast + 2 * front.adjacent + front.approaching + front.fire +
 			(reversal == 2 ? 5 : reversal) + (fragile ? 2 : 0) + (strained ? 2 : 0) - 2 * front.cover;
 		return risk > 0 ? risk : 0;
 	}
