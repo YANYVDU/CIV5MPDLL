@@ -75,6 +75,13 @@ its provenance. A standalone server build may have copied an older core from its
   new game and `--ai-logs --setup sp64/server/tests/core/military_roles.lua --steps 1`. Pass the JSON
   result's `folder` to `python sp64/server/tests/core/check_military.py FOLDER`. The setup creates
   test units and is only for a fresh isolated game.
+- To check sieges on wartime saves with both Smart AI options, run with `--ai-logs`, then use
+  `python sp64/server/tests/core/check_siege.py --require-combined FOLDER [FOLDER ...]` with the
+  successful runs' `folder` values. The check rejects plans against the acting AI's own cities
+  and requires at least one hostile city launch across the runs. The optional `--require-combined`
+  requires a ranged launch followed by a non-ranged launch in the same attack series. These log
+  entries precede mission dispatch and cannot establish hits or captures. Only completed turns
+  and major civilizations other than slot zero count. Each major must have a unique short name.
 - With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
   land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
   `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half
