@@ -1247,11 +1247,11 @@ void SPReformLine(CvTacticalAI& ai, int id)
 			CvPlot* rear = plotDirection(from->getX(), from->getY(), (DirectionTypes)dir);
 			if(!rear || rear->isCity() || !rear->getNumDefenders(player->GetID()) || SPInContact(player, rear))
 				continue;
-			CvUnit* fresh = rear->getBestDefender(player->GetID());
-			if(!SPFreeDefender(ai, fresh, true) || !fresh->ReadyToMove() || fresh->hasMoved() ||
+			UnitHandle fresh = rear->getBestDefender(player->GetID());
+			if(!fresh || !SPFreeDefender(ai, fresh.pointer(), true) || !fresh->ReadyToMove() || fresh->hasMoved() ||
 				fresh->getDomainType() != unit->getDomainType() || fresh->getDamage() * 5 > fresh->GetMaxHitPoints() ||
 				fresh->GetBaseCombatStrength() * 4 < unit->GetBaseCombatStrength() * 3 ||
-				!from->isValidDomainForAction(*fresh) || !fresh->canEnterTerrain(*from))
+				!from->isValidDomainForAction(*fresh.pointer()) || !fresh->canEnterTerrain(*from))
 				continue;
 			// The swap mission addresses a plot, not the replacement's ID.
 			const bool canSwap = rear->getNumUnits() == 1 && player->GetPlotDanger(*rear) < danger &&
@@ -1315,7 +1315,7 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	// Stacking limits may preclude a swap. In that case send relief only
 	// after checking that the first move really vacated its post.
 	UnitHandle fresh = relief == -1 ? NULL : player->getUnit(relief);
-	if(!swap && SPFreeDefender(ai, fresh.pointer(), true) && fresh->ReadyToMove() &&
+	if(!swap && fresh && SPFreeDefender(ai, fresh.pointer(), true) && fresh->ReadyToMove() &&
 		!from->getNumDefenders(player->GetID()) && !from->isVisibleEnemyUnit(player->GetID()) &&
 		fresh->canMoveInto(*from, CvUnit::MOVEFLAG_DESTINATION) && TurnsToReachTarget(fresh, from, false, false, false, 1) <= 1)
 	{
