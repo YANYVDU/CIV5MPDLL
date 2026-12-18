@@ -63,6 +63,18 @@ its provenance. A standalone server build may have copied an older core from its
 - To check that the owner's total changes with the capital's population, try
   `--spec sp64/server/tests/core/germany.json --steps 2 --check sp64/server/tests/core/population.lua`.
   This needs player 0 to have founded a capital by turn two.
+- `--ai-logs` writes the DLL's AI logs to the run's `Logs` directory. Leave it off for normal checks.
+  `militarydecisions.csv` records each major AI decision, including the active slot while under autoplay.
+  The strength columns reflect the force before that turn's purchases and disbands. The four land roles
+  sum to `land`. `committed` counts units assigned to armies. `reserve` is the minimum home force and
+  `target` the recommended national land force. Defense states use 0 for enough, 1 for neutral, 2 for
+  needed and 3 for critical. `army` is the pending army type (-1 none, 0 land, 1 naval invasion).
+  `strategies` lists active strategies separated by pipes. They can persist across a state change.
+  The final turn may contain only some players. In game enable logging and AI logging for the same file.
+- For a role and force-size regression use SP v11 with AI_SMART_V3 and SP_SMART_AI enabled, the default
+  new game and `--ai-logs --setup sp64/server/tests/core/military_roles.lua --steps 1`. Pass the JSON
+  result's `folder` to `python sp64/server/tests/core/check_military.py FOLDER`. The setup creates
+  test units and is only for a fresh isolated game.
 - Automation should require exit 0 and JSON `ok: true`. Unexpected engine stubs, slot decoding failures,
   Lua errors, missing scripts, incomplete turns, undelivered messages and timeouts fail the test.
   `folder` holds the staged inputs, `launcher.log` and `run/` with the logs, copied DB and summaries.
