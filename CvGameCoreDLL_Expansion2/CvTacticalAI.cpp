@@ -16,6 +16,7 @@
 #include "CvMilitaryAI.h"
 #include "CvTypes.h"
 
+#include "SPFrontline.h"
 #include "LintFree.h"
 
 CvTacticalUnit::CvTacticalUnit() :
@@ -491,6 +492,370 @@ void CvTacticalAI::CommandeerUnits()
 	}
 }
 
+namespace
+{
+struct SPFront
+{
+	SPFrontline pressure;
+	CvPlot* threat;
+	int threatScore;
+};
+
+bool SPRecentCity(CvCity* city)
+{
+	return city->getPreviousOwner() != NO_PLAYER && city->getPreviousOwner() != city->getOwner() &&
+		SPFrontline::Recent(GC.getGame().getGameTurn(), city->getGameTurnAcquired());
+}
+
+int SPDistance(CvPlot* a, CvPlot* b)
+{
+	return plotDistance(a->getX(), a->getY(), b->getX(), b->getY());
+}
+
+CvUnit* SPVisibleEnemy(CvPlayer* player, CvPlot* plot)
+{
+	if(!plot || !plot->isVisible(player->getTeam(), false))
+		return NULL;
+	CvUnit* enemy = plot->getVisibleEnemyDefender(player->GetID());
+	if(!enemy || enemy->isDelayedDeath() || enemy->isEmbarked() || enemy->getDomainType() == DOMAIN_AIR ||
+		!GET_TEAM(player->getTeam()).isAtWar(enemy->getTeam()))
+		return NULL;
+	return enemy;
+}
+
+// A second-ring attacker needs an open approach. Its moves this turn and
+// permission to attack its own city say nothing about its next turn.
+bool SPHasApproach(CvPlayer* player, CvUnit* enemy, CvPlot* city)
+{
+	if(enemy->baseMoves() < 2)
+		return false;
+	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+	{
+		CvPlot* gap = plotDirection(city->getX(), city->getY(), (DirectionTypes)dir);
+		if(gap && gap->isVisible(player->getTeam(), false) && SPDistance(gap, enemy->plot()) == 1 &&
+			!gap->isImpassable() && !gap->isMountain() && gap->isValidDomainForAction(*enemy) &&
+			!gap->getNumDefenders(player->GetID()))
+			return true;
+	}
+	return false;
+}
+
+SPFront SPInspectFront(CvPlayer* player, CvCity* city, int occupierID)
+{
+	SPFront front = {};
+	CvPlot* center = city->plot();
+	for(int dx = -2; dx <= 2; ++dx)
+	{
+		for(int dy = -2; dy <= 2; ++dy)
+		{
+			CvPlot* plot = plotXYWithRangeCheck(city->getX(), city->getY(), dx, dy, 2);
+			if(!plot || plot == center || !plot->isVisible(player->getTeam(), false))
+				continue;
+			const bool close = SPDistance(center, plot) == 1;
+			if(close && plot->getNumDefenders(player->GetID()))
+			{
+				UnitHandle ally = plot->getBestDefender(player->GetID());
+				if(ally && ally->GetID() != occupierID && !ally->isDelayedDeath() && !ally->isEmbarked() &&
+					ally->GetCurrHitPoints() * 2 >= ally->GetMaxHitPoints())
+					++front.pressure.cover;
+			}
+
+			CvUnit* enemy = SPVisibleEnemy(player, plot);
+			if(!enemy)
+				continue;
+			const bool melee = !enemy->isBarbarian() && !enemy->isNoCapture() && enemy->IsCanAttackWithMove() &&
+				(enemy->getDomainType() != DOMAIN_SEA || center->isCoastalLand()) &&
+				(close || SPHasApproach(player, enemy, center));
+			const bool ranged = enemy->IsCanAttackRanged() && enemy->canEverRangeStrikeAt(city->getX(), city->getY());
+			if(!melee && !ranged)
+				continue;
+			if(melee)
+			{
+				if(close)
+					++front.pressure.adjacent;
+				else
+					++front.pressure.approaching;
+			}
+			else
+				++front.pressure.fire;
+
+			// Approximate one strike using visible base strength and current health.
+			// The defender's buildings and garrison may change during conquest.
+			const int strength = melee ? enemy->GetBaseCombatStrength() : enemy->GetBaseRangedCombatStrength();
+			const int hit = enemy->getCombatDamage(max(1, strength * 100), max(1, city->getStrengthValue()),
+				enemy->getDamage(), false, false, true);
+			front.pressure.damage += hit;
+			const int score = (melee ? 400 : 0) + (close ? 150 : 0) + min(100, hit) +
+				100 * enemy->getDamage() / max(1, enemy->GetMaxHitPoints());
+			if(!plot->isCity() && score > front.threatScore)
+			{
+				front.threatScore = score;
+				front.threat = plot;
+			}
+		}
+	}
+	return front;
+}
+
+void SPLogFront(CvTacticalAI& ai, const char* action, CvPlot* center, int id, const SPFront& front)
+{
+	if(!GC.getLogging() || !GC.getAILogging())
+		return;
+	CvString message;
+	message.Format("SP4 %s x=%d y=%d unit=%d adjacent=%d approaching=%d fire=%d cover=%d damage=%d",
+		action, center->getX(), center->getY(), id, front.pressure.adjacent, front.pressure.approaching,
+		front.pressure.fire, front.pressure.cover, front.pressure.damage);
+	ai.LogTacticalMessage(message);
+}
+
+bool SPFreeDefender(CvTacticalAI& ai, CvUnit* unit)
+{
+	return unit && unit->getArmyID() == FFreeList::INVALID_INDEX && !unit->TurnProcessed() &&
+		unit->AI_getUnitAIType() != UNITAI_EXPLORE && !unit->isDelayedDeath() && !unit->isFighting() && unit->canMove() && !unit->isEmbarked() &&
+		unit->getDomainType() == DOMAIN_LAND && unit->IsCanDefend() && !ai.IsInQueuedAttack(unit);
+}
+
+bool SPCanFire(CvTacticalAI& ai, CvUnit* unit, CvPlot* threat)
+{
+	return threat && !unit->isOutOfAttacks() && unit->IsCanAttackRanged() && ai.PlotAlreadyTargeted(threat) == -1 &&
+		SPVisibleEnemy(ai.m_pPlayer, threat) && !threat->isCity() &&
+		unit->canRangeStrikeAt(threat->getX(), threat->getY());
+}
+
+// Redirect one supporting shot before committing to a costly occupation.
+// Return true if the caller must discard the current forecast and target list.
+bool SPPrepareAssault(CvTacticalAI& ai, CvCity* city)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	CvPlot* center = city->plot();
+	const int occupier = ChooseSPCapturer(player, center, ai.m_CurrentMoveUnits);
+	const SPFront front = SPInspectFront(player, city, occupier);
+	const bool recentLoss = SPRecentCity(city) && city->getPreviousOwner() == player->GetID();
+	const int hp = city->GetMaxHitPoints();
+	const int afterCapture = max(1, hp - hp * GC.getCITY_CAPTURE_DAMAGE_PERCENT() / 100);
+	if(!front.pressure.Exposed(afterCapture, recentLoss))
+		return false;
+
+	CvUnit* enemy = SPVisibleEnemy(player, front.threat);
+	int shooter = -1;
+	int best = 0;
+	if(enemy)
+	{
+		for(std::list<int>::const_iterator it = ai.m_CurrentTurnUnits.begin(); it != ai.m_CurrentTurnUnits.end(); ++it)
+		{
+			CvUnit* unit = player->getUnit(*it);
+			if(*it == occupier || !SPFreeDefender(ai, unit) || !SPCanFire(ai, unit, front.threat))
+				continue;
+			const int damage = unit->GetRangeCombatDamage(enemy, NULL, false);
+			if(damage > best && (damage >= enemy->GetCurrHitPoints() || recentLoss))
+			{
+				shooter = *it;
+				best = damage;
+			}
+		}
+	}
+	if(shooter != -1)
+	{
+		CvUnit* unit = player->getUnit(shooter);
+		const int moves = unit->getMoves();
+		unit->PushMission(CvTypes::getMISSION_RANGE_ATTACK(), front.threat->getX(), front.threat->getY());
+		unit = player->getUnit(shooter);
+		if(!unit || unit->isDelayedDeath() || unit->getMoves() < moves || unit->isOutOfAttacks() || unit->isFighting())
+		{
+			ai.UnitProcessed(shooter);
+			SPLogFront(ai, "Suppress", center, shooter, front);
+			return true;
+		}
+	}
+	if(front.pressure.WaitForSupport(recentLoss))
+	{
+		SPLogFront(ai, "Defer", center, occupier, front);
+		return true;
+	}
+	return false;
+}
+
+bool SPInContact(CvPlayer* player, CvPlot* plot)
+{
+	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+		if(SPVisibleEnemy(player, plotDirection(plot->getX(), plot->getY(), (DirectionTypes)dir)))
+			return true;
+	return false;
+}
+
+// Do not pull troops out of a city, an army or an existing line. Score first,
+// then pathfind only for the strongest nearby candidates at this post.
+int SPSendReserve(CvTacticalAI& ai, CvPlot* post, bool garrison)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	std::vector<std::pair<int, int> > candidates;
+	for(std::list<int>::const_iterator it = ai.m_CurrentTurnUnits.begin(); it != ai.m_CurrentTurnUnits.end(); ++it)
+	{
+		CvUnit* unit = player->getUnit(*it);
+		if(!SPFreeDefender(ai, unit) || unit->plot()->isCity() || unit->getDamage() * 3 > unit->GetMaxHitPoints())
+			continue;
+		const int distance = SPDistance(unit->plot(), post);
+		if(distance > 4 || (!garrison && unit->isOnlyDefensive()) || SPInContact(player, unit->plot()) ||
+			!unit->canMoveInto(*post, CvUnit::MOVEFLAG_DESTINATION))
+			continue;
+		const int score = unit->GetBaseCombatStrength() * unit->GetCurrHitPoints() / max(1, unit->GetMaxHitPoints());
+		const int weight = score * (garrison && unit->IsCanAttackRanged() ? 5 : 4) / (distance + 1);
+		candidates.push_back(std::make_pair(-weight, *it));
+	}
+	std::sort(candidates.begin(), candidates.end());
+	for(size_t i = 0; i < candidates.size() && i < 4; ++i)
+	{
+		const int id = candidates[i].second;
+		UnitHandle unit = player->getUnit(id);
+		if(!unit || TurnsToReachTarget(unit, post, false, false, false, 1) > 1)
+			continue;
+		unit->PushMission(CvTypes::getMISSION_MOVE_TO(), post->getX(), post->getY());
+		unit = player->getUnit(id);
+		if(unit && !unit->isDelayedDeath() && unit->plot() == post)
+			return id;
+		// No second transfer on a failed or interrupted move.
+		break;
+	}
+	return -1;
+}
+
+void SPHoldPost(CvTacticalAI& ai, CvPlot* post, int id, CvPlot* threat)
+{
+	CvUnit* unit = ai.m_pPlayer->getUnit(id);
+	if(!unit || unit->isDelayedDeath() || unit->plot() != post || ai.IsInQueuedAttack(unit))
+		return;
+	if(unit->canMove() && !unit->isFighting())
+	{
+		if(SPCanFire(ai, unit, threat))
+			unit->PushMission(CvTypes::getMISSION_RANGE_ATTACK(), threat->getX(), threat->getY());
+		else if(unit->canFortify(post))
+			unit->PushMission(CvTypes::getMISSION_FORTIFY());
+	}
+	unit = ai.m_pPlayer->getUnit(id);
+	if(unit && !unit->isDelayedDeath() && unit->plot() == post)
+	{
+		unit->finishMoves();
+		ai.UnitProcessed(id);
+	}
+}
+
+// Prefer an existing blocker between a visible enemy and a friendly city.
+// Only fill a gap on friendly soil and never send a second reserve here.
+CvPlot* SPScreenPost(CvPlayer* player, CvPlot* center, CvPlot* threat)
+{
+	CvPlot* best = NULL;
+	int danger = MAX_INT;
+	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+	{
+		CvPlot* post = plotDirection(center->getX(), center->getY(), (DirectionTypes)dir);
+		if(!post || post->getOwner() != player->GetID() || post->isCity() || post->isWater() ||
+			post->isMountain() || post->isImpassable() || SPDistance(post, threat) != 1 ||
+			post->isVisibleEnemyUnit(player->GetID()))
+			continue;
+		if(post->getNumDefenders(player->GetID()))
+			return post;
+		const int value = player->GetPlotDanger(*post);
+		if(value < danger)
+		{
+			best = post;
+			danger = value;
+		}
+	}
+	return best;
+}
+
+void SPDefendCity(CvTacticalAI& ai, CvCity* city, bool justTaken)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	const int turn = GC.getGame().getGameTurn();
+	if(!city || city->getOwner() != player->GetID() || city->IsRazing() ||
+		(!justTaken && city->GetLastTurnGarrisonAssigned() >= turn))
+		return;
+	CvPlot* center = city->plot();
+	SPFront front = SPInspectFront(player, city, -1);
+	const bool recent = justTaken || SPRecentCity(city);
+	if(!recent && !front.pressure.adjacent && !front.pressure.approaching)
+		return;
+	CvUnit* guard = city->GetGarrisonedUnit();
+	if(!guard)
+	{
+		if(!front.threat)
+			return;
+		const int id = SPSendReserve(ai, center, true);
+		if(id == -1)
+			return;
+		SPLogFront(ai, "Reserve", center, id, front);
+		city->SetLastTurnGarrisonAssigned(turn);
+		SPHoldPost(ai, center, id, front.threat);
+		return;
+	}
+
+	// A capture can restore movement even to a previously processed unit.
+	const int id = guard->GetID();
+	if(guard->getArmyID() != FFreeList::INVALID_INDEX || guard->isDelayedDeath() || ai.IsInQueuedAttack(guard))
+		return;
+	if(!justTaken && !SPFreeDefender(ai, guard))
+		return;
+	city->SetLastTurnGarrisonAssigned(turn);
+	SPLogFront(ai, recent ? "Hold" : "Garrison", center, id, front);
+	SPHoldPost(ai, center, id, front.threat);
+
+	// A shot or conquest callback can remove defenders and change the board.
+	city = center->getPlotCity();
+	if(!city || city->getOwner() != player->GetID())
+		return;
+	front = SPInspectFront(player, city, -1);
+	if(!front.threat || (!front.pressure.adjacent && !front.pressure.approaching) ||
+		(!recent && !front.pressure.adjacent && city->getDamage() * 2 < city->GetMaxHitPoints()))
+		return;
+	CvPlot* post = SPScreenPost(player, center, front.threat);
+	if(!post)
+		return;
+	UnitHandle blocker = post->getBestDefender(player->GetID());
+	if(blocker)
+	{
+		if(!SPFreeDefender(ai, blocker.pointer()) || blocker->getDamage() * 2 >= blocker->GetMaxHitPoints())
+			return;
+		SPLogFront(ai, "Screen", center, blocker->GetID(), front);
+		SPHoldPost(ai, post, blocker->GetID(), front.threat);
+	}
+	else if(front.pressure.cover < 2)
+	{
+		const int reserve = SPSendReserve(ai, post, false);
+		if(reserve != -1)
+		{
+			SPLogFront(ai, "Relieve", center, reserve, front);
+			SPHoldPost(ai, post, reserve, front.threat);
+		}
+	}
+}
+
+void SPDefendFronts(CvTacticalAI& ai)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	if(!GET_TEAM(player->getTeam()).getAtWarCount(false))
+		return;
+
+	std::vector<std::pair<int, int> > fronts;
+	int index;
+	for(CvCity* city = player->firstCity(&index); city; city = player->nextCity(&index))
+	{
+		if(city->IsRazing() || city->GetLastTurnGarrisonAssigned() >= GC.getGame().getGameTurn())
+			continue;
+		const SPFront front = SPInspectFront(player, city, -1);
+		const bool recent = SPRecentCity(city) && GET_TEAM(player->getTeam()).isAtWar(GET_PLAYER(city->getPreviousOwner()).getTeam());
+		const int priority = front.pressure.Priority(recent, city->GetGarrisonedUnit() != NULL,
+			100 * city->getDamage() / max(1, city->GetMaxHitPoints()));
+		if(priority > 0)
+			fronts.push_back(std::make_pair(-priority, city->GetID()));
+	}
+	// IDs break ties deterministically when several cities need the same unit.
+	std::sort(fronts.begin(), fronts.end());
+	for(size_t i = 0; i < fronts.size(); ++i)
+		SPDefendCity(ai, player->getCity(fronts[i].second), false);
+}
+}
+
 /// Set up for a turn of tactical moves
 void CvTacticalAI::DoTurn()
 {
@@ -500,6 +865,9 @@ void CvTacticalAI::DoTurn()
 void CvTacticalAI::Update()
 {
 	AI_PERF_FORMAT("AI-perf.csv", ("Tactical AI, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), m_pPlayer->getCivilizationShortDescription()) );
+
+	if(UseSPTactics(m_pPlayer))
+		SPDefendFronts(*this);
 
 	FindTacticalTargets();
 
@@ -2272,6 +2640,12 @@ bool CvTacticalAI::PlotCaptureCityMoves()
 					const int expected = ComputeTotalExpectedDamage(pTarget, pPlot);
 					if(expected >= (iRequiredDamage / 2))
 					{
+						if(UseSPTactics(m_pPlayer) && SPPrepareAssault(*this, pCity))
+						{
+							pTarget = GetNextZoneTarget();
+							continue;
+						}
+
 						// Log result
 						if(bLog)
 						{
@@ -2329,6 +2703,8 @@ bool CvTacticalAI::PlotCaptureCityMoves()
 									}
 								}
 							}
+							if(UseSPTactics(m_pPlayer))
+								SPDefendCity(*this, pPlot->getPlotCity(), true);
 							DeleteTemporaryZone(pPlot);
 						}
 					}
@@ -2397,8 +2773,15 @@ bool CvTacticalAI::PlotDamageCityMoves()
 				if(FindUnitsWithinStrikingDistance(pPlot, 1, 0, bSelectNoRanged /*bNoRangedUnits*/, false /*bNavalOnly*/, false /*bMustMoveThrough*/, true /*bIncludeBlockedUnits*/))
 				{
 					// Don't want to hammer away to try and take down a city for more than 8 turns
-					if(ComputeTotalExpectedDamage(pTarget, pPlot) > (iRequiredDamage / 8))
+					const int expected = ComputeTotalExpectedDamage(pTarget, pPlot);
+					if(expected > (iRequiredDamage / 8))
 					{
+						if(UseSPTactics(m_pPlayer) && expected >= (iRequiredDamage / 2) && SPPrepareAssault(*this, pCity))
+						{
+							pTarget = GetNextZoneTarget();
+							continue;
+						}
+
 						// Log result
 						if(bLog)
 						{
@@ -2415,6 +2798,11 @@ bool CvTacticalAI::PlotDamageCityMoves()
 						// If so, execute enough moves to take it
 						ExecuteAttack(pTarget, pPlot, false, true);
 						bAttackMade = true;
+						if(UseSPTactics(m_pPlayer) && pPlot->getOwner() == m_pPlayer->GetID())
+						{
+							SPDefendCity(*this, pPlot->getPlotCity(), true);
+							DeleteTemporaryZone(pPlot);
+						}
 					}
 				}
 			}
