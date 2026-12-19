@@ -100,3 +100,16 @@ INSERT INTO Defines(Name, Value) VALUES('SP_AID_POINT_DENOUNCE_MAX_POOLS_PER_TUR
 -- Extra gold (percent) both sides' international trade routes earn while a Trade Agreement runs.
 INSERT INTO Defines(Name, Value) VALUES('TRADE_AGREEMENT_ROUTE_GOLD_PERCENT', 20);
 
+
+-- Global percent modifier on every city's local-happiness cap:
+-- LocalHappinessCap = population * (100 + Policy + Building + Trait) / 100.
+-- Policies and traits apply once; each building copy applies once empire-wide.
+alter table Policies add LocalHappinessCapModifier integer default 0;
+alter table Buildings add LocalHappinessCapModifier integer default 0;
+alter table Traits add LocalHappinessCapModifier integer default 0;
+
+-- Building-local unrest modifiers in percent. Negative values lower that city's unrest,
+-- clamped at -100 so an effect can remove a category but never create happiness.
+alter table Buildings add ReligiousUnrestModifier integer default 0;
+alter table Buildings add ClassDivideUnrestModifier integer default 0;
+alter table Buildings add EthnicConflictUnrestModifier integer default 0;

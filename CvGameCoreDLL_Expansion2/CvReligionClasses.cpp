@@ -2161,19 +2161,26 @@ ReligionTypes CvGameReligions::GetFounderBenefitsReligion(PlayerTypes ePlayer) c
 {
 	ReligionTypes eReligion;
 
-	ICvEngineScriptSystem1* pkScriptSystem = gDLL->GetScriptSystem();
-	if(pkScriptSystem)
-	{
-		CvLuaArgsHandle args;
-		args->Push(ePlayer);
-
-		int iValue = 0;
-		if (LuaSupport::CallAccumulator(pkScriptSystem, "GetFounderBenefitsReligion", args.get(), iValue))
+#if defined(MOD_EVENTS_VANILLA_FOUNDER_BENEFITS)
+	// Vanilla Lua GameEvent accumulator, raised on every call with no listener check, which is
+	// expensive with an out-of-process script system.  If the option is 0, skip the raise; with
+	// no listener CallAccumulator returns false and the default path below is used anyway.
+	if (MOD_EVENTS_VANILLA_FOUNDER_BENEFITS) {
+		ICvEngineScriptSystem1* pkScriptSystem = gDLL->GetScriptSystem();
+		if(pkScriptSystem)
 		{
-			eReligion = (ReligionTypes)iValue;
-			return eReligion;
+			CvLuaArgsHandle args;
+			args->Push(ePlayer);
+
+			int iValue = 0;
+			if (LuaSupport::CallAccumulator(pkScriptSystem, "GetFounderBenefitsReligion", args.get(), iValue))
+			{
+				eReligion = (ReligionTypes)iValue;
+				return eReligion;
+			}
 		}
 	}
+#endif
 
 	eReligion = GetReligionCreatedByPlayer(ePlayer);
 
@@ -6410,18 +6417,8 @@ bool CvReligionAI::DoCityStateFaithBeliefPurchase()
 		{
 			continue;
 		}
-		if(pMinorAI->IsFaithBeliefPurchasedByMajor(m_pPlayer->GetID()))
-		{
-			continue;
-		}
-
-		// Faith cost = base option value scaled by game speed, then by the AI difficulty discount.
-		int iCost = gCustomMods.getOption("SP_FAITH_BELIEF_PURCHASE_COST", 2500);
-		iCost = iCost * GC.getGame().getGameSpeedInfo().getFaithPercent() / 100;
-		if(!m_pPlayer->isHuman() && !m_pPlayer->IsAITeammateOfHuman())
-		{
-			iCost = iCost * GC.getGame().getHandicapInfo().getAIConstructPercent() / 100;
-		}
+		// Faith cost of the next purchase (0 once the per-major limit is reached).
+		const int iCost = pMinorAI->GetCityStateFaithBeliefPurchaseCost(m_pPlayer->GetID(), /*bApplyAIDiscount*/ true);
 		if(iCost <= 0 || m_pPlayer->GetFaith() < iCost)
 		{
 			continue;
@@ -6667,6 +6664,8 @@ void CvReligionAI::BuyInquisitor(ReligionTypes eReligion)
 #else
 	UnitTypes eInquisitor = (UnitTypes)GC.getInfoTypeForString("UNIT_INQUISITOR");
 #endif
+	if (eInquisitor == NO_UNIT)
+		return;
 	CvCity *pCapital = kPlayer.getCapitalCity();
 	if (pCapital)
 	{
@@ -7715,6 +7714,8 @@ bool CvReligionAI::HaveNearbyConversionTarget(ReligionTypes eReligion, bool bCan
 #else
 	UnitTypes eMissionary = (UnitTypes)GC.getInfoTypeForString("UNIT_MISSIONARY");
 #endif
+	if (eMissionary == NO_UNIT)
+		return false;
 	int iMissionaryMoves = GC.getUnitInfo(eMissionary)->GetMoves();
 
 	CvCity* pCapital = m_pPlayer->getCapitalCity();

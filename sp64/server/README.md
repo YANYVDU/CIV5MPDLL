@@ -3,7 +3,7 @@
 A 64-bit console process that loads the x64 build of the DLL (`CvGameCore_Expansion2.dll`) with the real database
 layer (`CvGameDatabase_x64.dll`), the real localization library (`CvLocalization_x64.dll`, issues 1701/1703/1704) and
 the shared `lua51_x64.dll`, supplies the services the EXE supplies today, creates a
-new game from a spec file (or continues a save) and plays turns headless, AI only. No window, no EXE, no IPC yet.
+new game from a spec file (or continues a save) and plays turns headless with autoplay or human orders in direct mode.
 Contract and measurements: `research/03-dll-engine-boundary/server-host.md`.
 
 ## Build (one command)
@@ -34,6 +34,102 @@ zlib (issue 2001): `deps/third-party.lock` `[zlib]` pins the official zlib 1.2.3
 same clang-cl x64 `/MD`; they are linked statically into `server.exe` and `civ5save.exe`. `--offline` never downloads.
 `python server/build_server.py --out <dir> --civ5save-only [--config release] [--offline]` builds only zlib and
 `<dir>/bin/civ5save.exe` (no `--src`, no DLL; about 10 s).
+
+## Core regression tests without the game client
+
+On Windows with Python 3.11+, run from the repository root. Use a server built from this tree, a matching
+64-bit core and a snapshot of the database with the intended mods active. The server needs the installed
+game's Assets for scripts. The proxy, game client and renderer stay out of the test.
+
+```powershell
+$common = @('--bin', $bin, '--core', $core, '--db', $db, '--game-dir', $gameDir)
+python sp64/server/check_core.py @common --steps 1 --check sp64/server/tests/core/treasury.lua
+python sp64/server/check_core.py @common --load $save --steps 0 --check sp64/server/tests/core/treasury.lua
+```
+
+Set `$bin` to the server build's `bin` directory, `$core` to the gameplay DLL (same CPU architecture as
+the server), `$db` to a modded `Civ5DebugDatabase.db`, `$gameDir` to the directory containing `Assets` and
+`$save` to a compatible save. Omit `--core` to take `CvGameCore_Expansion2.dll` from `--bin` after checking
+its provenance. A standalone server build may have copied an older core from its dependency bundle.
+
+- `--steps N` plays N **additional** turns. Defaults to one turn of Tiny Continents with fixed seeds.
+  Use `--spec FILE` for a different turn-zero scenario. `--steps 0` runs both script phases immediately.
+  The lower-level `run_server.py --turns` takes an **absolute** target. The test runner disables idle
+  updates and verifies both actual turns in the DLL summaries.
+- Pass trusted UTF-8 Lua files via `--setup` before autoplay and `--check` afterwards. Each flag repeats
+  in order in the same Lua state. Use `assert` or `error` to fail, and `print("CHECK " .. value)` for
+  observations in JSON. Direct-mode Lua has filesystem access. The underlying options are `--lua-probe`
+  and `--lua-test`. Both now run on zero turns and fail on a script error.
+- To check that the owner's total changes with the capital's population, try
+  `--spec sp64/server/tests/core/germany.json --steps 2 --check sp64/server/tests/core/population.lua`.
+  This needs player 0 to have founded a capital by turn two.
+- Automation should require exit 0 and JSON `ok: true`. Unexpected engine stubs, slot decoding failures,
+  Lua errors, missing scripts, incomplete turns, undelivered messages and timeouts fail the test.
+  `folder` holds the staged inputs, `launcher.log` and `run/` with the logs, copied DB and summaries.
+  Each invocation creates a new directory under `--runs` (default Windows temp). Use short ASCII paths
+  for the binaries, game directory and run root. Saves and test files may have Unicode names.
+  The summary hash covers the fields in `final-summary.txt`. It cannot prove full save equivalence.
+- This runs core Lua bindings, GameEvents registered by your scripts and the AI turn loop. The database
+  already contains the SQL/XML changes. The runner does not activate MODS, execute InGameUIAddin scripts
+  automatically, or exercise proxy IPC, UI and rendering. Use an integration test for those paths.
+
+## New-game rosters
+
+For a new game the server applies world size before assigning civilizations and teams. Leave a slot
+unspecified or use `"civ": "random"` to draw a playable civilization with a matching leader. Random
+draws exclude explicit picks and other draws. City-states come from the available minor civilizations,
+skipping gaps in their IDs. Set `cityStates` to zero to disable them or omit it for the map size default.
+SP's city-state selection options still apply during core initialization.
+
+The selection uses its own DLL random generator seeded by `seeds.map`. With the same database, core,
+settings and seeds, fresh runs reproduce the roster. Old new-game baselines can change. Loading a save
+keeps its existing players, including any missing leaders from older runs.
+
+Run `python sp64/server/tests/core/run_roster.py @common` with the SP v11 database to check random
+draws, leader assignments, fixed slots, teams, and city-state counts on Small Pangaea.
+
+## Controlling a human slot without the client
+
+Build the server from this tree. Use the same `$common` paths as the regression tests above.
+For the Super Power v11 example, use a matching database and DLL. The optional setup file reads
+trusted scripts from the local profile snapshot under `%USERPROFILE%\Documents`. Omit that setup
+for other mods. No game client, live profile, mouse, renderer or proxy is needed.
+
+```powershell
+$t = 'sp64/server/tests/core'
+python sp64/server/check_core.py @common --spec "$t/germany.json" --setup "$t/sp_rules.lua" --player opening --steps 5 --check "$t/player.lua"
+python sp64/server/check_core.py @common --spec "$t/germany.json" --setup "$t/sp_rules.lua" --player external --steps 3 --timeout 900
+```
+
+- `opening` uses the example Lua policy. `external` waits for a controller between orders.
+  The launcher prints a unique session folder on stderr. The timeout covers the whole game, including decisions.
+  Use a second process to read a menu and submit the current sequence and a **one-based** option index.
+
+```powershell
+python sp64/server/player_order.py $folder
+python sp64/server/player_order.py $folder --pick 1 1
+```
+
+Each call returns the pending JSON menu (`seq`, `state`, `options`) or a completion signal.
+Check the launcher's exit status and final JSON for success. The controller only needs this menu.
+It cannot pass Lua, coordinates, unit IDs or arbitrary commands through the reply file. A stale
+sequence or an invalid index is rejected. The session directory contains trusted scripts and
+unrestricted server logs. It is for local use and is not a sandbox.
+
+The host keeps the human slot, uses quick movement and combat, and delivers commands via the
+same engine send methods and DLL response handlers used for player input. A new observation
+checks the previous action. An explicit end order releases the turn. The DLL can reopen it.
+The menus cover settling, nearby movement and attacks, worker improvements, production,
+research, policies, promotions and pantheons. The host closes informational greetings.
+Negotiations, advanced religion, congress and many special actions are outside this example.
+The setup loads selected gameplay listeners after map generation. Client-only events, buttons
+and map overrides are absent. A reported unsupported blocker stops the run.
+
+On success, `orders` names the JSONL journal and `checkpoint` names an isolated save for
+`--load` with the same core, DB and setup. New saves have an empty mod list. Lua controller
+memory is not serialized. The player runner accepts a verified early `game_over` and reports
+the winning team and victory type. A controller reaching the end of a game may have lost.
+Normal regression runs still require the exact requested turn.
 
 ## Run
 

@@ -40,6 +40,7 @@ implementation at the pinned commit e9d0c4837):
                                                                                              server: VpGenInternS)
   CvString, const CvString&, std::string       str (c_str, size)                             returned const CvString&:
                                                                                              ProxyRt::InternCv
+  SendRenameCity / ResponseRenameCity          str (counted when iCityID < 0)                MPDLL binary Lua message
   const wchar*, const wchar_t*, LPCWSTR        wstr (null kept)                              returned: interned
   GUID, const GUID&                            16 bytes
   IDInfo, const IDInfo&, returned IDInfo       i32 eOwner, i32 iID
@@ -299,6 +300,31 @@ class PSStr(P):
     def callee_dec(self, side):
         return ['const char* %s_c = args.cstr();' % self.a, '%s %s(%s_c ? %s_c : "");' % (self.base, self.a, self.a,
                                                                                            self.a)]
+
+
+class PCityRename(P):
+    """MPDLL sends protobuf via the city name. A negative city ID is the negated byte count.
+    Preserve embedded NULs on both legs of the engine round trip. Validate the IPC length
+    before the core constructs std::string(szName, -iCityID), including with an older proxy.
+    """
+    def caller_enc(self, side):
+        if side == 'server':
+            return ['vp_w.str(%s.c_str(), static_cast<uint32_t>(%s.size()));' % (self.n, self.n)]
+        # The EXE supplies a counted buffer for Lua and a C string for a regular city name.
+        return ['if (iCityID < 0) vp_w.str(%s, 0u - static_cast<uint32_t>(iCityID));' % self.n,
+                'else vp_w.str(%s);' % self.n]
+
+    def callee_dec(self, side):
+        rt = 'ProxyRt' if side == 'proxy' else 'SrvRt'
+        buf = self.a + '_c' if side == 'proxy' else self.a
+        lines = ['uint32_t vp_nameLen = 0;',
+                 'const char* %s = args.cstr(&vp_nameLen);' % buf,
+                 'if (a_iCityID < 0 && (!%s || vp_nameLen != 0u - static_cast<uint32_t>(a_iCityID)))' % buf,
+                 '    return %s::DispatchFail(ch, ret, vpw::kStatusBadArguments, "RenameCity: bad Lua payload length");' % rt]
+        if side == 'proxy':
+            lines += ['CvString %s;' % self.a,
+                      'if (%s) %s.assign(%s, vp_nameLen);' % (buf, self.a, buf)]
+        return lines
 
 
 class PWStr(P):
@@ -613,10 +639,21 @@ class PStream(P):
         self.out = out
 
     def caller_enc(self, side):
-        return [] if self.out else ['ProxyRt::StreamInArg(vp_w, %s);' % self.n]
+        if self.out:
+            # vp64 patch (2026-12-17): an out stream is registered before the call and its token is sent as the
+            # parameter; the bytes come back as kRtE_StreamOutChunk calls while the DLL writes. Only engine -> DLL
+            # methods have out streams in the model (the generator raises otherwise).
+            if side != 'proxy':
+                raise RuntimeError('PStream out: only engine -> DLL calls have out streams (%s)' % self.n)
+            return ['ProxyRt::StreamOutArg(vp_w, %s);' % self.n]
+        return ['ProxyRt::StreamInArg(vp_w, %s);' % self.n]
 
     def callee_dec(self, side):
-        return ['FDataStream& %s = SrvRt::%s;' % (self.a, 'StreamOut()' if self.out else 'StreamIn(args)')]
+        if self.out:
+            if side != 'server':
+                raise RuntimeError('PStream out: only engine -> DLL calls have out streams (%s)' % self.a)
+            return ['FDataStream& %s = SrvRt::StreamOut(args.u32());' % self.a]
+        return ['FDataStream& %s = SrvRt::StreamIn(args);' % self.a]
 
     def callee_out(self, side):
         return ['SrvRt::%s(ret, %s);' % ('StreamOutRet' if self.out else 'StreamInRet', self.a)]
@@ -778,6 +815,9 @@ def param_codec(m, meth, call_dir, i, p, name, params_by_name):
     t = norm(p['type'])
     b = mt.strip_top_const(t)
     mname = meth['name']
+    if ((meth['key'] == 'ICvEngineUtility1::SendRenameCity(int, CvString)' and i == 1) or
+            (meth['key'] == 'ICvNetMessageHandler1::ResponseRenameCity(PlayerTypes, int, const char *)' and i == 2)):
+        return PCityRename(p, name), None
     if mname in CALLER_BUFFERS:
         buf, cap = CALLER_BUFFERS[mname]
         if p['name'] == buf and t == 'char *':

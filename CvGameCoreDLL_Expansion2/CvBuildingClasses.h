@@ -324,7 +324,11 @@ public:
 	int GetHappinessPerCity() const;
 	int GetHappinessPerXPolicies() const;
 	int GetCityCountUnhappinessMod() const;
+	int GetLocalHappinessCapModifier() const;
 	int GetCorruptionUnhappinessModifier() const;
+	int GetReligiousUnrestModifier() const;
+	int GetClassDivideUnrestModifier() const;
+	int GetEthnicConflictUnrestModifier() const;
 	int GetCorruptionUnhappinessChange() const;
 	bool IsNoOccupiedUnhappiness() const;
 	bool IsNotNeedOccupied() const;
@@ -781,13 +785,13 @@ private:
 
 	std::map<int, int> m_piYieldChangePerPopInEmpire;
 
-	int** m_ppaiImprovementYieldChange;
-	int** m_ppaiImprovementYieldChangeGlobal;
-	int** m_ppiFeatureYieldChangesGlobal;
-	int** m_ppiTerrainYieldChangesGlobal;
-	int** m_ppaiYieldPerXTerrain;
-	int** m_ppaiYieldPerXFeature;
-	int** m_ppaiSpecialistYieldChangeLocal;
+	Lazy2DArray m_ppaiImprovementYieldChange;
+	Lazy2DArray m_ppaiImprovementYieldChangeGlobal;
+	Lazy2DArray m_ppiFeatureYieldChangesGlobal;
+	Lazy2DArray m_ppiTerrainYieldChangesGlobal;
+	Lazy2DArray m_ppaiYieldPerXTerrain;
+	Lazy2DArray m_ppaiYieldPerXFeature;
+	Lazy2DArray m_ppaiSpecialistYieldChangeLocal;
 #endif
 	int* m_piYieldFromInternal;
 	int* m_piYieldFromProcessModifier;
@@ -804,8 +808,8 @@ private:
 #endif
 
 #if defined(MOD_ROG_CORE)
-	int** m_ppiBuildingClassYieldModifiers;
-	int** m_ppiBuildingClassLocalYieldChanges;
+	Lazy2DArray m_ppiBuildingClassYieldModifiers;
+	Lazy2DArray m_ppiBuildingClassLocalYieldChanges;
 #endif
 
 	int m_iMinAreaSize;
@@ -817,7 +821,11 @@ private:
 	int m_iHappinessPerCity;
 	int m_iHappinessPerXPolicies;
 	int m_iCityCountUnhappinessMod;
+	int m_iLocalHappinessCapModifier;
 	int m_iCorruptionUnhappinessModifier;
+	int m_iReligiousUnrestModifier;
+	int m_iClassDivideUnrestModifier;
+	int m_iEthnicConflictUnrestModifier;
 	int m_iCorruptionUnhappinessChange;
 	bool m_bNoOccupiedUnhappiness;
 	bool m_bNotNeedOccupied;
@@ -1041,20 +1049,20 @@ private:
 
 	CvDoubleYieldInfo* m_paYieldFromYieldGlobal;
 
-	int** m_ppaiResourceYieldChange;
-	int** m_ppaiFeatureYieldChange;
-	int** m_ppaiTerrainYieldModifier;  
-	int** m_ppaiSpecialistYieldChange;
-	int** m_ppaiImprovementYieldModifier;
-	int** m_ppaiSpecialistYieldModifier;
-	int** m_ppaiSpecialistYieldModifierGlobal;
-	int** m_ppaiFeatureYieldModifier;
-	int** m_ppaiResourceYieldModifier;
-	int** m_ppaiTerrainYieldChange;
+	Lazy2DArray m_ppaiResourceYieldChange;
+	Lazy2DArray m_ppaiFeatureYieldChange;
+	Lazy2DArray m_ppaiTerrainYieldModifier;  
+	Lazy2DArray m_ppaiSpecialistYieldChange;
+	Lazy2DArray m_ppaiImprovementYieldModifier;
+	Lazy2DArray m_ppaiSpecialistYieldModifier;
+	Lazy2DArray m_ppaiSpecialistYieldModifierGlobal;
+	Lazy2DArray m_ppaiFeatureYieldModifier;
+	Lazy2DArray m_ppaiResourceYieldModifier;
+	Lazy2DArray m_ppaiTerrainYieldChange;
 #if defined(MOD_API_UNIFIED_YIELDS) && defined(MOD_API_PLOT_YIELDS)
-	int** m_ppaiPlotYieldChange;
+	Lazy2DArray m_ppaiPlotYieldChange;
 #endif
-	int** m_ppiBuildingClassYieldChanges;
+	Lazy2DArray m_ppiBuildingClassYieldChanges;
 	int* m_paiBuildingClassHappiness;
 
 #if defined(MOD_BUILDING_IMPROVEMENT_RESOURCES)

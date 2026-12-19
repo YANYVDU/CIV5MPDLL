@@ -1701,7 +1701,12 @@ bool DrawFrame(Host& h, const SceneFrame& fr, int64_t wakeQpc)
 	const int64_t submit0 = Qpc();   // ticket 0435: the frame's submission, Scene::draw to the sink's end
 	FILETIME cpu0[4] = {};   // ticket 5054: the thread's CPU over the submission (a slow one names its parts)
 	GetThreadTimes(GetCurrentThread(), &cpu0[0], &cpu0[1], &cpu0[2], &cpu0[3]);
-	const c5r::Status ds = h.scene.draw(h.ctx, t.colour, t.depth, t.width, t.height, h.rec ? recFrame : fr, fs);
+	// t.overlay: the ring's transparent fog layer; the scene draws the clouds and particles there and the composite blends
+	// them over the EXE's models (stock's order). Only when the composite asked for it in the publish block: an old
+	// composite leaves fogOverlayOn 0 and keeps the fog in the scene colour, and a sink without the overlay draws no layer.
+	const bool fogOverlay = h.frame && VPFRAME_PUBLISH(h.frame)->fogOverlayOn != 0;
+	const c5r::Status ds = h.scene.draw(h.ctx, t.colour, t.depth, t.width, t.height, h.rec ? recFrame : fr, fs,
+	                                    fogOverlay ? t.overlay : nullptr);
 	const int64_t drawEnd = Qpc();
 	h.ctx->OMSetRenderTargets(0, nullptr, nullptr);   // the sink copies from both targets (shell_server unbinds too)
 	if(recIn)
@@ -2733,6 +2738,16 @@ bool ParseHostConfig(const std::function<std::string(const char*)>& get, const s
 		if(!ParseInt(v, 0, 4096, n))   // srv_model_geom.h kGeomKeepMbMax
 			return bad("render_models_geom_keep_mb", v, "0..4096");
 		g_models.geomKeepMb = (uint32_t)n;
+	}
+	// ticket 5234 (fork #52): the skinned draws' palette route, own (default: a buffer of its own, never renamed, views
+	// kept) or rows (TEST ONLY: a view per draw call on the frame's DYNAMIC row block, the build before 5234). Not a
+	// renderer input of a scene bundle (rule A): both routes give the GPU the same rows (render/tests landmarks
+	// skinned_palette_routes_same_pixels), as render_prevent_driver_threading changes how, not what, is drawn.
+	if(!(v = get("render_models_palette_buffer")).empty())
+	{
+		if(v != "own" && v != "rows")
+			return bad("render_models_palette_buffer", v, "own or rows");
+		g_models.paletteOwn = v == "own";
 	}
 	if(g_models.any() && !srvmodels::MakeModelsScene())
 		return bad(g_models.cities ? "render_cities" : "render_landmarks", "1",

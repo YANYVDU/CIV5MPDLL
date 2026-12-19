@@ -46,6 +46,10 @@ enum
 // name ("EXCEPTION_ACCESS_VIOLATION", ...; "NTSTATUS error" for an unnamed one); "" when not a crash code.
 bool IsCrashCode(uint32_t code, const char** pName);
 
+// vp64 patch (2026-12-17): the player's folder (Documents\My Games\Sid Meier's Civilization 5), found as the proxy
+// finds it; empty when not found. *pHow (optional): how it was found. Used by the server's post-save check.
+std::wstring PlayerDir(std::string* pHow);
+
 void OnAttach(uint32_t uPeerPid);  // after attach_server: opens and keeps the peer's process handle; arms test_exe_kill
 void NoteBoot();                   // kRt_Boot
 void NoteLoad();                   // a save's read begins (srv_remote_savevariant.cpp, ICvGame1::Read)
@@ -98,7 +102,9 @@ bool LogSync(unsigned long ms);
 //   pid: <the server's process id> ticket 0744: the proxy takes a record of this pid also when the server then died by an
 //                                  exception code before its exit (K31: a render end, then an access violation)
 //   code: <token>                  render-models, render-units, render-fog, ..., server-error, server-exception, database,
-//                                  engine-exception, save-mod-mismatch (srv_remote_savemods.h), exit-<n>
+//                                  engine-exception, save-mod-mismatch (srv_remote_savemods.h), save-corrupt (a save with no
+//                                  game data, refused before the DLL read it), dll-exception (the DLL threw inside a served
+//                                  call), exit-<n>
 //   summary: <the player's words>  one sentence on what stopped and that the game ended
 //   reason: <why as the server logged it>
 struct FatalRecord

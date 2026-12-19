@@ -7903,6 +7903,26 @@ public:
 	GD_INT_DEF(CORRUPTION_SCORE_COASTAL_BONUS);
 #endif
 
+	// Percentage of (foreign-religion followers x foreign religions) charged as local
+	// unhappiness. Defaults to 0; the mod enables the mechanic by raising it.
+	GD_INT_DEF(RELIGIOUS_UNREST_PERCENT);
+
+	// Percentage charged per era for the non-specialist x specialist class divide
+	// (value = non-specialists x specialists / population, x percent x era). 0 = off.
+	GD_INT_DEF(CLASS_DIVIDE_UNREST_PERCENT_PER_ERA);
+
+	// Percentage of a city's unemployed citizens charged as local unhappiness
+	// (100 = one unhappiness per unemployed citizen). 0 = off.
+	GD_INT_DEF(UNEMPLOYMENT_UNREST_PERCENT);
+
+	// Percentage of (active international immigrants x city population) charged as local
+	// unhappiness after immigration. 0 = off.
+	GD_INT_DEF(ETHNIC_CONFLICT_UNREST_PERCENT);
+
+	// Turns an arriving international immigrant keeps the ethnic-conflict unrest alive,
+	// before the game-speed scaling. 0 = off.
+	GD_INT_DEF(ETHNIC_CONFLICT_UNREST_TURNS);
+
 	////////////// END DEFINES //////////////////
 
 	void setDLLIFace(ICvEngineUtility4* pDll)
@@ -10100,6 +10120,12 @@ protected:
 	GD_INT_DECL(CORRUPTION_SCORE_PER_DISTANCE);
 	GD_INT_DECL(CORRUPTION_SCORE_COASTAL_BONUS);
 #endif
+
+	GD_INT_DECL(RELIGIOUS_UNREST_PERCENT);
+	GD_INT_DECL(CLASS_DIVIDE_UNREST_PERCENT_PER_ERA);
+	GD_INT_DECL(UNEMPLOYMENT_UNREST_PERCENT);
+	GD_INT_DECL(ETHNIC_CONFLICT_UNREST_PERCENT);
+	GD_INT_DECL(ETHNIC_CONFLICT_UNREST_TURNS);
 
 	// DLL interface
 	ICvEngineUtility4* m_pDLL;

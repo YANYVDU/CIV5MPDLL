@@ -477,7 +477,7 @@ bool IniValue(const std::string& text, const char* key, std::string* value)
 // the proxy finds it inside the EXE: VPPROXY_TEST_CONFIG_INI (inherited), the run folder <player>\Logs\SP64\run\<boot>
 // (issue 0148's run root), the options file beside config.ini (server.cfg options_file, unless SP64_OPTIONS moved it),
 // else SHGetFolderPathW(CSIDL_PERSONAL) of the server's own process.
-std::wstring PlayerDir(std::string* how)
+std::wstring PlayerDirImpl(std::string* how)
 {
 	const std::wstring env = EnvW(L"VPPROXY_TEST_CONFIG_INI");
 	if(!env.empty())
@@ -1276,7 +1276,7 @@ std::string Work()
 		SrvLog("remote: LOUD: exe-crash: %s; no report and no popup (%s; ticket 0418)", clause.c_str(), why.c_str());
 		return clause;
 	}
-	c.playerDir = PlayerDir(&c.playerDirHow);
+	c.playerDir = PlayerDirImpl(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
 	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\SP64\\reports";
 	SrvLog("%s", Scrub(Fmt("remote: LOUD: exe-crash: %s; writing the D119 report under %s and starting sp64helper popup "
@@ -1290,6 +1290,12 @@ std::string Work()
 	return clause;
 }
 }  // namespace
+
+// vp64 patch (2026-12-17): the player's folder for the server-side post-save check (srv_savecheck_wire.cpp).
+std::wstring PlayerDir(std::string* how)
+{
+	return PlayerDirImpl(how);
+}
 
 bool IsCrashCode(uint32_t code, const char** pName)
 {
@@ -1445,7 +1451,7 @@ std::string ReportServerFailure(const ServerFailure& f, bool* pOn)
 		return std::string();
 	}
 	*pOn = true;
-	c.playerDir = PlayerDir(&c.playerDirHow);
+	c.playerDir = PlayerDirImpl(&c.playerDirHow);
 	const std::string root = SrvCfgStr("report_root", "");
 	c.root = !root.empty() ? Acp(root) : c.playerDir.empty() ? std::wstring() : c.playerDir + L"\\SP64\\reports";
 	SrvLog("%s", Scrub(Fmt("%s: writing the D119 report under %s and starting sp64helper popup (%s; player folder from %s; "
@@ -1503,6 +1509,23 @@ FatalRecord FatalWords(int code, const std::string& why)
 	const uint32_t u = (uint32_t)code;
 	if(code == 0 || code == 3 || (u & 0xFFFF0000u) == 0x20560000u)
 		return r;
+	// vp64 patch (2026-12-10): a save that could not be read, told apart from the engine-failure wording of exit 6. The
+	// save's own case (a body with no game data) is refused before the DLL reads it (srv_remote_savevariant.cpp); the
+	// other is the DLL throwing inside a served call (srv_rt.cpp OnCall). Run 20261210-110708 died on the first.
+	if(StartsWith(why, "save-corrupt:"))
+	{
+		r.token = "save-corrupt";
+		r.summary = "The save has no game data (or its game data are cut short), so the game could not load it and the "
+		            "game had to end. The save file itself is damaged: it holds a header and a game setup section but no "
+		            "game data, which is what a save the game failed to write looks like.";
+		return r;
+	}
+	if(StartsWith(why, "dll-exception:"))
+	{
+		r.token = "dll-exception";
+		r.summary = "The game's own DLL failed inside the 64-bit server, so the game had to end.";
+		return r;
+	}
 	if(code == 5 && StartsWith(why, "scene insertion:"))
 	{
 		// ticket 0813: the composite never inserted the server's world (srv_fow_scene.cpp NoInsertionText): not a module's

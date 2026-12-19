@@ -18,11 +18,35 @@
 
 #define HIT(iface, m) do { HostIfaceHit(iface, m); } while(0)
 
+// Direct mode. The main thread signals end between Updates. An Update can both
+// publish a new turn and check its completion, so reset inside that same Update.
+static PlayerTypes s_eWaiting = NO_PLAYER, s_eController = NO_PLAYER;
+void SrvWaitForPlayer(PlayerTypes ePlayer)
+{
+	if(ePlayer != NO_PLAYER)
+		s_eController = ePlayer;
+	s_eWaiting = ePlayer;
+}
+bool SrvPlayerWaiting() { return s_eWaiting != NO_PLAYER; }
+
 // ---------------------------------------------------------------------------------------------------------
 // Slot decoding (MS-ABI vcall thunks; see tools/x64-dll/smoke-host/src/host_ifaces.cpp)
 
 int HostSlotFromThunk(const void* pThunk)
 {
+#if defined(_M_ARM64)
+	// clang-cl's Windows ARM64 vcall thunk spills x1..x7, then loads the
+	// vtable and the method. The second LDR's imm12 is already in pointer
+	// units. Reject other layouts so the report flags a compiler change.
+	if(!pThunk)
+		return -1;
+	const unsigned int* p = static_cast<const unsigned int*>(pThunk);
+	if(p[0] != 0xd10103ffu || p[5] != 0xf9400009u ||    // sub sp,sp,#64; ldr x9,[x0]
+	   (p[6] & 0xffc003ffu) != 0xf9400129u ||          // ldr x9,[x9,#slot*8]
+	   p[7] != 0x910103ffu || p[8] != 0xd61f0120u)     // add sp,sp,#64; br x9
+		return -1;
+	return (p[6] >> 10) & 0xfff;
+#else
 	const unsigned char* p = static_cast<const unsigned char*>(pThunk);
 	for(int hop = 0; hop < 4 && p && p[0] == 0xE9; ++hop)
 	{
@@ -53,6 +77,7 @@ int HostSlotFromThunk(const void* pThunk)
 		return d / 8;
 	}
 	return -1;
+#endif
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -395,6 +420,12 @@ public:
 	}
 	bool getPlayerOption(PlayerOptionTypes e) override { EHIT(getPlayerOption); return PlayerOptionValue(e); }
 	bool CanAdvanceTurn() override { EHIT(CanAdvanceTurn); return true; }
+	void GameplayDiplomacyAILeaderMessage(PlayerTypes from, DiploUIStateTypes state, const char*, LeaderheadAnimationTypes, int) override
+	{
+		EHIT(GameplayDiplomacyAILeaderMessage);
+		if(s_eController != NO_PLAYER)
+			SrvLeaderMessage(from, state);
+	}
 	bool GetDone() override { EHIT(GetDone); return s_bDone; }
 	void SetDone(bool b) override { EHIT(SetDone); s_bDone = b; }
 	bool GetAutorun() override { EHIT(GetAutorun); return false; }
@@ -413,12 +444,26 @@ public:
 		HIT(HI_ENGINE, E(allAICivsProcessedThisTurn));
 		return s_lAICivsProcessedAt >= 0 && s_lUpdateIndex > s_lAICivsProcessedAt;
 	}
-	void PublishNewGameTurn(int) override { EHIT(PublishNewGameTurn); s_lAICivsProcessedAt = -1; }
+	void PublishNewGameTurn(int) override
+	{
+		EHIT(PublishNewGameTurn);
+		s_lAICivsProcessedAt = -1;
+		s_eWaiting = s_eController;
+	}
 
 	// Autoplay: the EXE answers the turn-complete signal itself; the headless host does what the EXE does.
-	bool HasReceivedTurnComplete(PlayerTypes) override { EHIT(HasReceivedTurnComplete); return true; }
-	bool HasReceivedTurnAllComplete(PlayerTypes) override { EHIT(HasReceivedTurnAllComplete); return true; }
-	bool HasReceivedTurnAllCompleteFromAllPlayers() override { EHIT(HasReceivedTurnAllCompleteFromAllPlayers); return true; }
+	bool HasReceivedTurnComplete(PlayerTypes e) override { EHIT(HasReceivedTurnComplete); return s_eWaiting == NO_PLAYER || e != s_eWaiting; }
+	bool HasReceivedTurnAllComplete(PlayerTypes e) override { EHIT(HasReceivedTurnAllComplete); return s_eWaiting == NO_PLAYER || e != s_eWaiting; }
+	bool HasReceivedTurnAllCompleteFromAllPlayers() override { EHIT(HasReceivedTurnAllCompleteFromAllPlayers); return s_eWaiting == NO_PLAYER; }
+	bool sendTurnUnready() override
+	{
+		EHIT(sendTurnUnready);
+		if(s_eController == NO_PLAYER || SrvPlayerWaiting())
+			return false;
+		// A queued move just completed or a new decision appeared during auto-moves.
+		s_eWaiting = s_eController;
+		return true;
+	}
 
 	// Single-player host answers (issue 9007 audit, server-host.md section 11): the EXE of a local game is the host and
 	// its own player's slot is connected; Civ4's 240 turn slices per minute (getMinutesPlayed divides by it when a game
@@ -1007,18 +1052,22 @@ private:
 	}
 };
 
+// Default-on low-volume DLL logging must not grow without bound: each DLL log keeps its newest part in <name> and the
+// preceding part in <name>.1, 16 MiB each. A line is flushed as it is written so a crash keeps the tail.
+static const unsigned long long kSrvDllLogCapBytes = 16ull * 1024ull * 1024ull;
+
 class SrvLogFile : public HostLogFileGen
 {
 public:
-	SrvLogFile(const char* szName, bool bWrite) : m_pFile(NULL)
+	SrvLogFile(const char* szName, bool bWrite) : m_pFile(NULL), m_written(0)
 	{
+		m_szPath[0] = 0;
 		strncpy_s(m_szName, szName, _TRUNCATE);
 		MultiByteToWideChar(CP_ACP, 0, m_szName, -1, m_wszName, MAX_PATH);
 		if(bWrite)
 		{
-			char szPath[MAX_PATH * 2];
-			sprintf_s(szPath, "%s\\Logs\\%s", SrvRunDir(), m_szName);
-			fopen_s(&m_pFile, szPath, "w");
+			sprintf_s(m_szPath, "%s\\Logs\\%s", SrvRunDir(), m_szName);
+			fopen_s(&m_pFile, m_szPath, "w");
 		}
 	}
 	void Msg(const TCHAR* format, ...) override { HIT(HI_LOGFILE, HM_HostLogFile_Msg); if(m_pFile) { va_list v; va_start(v, format); Write("", format, v); va_end(v); } }
@@ -1032,9 +1081,30 @@ public:
 		if(m_pFile)
 			fclose(m_pFile);
 		m_pFile = NULL;
+		m_written = 0;
 	}
 
 private:
+	void Rotate()
+	{
+		if(!m_pFile)
+			return;
+		fclose(m_pFile);
+		m_pFile = NULL;
+		char szOld[MAX_PATH * 2];
+		sprintf_s(szOld, "%s.1", m_szPath);
+		MoveFileExA(m_szPath, szOld, MOVEFILE_REPLACE_EXISTING);
+		fopen_s(&m_pFile, m_szPath, "w");
+		const unsigned long long uBytes = m_written;
+		m_written = 0;
+		if(m_pFile)
+		{
+			fprintf(m_pFile, "[log rotated at %llu bytes; the previous part is %s.1]\n", uBytes, m_szPath);
+			fflush(m_pFile);
+			m_written = (unsigned long long)_ftelli64(m_pFile);
+		}
+	}
+
 	void Write(const char* szPrefix, const char* szFormat, va_list v)
 	{
 		if(!szFormat)
@@ -1051,6 +1121,10 @@ private:
 		fputs(szPrefix, m_pFile);
 		vfprintf(m_pFile, szFormat, v);
 		fputc('\n', m_pFile);
+		fflush(m_pFile);
+		m_written = (unsigned long long)_ftelli64(m_pFile);
+		if(m_written >= kSrvDllLogCapBytes)
+			Rotate();
 		// ticket 0681: the DLL's save data hash mismatch (CvGame::Read) is told to the player (srv_remote_savemods.h);
 		// ticket 0744: after the line is in the file, since its first "Deserialization Error" ends the server here
 		// (remote mode; the end closes this file)
@@ -1058,6 +1132,8 @@ private:
 			SrvSaveMods::OnDllLog(m_szName, sz);
 	}
 	FILE* m_pFile;
+	char m_szPath[MAX_PATH * 2];
+	unsigned long long m_written;
 	char m_szName[MAX_PATH];
 	wchar_t m_wszName[MAX_PATH];
 };

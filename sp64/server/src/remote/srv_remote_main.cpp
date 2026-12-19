@@ -15,6 +15,7 @@ namespace SrvRemote { void SrvLuaDiagReport(); }	// vp64 diagnostic (temporary),
 // Exit codes: 0 orderly (kRt_Shutdown), 1 setup failed (attach, libraries), 2 an exception, 3 the engine went away
 // without kRt_Shutdown, 4 fail_on_unexpected and the DLL reached a method without remote treatment.
 #include "srv_remote.h"
+#include "srv_savecheck.h"           // vp64 patch (2026-12-17): pending check of an EXE-initiated save (ServiceThread)
 #include "vp_ids.gen.h"
 #include "server_hooks.gen.h"
 #include "vpipc/stl.h"
@@ -37,6 +38,7 @@ namespace SrvRemote { void SrvLuaDiagReport(); }	// vp64 diagnostic (temporary),
 #include "../srv_hidden_embark.h"     // ticket 0573: [Performance] HiddenEmbarks into the DLL
 #include "../srv_defer_ai_diplomacy.h"   // ticket 0787: [Extras] DeferAIDiplomacy into the DLL
 #include "../feed/srv_render_events.h"   // ticket 4932: the DLL's render messages (export VP64RenderEvent)
+#include "../srv_power.h"                // bug 0118: the service threads' own power-throttling opt-out
 
 // srv_remote_db.cpp / srv_remote_lua.cpp (issue 2504)
 void SrvDbInstall(HMODULE hDll);
@@ -133,12 +135,23 @@ namespace
 	DWORD WINAPI ServiceThread(void* pv)
 	{
 		const uint32_t uChannel = (uint32_t)(uintptr_t)pv;
+		// Bug 0118: the start-up opt-out covered the main thread; this thread's own ThreadPowerThrottling state starts
+		// default, so it opts itself out before the first serve() (the thread-level mask alone; the process part is
+		// already set, and on a pre-Windows 11 kernel it will have fallen back to EXECUTION_SPEED only).
+		unsigned long dwPowerErr = 0;
+		if(SrvPowerOptOutThread(&dwPowerErr))
+			SrvLog("remote: service thread %lu (channel %u) opted out of power throttling (bug 0118)",
+			       GetCurrentThreadId(), uChannel);
+		else
+			SrvLog("remote: service thread %lu (channel %u) power opt-out FAILED (error %lu; bug 0118)",
+			       GetCurrentThreadId(), uChannel, dwPowerErr);
 		SrvRemote::BindThread(uChannel);
 		vpipc::Channel& ch = SrvRemote::Ep()->channel(uChannel);
 		ch.set_handlers(&SrvRemote::OnCall, &SrvRemote::OnPost, NULL);
 		for(;;)
 		{
-			const vpipc::Status st = ch.serve(1000);
+			// vp64 patch (2026-12-17): while an EXE-initiated save waits for its file to close, poll often.
+			const vpipc::Status st = ch.serve(SrvSaveCheck::HasPendingExeSave() ? 20u : 1000u);
 			if(s_bShutdownDone)
 			{
 				// kRt_Shutdown: the report is written and the RETURN is sent; the server never outlives the engine.
@@ -149,7 +162,10 @@ namespace
 				TerminateProcess(GetCurrentProcess(), s_bFailed ? 2 : 0);
 			}
 			if(st == vpipc::Status::Ok || st == vpipc::Status::Timeout)
+			{
+				SrvSaveCheck::PollPendingExeSave((int)uChannel);
 				continue;
+			}
 			char sz[256];
 			sprintf_s(sz, "the engine is gone: channel %u serve() returned %s", uChannel, vpipc::status_name(st));
 			SrvRemote::ReportAndExit(3, sz);   // ticket 0418: ReportAndExit(3) checks the EXE's exit code first
