@@ -323,6 +323,7 @@ void CvMilitaryAI::Reset()
 
 	for(iI = 0; iI < MAX_MAJOR_CIVS; ++iI)
 		m_spWarLosses[iI].Reset();
+	m_spCampaign.Reset();
 
 	m_iTotalThreatWeight = 1;  // Don't ever assume there is no threat at all
 	m_eArmyTypeBeingBuilt = NO_ARMY_TYPE;
@@ -415,13 +416,18 @@ void CvMilitaryAI::Read(FDataStream& kStream)
 			}
 		}
 	}
+
+	if(uiVersion >= 3)
+		m_spCampaign.Read(kStream);
+	else
+		m_spCampaign.Reset();
 }
 
 /// Serialization write
 void CvMilitaryAI::Write(FDataStream& kStream)
 {
 	// Current version number
-	uint uiVersion = 2;
+	uint uiVersion = 3;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -447,6 +453,7 @@ void CvMilitaryAI::Write(FDataStream& kStream)
 			kStream << slot.kills;
 		}
 	}
+	m_spCampaign.Write(kStream);
 }
 
 /// Returns the Player object the Strategies are associated with
@@ -643,6 +650,22 @@ int CvMilitaryAI::GetSPWarPressure(PlayerTypes enemy) const
 int CvMilitaryAI::GetSPRecentLosses(PlayerTypes enemy) const
 {
 	return RecentSPCombat(enemy).losses;
+}
+
+void CvMilitaryAI::RecordSPCityChange(int plotIndex, bool gained, bool conquest)
+{
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+		m_spCampaign.Transfer(plotIndex, GC.getGame().getElapsedGameTurns(), gained, conquest);
+}
+
+int CvMilitaryAI::GetSPReversals(int plotIndex) const
+{
+	return m_spCampaign.Reversals(plotIndex, GC.getGame().getElapsedGameTurns());
+}
+
+int CvMilitaryAI::GetSPLossAge(int plotIndex) const
+{
+	return m_spCampaign.LossAge(plotIndex, GC.getGame().getElapsedGameTurns());
 }
 
 /// Process through all the military activities for a player's turn
@@ -1596,7 +1619,11 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 			diplo.GetWarDamageLevel(enemy) >= WAR_DAMAGE_LEVEL_MAJOR, state == WAR_STATE_DEFENSIVE || state == WAR_STATE_NEARLY_DEFEATED);
 		const int sustain = SPWarLosses::CampaignPercent(GetSPWarPressure(enemy), value, target.m_iPathLength,
 			objective->getOriginalOwner() == m_pPlayer->GetID(), objective->isCapital() || objective->IsOriginalCapital());
-		const int weight = campaign * sustain / 100;
+		const bool priority = objective->getOriginalOwner() == m_pPlayer->GetID() ||
+			objective->isCapital() || objective->IsOriginalCapital();
+		const int retention = m_spCampaign.CampaignPercent(objective->plot()->GetPlotIndex(),
+			GC.getGame().getElapsedGameTurns(), priority);
+		const int weight = campaign * sustain * retention / 10000;
 		// Scale without overflowing even at the top of the unsigned range.
 		uliRtnValue = uliRtnValue / 100 * weight + (uliRtnValue % 100) * weight / 100;
 	}

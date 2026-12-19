@@ -3127,6 +3127,19 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 
 	CvAssertMsg(pNewCity != NULL, "NewCity is not assigned a valid value");
 
+	// The old city object is already gone. Record the actual change once,
+	// before AI_conquerCity can liberate the city via a nested transfer.
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && pNewCity && pCityPlot->getPlotCity() == pNewCity &&
+		pNewCity->getOwner() == GetID() && eOldOwner >= 0 && eOldOwner < MAX_PLAYERS && eOldOwner != GetID())
+	{
+		const int plotIndex = pCityPlot->GetPlotIndex();
+		const bool conquest = bConquest && !bGift && !bIsMajorCivBuyout && !bIsMinorCivBuyout;
+		CvMilitaryAI* previous = GET_PLAYER(eOldOwner).GetMilitaryAI();
+		if(previous)
+			previous->RecordSPCityChange(plotIndex, false, conquest);
+		GetMilitaryAI()->RecordSPCityChange(plotIndex, true, conquest);
+	}
+
 #ifdef _MSC_VER
 #pragma warning ( push )
 #pragma warning ( disable : 6011 ) 

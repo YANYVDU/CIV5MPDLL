@@ -19,6 +19,7 @@
 #include "CvDiplomacyAI.h"
 #include "CvReplayMessage.h"
 #include "SPFrontline.h"
+#include "SPOccupation.h"
 #include "LintFree.h"
 
 CvTacticalUnit::CvTacticalUnit() :
@@ -516,6 +517,7 @@ namespace
 struct SPFront
 {
 	SPFrontline pressure;
+	SPOccupation occupation;
 	CvPlot* threat;
 	int threatScore;
 };
@@ -559,17 +561,133 @@ bool SPHasApproach(CvPlayer* player, CvUnit* enemy, CvPlot* city)
 	return false;
 }
 
+void SPCountThreat(SPFront& front, CvCity* city, CvPlot* plot, CvUnit* enemy, bool melee, bool close)
+{
+	// Approximate one strike using visible base strength and current health.
+	// The defender's buildings and garrison may change during conquest.
+	const int strength = melee ? enemy->GetBaseCombatStrength() : enemy->GetBaseRangedCombatStrength();
+	const int hit = enemy->getCombatDamage(max(1, strength * 100), max(1, city->getStrengthValue()),
+		enemy->getDamage(), false, false, true);
+	front.pressure.damage += hit;
+	const int score = (melee ? 400 : 0) + (close ? 150 : 0) + min(100, hit) +
+		100 * enemy->getDamage() / max(1, enemy->GetMaxHitPoints());
+	if(!plot->isCity() && score > front.threatScore)
+	{
+		front.threatScore = score;
+		front.threat = plot;
+	}
+}
+
+// Estimate a next-turn approach without using the enemy pathfinder or
+// treating the still-friendly target city as an illegal destination.
+// Only follow strictly closer visible tiles. At radius five this visits
+// at most 30 edges on a normal hex grid. Ignore ZOC, so this is a risk
+// estimate, never authorization to issue a movement or attack mission.
+bool SPReachCityEdge(CvPlayer* observer, CvUnit* unit, CvPlot* from, CvPlot* center, int distance, int moves)
+{
+	if(distance == 1)
+		return moves > 0 && (unit->getDomainType() != DOMAIN_SEA || from->isWater());
+	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+	{
+		CvPlot* next = plotDirection(from->getX(), from->getY(), (DirectionTypes)dir);
+		if(!next || SPDistance(next, center) != distance - 1 || !next->isVisible(observer->getTeam(), false) ||
+			next->isCity() || !next->isValidDomainForAction(*unit) || !unit->canEnterTerrain(*next) ||
+			!unit->canEnterTerritory(next->getTeam(), false, false, false, next->getOwner()))
+			continue;
+		if(unit->getOwner() == observer->GetID() ? next->isVisibleEnemyUnit(observer->GetID()) :
+			next->getNumDefenders(observer->GetID()) > 0)
+			continue;
+		const int cost = next->MovementCostNoZOC(unit, from, moves);
+		if(cost < moves && SPReachCityEdge(observer, unit, next, center, distance - 1, moves - cost))
+			return true;
+	}
+	return false;
+}
+
+// Inspect every visible combatant in a stack. An artillery unit on top
+// must not hide a tank or a melee ship. Only the owner of the unit taking
+// the city can supply a relief garrison.
+void SPInspectApproach(SPFront& front, CvPlayer* player, CvCity* city, CvPlot* plot, int distance, int occupier)
+{
+	bool covered = false;
+	bool land = false;
+	bool reserve = false;
+	CvPlot* center = city->plot();
+	for(int i = 0; i < plot->getNumUnits(); ++i)
+	{
+		CvUnit* unit = plot->getUnitByIndex(i);
+		if(!unit || unit->isInvisible(player->getTeam(), false) || unit->isDelayedDeath() ||
+			unit->isCargo() || unit->isEmbarked() ||
+			(unit->getDomainType() != DOMAIN_LAND && unit->getDomainType() != DOMAIN_SEA))
+			continue;
+		const bool ship = unit->getDomainType() == DOMAIN_SEA;
+		if(unit->getOwner() == player->GetID())
+		{
+			if(distance > 2 || unit->GetID() == occupier || !unit->IsCanDefend() || plot->isCity() ||
+				unit->GetCurrHitPoints() * 2 < unit->GetMaxHitPoints())
+				continue;
+			if(distance == 1)
+			{
+				covered = true;
+				land = land || !ship;
+			}
+			else if(!ship && !reserve && !unit->isFighting() && unit->getArmyID() == FFreeList::INVALID_INDEX &&
+				unit->GetCurrHitPoints() * 3 >= unit->GetMaxHitPoints() * 2 &&
+				SPReachCityEdge(player, unit, plot, center, distance, unit->maxMoves()))
+				reserve = true;
+			continue;
+		}
+
+		if(unit->isBarbarian() || !GET_TEAM(player->getTeam()).isAtWar(unit->getTeam()))
+			continue;
+		const bool melee = !unit->isNoCapture() && unit->IsCanAttackWithMove() &&
+			(!ship || center->isCoastalLand()) &&
+			SPReachCityEdge(player, unit, plot, center, distance, unit->maxMoves());
+		if(!melee && !(distance <= 2 && unit->IsCanAttackRanged() &&
+			unit->canEverRangeStrikeAt(city->getX(), city->getY())))
+			continue;
+		if(!melee)
+			++front.pressure.fire;
+		else if(distance == 1)
+			++front.pressure.adjacent;
+		else
+		{
+			++front.pressure.approaching;
+			if(distance > 2)
+				++front.occupation.mobile;
+		}
+		SPCountThreat(front, city, plot, unit, melee, distance == 1);
+	}
+	// One screen position per hex, even if the plot allows stacking.
+	if(covered)
+		++front.pressure.cover;
+	if(land)
+		++front.occupation.landCover;
+	if(reserve)
+		++front.occupation.relief;
+}
+
 SPFront SPInspectFront(CvPlayer* player, CvCity* city, int occupierID)
 {
 	SPFront front = {};
 	CvPlot* center = city->plot();
-	for(int dx = -2; dx <= 2; ++dx)
+	// Wider scan for vulnerable objectives and recent occupations only.
+	const bool watch = SPRecentCity(city) || player->GetMilitaryAI()->GetSPReversals(center->GetPlotIndex()) ||
+		(city->getOwner() != player->GetID() && (occupierID != -1 || city->getDamage() * 2 >= city->GetMaxHitPoints()));
+	const int radius = watch ? SPOccupation::RADIUS : 2;
+	for(int dx = -radius; dx <= radius; ++dx)
 	{
-		for(int dy = -2; dy <= 2; ++dy)
+		for(int dy = -radius; dy <= radius; ++dy)
 		{
-			CvPlot* plot = plotXYWithRangeCheck(city->getX(), city->getY(), dx, dy, 2);
+			CvPlot* plot = plotXYWithRangeCheck(city->getX(), city->getY(), dx, dy, radius);
 			if(!plot || plot == center || !plot->isVisible(player->getTeam(), false))
 				continue;
+			if(watch)
+			{
+				if(plot->getNumUnits())
+					SPInspectApproach(front, player, city, plot, SPDistance(center, plot), occupierID);
+				continue;
+			}
 			const bool close = SPDistance(center, plot) == 1;
 			if(close && plot->getNumDefenders(player->GetID()))
 			{
@@ -598,19 +716,7 @@ SPFront SPInspectFront(CvPlayer* player, CvCity* city, int occupierID)
 			else
 				++front.pressure.fire;
 
-			// Approximate one strike using visible base strength and current health.
-			// The defender's buildings and garrison may change during conquest.
-			const int strength = melee ? enemy->GetBaseCombatStrength() : enemy->GetBaseRangedCombatStrength();
-			const int hit = enemy->getCombatDamage(max(1, strength * 100), max(1, city->getStrengthValue()),
-				enemy->getDamage(), false, false, true);
-			front.pressure.damage += hit;
-			const int score = (melee ? 400 : 0) + (close ? 150 : 0) + min(100, hit) +
-				100 * enemy->getDamage() / max(1, enemy->GetMaxHitPoints());
-			if(!plot->isCity() && score > front.threatScore)
-			{
-				front.threatScore = score;
-				front.threat = plot;
-			}
+			SPCountThreat(front, city, plot, enemy, melee, close);
 		}
 	}
 	return front;
@@ -1106,16 +1212,48 @@ void SPRebuildSieges(CvTacticalAI& ai)
 	}
 }
 
+// Record the reason separately from the older value/cost estimate. A
+// preparation and a later queue pass can evaluate the same target again.
+bool SPDelayOccupation(CvTacticalAI& ai, CvCity* city, const SPFront& front,
+	int occupier, int health, int afterCapture, bool preparation)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	const int plot = city->plot()->GetPlotIndex();
+	const int losses = player->GetMilitaryAI()->GetSPReversals(plot);
+	if(!losses && !front.occupation.mobile)
+		return false;
+	const int age = player->GetMilitaryAI()->GetSPLossAge(plot);
+	const bool strategic = city->isCapital() || city->IsOriginalCapital() || city->getOriginalOwner() == player->GetID();
+	CvUnit* unit = occupier < 0 ? NULL : player->getUnit(occupier);
+	const SPFrontline& p = front.pressure;
+	const SPOccupation& holding = front.occupation;
+	const SPOccupation::Decision decision = holding.Assess(losses, age, strategic, p.adjacent + p.approaching,
+		p.fire, p.damage, afterCapture, p.cover, health, unit && unit->getDomainType() == DOMAIN_SEA);
+	if(GC.getLogging() && GC.getAILogging())
+	{
+		CvString msg;
+		msg.Format("SP8 %s x=%d y=%d unit=%d prepare=%d losses=%d age=%d mobile=%d melee=%d fire=%d damage=%d cityhp=%d cover=%d land=%d relief=%d health=%d",
+			decision == SPOccupation::RESET_LINE ? "Reset" : decision == SPOccupation::EXPOSED ? "Exposed" :
+			decision == SPOccupation::NO_RELIEF ? "Relief" : "Clear", city->getX(), city->getY(), occupier,
+			preparation ? 1 : 0, losses, age, holding.mobile, p.adjacent + p.approaching, p.fire, p.damage,
+			afterCapture, p.cover, holding.landCover, holding.relief, health);
+		ai.LogTacticalMessage(msg);
+	}
+	return decision != SPOccupation::PROCEED;
+}
+
 // Apply to the actual attack queue, including damage-only passes which
 // can otherwise send a second wave into the same counterattack.
-bool SPContainSiege(CvTacticalAI& ai, CvCity* city, int occupier, const SPFrontline& front)
+bool SPContainSiege(CvTacticalAI& ai, CvCity* city, int occupier, const SPFront& inspection)
 {
+	const SPFrontline& front = inspection.pressure;
 	CvPlayer* player = ai.m_pPlayer;
 	const int now = GC.getGame().getGameTurn();
 	SPSiegeRecord* record = SPSite(ai, city);
 	const bool recovering = record && record->Recovering(now);
 	const int pressure = SPPressure(player, city);
-	if(!front.adjacent && !front.approaching && !recovering && pressure < 2)
+	if(!front.adjacent && !front.approaching && !recovering && pressure < 2 &&
+		!player->GetMilitaryAI()->GetSPReversals(city->plot()->GetPlotIndex()))
 		return false;
 	const PlayerTypes enemy = city->getOwner();
 	bool strained = false;
@@ -1168,7 +1306,8 @@ bool SPContainSiege(CvTacticalAI& ai, CvCity* city, int occupier, const SPFrontl
 	}
 	// During recovery allow ranged support, but do not move a new melee
 	// wave up blindly. A fresh adjacent candidate gets its own assessment.
-	if(recovering && !unit)
+	const int healthAfter = unit ? 100 * max(0, remaining) / max(1, unit->GetMaxHitPoints()) : 100;
+	if(SPDelayOccupation(ai, city, inspection, occupier, healthAfter, afterCapture, false) || (recovering && !unit))
 		cost = max(cost, value + 1);
 	const bool contain = cost > value;
 	if(GC.getLogging() && GC.getAILogging())
@@ -1194,14 +1333,17 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvTacticalTarget& target, CvPlot* center
 	const bool recentLoss = SPRecentCity(city) && city->getPreviousOwner() == player->GetID();
 	const int hp = city->GetMaxHitPoints();
 	const int afterCapture = max(1, hp - hp * GC.getCITY_CAPTURE_DAMAGE_PERCENT() / 100);
-	if(!front.pressure.Exposed(afterCapture, recentLoss))
+	// A setback can justify counterfire even when the visible city is
+	// empty. Re-evaluate after any move, and again on the actual queue.
+	const bool stop = SPDelayOccupation(ai, city, front, occupier, 100, afterCapture, true);
+	if(!stop && !front.pressure.Exposed(afterCapture, recentLoss))
 		return regroupOnly;
 
-	const bool wait = front.pressure.WaitForSupport(recentLoss);
-	const bool suppressed = SPCoverFire(ai, center, front, occupier, !recentLoss, "Suppress");
+	const bool wait = stop || front.pressure.WaitForSupport(recentLoss);
+	const bool suppressed = SPCoverFire(ai, center, front, occupier, !recentLoss && !stop, "Suppress");
 	if(!suppressed && !wait)
 		return regroupOnly;
-	if(!suppressed)
+	if(!suppressed && !stop)
 		SPLogFront(ai, "Defer", center, occupier, front);
 
 	if(!IsSPEnemyCity(player, target, center))
@@ -1217,8 +1359,9 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvTacticalTarget& target, CvPlot* center
 	// Do not strip the field army on repeated tactical passes. Stop bringing
 	// units forward once there is both an occupier and adequate local cover.
 	const SPFront cleared = SPInspectFront(player, center->getPlotCity(), occupier);
-	const int reinforcement = cleared.pressure.NeedsRally(occupier != -1) ?
-		SPRallySiege(ai, center, cleared.pressure.StageOutside(afterCapture)) : -1;
+	const bool needRelief = stop && !cleared.occupation.landCover && !cleared.occupation.relief;
+	const int reinforcement = (needRelief || cleared.pressure.NeedsRally(occupier != -1)) ?
+		SPRallySiege(ai, center, stop || cleared.pressure.StageOutside(afterCapture)) : -1;
 	if(!IsSPEnemyCity(player, target, center) || ai.PlotAlreadyTargeted(center) != -1)
 		return true;
 
@@ -1244,7 +1387,7 @@ bool SPPrepareAssault(CvTacticalAI& ai, CvTacticalTarget& target, CvPlot* center
 	const int ready = ChooseSPCapturer(player, center, ai.m_CurrentMoveUnits);
 	const SPFront updated = SPInspectFront(player, city, ready);
 	if(ready != -1 && updated.pressure.CanResume(max(1, required), expected, afterCapture) &&
-		!SPContainSiege(ai, city, ready, updated.pressure))
+		!SPContainSiege(ai, city, ready, updated))
 	{
 		required = max(1, required);
 		target.SetAuxIntData(required);
@@ -1267,7 +1410,7 @@ CvPlot* SPScreenPost(CvPlayer* player, CvPlot* center, CvPlot* threat)
 	{
 		CvPlot* post = plotDirection(center->getX(), center->getY(), (DirectionTypes)dir);
 		if(!post || !post->isVisible(player->getTeam(), false) || post->getOwner() != player->GetID() || post->isCity() || post->isWater() ||
-			post->isMountain() || post->isImpassable() || SPDistance(post, threat) != 1 ||
+			post->isMountain() || post->isImpassable() || SPDistance(post, threat) != max(1, SPDistance(center, threat) - 1) ||
 			post->isVisibleEnemyUnit(player->GetID()))
 			continue;
 		if(post->getNumDefenders(player->GetID()))
@@ -7614,7 +7757,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 	const bool captureOnly = spSiege && pTarget->GetAuxIntData() <= 1;
 	int capturer = spSiege ? ChooseSPCapturer(m_pPlayer, pTargetPlot, m_CurrentMoveUnits) : -1;
 	const bool contain = spSiege && SPContainSiege(*this, pTargetPlot->getPlotCity(), capturer,
-		SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), capturer).pressure);
+		SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), capturer));
 	if(contain)
 	{
 		if(captureOnly)
@@ -8029,7 +8172,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 								// A newly adjacent attacker can have different health and cover.
 								if(spSiege && (!IsSPEnemyCity(m_pPlayer, *pTarget, pTargetPlot) ||
 									(pUnit->GetID() != capturer && SPContainSiege(*this, pTargetPlot->getPlotCity(), pUnit->GetID(),
-										SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), pUnit->GetID()).pressure))))
+										SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), pUnit->GetID())))))
 									continue;
 								// Queue up this attack
 								if(QueueAttack((void*)pUnit.pointer(), pTarget, false /*bRanged*/, false /*bCity*/))

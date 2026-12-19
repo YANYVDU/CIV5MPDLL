@@ -11,6 +11,7 @@
 #define CIV5_MILITARY_AI_H
 
 #include "SPWarLosses.h"
+#include "SPCampaignMemory.h"
 
 struct SPMilitaryPlan;
 
@@ -190,6 +191,9 @@ public:
 	void RecordSPCombat(PlayerTypes enemy, bool lost);
 	int GetSPWarPressure(PlayerTypes enemy) const;
 	int GetSPRecentLosses(PlayerTypes enemy) const;
+	void RecordSPCityChange(int plotIndex, bool gained, bool conquest);
+	int GetSPReversals(int plotIndex) const;
+	int GetSPLossAge(int plotIndex) const;
 #if defined(MOD_API_EXTENSIONS)
 	void UseStrategy(MilitaryAIStrategyTypes eStrategy, bool bUsingStrategy);
 #endif
@@ -363,6 +367,7 @@ private:
 	DefenseState m_eNavalDefenseState;
 
 	SPWarLosses m_spWarLosses[MAX_MAJOR_CIVS];
+	SPCampaignMemory m_spCampaign;
 };
 
 namespace MilitaryAIHelpers
