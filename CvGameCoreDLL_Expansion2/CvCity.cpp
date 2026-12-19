@@ -20187,6 +20187,8 @@ int CvCity::CreateUnit(UnitTypes eUnitType, bool bIsGold, bool bIsFaith, UnitAIT
 		}
 		
 	}
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3)
+		thisPlayer.GetMilitaryAI()->RecordSPRecruit(*pUnit, bIsGold || bIsFaith);
 	return pUnit->GetID();
 }
 

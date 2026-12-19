@@ -20,6 +20,7 @@
 #include "CvReplayMessage.h"
 #include "SPFrontline.h"
 #include "SPOccupation.h"
+#include "SPAssaultWave.h"
 #include "LintFree.h"
 
 CvTacticalUnit::CvTacticalUnit() :
@@ -1506,6 +1507,16 @@ void SPDefendCity(CvTacticalAI& ai, CvCity* city, bool justTaken)
 	}
 }
 
+void SPLogWave(CvTacticalAI& ai, const char* action, const SPAssaultWave& wave, CvPlot* plot, int id, int health)
+{
+	if(!GC.getLogging() || !GC.getAILogging())
+		return;
+	CvString message;
+	message.Format("SP9 %s x=%d y=%d unit=%d hp=%d budget=%d stretch=%d queued=%d sent=%d",
+		action, plot->getX(), plot->getY(), id, health, wave.pressure, wave.stretch, wave.queued, wave.sent ? 1 : 0);
+	ai.LogTacticalMessage(message);
+}
+
 // Make room for fresh troops without moving garrisons or units already
 // assigned to an operation. Drain the tactical pool only on verified arrival.
 void SPReformLine(CvTacticalAI& ai, int id)
@@ -1522,11 +1533,16 @@ void SPReformLine(CvTacticalAI& ai, int id)
 		return;
 	const int danger = player->GetPlotDanger(*from);
 	CvCity* failed = hp < 75 ? SPRecoveringFront(ai, from) : NULL;
+	SPAssaultWave strain = {};
+	if(outside && hp <= 70)
+		strain.stretch = player->GetMilitaryAI()->GetSPFrontStretch(from);
 	if(danger <= 0)
 	{
 		// Rest in place. finishMoves would count as movement and prevent
 		// the normal start-of-turn heal. Leave friendly city screens alone.
-		if(!failed || SPDistance(from, failed->plot()) <= 2 || SPInContact(player, from) ||
+		// A depleted second echelon can also heal between sieges.
+		if((!failed && !(strain.stretch >= 2 && hp <= 50)) ||
+			(failed && SPDistance(from, failed->plot()) <= 2) || SPInContact(player, from) ||
 			!unit->canHeal(from) || unit->healRate(from) <= 0)
 			return;
 		for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
@@ -1535,11 +1551,14 @@ void SPReformLine(CvTacticalAI& ai, int id)
 			if(nearCity && nearCity->getOwner() == player->GetID() && nearCity->isCity())
 				return;
 		}
-		CvPlot* center = failed->plot();
-		const int pressure = SPPressure(player, failed);
+		CvPlot* center = failed ? failed->plot() : from;
+		const int pressure = failed ? SPPressure(player, failed) : 0;
 		unit->PushMission(unit->canFortify(from) ? CvTypes::getMISSION_FORTIFY() : CvTypes::getMISSION_SKIP());
 		ai.UnitProcessed(id);
-		SPLogCampaign(ai, "Rest", center, id, hp, pressure);
+		if(failed)
+			SPLogCampaign(ai, "Rest", center, id, hp, pressure);
+		else
+			SPLogWave(ai, "Recover", strain, from, id, hp);
 		return;
 	}
 	int enemies = 0, friends = 0;
@@ -1549,8 +1568,16 @@ void SPReformLine(CvTacticalAI& ai, int id)
 		CvPlot* plot = plotDirection(from->getX(), from->getY(), (DirectionTypes)dir);
 		if(!plot || !plot->isVisible(player->getTeam(), false))
 			continue;
-		if(SPVisibleEnemy(player, plot))
+		CvUnit* enemy = SPVisibleEnemy(player, plot);
+		if(enemy)
+		{
 			++enemies;
+			if(outside && hp <= 70 && enemy->getOwner() >= 0 && enemy->getOwner() < MAX_MAJOR_CIVS)
+			{
+				const int budget = player->GetMilitaryAI()->GetSPBudgetPressure(enemy->getOwner());
+				strain.pressure = max(strain.pressure, budget);
+			}
+		}
 		if(plot->getNumDefenders(player->GetID()))
 			++friends;
 		if(plot->isCity() && plot->getOwner() == player->GetID())
@@ -1562,8 +1589,11 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	const int pressure = failed ? SPPressure(player, failed) : 0;
 	const bool regroup = failed && outside && !screening && SPDistance(from, battle) <= 2 &&
 		(hp <= 55 || (pressure >= 2 && hp <= 65));
-	const bool withdraw = regroup || SPWarObjective::BreakContact(hp, enemies, friends, outside);
-	const bool rotate = enemies > 0 && hp <= 55 && enemies <= friends + 1;
+	const bool disengage = regroup || SPWarObjective::BreakContact(hp, enemies, friends, outside);
+	const bool extract = !disengage && !screening && strain.Extract(hp, enemies, friends);
+	const bool withdraw = disengage || extract;
+	const bool early = hp > 55 && !screening && strain.Relieve(hp, enemies, friends);
+	const bool rotate = early || (enemies > 0 && hp <= 55 && enemies <= friends + 1);
 	if(!withdraw && !rotate)
 		return;
 
@@ -1589,6 +1619,9 @@ void SPReformLine(CvTacticalAI& ai, int id)
 			// The swap mission addresses a plot, not the replacement's ID.
 			const bool canSwap = rear->getNumUnits() == 1 && player->GetPlotDanger(*rear) < danger &&
 				rear->isValidDomainForAction(*unit) && unit->CanSwapWithUnitHere(*rear);
+			// Earlier rotation may only replace the line in one action.
+			if(early && (!canSwap || 100 * fresh->GetCurrHitPoints() < (hp + 20) * fresh->GetMaxHitPoints()))
+				continue;
 			const int score = fresh->GetBaseCombatStrength() + (canSwap ? 10000 : 0);
 			if(score > strength)
 			{
@@ -1667,8 +1700,10 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	if(GC.getLogging() && GC.getAILogging())
 	{
 		CvString message;
-		message.Format("SP6 %s x=%d y=%d unit=%d tx=%d ty=%d relief=%d hp=%d danger=%d safe=%d",
-			relief == -1 ? "Withdraw" : "Rotate", from->getX(), from->getY(), id,
+		const char* action = relief == -1 ? (extract ? "SP9 Extract" : "SP6 Withdraw") :
+			(early ? "SP9 Rotate" : "SP6 Rotate");
+		message.Format("%s x=%d y=%d unit=%d tx=%d ty=%d relief=%d hp=%d danger=%d safe=%d",
+			action, from->getX(), from->getY(), id,
 			destination->getX(), destination->getY(), relief, hp, danger, safe);
 		ai.LogTacticalMessage(message);
 	}
@@ -7833,8 +7868,24 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 		}
 	}
 
+	SPAssaultWave wave = {};
 	if(spSiege)
+	{
 		iDamageRemaining = max(0, pTarget->GetAuxIntData() - 1);
+		// A sweep may have changed the target. No occupancy check can be
+		// made with a stale city pointer.
+		if(!contain && IsSPEnemyCity(m_pPlayer, *pTarget, pTargetPlot) && pTargetPlot->getOwner() < MAX_MAJOR_CIVS)
+		{
+			CvCity* city = pTargetPlot->getPlotCity();
+			if(city->getOriginalOwner() != m_pPlayer->GetID() && !pTargetPlot->IsFriendlyTerritory(m_pPlayer->GetID()))
+			{
+				wave.pressure = m_pPlayer->GetMilitaryAI()->GetSPBudgetPressure(city->getOwner());
+				wave.stretch = m_pPlayer->GetMilitaryAI()->GetSPFrontStretch(pTargetPlot);
+				const SPSiegeRecord* history = SPSite(*this, city);
+				wave.sent = history && history->lastAttack == GC.getGame().getGameTurn() && history->melee;
+			}
+		}
+	}
 
 #if defined(MOD_AI_SMART_V3)
 	if (MOD_AI_SMART_V3)
@@ -7878,6 +7929,15 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 								// Do not crowd an undefended final approach with the rest of the army.
 								if(captureOnly && capturer != -1)
 									continue;
+								if(wave.Limited() && !captureOnly)
+								{
+									const int health = 100 * pUnit->GetCurrHitPoints() / max(1, pUnit->GetMaxHitPoints());
+									if(!wave.Advance(health, capturer != -1))
+									{
+										SPLogWave(*this, "Hold", wave, pTargetPlot, pUnit->GetID(), health);
+										continue;
+									}
+								}
 								std::vector<CvPlot*>::iterator it;
 
 								for (it = plotList.begin(); it != plotList.end(); it++)
@@ -7887,6 +7947,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 										// Move up there
 										pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), (*it)->getX(), (*it)->getY());
 										plotList.erase(it);
+										++wave.staged;
 										unitHasMoved = true;
 										break;
 									}
@@ -7905,6 +7966,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 									// Move up if we can
 									if (MoveToEmptySpaceNearTarget(pUnit, pTargetPlot, (pUnit->getDomainType() == DOMAIN_LAND)))
 									{
+										++wave.staged;
 										if(GC.getLogging() && GC.getAILogging())
 										{
 											CvString strMsg;
@@ -8174,6 +8236,21 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 									(pUnit->GetID() != capturer && SPContainSiege(*this, pTargetPlot->getPlotCity(), pUnit->GetID(),
 										SPInspectFront(m_pPlayer, pTargetPlot->getPlotCity(), pUnit->GetID())))))
 									continue;
+								// The ranged queue and earlier melee assignments have
+								// already reduced the remaining damage. Leave unneeded
+								// troops free for a different action or next turn.
+								if(wave.Limited())
+								{
+									const int health = 100 * max(0, pUnit->GetCurrHitPoints() - m_CurrentMoveUnits[iI].GetExpectedSelfDamage()) /
+										max(1, pUnit->GetMaxHitPoints());
+									if(!wave.Commit(health, m_CurrentMoveUnits[iI].GetExpectedTargetDamage(), iDamageRemaining))
+									{
+										SPLogWave(*this, "Reserve", wave, pTargetPlot, pUnit->GetID(), health);
+										continue;
+									}
+									++wave.queued;
+									SPLogWave(*this, "Assault", wave, pTargetPlot, pUnit->GetID(), health);
+								}
 								// Queue up this attack
 								if(QueueAttack((void*)pUnit.pointer(), pTarget, false /*bRanged*/, false /*bCity*/))
 								{

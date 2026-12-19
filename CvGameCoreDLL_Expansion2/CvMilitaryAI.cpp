@@ -324,6 +324,9 @@ void CvMilitaryAI::Reset()
 	for(iI = 0; iI < MAX_MAJOR_CIVS; ++iI)
 		m_spWarLosses[iI].Reset();
 	m_spCampaign.Reset();
+	m_spBudget.Reset();
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+		m_spProgress[i].Reset();
 
 	m_iTotalThreatWeight = 1;  // Don't ever assume there is no threat at all
 	m_eArmyTypeBeingBuilt = NO_ARMY_TYPE;
@@ -421,13 +424,29 @@ void CvMilitaryAI::Read(FDataStream& kStream)
 		m_spCampaign.Read(kStream);
 	else
 		m_spCampaign.Reset();
+
+	if(uiVersion >= 4)
+	{
+		m_spBudget.Read(kStream);
+		for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+		{
+			SPCampaignProgress& p = m_spProgress[i];
+			kStream >> p.peace >> p.stalled >> p.lastGain;
+		}
+	}
+	else
+	{
+		m_spBudget.Reset();
+		for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+			m_spProgress[i].Reset();
+	}
 }
 
 /// Serialization write
 void CvMilitaryAI::Write(FDataStream& kStream)
 {
 	// Current version number
-	uint uiVersion = 3;
+	uint uiVersion = 4;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -454,6 +473,12 @@ void CvMilitaryAI::Write(FDataStream& kStream)
 		}
 	}
 	m_spCampaign.Write(kStream);
+	m_spBudget.Write(kStream);
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		const SPCampaignProgress& p = m_spProgress[i];
+		kStream << p.peace << p.stalled << p.lastGain;
+	}
 }
 
 /// Returns the Player object the Strategies are associated with
@@ -622,7 +647,7 @@ static void PlanSPLandForces(CvPlayer& player, SPMilitaryPlan& plan)
 static bool SPActiveWar(CvPlayer& self, PlayerTypes enemy)
 {
 	return MOD_SP_SMART_AI && MOD_AI_SMART_V3 && self.isMajorCiv() && !self.isHuman() &&
-		enemy >= 0 && enemy < MAX_MAJOR_CIVS && enemy != self.GetID() &&
+		enemy >= 0 && enemy < MAX_MAJOR_CIVS && enemy != self.GetID() && GET_PLAYER(enemy).isAlive() &&
 		GET_TEAM(self.getTeam()).isAtWar(GET_PLAYER(enemy).getTeam());
 }
 
@@ -668,6 +693,181 @@ int CvMilitaryAI::GetSPLossAge(int plotIndex) const
 	return m_spCampaign.LossAge(plotIndex, GC.getGame().getElapsedGameTurns());
 }
 
+void CvMilitaryAI::RecordSPRecruit(CvUnit& unit, bool paid)
+{
+	if(!MOD_SP_SMART_AI || !MOD_AI_SMART_V3 || !m_pPlayer->isMajorCiv() || m_pPlayer->isHuman() ||
+		unit.IsCheat() || unit.isDelayedDeath())
+		return;
+	const CvUnitEntry& info = unit.getUnitInfo();
+	if(info.GetCombat() > 0 || info.GetRangedCombat() > 0)
+		m_spBudget.Credit(GC.getGame().getElapsedGameTurns(), paid);
+}
+
+int CvMilitaryAI::GetSPBudgetPressure(PlayerTypes enemy) const
+{
+	const SPWarLosses::Totals t = RecentSPCombat(enemy);
+	return m_spBudget.Pressure(GC.getGame().getElapsedGameTurns(), t.losses, t.kills, t.losingTurns, t.latest);
+}
+
+int CvMilitaryAI::GetSPStalemate(PlayerTypes enemy) const
+{
+	if(!SPActiveWar(*m_pPlayer, enemy))
+		return 0;
+	const SPCampaignProgress& progress = m_spProgress[enemy];
+	const int treaty = GET_TEAM(m_pPlayer->getTeam()).GetTurnMadePeaceTreatyWithTeam(GET_PLAYER(enemy).getTeam());
+	return progress.peace == treaty ? progress.stalled : 0;
+}
+
+int CvMilitaryAI::GetSPFrontStretch(CvPlot* target) const
+{
+	if(!target || !target->isVisible(m_pPlayer->getTeam(), false) || target->getOwner() == m_pPlayer->GetID())
+		return 0;
+	const int now = GC.getGame().getGameTurn();
+	int index;
+	int distance = 99;
+	bool sameArea = false;
+	for(CvCity* city = m_pPlayer->firstCity(&index); city; city = m_pPlayer->nextCity(&index))
+	{
+		// A recently occupied city is not yet a supply base.
+		if(city->IsRazing() || city->IsResistance() ||
+			(city->getOriginalOwner() != m_pPlayer->GetID() && now - city->getGameTurnAcquired() < 4))
+			continue;
+		const int d = plotDistance(city->getX(), city->getY(), target->getX(), target->getY());
+		if(d <= 3)
+			return 0;
+		if(d < distance || (d == distance && city->getArea() == target->getArea()))
+		{
+			distance = d;
+			sameArea = city->getArea() == target->getArea();
+		}
+	}
+	int support = 0;
+	for(int dx = -2; dx <= 2 && support < 3; ++dx)
+	{
+		for(int dy = -2; dy <= 2 && support < 3; ++dy)
+		{
+			CvPlot* nearby = plotXYWithRangeCheck(target->getX(), target->getY(), dx, dy, 2);
+			if(!nearby || nearby == target || !nearby->isVisible(m_pPlayer->getTeam(), false))
+				continue;
+			for(int i = 0; i < nearby->getNumUnits(); ++i)
+			{
+				CvUnit* unit = nearby->getUnitByIndex(i);
+				if(unit && unit->getOwner() == m_pPlayer->GetID() && !unit->isDelayedDeath() &&
+					!unit->isEmbarked() && !unit->IsCheat() && unit->IsCanDefend() &&
+					unit->GetCurrHitPoints() * 2 >= unit->GetMaxHitPoints())
+				{
+					++support;
+					break;
+				}
+			}
+		}
+	}
+	CvCity* objective = target->getPlotCity();
+	return SPCampaignProgress::Stretch(distance, support, !sameArea,
+		objective && objective->getOriginalOwner() == m_pPlayer->GetID());
+}
+
+void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
+{
+	const int now = GC.getGame().getElapsedGameTurns();
+	SPReplacementBudget& b = m_spBudget;
+	if(b.lastUpdate == now)
+		return;
+	b.lastUpdate = now;
+	b.cities = m_pPlayer->getNumCities();
+	b.fronts = plan.fronts;
+	b.emergency = plan.fallingBack || plan.threatenedCities > 0;
+	b.shortage = plan.manpower <= 0 || (plan.limitedTroops && plan.freeTroops <= 0) ||
+		(plan.income < 0 && plan.gold / 5 < -plan.income);
+	b.target = m_iRecommendedMilitarySize;
+	b.regular = b.marked = b.land = b.line = b.guns = b.navy = b.air = 0;
+	const int armor = GC.getInfoTypeForString("UNITCOMBAT_ARMOR", true);
+	int index;
+	for(CvUnit* u = m_pPlayer->firstUnit(&index); u; u = m_pPlayer->nextUnit(&index))
+	{
+		if(u->isDelayedDeath() || (u->getUnitInfo().GetCombat() <= 0 && u->getUnitInfo().GetRangedCombat() <= 0))
+			continue;
+		if(u->IsCheat())
+		{
+			++b.marked;
+			continue;
+		}
+		++b.regular;
+		if(u->getDomainType() == DOMAIN_LAND)
+		{
+			const SPLandRole role = GetSPLandRole(*u, armor);
+			if(role != SP_OTHER)
+				++b.land;
+			if(role == SP_LINE)
+				++b.line;
+			if(role == SP_RANGED)
+				++b.guns;
+		}
+		else if(u->getDomainType() == DOMAIN_SEA)
+			++b.navy;
+		else if(u->getDomainType() == DOMAIN_AIR)
+			++b.air;
+	}
+
+	bool secured[MAX_MAJOR_CIVS] = {};
+	for(CvCity* city = m_pPlayer->firstCity(&index); city; city = m_pPlayer->nextCity(&index))
+	{
+		const PlayerTypes old = city->getPreviousOwner();
+		if(old >= 0 && old < MAX_MAJOR_CIVS && !city->IsRazing() &&
+			GC.getGame().getGameTurn() - city->getGameTurnAcquired() == 3)
+			secured[old] = true;
+	}
+	const SPReplacementBudget::Production replenished = b.Recent(now);
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		const PlayerTypes enemy = (PlayerTypes)i;
+		SPCampaignProgress& progress = m_spProgress[i];
+		if(!SPActiveWar(*m_pPlayer, enemy))
+		{
+			progress.Reset();
+			continue;
+		}
+		const SPWarLosses::Totals t = RecentSPCombat(enemy);
+		const int pressure = GetSPBudgetPressure(enemy);
+		const int peace = GET_TEAM(m_pPlayer->getTeam()).GetTurnMadePeaceTreatyWithTeam(GET_PLAYER(enemy).getTeam());
+		progress.Update(now, peace, secured[i], pressure, t.losses, t.kills, t.latest);
+		if(GC.getLogging() && GC.getAILogging())
+		{
+			FILogFile* log = LOGFILEMGR.GetLog("SPBudget.csv", FILogFile::kDontTimeStamp);
+			// Turn, player, enemy, trained, paid, regular, marked, share,
+			// deaths, kills, pressure, stalled turns, secured, fronts.
+			log->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+				GC.getGame().getGameTurn(), m_pPlayer->GetID(), i, replenished.trained, replenished.bought,
+				b.regular, b.marked, b.Allowance(now), t.losses, t.kills, pressure, progress.stalled,
+				(int)secured[i], b.fronts);
+		}
+	}
+}
+
+int CvMilitaryAI::GetSPBuildPercent(UnitTypes type, bool threatened) const
+{
+	const CvUnitEntry* info = GC.getUnitInfo(type);
+	if(!info || (info->GetCombat() <= 0 && info->GetRangedCombat() <= 0) ||
+		info->GetDefaultUnitAIType() == UNITAI_EXPLORE || info->GetDefaultUnitAIType() == UNITAI_MISSILE_AIR)
+		return 100;
+	// Do not raise a city order that NewHandicap would immediately delete.
+	if(m_pPlayer->getNumUnits() >= min(1000, 25 * m_pPlayer->getNumCities()))
+		return 0;
+	int pressure = 0;
+	if(m_spBudget.fronts)
+	{
+		for(int i = 0; i < MAX_MAJOR_CIVS && pressure < 2; ++i)
+			pressure = max(pressure, GetSPBudgetPressure((PlayerTypes)i));
+	}
+	const int role = info->GetDefaultUnitAIType();
+	const DomainTypes domain = (DomainTypes)info->GetDomainType();
+	typedef SPReplacementBudget Budget;
+	const Budget::Role category = domain == DOMAIN_SEA ? Budget::SHIP : domain == DOMAIN_AIR ? Budget::PLANE :
+		role == UNITAI_FAST_ATTACK ? Budget::MOBILE : role == UNITAI_COUNTER ? Budget::LINE :
+		info->GetRangedCombat() > 0 ? Budget::GUNS : Budget::LINE;
+	return m_spBudget.Weight(category, threatened, pressure);
+}
+
 /// Process through all the military activities for a player's turn
 void CvMilitaryAI::DoTurn()
 {
@@ -684,6 +884,7 @@ void CvMilitaryAI::DoTurn()
 	{
 		PlanSPLandForces(*m_pPlayer, plan);
 		m_iRecommendedMilitarySize = plan.Target(m_iMandatoryReserveSize, m_iNumLandUnits, m_pPlayer->getNumCities());
+		UpdateSPBudget(plan);
 	}
 	UpdateDefenseState();
 	UpdateMilitaryStrategies(plan);
@@ -1623,7 +1824,10 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 			objective->isCapital() || objective->IsOriginalCapital();
 		const int retention = m_spCampaign.CampaignPercent(objective->plot()->GetPlotIndex(),
 			GC.getGame().getElapsedGameTurns(), priority);
-		const int weight = campaign * sustain * retention / 10000;
+		const int stretch = GetSPFrontStretch(objective->plot());
+		const int budget = GetSPBudgetPressure(enemy);
+		const int funding = SPCampaignProgress::CommitPercent(stretch, budget, priority);
+		const int weight = campaign * sustain * retention * funding / 1000000;
 		// Scale without overflowing even at the top of the unsigned range.
 		uliRtnValue = uliRtnValue / 100 * weight + (uliRtnValue % 100) * weight / 100;
 	}

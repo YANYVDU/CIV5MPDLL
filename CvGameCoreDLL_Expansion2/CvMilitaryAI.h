@@ -12,6 +12,7 @@
 
 #include "SPWarLosses.h"
 #include "SPCampaignMemory.h"
+#include "SPReplacementBudget.h"
 
 struct SPMilitaryPlan;
 
@@ -194,6 +195,11 @@ public:
 	void RecordSPCityChange(int plotIndex, bool gained, bool conquest);
 	int GetSPReversals(int plotIndex) const;
 	int GetSPLossAge(int plotIndex) const;
+	void RecordSPRecruit(CvUnit& unit, bool paid);
+	int GetSPBudgetPressure(PlayerTypes enemy) const;
+	int GetSPStalemate(PlayerTypes enemy) const;
+	int GetSPFrontStretch(CvPlot* target) const;
+	int GetSPBuildPercent(UnitTypes type, bool threatened) const;
 #if defined(MOD_API_EXTENSIONS)
 	void UseStrategy(MilitaryAIStrategyTypes eStrategy, bool bUsingStrategy);
 #endif
@@ -312,6 +318,7 @@ private:
 	void UpdateDefenseState();
 	void WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
 	void UpdateMilitaryStrategies(const SPMilitaryPlan& plan);
+	void UpdateSPBudget(const SPMilitaryPlan& plan);
 	void UpdateOperations();
 	void MakeEmergencyPurchases();
 	void MakeOffensivePurchases();
@@ -368,6 +375,8 @@ private:
 
 	SPWarLosses m_spWarLosses[MAX_MAJOR_CIVS];
 	SPCampaignMemory m_spCampaign;
+	SPReplacementBudget m_spBudget;
+	SPCampaignProgress m_spProgress[MAX_MAJOR_CIVS];
 };
 
 namespace MilitaryAIHelpers
