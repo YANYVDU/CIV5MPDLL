@@ -8244,6 +8244,7 @@ void CvGame::doTurn()
 	GC.GetEngineUserInterface()->doTurn();
 
 	CvBarbarians::DoCamps();
+	CvBarbarians::DoCities();
 
 	CvBarbarians::DoUnits();
 
@@ -9437,6 +9438,9 @@ void CvGame::updateMoves()
 								int iNumTurnsFortified = pLoopUnit->getFortifyTurns();
 								IDInfo* pUnitNodeInner;
 								pUnitNodeInner = pLoopUnit->plot()->headUnitNode();
+								// A barbarian king stays in his city. If it is too full, one of the others has to go
+								if(CvBarbarians::IsKing(pLoopUnit.pointer()))
+									pUnitNodeInner = NULL;
 								while(pUnitNodeInner != NULL && !bMoveMe)
 								{
 									CvUnit* pLoopUnitInner = ::getUnit(*pUnitNodeInner);

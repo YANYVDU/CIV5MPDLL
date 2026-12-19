@@ -8,6 +8,7 @@
 
 #include "CustomMods.h"
 #include "CvGameCoreDLLPCH.h"
+#include "CvBarbarians.h"
 #include "CvGlobals.h"
 #include "CvArea.h"
 #include "CvMap.h"
@@ -2823,6 +2824,12 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 				bDoWarmonger = false;
 			}
 
+			// Nobody minds a barbarian city falling
+			if (pOldCity->isBarbarian())
+			{
+				bDoWarmonger = false;
+			}
+
 			if (bDoWarmonger)
 			{
 				CvDiplomacyAIHelpers::ApplyWarmongerPenalties(GetID(), pOldCity->getOwner(), pOldCity->isCapital());
@@ -2861,6 +2868,7 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	int iOldCityY = pOldCity->getY();
 	eOldOwner = pOldCity->getOwner();
 	eOriginalOwner = pOldCity->getOriginalOwner();
+	const int iOldCityID = pOldCity->GetID();
 	iGameTurnFounded = pOldCity->getGameTurnFounded();
 	iPopulation = pOldCity->getPopulation();
 	iOldPopulation = iPopulation;
@@ -3625,7 +3633,8 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	pCityPlot->setRevealed(GET_PLAYER(eOldOwner).getTeam(), true);
 
 	// If the old owner is "killed," then notify everyone's Grand Strategy AI
-	if(!bNoKillPunishment && GET_PLAYER(eOldOwner).getNumCities() == 0 && !GET_PLAYER(eOldOwner).GetPlayerTraits()->IsStaysAliveZeroCities())
+	// Barbarians live on without cities
+	if(!bNoKillPunishment && !GET_PLAYER(eOldOwner).isBarbarian() && GET_PLAYER(eOldOwner).getNumCities() == 0 && !GET_PLAYER(eOldOwner).GetPlayerTraits()->IsStaysAliveZeroCities())
 	{
 		if(!isMinorCiv() && !isBarbarian())
 		{
@@ -3911,6 +3920,11 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	if (bConquest && eOldOwner != NO_PLAYER && eOriginalOwner != GetID() && !GET_PLAYER(eOldOwner).isBarbarian())
 	{
 		ChangeNumCitiesCaptured(1);
+	}
+
+	if (eOldOwner == BARBARIAN_PLAYER)
+	{
+		CvBarbarians::DoCityTaken(iOldCityID, GetID());
 	}
 
 #if defined(MOD_API_EXTENSIONS)
@@ -4579,6 +4593,12 @@ bool CvPlayer::CanLiberatePlayer(PlayerTypes ePlayer)
 //	--------------------------------------------------------------------------------
 bool CvPlayer::CanLiberatePlayerCity(PlayerTypes ePlayer)
 {
+	// A city founded by barbarians has nobody to be given back to
+	if (GET_PLAYER(ePlayer).isBarbarian())
+	{
+		return false;
+	}
+
 	if (!GET_PLAYER(ePlayer).isAlive())
 	{
 		return CanLiberatePlayer(ePlayer);
@@ -5900,7 +5920,7 @@ void CvPlayer::doTurnPostDiplomacy()
 		}
 	}
 
-	if (isAlive() && getNumCities() > 0 && !isHuman() && !isMinorCiv())
+	if (isAlive() && getNumCities() > 0 && !isHuman() && !isMinorCiv() && !isBarbarian())
 	{
 		if (GetPlayerPolicies()->IsTimeToChooseIdeology() && GetPlayerPolicies()->GetLateGamePolicyTree() == NO_POLICY_BRANCH_TYPE)
 		{
@@ -6271,6 +6291,12 @@ void CvPlayer::RespositionInvalidUnits()
 			continue;
 		}
 
+		// A barbarian king stays in his city. If it is too full, one of the others has to go
+		if(CvBarbarians::IsKing(pLoopUnit))
+		{
+			continue;
+		}
+
 		CvPlot* pPlot = pLoopUnit->plot();
 		if(!pPlot)
 		{
@@ -6402,6 +6428,11 @@ void CvPlayer::updateTimers()
 	{
 		pLoopUnit->UpdateMission();
 		pLoopUnit->doDelayedDeath();
+	}
+
+	if(isBarbarian())
+	{
+		CvBarbarians::DoSurrenders();
 	}
 
 	GetDiplomacyAI()->update();
@@ -9050,6 +9081,14 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 		}
 	}
 
+	// A barbarian king's city trains what barbarian camps may spawn, on the same terms: no resources needed, and the
+	// last unit of each line stays available
+	const bool bBarbarianCity = isBarbarian() && CvBarbarians::IsKingsEnabled();
+	if(bBarbarianCity && !pUnitInfo.IsBarbarianCanTrait())
+	{
+		return false;
+	}
+
 	// Tech requirements
 	if(!(GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes)(pUnitInfo.GetPrereqAndTech()))))
 	{
@@ -9069,7 +9108,7 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 	}
 
 	// Obsolete Tech
-	if((TechTypes)pUnitInfo.GetObsoleteTech() != NO_TECH)
+	if((TechTypes)pUnitInfo.GetObsoleteTech() != NO_TECH && !(bBarbarianCity && pUnitInfo.IsBarbarianTraitTechObsolete()))
 	{
 		if(GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes)(pUnitInfo.GetObsoleteTech())))
 		{
@@ -9145,7 +9184,7 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 			CvResourceInfo* pkResourceInfo = GC.getResourceInfo(eResource);
 			if(pkResourceInfo)
 			{
-				const int iNumResource = pUnitInfo.GetResourceQuantityRequirement(eResource);
+				const int iNumResource = bBarbarianCity ? 0 : pUnitInfo.GetResourceQuantityRequirement(eResource);
 
 				if(iNumResource > 0)
 				{
@@ -21376,8 +21415,8 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 	{
 		if(pNewCapitalCity != NULL)
 		{
-			// Need to set our original capital x,y?
-			if(GetOriginalCapitalX() == -1 || GetOriginalCapitalY() == -1)
+			// Need to set our original capital x,y? Barbarians have none, all of their cities can be razed
+			if((GetOriginalCapitalX() == -1 || GetOriginalCapitalY() == -1) && !isBarbarian())
 			{
 				m_iOriginalCapitalX = pNewCapitalCity->getX();
 				m_iOriginalCapitalY = pNewCapitalCity->getY();
@@ -21444,8 +21483,8 @@ void CvPlayer::SetHasLostCapital(bool bValue, PlayerTypes eConqueror)
 		m_bLostCapital = bValue;
 		m_eConqueror = eConqueror;
 
-		// Don't really care if a City State lost its capital
-		if(!isMinorCiv())
+		// Don't really care if a City State or the barbarians lost their capital
+		if(!isMinorCiv() && !isBarbarian())
 		{
 			int iMostOriginalCapitals = 0;
 			TeamTypes eWinningTeam = NO_TEAM;
@@ -24655,6 +24694,9 @@ void CvPlayer::SetGetsScienceFromPlayer(PlayerTypes ePlayer, bool bNewValue)
 void CvPlayer::DoDeficit()
 {
 	if(GetPlayerTraits()->IsNoDoDeficit()) return;
+
+	// Barbarians have no treasury to look after, with a city or without
+	if(isBarbarian()) return;
 
 	int iNumMilitaryUnits = 0;
 
@@ -37763,6 +37805,12 @@ bool CvPlayer::CheckAndUpdateWarCasualtiesCounter()
 	}
 
 	this->SetWarCasualtiesCounter(0);
+
+	// Barbarians lose units all over the world, the few cities they have do not pay for that
+	if (this->isBarbarian())
+	{
+		return true;
+	}
 
 	// do population loss
 	CvCity *pCity = GetRandomCity();
