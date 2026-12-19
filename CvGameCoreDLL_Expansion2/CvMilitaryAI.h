@@ -10,6 +10,8 @@
 #ifndef CIV5_MILITARY_AI_H
 #define CIV5_MILITARY_AI_H
 
+#include "SPWarLosses.h"
+
 struct SPMilitaryPlan;
 
 enum DefenseState
@@ -185,6 +187,9 @@ public:
 		m_eArmyTypeBeingBuilt =  NO_ARMY_TYPE;
 	}
 	void DoTurn();
+	void RecordSPCombat(PlayerTypes enemy, bool lost);
+	int GetSPWarPressure(PlayerTypes enemy) const;
+	int GetSPRecentLosses(PlayerTypes enemy) const;
 #if defined(MOD_API_EXTENSIONS)
 	void UseStrategy(MilitaryAIStrategyTypes eStrategy, bool bUsingStrategy);
 #endif
@@ -293,6 +298,7 @@ public:
 private:
 
 	// Functions to process a turn
+	SPWarLosses::Totals RecentSPCombat(PlayerTypes enemy) const;
 	void UpdateBaseData();
 	void ScanForBarbarians();
 	void UpdateThreats();
@@ -355,6 +361,8 @@ private:
 	int m_iNumNavalAttacksRequested;
 	DefenseState m_eLandDefenseState;
 	DefenseState m_eNavalDefenseState;
+
+	SPWarLosses m_spWarLosses[MAX_MAJOR_CIVS];
 };
 
 namespace MilitaryAIHelpers

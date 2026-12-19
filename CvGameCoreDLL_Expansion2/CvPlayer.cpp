@@ -17354,6 +17354,17 @@ void CvPlayer::DoUnitKilledCombat(CvUnit* pKillingUnit, PlayerTypes eKilledPlaye
 	}
 
 	CvPlayerAI &pKilledPlayer = GET_PLAYER(eKilledPlayer);
+	// Record military combat deaths only. City strikes and some ordinary
+	// kills have no killing unit, so use the credited player's identity.
+	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && isMajorCiv() && pKilledPlayer.isMajorCiv())
+	{
+		const CvUnitEntry* casualty = GC.getUnitInfo(eUnitType);
+		if(casualty && (casualty->GetCombat() > 0 || casualty->GetRangedCombat() > 0))
+		{
+			GetMilitaryAI()->RecordSPCombat(eKilledPlayer, false);
+			pKilledPlayer.GetMilitaryAI()->RecordSPCombat(GetID(), true);
+		}
+	}
 #ifdef MOD_GLOBAL_WAR_CASUALTIES
 	if (MOD_GLOBAL_WAR_CASUALTIES)
 	{

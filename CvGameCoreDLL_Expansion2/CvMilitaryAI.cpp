@@ -321,6 +321,9 @@ void CvMilitaryAI::Reset()
 {
 	int iI;
 
+	for(iI = 0; iI < MAX_MAJOR_CIVS; ++iI)
+		m_spWarLosses[iI].Reset();
+
 	m_iTotalThreatWeight = 1;  // Don't ever assume there is no threat at all
 	m_eArmyTypeBeingBuilt = NO_ARMY_TYPE;
 
@@ -395,13 +398,30 @@ void CvMilitaryAI::Read(FDataStream& kStream)
 
 	ArrayWrapper<int> wrapm_paeLastTurnTargetValue(MAX_CIV_PLAYERS, m_paeLastTurnTargetValue);
 	kStream >> wrapm_paeLastTurnTargetValue;
+
+	// Older saves have no battle history. Never infer recent losses from
+	// the diplomatic totals, which also include transfers of cities.
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		m_spWarLosses[i].Reset();
+		if(uiVersion >= 2)
+		{
+			for(int j = 0; j < SPWarLosses::WINDOW; ++j)
+			{
+				SPWarLosses::Round& slot = m_spWarLosses[i].rounds[j];
+				kStream >> slot.turn;
+				kStream >> slot.losses;
+				kStream >> slot.kills;
+			}
+		}
+	}
 }
 
 /// Serialization write
 void CvMilitaryAI::Write(FDataStream& kStream)
 {
 	// Current version number
-	uint uiVersion = 1;
+	uint uiVersion = 2;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -416,6 +436,17 @@ void CvMilitaryAI::Write(FDataStream& kStream)
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnMilitaryThreat);
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnMilitaryStrength);
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnTargetValue);
+
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		for(int j = 0; j < SPWarLosses::WINDOW; ++j)
+		{
+			const SPWarLosses::Round& slot = m_spWarLosses[i].rounds[j];
+			kStream << slot.turn;
+			kStream << slot.losses;
+			kStream << slot.kills;
+		}
+	}
 }
 
 /// Returns the Player object the Strategies are associated with
@@ -577,6 +608,41 @@ static void PlanSPLandForces(CvPlayer& player, SPMilitaryPlan& plan)
 		plan.totalTroops = player.GetDomainTroopsTotal();
 	}
 #endif
+}
+
+// The casualty hook runs for both human and AI players, and during
+// another player's turn. A common elapsed-turn clock keeps both sides aligned.
+static bool SPActiveWar(CvPlayer& self, PlayerTypes enemy)
+{
+	return MOD_SP_SMART_AI && MOD_AI_SMART_V3 && self.isMajorCiv() && !self.isHuman() &&
+		enemy >= 0 && enemy < MAX_MAJOR_CIVS && enemy != self.GetID() &&
+		GET_TEAM(self.getTeam()).isAtWar(GET_PLAYER(enemy).getTeam());
+}
+
+void CvMilitaryAI::RecordSPCombat(PlayerTypes enemy, bool lost)
+{
+	if(SPActiveWar(*m_pPlayer, enemy))
+		m_spWarLosses[enemy].Record(GC.getGame().getElapsedGameTurns(), lost);
+}
+
+SPWarLosses::Totals CvMilitaryAI::RecentSPCombat(PlayerTypes enemy) const
+{
+	if(!SPActiveWar(*m_pPlayer, enemy))
+		return SPWarLosses::Totals();
+
+	const CvTeam& team = GET_TEAM(m_pPlayer->getTeam());
+	return m_spWarLosses[enemy].Recent(GC.getGame().getElapsedGameTurns(),
+		team.GetTurnMadePeaceTreatyWithTeam(GET_PLAYER(enemy).getTeam()));
+}
+
+int CvMilitaryAI::GetSPWarPressure(PlayerTypes enemy) const
+{
+	return RecentSPCombat(enemy).Pressure(m_pPlayer->getNumCities());
+}
+
+int CvMilitaryAI::GetSPRecentLosses(PlayerTypes enemy) const
+{
+	return RecentSPCombat(enemy).losses;
 }
 
 /// Process through all the military activities for a player's turn
@@ -1526,8 +1592,11 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 			objective->getOriginalOwner() == m_pPlayer->GetID(), objective->getNumWorldWonders() > 0);
 		const CvDiplomacyAI& diplo = *m_pPlayer->GetDiplomacyAI();
 		const WarStateTypes state = diplo.GetWarState(enemy);
-		const int weight = SPWarObjective::CampaignPercent(value, target.m_iPathLength, iRatio,
+		const int campaign = SPWarObjective::CampaignPercent(value, target.m_iPathLength, iRatio,
 			diplo.GetWarDamageLevel(enemy) >= WAR_DAMAGE_LEVEL_MAJOR, state == WAR_STATE_DEFENSIVE || state == WAR_STATE_NEARLY_DEFEATED);
+		const int sustain = SPWarLosses::CampaignPercent(GetSPWarPressure(enemy), value, target.m_iPathLength,
+			objective->getOriginalOwner() == m_pPlayer->GetID(), objective->isCapital() || objective->IsOriginalCapital());
+		const int weight = campaign * sustain / 100;
 		// Scale without overflowing even at the top of the unsigned range.
 		uliRtnValue = uliRtnValue / 100 * weight + (uliRtnValue % 100) * weight / 100;
 	}
