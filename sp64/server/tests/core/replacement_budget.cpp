@@ -37,6 +37,10 @@ int main()
 	b.target = 12;
 	assert(b.Weight(Budget::LINE, false, 3) > b.Weight(Budget::MOBILE, false, 3));
 	assert(b.Weight(Budget::GUNS, false, 3) > 100);
+	b.land = 18;
+	assert(b.Weight(Budget::LINE, false, 1) == 75);
+	assert(b.Weight(Budget::LINE, false, 3) > 100);
+	b.land = 6;
 	b.shortage = 1;
 	assert(b.Weight(Budget::LINE, false, 3) < 100);
 	assert(b.Weight(Budget::LINE, true, 3) > 100);

@@ -776,7 +776,8 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 	b.lastUpdate = now;
 	b.cities = m_pPlayer->getNumCities();
 	b.fronts = plan.fronts;
-	b.emergency = plan.fallingBack || plan.threatenedCities > 0;
+	// Baseline city threat is often positive even at peace.
+	b.emergency = plan.fallingBack || (plan.fronts > 0 && plan.heavyLosses);
 	b.shortage = plan.manpower <= 0 || (plan.limitedTroops && plan.freeTroops <= 0) ||
 		(plan.income < 0 && plan.gold / 5 < -plan.income);
 	b.target = m_iRecommendedMilitarySize;

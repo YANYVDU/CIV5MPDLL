@@ -208,7 +208,9 @@ int CvUnitProductionAI::GetTempWeightRevised(UnitTypes eUnit, int iTempWeight)
 
 	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && kPlayer.isMajorCiv() && !kPlayer.isHuman() && tempWeightRevised > 0)
 	{
-		const int pct = kPlayer.GetMilitaryAI()->GetSPBuildPercent(eUnit, isDefenseCriticalStatus || m_pCity->getThreatValue() > 0);
+		const bool threatened = isDefenseCriticalStatus || m_pCity->getDamage() > 0 ||
+			kPlayer.GetPlotDanger(*m_pCity->plot()) > 0;
+		const int pct = kPlayer.GetMilitaryAI()->GetSPBuildPercent(eUnit, threatened);
 		if(pct != 100)
 		{
 			const int before = tempWeightRevised;

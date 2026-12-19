@@ -117,7 +117,7 @@ struct SPReplacementBudget
 			pct -= 15;
 		if(shortage && !crisis)
 			pct = needed ? 95 : 65;
-		if(!needed && !crisis && land > target + cities && role != SHIP && role != PLANE)
+		if(!needed && !crisis && pressure < 2 && land > target + cities && role != SHIP && role != PLANE)
 			pct = 75;
 		return pct;
 	}

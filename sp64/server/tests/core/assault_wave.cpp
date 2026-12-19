@@ -33,5 +33,9 @@ int main()
 	w.pressure = 3;
 	w.stretch = 0;
 	assert(w.Size() == 1 && !w.Commit(30, 20, 80));
+	assert(w.ReliefReady(60, 80, false, true));
+	assert(w.ReliefReady(70, 95, true, false));
+	assert(!w.ReliefReady(70, 88, false, true));
+	assert(!w.ReliefReady(60, 95, false, false));
 	return 0;
 }

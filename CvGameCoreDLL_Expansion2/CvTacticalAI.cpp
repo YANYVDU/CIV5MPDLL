@@ -1602,6 +1602,7 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	int relief = -1;
 	int strength = 0;
 	CvPlot* swap = NULL;
+	CvPlot* reinforce = NULL;
 	if(rotate)
 	{
 		for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
@@ -1619,8 +1620,14 @@ void SPReformLine(CvTacticalAI& ai, int id)
 			// The swap mission addresses a plot, not the replacement's ID.
 			const bool canSwap = rear->getNumUnits() == 1 && player->GetPlotDanger(*rear) < danger &&
 				rear->isValidDomainForAction(*unit) && unit->CanSwapWithUnitHere(*rear);
-			// Earlier rotation may only replace the line in one action.
-			if(early && (!canSwap || 100 * fresh->GetCurrHitPoints() < (hp + 20) * fresh->GetMaxHitPoints()))
+			// A swap normally requires a full plot. With an open stack
+			// slot, move relief first so an interrupted move leaves cover.
+			const bool canReinforce = early && !canSwap && player->GetPlotDanger(*rear) < danger &&
+				rear->isValidDomainForAction(*unit) && unit->canMoveInto(*rear, CvUnit::MOVEFLAG_DESTINATION) &&
+				fresh->canMoveInto(*from, CvUnit::MOVEFLAG_DESTINATION) &&
+				TurnsToReachTarget(fresh, from, false, false, false, 1) <= 1 &&
+				TurnsToReachTarget(UnitHandle(unit), rear, false, false, false, 1) <= 1;
+			if(early && !strain.ReliefReady(hp, 100 * fresh->GetCurrHitPoints() / max(1, fresh->GetMaxHitPoints()), canSwap, canReinforce))
 				continue;
 			const int score = fresh->GetBaseCombatStrength() + (canSwap ? 10000 : 0);
 			if(score > strength)
@@ -1628,12 +1635,29 @@ void SPReformLine(CvTacticalAI& ai, int id)
 				strength = score;
 				relief = fresh->GetID();
 				swap = canSwap ? rear : NULL;
+				reinforce = canReinforce ? rear : NULL;
 			}
 		}
 	}
 
 	CvPlot* destination = swap;
-	if(!swap)
+	if(reinforce)
+	{
+		CvUnit* replacement = player->getUnit(relief);
+		if(!SPFreeDefender(ai, replacement, true) || replacement->plot() != reinforce ||
+			!replacement->canMoveInto(*from, CvUnit::MOVEFLAG_DESTINATION))
+			return;
+		replacement->PushMission(CvTypes::getMISSION_MOVE_TO(), from->getX(), from->getY());
+		replacement = player->getUnit(relief);
+		if(!replacement || replacement->isDelayedDeath() || replacement->plot() != from)
+			return;
+		SPHoldPost(ai, from, relief, NULL);
+		unit = player->getUnit(id);
+		if(!SPFreeDefender(ai, unit, true) || unit->plot() != from || !unit->canMoveInto(*reinforce, CvUnit::MOVEFLAG_DESTINATION))
+			return;
+		destination = reinforce;
+	}
+	if(!destination)
 	{
 		// A city screen or a unit fit to hold must swap directly. Only
 		// leave an empty post if disengaging is worthwhile on its own.
@@ -1686,7 +1710,7 @@ void SPReformLine(CvTacticalAI& ai, int id)
 	// Stacking limits may preclude a swap. In that case send relief only
 	// after checking that the first move really vacated its post.
 	UnitHandle fresh = relief == -1 ? NULL : player->getUnit(relief);
-	if(!swap && fresh && SPFreeDefender(ai, fresh.pointer(), true) && fresh->ReadyToMove() &&
+	if(!swap && !reinforce && fresh && SPFreeDefender(ai, fresh.pointer(), true) && fresh->ReadyToMove() &&
 		!from->getNumDefenders(player->GetID()) && !from->isVisibleEnemyUnit(player->GetID()) &&
 		fresh->canMoveInto(*from, CvUnit::MOVEFLAG_DESTINATION) && TurnsToReachTarget(fresh, from, false, false, false, 1) <= 1)
 	{
@@ -1694,7 +1718,10 @@ void SPReformLine(CvTacticalAI& ai, int id)
 		fresh = player->getUnit(relief);
 	}
 	if(fresh && !fresh->isDelayedDeath() && fresh->plot() == from)
-		SPHoldPost(ai, from, relief, NULL);
+	{
+		if(!reinforce)
+			SPHoldPost(ai, from, relief, NULL);
+	}
 	else
 		relief = -1;
 	if(GC.getLogging() && GC.getAILogging())

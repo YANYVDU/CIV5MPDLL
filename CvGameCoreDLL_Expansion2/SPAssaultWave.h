@@ -50,6 +50,13 @@ struct SPAssaultWave
 			health <= (Size() == 1 ? 70 : 60);
 	}
 
+	// In SP a plot can hold two defenders. An ordinary move can be
+	// legal even when the engine rejects its full-stack swap mission.
+	static bool ReliefReady(int hp, int replacement, bool swap, bool reinforce)
+	{
+		return (swap || reinforce) && replacement >= hp + 20;
+	}
+
 	bool Extract(int health, int threats, int friends) const
 	{
 		return Limited() && threats > 0 && health <= 55 &&
