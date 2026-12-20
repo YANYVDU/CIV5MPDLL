@@ -11,6 +11,7 @@
 #define CIV5_TACTICAL_AI_H
 
 #include "SPSiegeHistory.h"
+#include "SPAssaultGroup.h"
 
 class FDataStream;
 
@@ -967,6 +968,7 @@ private:
 	CvTacticalAnalysisMap* m_pMap;
 	list<int> m_CurrentTurnUnits;
 	SPSiegeHistory m_SPSieges;
+	SPMuster m_SPMuster;
 #if defined(MOD_AI_SMART_V3)	
 	std::vector<CvTacticalUnit> m_CurrentAirUnits;
 #endif

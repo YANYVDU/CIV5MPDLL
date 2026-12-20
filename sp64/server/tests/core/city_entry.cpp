@@ -33,6 +33,17 @@ int main()
 	x.melee = 4;
 	x.cover = 2;
 	assert(x.Assess(false, true, 90, true) == E::ENTER);
+	E lone = { 2, 0, 1, 0, 1, 100, 100, false, false };
+	assert(lone.Assess(false, true, 90, false) == E::SCREEN);
+	assert(lone.Assess(true, true, 90, false) == E::ENTER);
+	lone.damage = 99;
+	assert(lone.Assess(false, true, 90, false) == E::ENTER);
+	lone.damage = 130;
+	lone.ready = 1;
+	assert(lone.Assess(false, true, 90, false) == E::ENTER);
+	lone.ready = 0;
+	lone.land = lone.cover = 2;
+	assert(lone.Assess(false, true, 90, false) == E::ENTER);
 	assert(!E::PullBack(true, true, true, 50));
 	assert(!E::PullBack(true, false, false, 60));
 	assert(E::PullBack(true, true, false, 70));

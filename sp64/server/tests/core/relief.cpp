@@ -11,6 +11,17 @@ int main()
 	assert(!NeedsReserve(true, false, true, 54));
 	assert(!NeedsReserve(true, true, true, 55));
 	assert(!NeedsReserve(false, false, false, 0));
+	assert(LocalRelief(true, 1, true, false, 1));
+	assert(LocalRelief(true, 1, false, true, 2));
+	assert(!LocalRelief(true, 1, false, true, 1));
+	assert(!LocalRelief(false, 1, true, false, 1));
+	assert(!LocalRelief(true, 2, true, false, 2));
+	assert(LocalRelief(false, 4, false, false, 1));
+	assert(Counterfire(false, 0, 0, 100));
+	assert(!Counterfire(true, 0, 200, 100));
+	assert(!Counterfire(true, 1, 49, 100));
+	assert(Counterfire(true, 1, 50, 100));
+	assert(Counterfire(true, 2, 30, 100));
 	assert(Stage(4, 2, 0, 0, false));
 	assert(!Stage(4, 4, 0, 0, false));
 	assert(!Stage(4, 2, 0, 1, false));

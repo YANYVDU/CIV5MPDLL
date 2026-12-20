@@ -16,6 +16,20 @@ namespace SPRelief
 		return recent && threat && guardHP < 55;
 	}
 
+	// Let a nearby escort use its remaining movement to take a post.
+	// A lone unit already in contact must keep blocking that approach.
+	inline bool LocalRelief(bool recent, int distance, bool moved, bool contact, int defenders)
+	{
+		if(!moved && !contact)
+			return true;
+		return recent && distance == 1 && (!contact || defenders > 1);
+	}
+
+	inline bool Counterfire(bool guard, int melee, int damage, int remainingHP)
+	{
+		return !guard || (melee > 0 && (melee >= 2 || damage * 2 >= remainingHP));
+	}
+
 	inline bool Stage(int distance, int remaining, int danger, int nextDanger, bool contact)
 	{
 		return !contact && remaining > 0 && remaining < distance && nextDanger <= danger;

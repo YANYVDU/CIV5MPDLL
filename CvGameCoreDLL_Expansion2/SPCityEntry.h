@@ -21,6 +21,10 @@ struct SPCityEntry
 		if(thin && ((severe && (melee + fire > cover + 1 || recent || health < 50)) ||
 			(fire >= 3 && damage >= 2 * postHP && !ready && !cover)))
 			return SCREEN;
+		// A single screen cannot close two independent counterattacks.
+		// Recheck after suppression or the arrival of a second reserve.
+		if(!home && severe && melee >= 2 && land == 1 && cover == 1 && !ready)
+			return SCREEN;
 		if(recovering && !home)
 		{
 			// Finish a safe breach without feeding the next wave. A quiet
