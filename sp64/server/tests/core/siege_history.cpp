@@ -9,6 +9,10 @@ int main()
 	SPSiegeRecord* r = memory.Find(15, 4, 2, true);
 	assert(!r->Launch(20, 90, false));
 	assert(!r->Launch(20, 65, true));
+	assert(r->Advanced(21, 70, 240));
+	assert(!r->Advanced(21, 71, 240));
+	assert(!r->Advanced(22, 15, 240));
+	assert(!r->Advanced(21, 92, 240));
 	assert(!r->Assess(21, 45, 200, 1)); // sufficient progress
 	assert(!r->Launch(21, 45, true));
 	assert(r->Assess(22, 46, 200, 2));

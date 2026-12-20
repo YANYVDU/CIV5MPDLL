@@ -35,7 +35,7 @@ int main()
 	assert(!BothAccept(true, true, true, false));
 	assert(BothAccept(true, true, true, true));
 
-	SPWarExit::Campaign c = { 12, 6, 9, 2, 4, -1, false, true, false, false };
+	SPWarExit::Campaign c = { 12, 6, 9, 2, 4, -1, false, true, false, false, false };
 	assert(c.Reassess());
 	c.turns = 11;
 	assert(!c.Reassess());
@@ -85,5 +85,70 @@ int main()
 	c.gainAge = -1;
 	c.nearlyWon = true;
 	assert(!c.SettleClaims(10));
+	assert(!SPWarExit::SeekPeace(SPWarExit::KeepGoal));
+	assert(!SPWarExit::SeekPeace(SPWarExit::PressOn));
+	assert(SPWarExit::SeekPeace(SPWarExit::BudgetExit));
+	assert(SPWarExit::SeekPeace(SPWarExit::CostExit));
+	assert(SPWarExit::SeekPeace(SPWarExit::Expired));
+
+	// Strong, replaceable armies still have to make progress.
+	SPWarExit::Campaign a = { 19, 3, 4, 0, 0, -1, false, true, false, false, false };
+	assert(a.Review(false) == SPWarExit::KeepGoal);
+	a.turns = 20;
+	assert(a.Review(false) == SPWarExit::Expired);
+	a.advancing = true;
+	assert(a.Review(false) == SPWarExit::PressOn);
+	assert(a.Review(true) == SPWarExit::PressOn);
+	assert(!a.SettleClaims(10));
+	a.advancing = false;
+	a.gainAge = 11;
+	assert(a.Review(false) == SPWarExit::KeepGoal);
+	a.gainAge = 12;
+	a.inflicted = 6;
+	assert(a.Review(false) == SPWarExit::PressOn);
+	a.inflicted = 5;
+	assert(a.Review(false) == SPWarExit::Expired);
+	a.losses = 7;
+	a.inflicted = 10;
+	assert(!a.Efficient());
+	a.inflicted = 11;
+	assert(a.Efficient());
+
+	// An active siege can outrank the old budget rule, but cannot
+	// justify a collapse. A catastrophic exchange still warrants peace.
+	a.advancing = true;
+	a.pressure = 4;
+	a.stalled = 8;
+	a.inflicted = 4;
+	assert(a.Review(true) == SPWarExit::PressOn);
+	a.inflicted = 3;
+	assert(a.Review(true) == SPWarExit::BudgetExit);
+	assert(a.Review(false) == SPWarExit::CostExit);
+
+	// Give near victories and the last city longer, even in a lull.
+	a.nearlyWon = true;
+	a.advancing = false;
+	a.pressure = a.stalled = a.losses = a.inflicted = 0;
+	a.gainAge = -1;
+	a.turns = 39;
+	assert(a.Review(false) == SPWarExit::KeepGoal);
+	a.turns = 40;
+	assert(a.Review(false) == SPWarExit::Expired);
+	a.nearlyWon = false;
+	a.lastCity = true;
+	a.turns = 32;
+	a.gainAge = 17;
+	a.damaged = true;
+	assert(a.Review(false) == SPWarExit::KeepGoal);
+	a.gainAge = 18;
+	assert(a.Review(false) == SPWarExit::Expired);
+	a.lastCity = false;
+	a.damaged = false;
+	a.turns = 27;
+	assert(a.Review(false) == SPWarExit::KeepGoal);
+	assert(!a.SettleClaims(5));
+	assert(a.SettleClaims(6));
+	a.turns = 28;
+	assert(a.Review(false) == SPWarExit::Expired);
 	return 0;
 }

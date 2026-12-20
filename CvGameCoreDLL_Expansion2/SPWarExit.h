@@ -14,15 +14,38 @@ namespace SPWarExit
 		return stalled >= minimum + (offensive ? 3 : 0) + (promising ? 3 : 0);
 	}
 
-	// A favorable force ratio is not a retained objective. Both opponents
-	// review their own campaign before setting a goal or pricing a truce.
+	// Recorded in SPPursuit.csv for each review of the ordinary war goal.
+	enum Decision { KeepGoal, BudgetExit, CostExit, PressOn, Expired };
+
+	inline bool SeekPeace(Decision decision)
+	{
+		return decision == BudgetExit || decision == CostExit || decision == Expired;
+	}
+
+	// Both opponents review their own campaign before setting a goal or
+	// pricing a truce. A favorable force ratio is not a retained objective.
 	struct Campaign
 	{
 		int turns, losses, inflicted, pressure, stalled;
 		int gainAge; // -1 if we hold no city taken from this enemy in this war
-		bool damaged, attacking, nearlyWon, lastCity;
+		bool damaged, attacking, nearlyWon, lastCity, advancing;
 
 		bool RecentGain(int window) const { return gainAge >= 0 && gainAge < window; }
+
+		// A favorable projection alone says nothing about current progress.
+		// Require a substantial net reduction in the other army this window.
+		bool Efficient() const
+		{
+			return inflicted >= losses + 3 && inflicted * 2 >= losses * 3;
+		}
+
+		bool HasMomentum() const
+		{
+			// Do not sustain a disastrous assault just to keep the siege going.
+			if(pressure >= 4 && losses > 2 * inflicted)
+				return false;
+			return advancing || Efficient();
+		}
 
 		bool Reassess() const
 		{
@@ -47,13 +70,37 @@ namespace SPWarExit
 				(losses >= 5 || stalled >= 2) && losses * 3 >= inflicted * 2;
 		}
 
+		// A large replacement budget can hold "stalled" at zero forever.
+		// Give a promising endgame extra time, then require evidence of
+		// waste or a complete lull before dropping the conquest goal.
+		bool Overdue() const
+		{
+			if(turns < 20 || RecentGain(12))
+				return false;
+			if(nearlyWon || lastCity)
+				return turns >= 32 && !RecentGain(18) &&
+					((damaged && losses >= inflicted) || (pressure >= 2 && stalled >= 4) ||
+					 (turns >= 40 && !losses && !inflicted));
+			return losses >= 3 || damaged || pressure >= 2 || turns >= 28;
+		}
+
+		Decision Review(bool budgetExit) const
+		{
+			const Decision reason = budgetExit && !RecentGain(4) ? BudgetExit :
+				Reassess() ? CostExit : Overdue() ? Expired : KeepGoal;
+			return reason != KeepGoal && HasMomentum() ? PressOn : reason;
+		}
+
 		bool SettleClaims(int willingTurns) const
 		{
-			// Revisit a deadlocked price after sustained, independent
-			// willingness to settle, even during a lull in the fighting.
-			return turns >= 16 && willingTurns >= 6 && !RecentGain(10) &&
-				!nearlyWon && !(attacking && lastCity) && losses >= 2 &&
-				losses * 2 >= inflicted && (damaged || pressure > 0);
+			if(turns < 16 || willingTurns < 6 || RecentGain(10) || nearlyWon ||
+				(attacking && lastCity) || HasMomentum())
+				return false;
+			// Even a low-cost front ties down forces. Reprice incompatible
+			// claims if both sides already want peace and we have no gains.
+			if(turns >= 20 && !RecentGain(12) && !lastCity)
+				return true;
+			return losses >= 2 && losses * 2 >= inflicted && (damaged || pressure > 0);
 		}
 	};
 

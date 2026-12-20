@@ -12,7 +12,7 @@
 
 #include "SPWarLosses.h"
 #include "SPCampaignMemory.h"
-#include "SPReplacementBudget.h"
+#include "SPRegroup.h"
 
 struct SPMilitaryPlan;
 
@@ -199,6 +199,8 @@ public:
 	int GetSPBudgetPressure(PlayerTypes enemy) const;
 	int GetSPStalemate(PlayerTypes enemy) const;
 	bool ShouldSPRegroup(PlayerTypes enemy) const;
+	bool IsSPRebuilding(PlayerTypes enemy) const;
+	bool IsSPResuming(PlayerTypes enemy) const;
 	int GetSPFrontStretch(CvPlot* target) const;
 	int GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const;
 #if defined(MOD_API_EXTENSIONS)
@@ -380,6 +382,7 @@ private:
 	SPCampaignMemory m_spCampaign;
 	SPReplacementBudget m_spBudget;
 	SPCampaignProgress m_spProgress[MAX_MAJOR_CIVS];
+	SPRegroup::Cycle m_spCycles[MAX_MAJOR_CIVS];
 };
 
 namespace MilitaryAIHelpers

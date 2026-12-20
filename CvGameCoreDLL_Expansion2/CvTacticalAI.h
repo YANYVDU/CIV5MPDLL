@@ -778,6 +778,7 @@ public:
 
 	// Public routines to handle multiple unit attacks
 	// Check actual city orders, including non-tactical movement missions.
+	bool SPAdvancedAgainst(PlayerTypes enemy) const;
 	bool DelaySPCityEntry(CvUnit& unit, CvCity& city, bool path);
 	void InitializeQueuedAttacks();
 	bool QueueAttack(void* pAttacker, CvTacticalTarget* pTarget, bool bRanged, bool bCityAttack);
@@ -880,7 +881,8 @@ private:
 	void ExecutePillage(CvPlot* pTargetPlot);
 	void ExecutePlunderTradeUnit(CvPlot* pTargetPlot);
 	void ExecuteParadropPillage(CvPlot* pTargetPlot);
-	void ExecuteAttack(CvTacticalTarget* target, CvPlot* pTargetPlot, bool bInflictWhatWeTake=false, bool bMustSurviveAttack=true);
+	void ReassembleSPAssault();
+	void ExecuteAttack(CvTacticalTarget* target, CvPlot* pTargetPlot, bool bInflictWhatWeTake=false, bool bMustSurviveAttack=true, bool bBombardOnly=false);
 	void ExecuteRepositionMoves();
 	void ExecuteMovesToSafestPlot();
 	void ExecuteHeals();

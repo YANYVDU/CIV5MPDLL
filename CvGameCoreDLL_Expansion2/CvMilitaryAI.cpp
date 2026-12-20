@@ -14,7 +14,7 @@
 #include "CvMilitaryAI.h"
 #include "SPMilitaryPlan.h"
 #include "SPFrontline.h"
-#include "SPRegroup.h"
+#include "CvTacticalAI.h"
 #include "CvGrandStrategyAI.h"
 #include "CvCitySpecializationAI.h"
 #include "Fireworks/FVariableSystem.h"
@@ -327,7 +327,10 @@ void CvMilitaryAI::Reset()
 	m_spCampaign.Reset();
 	m_spBudget.Reset();
 	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
 		m_spProgress[i].Reset();
+		m_spCycles[i].Reset();
+	}
 
 	m_iTotalThreatWeight = 1;  // Don't ever assume there is no threat at all
 	m_eArmyTypeBeingBuilt = NO_ARMY_TYPE;
@@ -441,13 +444,19 @@ void CvMilitaryAI::Read(FDataStream& kStream)
 		for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
 			m_spProgress[i].Reset();
 	}
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		m_spCycles[i].Reset();
+		if(uiVersion >= 5)
+			kStream >> m_spCycles[i].paused >> m_spCycles[i].released;
+	}
 }
 
 /// Serialization write
 void CvMilitaryAI::Write(FDataStream& kStream)
 {
 	// Current version number
-	uint uiVersion = 4;
+	uint uiVersion = 5;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -480,6 +489,8 @@ void CvMilitaryAI::Write(FDataStream& kStream)
 		const SPCampaignProgress& p = m_spProgress[i];
 		kStream << p.peace << p.stalled << p.lastGain;
 	}
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+		kStream << m_spCycles[i].paused << m_spCycles[i].released;
 }
 
 /// Returns the Player object the Strategies are associated with
@@ -719,21 +730,26 @@ int CvMilitaryAI::GetSPStalemate(PlayerTypes enemy) const
 	return progress.peace == treaty ? progress.stalled : 0;
 }
 
+// Keep the same decision across planning, dispatch and final orders.
+// A new treaty invalidates the previous war even before the next update.
+bool CvMilitaryAI::IsSPRebuilding(PlayerTypes enemy) const
+{
+	const int now = GC.getGame().getElapsedGameTurns();
+	if(enemy < 0 || enemy >= MAX_MAJOR_CIVS || m_spBudget.lastUpdate != now)
+		return false;
+	const SPRegroup::Cycle& cycle = m_spCycles[enemy];
+	return (cycle.paused >= 0 || cycle.Resuming(now)) && SPActiveWar(*m_pPlayer, enemy) &&
+		m_spProgress[enemy].peace == GET_TEAM(m_pPlayer->getTeam()).GetTurnMadePeaceTreatyWithTeam(GET_PLAYER(enemy).getTeam());
+}
+
+bool CvMilitaryAI::IsSPResuming(PlayerTypes enemy) const
+{
+	return IsSPRebuilding(enemy) && m_spCycles[enemy].paused < 0;
+}
+
 bool CvMilitaryAI::ShouldSPRegroup(PlayerTypes enemy) const
 {
-	const int stalled = GetSPStalemate(enemy);
-	if(stalled < 2)
-		return false;
-
-	const int now = GC.getGame().getElapsedGameTurns();
-	const SPWarLosses::Totals t = RecentSPCombat(enemy);
-	const int pressure = m_spBudget.Pressure(now, t.losses, t.kills, t.losingTurns, t.latest);
-	if(pressure < 2)
-		return false;
-
-	const int gap = m_spBudget.Gap(GetSPWarDemand(), now);
-	const int turns = m_pPlayer->GetDiplomacyAI()->GetPlayerNumTurnsAtWar(enemy);
-	return SPRegroup::Paused(SPRegroup::Assess(t, pressure, stalled, m_spBudget, gap, turns));
+	return IsSPRebuilding(enemy) && m_spCycles[enemy].paused >= 0;
 }
 
 int CvMilitaryAI::GetSPFrontStretch(CvPlot* target) const
@@ -840,20 +856,31 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 	const SPReplacementBudget::Production replenished = b.Recent(now);
 	FILogFile* regroup = GC.getLogging() && GC.getAILogging() && b.fronts > 0 ?
 		LOGFILEMGR.GetLog("SPRegroup.csv", FILogFile::kDontTimeStamp) : NULL;
-	const int gap = regroup ? b.Gap(GetSPWarDemand(), now) : 0;
+	const int gap = b.Gap(GetSPWarDemand(), now);
 	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
 	{
 		const PlayerTypes enemy = (PlayerTypes)i;
 		SPCampaignProgress& progress = m_spProgress[i];
+		SPRegroup::Cycle& cycle = m_spCycles[i];
 		if(!SPActiveWar(*m_pPlayer, enemy))
 		{
 			progress.Reset();
+			cycle.Reset();
 			continue;
 		}
 		const SPWarLosses::Totals t = RecentSPCombat(enemy);
 		const int pressure = GetSPBudgetPressure(enemy);
 		const int peace = GET_TEAM(m_pPlayer->getTeam()).GetTurnMadePeaceTreatyWithTeam(GET_PLAYER(enemy).getTeam());
+		if(progress.peace != peace)
+			cycle.Reset();
 		progress.Update(now, peace, secured[i], pressure, t.losses, t.kills, t.latest);
+
+		const int turns = m_pPlayer->GetDiplomacyAI()->GetPlayerNumTurnsAtWar(enemy);
+		const SPRegroup::Reason risk = SPRegroup::Assess(t, pressure, progress.stalled, b, gap, turns);
+		const bool advanced = m_pPlayer->GetTacticalAI()->SPAdvancedAgainst(enemy);
+		const bool favorable = SPRegroup::TradingUp(t, b, gap);
+		const bool collapse = SPRegroup::Collapsing(t, b, pressure, gap);
+		const SPRegroup::Reason reason = cycle.Update(now, risk, advanced || favorable, collapse);
 		if(GC.getLogging() && GC.getAILogging())
 		{
 			FILogFile* log = LOGFILEMGR.GetLog("SPBudget.csv", FILogFile::kDontTimeStamp);
@@ -866,14 +893,17 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 		}
 		if(regroup)
 		{
-			// One assessment per active opponent before tactical moves and
-			// emergency orders. A live check can release the pause earlier.
-			const int turns = m_pPlayer->GetDiplomacyAI()->GetPlayerNumTurnsAtWar(enemy);
-			const SPRegroup::Reason reason = SPRegroup::Assess(t, pressure, progress.stalled, b, gap, turns);
+			// Keep the original schema for cross-build comparisons.
 			regroup->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
 				GC.getGame().getGameTurn(), m_pPlayer->GetID(), i, (int)SPRegroup::Paused(reason),
 				(int)reason, progress.stalled, t.losses, t.kills, t.losingTurns, t.latest, pressure,
 				gap, b.land, b.line, b.target, turns);
+			// Turn, player, enemy, raw risk, decision, rest age, restart age,
+			// observed siege progress, favorable trade, collapse. Inactive ages are -1.
+			LOGFILEMGR.GetLog("SPRestart.csv", FILogFile::kDontTimeStamp)->Msg(
+				"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", GC.getGame().getGameTurn(), m_pPlayer->GetID(), i,
+				(int)risk, (int)reason, cycle.paused < 0 ? -1 : now - cycle.paused,
+				cycle.released < 0 ? -1 : now - cycle.released, (int)advanced, (int)favorable, (int)collapse);
 		}
 	}
 }
@@ -935,10 +965,18 @@ int CvMilitaryAI::GetSPBuildPercent(UnitTypes type, bool threatened, const CvCit
 	const Budget::Role category = SPBuildRole(*info);
 	const int pct = m_spBudget.Weight(category, threatened, war.pressure);
 	const int now = GC.getGame().getElapsedGameTurns();
-	if((category != Budget::LINE && category != Budget::GUNS) ||
-		m_spBudget.Priority(war, now) != category)
+	if(category != Budget::LINE && category != Budget::GUNS)
 		return pct;
-	return m_spBudget.RecoveryWeight(pct, city.getProductionTurnsLeft(type, 0), m_spBudget.Gap(war, now));
+	const Budget::Role priority = m_spBudget.Priority(war, now);
+	if(priority == category)
+		return m_spBudget.RecoveryWeight(pct, city.getProductionTurnsLeft(type, 0), m_spBudget.Gap(war, now));
+	if(priority == Budget::OTHER_LAND && SPRegroup::MissingArm(m_spBudget) == category)
+	{
+		for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+			if(IsSPRebuilding((PlayerTypes)i))
+				return m_spBudget.RecoveryWeight(pct, city.getProductionTurnsLeft(type, 0), 0);
+	}
+	return pct;
 }
 
 // Existing emergency/operation purchases have first call on the treasury.
@@ -1995,7 +2033,12 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 			GC.getGame().getElapsedGameTurns(), priority);
 		const int stretch = GetSPFrontStretch(objective->plot());
 		const int budget = GetSPBudgetPressure(enemy);
-		const int funding = SPCampaignProgress::CommitPercent(stretch, budget, priority);
+		// Restore the budget discount only for a reachable, damaged city
+		// with local parity. Keep distance, reversal and occupation checks.
+		const bool focus = IsSPResuming(enemy) && iRatio >= 100 && stretch <= 1 &&
+			target.m_iPathLength <= 8 && objective->getDamage() * 3 >= objective->GetMaxHitPoints() &&
+			GetSPReversals(objective->plot()->GetPlotIndex()) == 0;
+		const int funding = SPCampaignProgress::CommitPercent(stretch, focus ? 0 : budget, priority);
 		const int weight = campaign * sustain * retention * funding / 1000000;
 		// Scale without overflowing even at the top of the unsigned range.
 		uliRtnValue = uliRtnValue / 100 * weight + (uliRtnValue % 100) * weight / 100;

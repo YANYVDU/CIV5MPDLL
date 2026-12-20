@@ -40,17 +40,48 @@ int main()
 	army.land = 60;
 	assert(Assess(front, 3, 3, army, gap, 13) == RECOVERED);
 	assert(Assess(front, 3, 3, army, 15, 13) == OVER_BUDGET);
-	int held = 0;
-	for(int turn = 2; turn < 80; ++turn)
+	// The review clock starts on this front's first actual pause. Two
+	// overlapping war ledgers must not force the same army to stop again.
+	Cycle a, b;
+	for(int turn = 4; turn < 7; ++turn)
 	{
-		Reason reason = Assess(front, 3, 30, army, 15, turn);
-		if(Paused(reason))
-			++held;
-		else
-		{
-			assert(reason == REVIEW);
-			held = 0;
-		}
-		assert(held <= 3);
+		Reason risk = Assess(front, 3, 30, army, 15, turn);
+		assert(a.Update(turn, risk, false, false) == OVER_BUDGET);
+		assert(a.paused == 4 && !a.Resuming(turn));
 	}
+	for(int turn = 7; turn < 11; ++turn)
+	{
+		assert(a.Update(turn, OVER_BUDGET, false, false) == REVIEW);
+		assert(a.paused == -1 && a.released == 7 && a.Resuming(turn));
+	}
+	assert(!a.Resuming(11));
+	assert(a.Update(11, OVER_BUDGET, false, false) == OVER_BUDGET);
+	assert(a.Update(12, OVER_BUDGET, true, false) == RECOVERED);
+	assert(a.Resuming(12) && !b.Resuming(12));
+	assert(a.Update(13, THIN_LINE, true, true) == THIN_LINE);
+	assert(!a.Resuming(13));
+	assert(a.Update(14, NONE, false, false) == NONE);
+	assert(a.Resuming(14));
+	a.Reset(); // Peace
+	assert(!a.Resuming(14) && a.paused == -1);
+	assert(a.Update(15, THIN_LINE, true, false) == RECOVERED);
+	assert(!a.Resuming(15)); // No prior pause
+
+	army.land = 36;
+	army.line = 7;
+	quiet.kills = 13;
+	assert(!TradingUp(quiet, army, gap));
+	assert(!Collapsing(front, army, 3, gap));
+	front.kills = 4;
+	assert(Collapsing(front, army, 3, gap));
+	assert(!Collapsing(front, army, 3, 2));
+	assert(MissingArm(army) == SPReplacementBudget::LINE);
+	army.line = 12;
+	assert(TradingUp(quiet, army, gap) && !TradingUp(quiet, army, 10));
+	assert(MissingArm(army) == SPReplacementBudget::GUNS);
+	army.shortage = 1;
+	assert(MissingArm(army) == SPReplacementBudget::OTHER_LAND);
+	army.shortage = 0;
+	army.guns = 9;
+	assert(MissingArm(army) == SPReplacementBudget::OTHER_LAND);
 }

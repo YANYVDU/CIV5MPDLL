@@ -3495,7 +3495,7 @@ static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them, const SPWarExit
 		team.GetNumTurnsLockedIntoWar(them.getTeam()) > 0 || ai->IsLockedIntoCoopWar(enemy) ||
 		!team.canChangeWarPeace(them.getTeam()))
 		return "Locked";
-	if(campaign.nearlyWon && !campaign.Reassess())
+	if(campaign.nearlyWon && !SPWarExit::SeekPeace(campaign.Review(false)))
 		return "NearVictory";
 	if(ai->GetWarGoal(enemy) == WAR_GOAL_CONQUEST)
 		return "Conquest";
@@ -3509,8 +3509,9 @@ static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them, const SPWarExit
 
 static bool SPDropClaims(CvPlayer& us, PlayerTypes enemy, const SPWarExit::Campaign& campaign)
 {
-	return SPWarExit::DropClaims(campaign.turns, campaign.losses, campaign.pressure, campaign.attacking) ||
-		campaign.SettleClaims(us.GetDiplomacyAI()->GetWantPeaceCounter(enemy));
+	if(SPWarExit::DropClaims(campaign.turns, campaign.losses, campaign.pressure, campaign.attacking))
+		return !campaign.HasMomentum();
+	return campaign.SettleClaims(us.GetDiplomacyAI()->GetWantPeaceCounter(enemy));
 }
 
 /// Offer peace

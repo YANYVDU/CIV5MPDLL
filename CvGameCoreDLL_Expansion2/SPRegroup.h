@@ -4,7 +4,7 @@
 #include "SPReplacementBudget.h"
 
 // A strategic pause only applies to the front that is consuming reserves.
-// All inputs are in the existing save: no tactical call can extend the clock.
+// The strategic turn owns the clock. Tactical queries never extend it.
 namespace SPRegroup
 {
 	enum Reason { NONE, THIN_LINE, OVER_BUDGET, RECOVERED, REVIEW };
@@ -33,11 +33,78 @@ namespace SPRegroup
 			(gap * 5 < army.land && front.losses * 3 < army.land))))
 			return RECOVERED;
 
-		// Review for two turns per replacement window, even if fresh
-		// casualties keep arriving. Normal attack and occupation checks
-		// still apply. Counting from war entry keeps unrelated fronts apart.
-		if(warTurns % SPReplacementBudget::WINDOW < 2)
-			return REVIEW;
 		return thin ? THIN_LINE : OVER_BUDGET;
+	}
+
+	// Moderate attrition while breaking a siege or trading up with an
+	// intact screen need not suspend the entire front. A disintegrating
+	// attack can still interrupt a fresh offensive.
+	inline bool TradingUp(const SPWarLosses::Totals& front, const SPReplacementBudget& army, int gap)
+	{
+		return front.kills > front.losses && army.line >= army.cities &&
+			army.line * 4 >= army.land && gap * 4 <= army.land && !army.shortage;
+	}
+
+	inline bool Collapsing(const SPWarLosses::Totals& front, const SPReplacementBudget& army,
+		int pressure, int gap)
+	{
+		return pressure >= 3 && gap >= 4 && front.losses >= 2 * front.kills + 2 &&
+			(army.line < army.cities || army.land * 2 < army.target || front.losses * 3 >= army.land);
+	}
+
+	struct Cycle
+	{
+		enum { REST = 3, RESUME = 4 };
+		int paused, released;
+
+		Cycle() { Reset(); }
+		void Reset() { paused = released = -1; }
+
+		bool Resuming(int now) const
+		{
+			return released >= 0 && released <= now && now - released < RESUME;
+		}
+
+		// Called once per opponent per strategic turn. Count from actual
+		// release so overlapping five-turn loss samples cannot instantly
+		// halt the same group. Review never bypasses local combat checks.
+		Reason Update(int now, Reason reason, bool productive, bool collapse)
+		{
+			if(Paused(reason))
+			{
+				if(!collapse && productive)
+					reason = RECOVERED;
+				else if((!collapse && Resuming(now)) || (paused >= 0 && now - paused >= REST))
+					reason = REVIEW;
+			}
+			if(Paused(reason))
+			{
+				if(paused < 0)
+					paused = now;
+				released = -1;
+			}
+			else if(paused >= 0)
+			{
+				paused = -1;
+				released = now;
+			}
+			else if(!Resuming(now))
+				released = -1;
+			return reason;
+		}
+	};
+
+	// When the net replacement gap has closed, a missing arm can still
+	// prevent a group from forming. Prioritise only short, legal orders.
+	inline SPReplacementBudget::Role MissingArm(const SPReplacementBudget& army)
+	{
+		if(army.fronts > 0 && army.cities > 0 && army.land < army.target && !army.shortage)
+		{
+			if(army.line < army.cities + 1 || army.line * 3 < army.land)
+				return SPReplacementBudget::LINE;
+			if(army.guns * 4 < army.land)
+				return SPReplacementBudget::GUNS;
+		}
+		return SPReplacementBudget::OTHER_LAND;
 	}
 }

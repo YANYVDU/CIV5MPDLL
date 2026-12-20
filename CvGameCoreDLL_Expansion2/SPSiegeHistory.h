@@ -18,6 +18,13 @@ struct SPSiegeRecord
 		return pause >= 0 && pause <= now && now - pause < 3;
 	}
 
+	// Only last turn's attack on this same, still visible city counts.
+	bool Advanced(int now, int hp, int maximum) const
+	{
+		return lastAttack >= 0 && lastAttack == now - 1 && maximum > 0 &&
+			(beforeHP - hp) * 12 >= maximum;
+	}
+
 	// Measure progress against the first shot of a turn, after enemy healing.
 	// An unfinished but productive bombardment need not break the attack.
 	bool Assess(int now, int hp, int maximum, int pressure)
@@ -34,7 +41,7 @@ struct SPSiegeRecord
 			return false;
 		}
 		const int progress = beforeHP - hp;
-		const bool stalled = progress <= 0 || progress * 12 < maximum;
+		const bool stalled = !Advanced(now, hp, maximum);
 		stalls = stalled ? stalls + 1 : 0;
 		if(stalls < 2 && !(stalled && (melee || pressure >= 2)) &&
 			!(melee && pressure >= 3 && progress * 4 < maximum))

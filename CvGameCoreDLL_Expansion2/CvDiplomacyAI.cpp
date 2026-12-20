@@ -16,6 +16,7 @@
 #include "CvEconomicAI.h"
 #include "CvMilitaryAI.h"
 #include "SPWarExit.h"
+#include "CvTacticalAI.h"
 #include "CvCitySpecializationAI.h"
 #include "CvDealAI.h"
 #include "CvGameCoreUtils.h"
@@ -5670,7 +5671,8 @@ SPWarExit::Campaign SPWarExit::Inspect(CvPlayer& us, CvPlayer& them)
 		them.GetMilitaryAI()->GetSPRecentLosses(us.GetID()), military->GetSPBudgetPressure(enemy),
 		military->GetSPStalemate(enemy), gainAge, ai->GetWarDamageLevel(enemy) >= WAR_DAMAGE_LEVEL_MAJOR,
 		state == WAR_STATE_OFFENSIVE || projection == WAR_PROJECTION_GOOD || projection == WAR_PROJECTION_VERY_GOOD,
-		state == WAR_STATE_NEARLY_WON, them.getNumCities() <= 1 };
+		state == WAR_STATE_NEARLY_WON, them.getNumCities() <= 1,
+		!them.isHuman() && us.GetTacticalAI()->SPAdvancedAgainst(enemy) };
 	return campaign;
 }
 
@@ -5694,8 +5696,11 @@ static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy, WarGoalTypes rev
 		return false;
 
 	const SPWarExit::Campaign campaign = SPWarExit::Inspect(*us, GET_PLAYER(enemy));
-	if(seek ? campaign.RecentGain(4) : !campaign.Reassess())
-		return false;
+	// Keep the old budget rule for human opponents. All AI-only changes
+	// apply at goal selection and at pricing, never by cancelling a veto.
+	const bool human = GET_PLAYER(enemy).isHuman();
+	const SPWarExit::Decision decision = human ?
+		(campaign.RecentGain(4) ? SPWarExit::KeepGoal : SPWarExit::BudgetExit) : campaign.Review(seek);
 
 	const TeamTypes ours = us->getTeam();
 	const TeamTypes theirs = GET_PLAYER(enemy).getTeam();
@@ -5704,7 +5709,20 @@ static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy, WarGoalTypes rev
 		ai.IsLockedIntoCoopWar(enemy) || GET_PLAYER(enemy).GetDiplomacyAI()->IsLockedIntoCoopWar(us->GetID()))
 		return false;
 
-	if(!seek && reviewedGoal != NO_WAR_GOAL_TYPE && GC.getLogging() && GC.getAILogging())
+	if(!human && reviewedGoal != NO_WAR_GOAL_TYPE && GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* log = LOGFILEMGR.GetLog("SPPursuit.csv", FILogFile::kDontTimeStamp);
+		if(log)
+			log->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+				GC.getGame().getGameTurn(), (int)us->GetID(), (int)enemy, (int)reviewedGoal, campaign.turns,
+				campaign.losses, campaign.inflicted, campaign.pressure, campaign.stalled, campaign.gainAge,
+				(int)campaign.advancing, (int)campaign.Efficient(), (int)campaign.nearlyWon, (int)campaign.lastCity,
+				(int)decision);
+	}
+	if(!SPWarExit::SeekPeace(decision))
+		return false;
+
+	if(decision == SPWarExit::CostExit && reviewedGoal != NO_WAR_GOAL_TYPE && GC.getLogging() && GC.getAILogging())
 	{
 		FILogFile* log = LOGFILEMGR.GetLog("SPWarExit.csv", FILogFile::kDontTimeStamp);
 		if(log)
