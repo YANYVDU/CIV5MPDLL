@@ -122,6 +122,65 @@ struct SPReplacementBudget
 		return pct;
 	}
 
+	// Derived from the existing five-turn ledgers. No new save state.
+	struct WarDemand
+	{
+		int losses, pressure;
+		bool sustained;
+	};
+
+	// Losses belong to individual wars, but city orders can be counted
+	// only once across all fronts. Paid replacements count in full here.
+	int Gap(const WarDemand& war, int now) const
+	{
+		const Production p = Recent(now);
+		const int missing = war.losses - p.trained - p.bought;
+		return missing > 0 ? missing : 0;
+	}
+
+	Role Priority(const WarDemand& war, int now) const
+	{
+		const int gap = Gap(war, now);
+		if(!fronts || cities <= 0 || target <= 0 || shortage || !war.sustained ||
+			war.pressure < 2 || war.losses < (fronts > 1 ? 6 : 8) || gap < 2 || land >= target + cities)
+			return OTHER_LAND;
+
+		// Rebuild the screen first when both arms are depleted. Do not
+		// rush a nominal target if the line and fire support are intact.
+		const int goal = land + gap < target ? land + gap : target;
+		const int lineNeed = (goal + 2) / 3;
+		if(line < cities || line < lineNeed)
+			return LINE;
+		if(guns * 4 < goal)
+			return GUNS;
+		return OTHER_LAND;
+	}
+
+	int RecoveryWeight(int original, int turns, int gap) const
+	{
+		// A new order must arrive within the replacement window. Do not
+		// crowd out slow cities' infrastructure or revive a vetoed order.
+		if(original <= 0 || turns > WINDOW || turns <= 0)
+			return original;
+		const int bonus = (turns <= 2 ? 50 : 20) + (gap >= 6 ? 35 : 0);
+		return original + bonus > 280 ? 280 : original + bonus;
+	}
+
+	bool CanRush(const WarDemand& war, int now) const
+	{
+		if(now < 0 || Priority(war, now) == OTHER_LAND || war.pressure < 3 || Gap(war, now) < 5 || land >= target)
+			return false;
+		const Production& today = history[now % WINDOW];
+		return today.turn != now || today.bought == 0;
+	}
+
+	static bool Affordable(int gold, int income, int price)
+	{
+		// Always leave at least half the treasury, and keep eight turns
+		// of runway when operating at a deficit.
+		return price > 0 && price <= gold / 2 && income >= -(gold - price) / 8;
+	}
+
 	template<class Stream> void Read(Stream& s)
 	{
 		for(int i = 0; i < WINDOW; ++i)

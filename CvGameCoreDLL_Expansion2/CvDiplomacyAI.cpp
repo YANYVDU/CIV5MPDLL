@@ -13045,19 +13045,31 @@ void CvDiplomacyAI::DoSendStatementToPlayer(PlayerTypes ePlayer, DiploStatementT
 		else if(!bHuman)
 		{
 			CvDeal kDeal = *pDeal;
+			bool finalized;
 
 			// Don't need to call DoOffer because we check to see if the deal works for both sides BEFORE sending
 #if defined(MOD_AI_MP_DIPLOMACY)
 			if (MOD_AI_MP_DIPLOMACY) {
-				GC.getGame().GetGameDeals()->FinalizeDeal(*pDeal, true);
+				finalized = GC.getGame().GetGameDeals()->FinalizeDeal(*pDeal, true);
 			} else {
 #endif
 			GC.getGame().GetGameDeals()->AddProposedDeal(kDeal);
-			GC.getGame().GetGameDeals()->FinalizeDeal(GetPlayer()->GetID(), ePlayer, true);
+			finalized = GC.getGame().GetGameDeals()->FinalizeDeal(GetPlayer()->GetID(), ePlayer, true);
 #if defined(MOD_AI_MP_DIPLOMACY)
 			}
 #endif
 
+			if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && GetPlayer()->isMajorCiv() &&
+				GET_PLAYER(ePlayer).isMajorCiv() && GC.getLogging() && GC.getAILogging())
+			{
+				FILogFile* log = LOGFILEMGR.GetLog("SPWarExit.csv", FILogFile::kDontTimeStamp);
+				if(log)
+				{
+					const bool peace = finalized && !GET_TEAM(GetTeam()).isAtWar(GET_PLAYER(ePlayer).getTeam());
+					log->Msg("%03d, %d, SP10 %s enemy=%d", GC.getGame().getGameTurn(),
+						(int)GetPlayer()->GetID(), peace ? "Signed" : "NotSigned", (int)ePlayer);
+				}
+			}
 			LogPeaceMade(ePlayer);
 		}
 	}

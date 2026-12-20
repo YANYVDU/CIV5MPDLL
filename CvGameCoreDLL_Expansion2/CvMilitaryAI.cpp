@@ -779,6 +779,7 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 	// Baseline city threat is often positive even at peace.
 	b.emergency = plan.fallingBack || (plan.fronts > 0 && plan.heavyLosses);
 	b.shortage = plan.manpower <= 0 || (plan.limitedTroops && plan.freeTroops <= 0) ||
+		(plan.fronts > 0 && m_pPlayer->GetUnitProductionMaintenanceMod() < 0) ||
 		(plan.income < 0 && plan.gold / 5 < -plan.income);
 	b.target = m_iRecommendedMilitarySize;
 	b.regular = b.marked = b.land = b.line = b.guns = b.navy = b.air = 0;
@@ -845,28 +846,152 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 	}
 }
 
-int CvMilitaryAI::GetSPBuildPercent(UnitTypes type, bool threatened) const
+SPReplacementBudget::WarDemand CvMilitaryAI::GetSPWarDemand() const
+{
+	SPReplacementBudget::WarDemand demand = {};
+	if(m_spBudget.fronts > 0)
+	{
+		const int now = GC.getGame().getElapsedGameTurns();
+		for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+		{
+			const SPWarLosses::Totals t = RecentSPCombat((PlayerTypes)i);
+			demand.losses += t.losses;
+			if(t.losingTurns >= 2 && t.latest <= 1)
+				demand.sustained = true;
+			const int pressure = m_spBudget.Pressure(now, t.losses, t.kills, t.losingTurns, t.latest);
+			demand.pressure = max(demand.pressure, pressure);
+		}
+	}
+	return demand;
+}
+
+// Match deployed roles, especially SP flak with counter or ranged AI.
+// The machine gun has a nominal intercept range but no anti-air promotion.
+static SPReplacementBudget::Role SPBuildRole(const CvUnitEntry& info)
+{
+	typedef SPReplacementBudget Budget;
+	if(info.GetDomainType() == DOMAIN_SEA)
+		return Budget::SHIP;
+	if(info.GetDomainType() == DOMAIN_AIR)
+		return Budget::PLANE;
+	if(info.GetDomainType() != DOMAIN_LAND)
+		return Budget::OTHER_LAND;
+	if(info.GetAirInterceptRange() > 0)
+	{
+		const int aa = GC.getInfoTypeForString("PROMOTION_ANTI_AIR", true);
+		if(aa >= 0 && info.GetFreePromotions(aa))
+			return Budget::OTHER_LAND;
+	}
+	const int role = info.GetDefaultUnitAIType();
+	if(role == UNITAI_FAST_ATTACK || (role == UNITAI_ATTACK && info.GetUnitAIType(UNITAI_FAST_ATTACK)))
+		return Budget::MOBILE;
+	if(role != UNITAI_COUNTER && info.GetRange() > 0 && info.GetRangedCombat() > 0)
+		return Budget::GUNS;
+	return Budget::LINE;
+}
+
+int CvMilitaryAI::GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const
 {
 	const CvUnitEntry* info = GC.getUnitInfo(type);
 	if(!info || (info->GetCombat() <= 0 && info->GetRangedCombat() <= 0) ||
 		info->GetDefaultUnitAIType() == UNITAI_EXPLORE || info->GetDefaultUnitAIType() == UNITAI_MISSILE_AIR)
 		return 100;
-	// Do not raise a city order that NewHandicap would immediately delete.
 	if(m_pPlayer->getNumUnits() >= min(1000, 25 * m_pPlayer->getNumCities()))
 		return 0;
-	int pressure = 0;
-	if(m_spBudget.fronts)
-	{
-		for(int i = 0; i < MAX_MAJOR_CIVS && pressure < 2; ++i)
-			pressure = max(pressure, GetSPBudgetPressure((PlayerTypes)i));
-	}
-	const int role = info->GetDefaultUnitAIType();
-	const DomainTypes domain = (DomainTypes)info->GetDomainType();
 	typedef SPReplacementBudget Budget;
-	const Budget::Role category = domain == DOMAIN_SEA ? Budget::SHIP : domain == DOMAIN_AIR ? Budget::PLANE :
-		role == UNITAI_FAST_ATTACK ? Budget::MOBILE : role == UNITAI_COUNTER ? Budget::LINE :
-		info->GetRangedCombat() > 0 ? Budget::GUNS : Budget::LINE;
-	return m_spBudget.Weight(category, threatened, pressure);
+	const Budget::WarDemand war = GetSPWarDemand();
+	const Budget::Role category = SPBuildRole(*info);
+	const int pct = m_spBudget.Weight(category, threatened, war.pressure);
+	const int now = GC.getGame().getElapsedGameTurns();
+	if((category != Budget::LINE && category != Budget::GUNS) ||
+		m_spBudget.Priority(war, now) != category)
+		return pct;
+	return m_spBudget.RecoveryWeight(pct, city.getProductionTurnsLeft(type, 0), m_spBudget.Gap(war, now));
+}
+
+// Existing emergency/operation purchases have first call on the treasury.
+// Try one ordinary, fully paid city purchase for a sustained net shortfall.
+void CvMilitaryAI::RebuildSPArmy(const SPMilitaryPlan& plan)
+{
+	typedef SPReplacementBudget Budget;
+	const int now = GC.getGame().getElapsedGameTurns();
+	const Budget::WarDemand war = GetSPWarDemand();
+	const Budget::Production prior = m_spBudget.Recent(now);
+	const int gap = m_spBudget.Gap(war, now);
+	const Budget::Role role = m_spBudget.Priority(war, now);
+	const int gold = m_pPlayer->GetTreasury()->GetGold();
+	const bool allowed = m_spBudget.CanRush(war, now) &&
+		m_pPlayer->getNumUnits() < min(1000, 25 * m_pPlayer->getNumCities()) &&
+		(!plan.limitedTroops || plan.freeTroops > 1) && plan.manpower > 1 && gold > 0;
+
+	int cityID = -1;
+	UnitTypes choice = NO_UNIT;
+	int price = 0;
+	if(allowed)
+	{
+		// Use an established training base with space for a land unit.
+		// Avoid diverting an operation slot or reinforcing a city about
+		// to fall. Ties keep the player's deterministic city-list order.
+		int loop;
+		int best = -1;
+		CvCity* base = NULL;
+		for(CvCity* city = m_pPlayer->firstCity(&loop); city; city = m_pPlayer->nextCity(&loop))
+		{
+			if(city->IsResistance() || city->IsRazing() || city->IsBuildingUnitForOperation() ||
+				city->getDamage() > 0 || city->plot()->getNumDefenders(m_pPlayer->GetID()) >= GC.getCITY_UNIT_LIMIT() ||
+				(city->IsPuppet() && !m_pPlayer->GetPlayerTraits()->IsNoAnnexing()))
+				continue;
+			const int quality = city->getFreeExperience() + city->getDomainFreeExperience(DOMAIN_LAND);
+			if(quality > best)
+			{
+				base = city;
+				best = quality;
+			}
+		}
+		if(base)
+		{
+			cityID = base->GetID();
+			int weight = 0;
+			for(int i = 0; i < GC.getNumUnitInfos(); ++i)
+			{
+				const UnitTypes type = (UnitTypes)i;
+				const CvUnitEntry* info = GC.getUnitInfo(type);
+				if(!info || info->GetDomainType() != DOMAIN_LAND || info->GetCombat() <= 0 ||
+					info->GetProductionCost() <= 0 || info->IsSuicide() || info->GetTrainPopulationConsume() > 0)
+					continue;
+				const int ai = info->GetDefaultUnitAIType();
+				if(ai != UNITAI_ATTACK && ai != UNITAI_DEFENSE && ai != UNITAI_COUNTER &&
+					ai != UNITAI_RANGED && ai != UNITAI_CITY_BOMBARD)
+					continue;
+				if(SPBuildRole(*info) != role)
+					continue;
+				const int score = base->GetCityStrategyAI()->GetUnitProductionAI()->GetWeight(type);
+				if(score <= weight || !base->IsCanPurchase(true, true, type, NO_BUILDING, NO_PROJECT, YIELD_GOLD))
+					continue;
+				const int cost = base->GetPurchaseCost(type);
+				if(!Budget::Affordable(gold, plan.income, cost))
+					continue;
+				weight = score;
+				choice = type;
+				price = cost;
+			}
+			if(choice != NO_UNIT && m_pPlayer->GetEconomicAI()->CanWithdrawMoneyForPurchase(
+				PURCHASE_TYPE_UNIT, price, GC.getAI_GOLD_PRIORITY_UNIT()))
+				base->Purchase(choice, NO_BUILDING, NO_PROJECT, YIELD_GOLD);
+		}
+	}
+	if(GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* log = LOGFILEMGR.GetLog("SPRecovery.csv", FILogFile::kDontTimeStamp);
+		// Turn, player, fronts, land, target, line, guns, recent losses, trained, paid,
+		// gap, pressure, priority (0 none/1 line/2 guns), rush allowed, city, unit,
+		// quoted price, treasury before/after, new city purchase credit.
+		log->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+			GC.getGame().getGameTurn(), m_pPlayer->GetID(), plan.fronts, m_spBudget.land, m_spBudget.target,
+			m_spBudget.line, m_spBudget.guns, war.losses, prior.trained, prior.bought, gap, war.pressure,
+			role == Budget::LINE ? 1 : role == Budget::GUNS ? 2 : 0, (int)allowed, cityID, (int)choice, price,
+			gold, m_pPlayer->GetTreasury()->GetGold(), m_spBudget.Recent(now).bought - prior.bought);
+	}
 }
 
 /// Process through all the military activities for a player's turn
@@ -895,6 +1020,8 @@ void CvMilitaryAI::DoTurn()
 		UpdateOperations();
 		MakeEmergencyPurchases();
 		MakeOffensivePurchases();
+		if(plan.fronts > 0)
+			RebuildSPArmy(plan);
 		RequestImprovements();
 		DisbandObsoleteUnits();
 	}

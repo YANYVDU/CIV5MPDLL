@@ -199,7 +199,7 @@ public:
 	int GetSPBudgetPressure(PlayerTypes enemy) const;
 	int GetSPStalemate(PlayerTypes enemy) const;
 	int GetSPFrontStretch(CvPlot* target) const;
-	int GetSPBuildPercent(UnitTypes type, bool threatened) const;
+	int GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const;
 #if defined(MOD_API_EXTENSIONS)
 	void UseStrategy(MilitaryAIStrategyTypes eStrategy, bool bUsingStrategy);
 #endif
@@ -319,6 +319,8 @@ private:
 	void WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
 	void UpdateMilitaryStrategies(const SPMilitaryPlan& plan);
 	void UpdateSPBudget(const SPMilitaryPlan& plan);
+	SPReplacementBudget::WarDemand GetSPWarDemand() const;
+	void RebuildSPArmy(const SPMilitaryPlan& plan);
 	void UpdateOperations();
 	void MakeEmergencyPurchases();
 	void MakeOffensivePurchases();

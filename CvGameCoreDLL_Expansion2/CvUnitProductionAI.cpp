@@ -210,7 +210,7 @@ int CvUnitProductionAI::GetTempWeightRevised(UnitTypes eUnit, int iTempWeight)
 	{
 		const bool threatened = isDefenseCriticalStatus || m_pCity->getDamage() > 0 ||
 			kPlayer.GetPlotDanger(*m_pCity->plot()) > 0;
-		const int pct = kPlayer.GetMilitaryAI()->GetSPBuildPercent(eUnit, threatened);
+		const int pct = kPlayer.GetMilitaryAI()->GetSPBuildPercent(eUnit, threatened, *m_pCity);
 		if(pct != 100)
 		{
 			const int before = tempWeightRevised;

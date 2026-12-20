@@ -51,6 +51,44 @@ int main()
 	saved.Read(data);
 	assert(saved.Allowance(10) == 4 && saved.marked == 500 && saved.target == 12);
 
+	// The same production history can cover a single enemy but fall
+	// behind aggregate losses. Rush only after a sustained shortfall.
+	Budget::WarDemand demand = { 12, 4, true };
+	saved.shortage = 0;
+	assert(saved.Gap(demand, 10) == 5);
+	assert(saved.Priority(demand, 10) == Budget::LINE);
+	assert(!saved.CanRush(demand, 10)); // Already purchased this turn.
+	assert(saved.CanRush(demand, 11));
+	saved.Credit(11, true);
+	assert(!saved.CanRush(demand, 11));
+	demand.sustained = false;
+	assert(saved.Priority(demand, 12) == Budget::OTHER_LAND);
+	demand.sustained = true;
+	demand.losses = 6;
+	assert(saved.Priority(demand, 12) == Budget::OTHER_LAND); // fully replaced
+	demand.losses = 12;
+	saved.line = 4;
+	assert(saved.Priority(demand, 12) == Budget::GUNS);
+	saved.guns = 3;
+	assert(saved.Priority(demand, 12) == Budget::OTHER_LAND);
+	saved.line = 0;
+	saved.land = saved.target;
+	assert(!saved.CanRush(demand, 12));
+	saved.land = 6;
+	saved.shortage = 1;
+	assert(saved.Priority(demand, 12) == Budget::OTHER_LAND);
+	saved.shortage = 0;
+	saved.fronts = 0;
+	assert(saved.Priority(demand, 12) == Budget::OTHER_LAND);
+	assert(saved.RecoveryWeight(0, 2, 15) == 0);
+	assert(saved.RecoveryWeight(145, 6, 10) == 145);
+	assert(saved.RecoveryWeight(200, 1, 10) == 280);
+	assert(saved.RecoveryWeight(145, 2, 10) > saved.RecoveryWeight(145, 4, 10));
+	assert(Budget::Affordable(1000, 0, 500));
+	assert(!Budget::Affordable(1000, 200, 510));
+	assert(!Budget::Affordable(1000, -100, 400));
+	assert(!Budget::Affordable(1000, 0, 0));
+
 	typedef SPCampaignProgress Front;
 	Front p;
 	p.Reset();
