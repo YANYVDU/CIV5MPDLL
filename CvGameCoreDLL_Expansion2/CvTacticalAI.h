@@ -10,6 +10,8 @@
 #ifndef CIV5_TACTICAL_AI_H
 #define CIV5_TACTICAL_AI_H
 
+#include "SPSiegeHistory.h"
+
 class FDataStream;
 
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -960,6 +962,7 @@ private:
 	CvPlayer* m_pPlayer;
 	CvTacticalAnalysisMap* m_pMap;
 	list<int> m_CurrentTurnUnits;
+	SPSiegeHistory m_SPSieges;
 #if defined(MOD_AI_SMART_V3)	
 	std::vector<CvTacticalUnit> m_CurrentAirUnits;
 #endif

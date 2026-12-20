@@ -233,6 +233,32 @@ int CvAIOperation::GetGatherTolerance(CvArmyAI* pArmy, CvPlot* pPlot) const
 	else
 	{
 		int iRange = OperationalAIHelpers::GetGatherRangeForXUnits(iNumUnits);
+		if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && GET_PLAYER(m_eOwner).isMajorCiv() && !GET_PLAYER(m_eOwner).isHuman())
+		{
+			// Count usable hexes around the muster point, not repeated copies of the center.
+			const bool bNaval = IsMixedLandNavalOperation() || IsAllNavalOperation();
+			const bool bCoastalOnly = bNaval && !pArmy->IsAllOceanGoing();
+			for(int iX = -iRange; iX <= iRange; ++iX)
+			{
+				for(int iY = -iRange; iY <= iRange; ++iY)
+				{
+					CvPlot* pNearby = plotXYWithRangeCheck(pPlot->getX(), pPlot->getY(), iX, iY, iRange);
+					if(!pNearby)
+						continue;
+
+					pCell = pMap->GetCell(pNearby->GetPlotIndex());
+					if(!pCell->IsRevealed() || !pCell->CanUseForOperationGatheringCheckWater(bNaval) ||
+						(bCoastalOnly && pCell->IsOcean()))
+						continue;
+
+					if(++iValidPlotsNearby > iNumUnits)
+						return iRange;
+				}
+			}
+			// Large formations can already have a normal radius of four.
+			return max(iRange, 3);
+		}
+
 		for(int iX = -iRange; iX <= iRange; iX++)
 		{
 			for(int iY = -iRange; iY <= iRange; iY++)
