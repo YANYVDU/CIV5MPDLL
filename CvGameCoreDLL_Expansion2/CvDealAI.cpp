@@ -3486,7 +3486,7 @@ static void SPLogNegotiation(CvPlayer& us, CvPlayer& them, const char* result)
 
 // An unproductive campaign can make even the stronger side prefer a truce.
 // No new city, border or resource transfer is proposed by this fallback.
-static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them)
+static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them, const SPWarExit::Campaign& campaign)
 {
 	CvDiplomacyAI* ai = us.GetDiplomacyAI();
 	const PlayerTypes enemy = them.GetID();
@@ -3495,7 +3495,7 @@ static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them)
 		team.GetNumTurnsLockedIntoWar(them.getTeam()) > 0 || ai->IsLockedIntoCoopWar(enemy) ||
 		!team.canChangeWarPeace(them.getTeam()))
 		return "Locked";
-	if(ai->GetWarState(enemy) == WAR_STATE_NEARLY_WON)
+	if(campaign.nearlyWon && !campaign.Reassess())
 		return "NearVictory";
 	if(ai->GetWarGoal(enemy) == WAR_GOAL_CONQUEST)
 		return "Conquest";
@@ -3504,21 +3504,13 @@ static const char* SPTruceObstacle(CvPlayer& us, CvPlayer& them)
 	if(ai->GetTreatyWillingToOffer(enemy) < PEACE_TREATY_WHITE_PEACE ||
 		ai->GetTreatyWillingToAccept(enemy) < PEACE_TREATY_WHITE_PEACE)
 		return "NoTerms";
-	int index;
-	for(CvCity* city = us.firstCity(&index); city; city = us.nextCity(&index))
-		if(city->getPreviousOwner() == enemy && GC.getGame().getGameTurn() - city->getGameTurnAcquired() < 6)
-			return "RecentGain";
-	return NULL;
+	return campaign.RecentGain(6) ? "RecentGain" : NULL;
 }
 
-static bool SPDropClaims(CvPlayer& us, PlayerTypes enemy)
+static bool SPDropClaims(CvPlayer& us, PlayerTypes enemy, const SPWarExit::Campaign& campaign)
 {
-	CvDiplomacyAI* ai = us.GetDiplomacyAI();
-	const WarProjectionTypes outlook = ai->GetWarProjection(enemy);
-	const bool attacking = ai->GetWarState(enemy) == WAR_STATE_OFFENSIVE ||
-		outlook == WAR_PROJECTION_GOOD || outlook == WAR_PROJECTION_VERY_GOOD;
-	return SPWarExit::DropClaims(ai->GetPlayerNumTurnsAtWar(enemy),
-		us.GetMilitaryAI()->GetSPRecentLosses(enemy), us.GetMilitaryAI()->GetSPBudgetPressure(enemy), attacking);
+	return SPWarExit::DropClaims(campaign.turns, campaign.losses, campaign.pressure, campaign.attacking) ||
+		campaign.SettleClaims(us.GetDiplomacyAI()->GetWantPeaceCounter(enemy));
 }
 
 /// Offer peace
@@ -3560,17 +3552,19 @@ bool CvDealAI::IsOfferPeace(PlayerTypes eOtherPlayer, CvDeal* pDeal, bool bEqual
 		{
 			CvPlayer& us = *GetPlayer();
 			CvPlayer& them = GET_PLAYER(eOtherPlayer);
-			const char* reason = SPTruceObstacle(us, them);
+			const SPWarExit::Campaign ours = SPWarExit::Inspect(us, them);
+			const SPWarExit::Campaign theirs = SPWarExit::Inspect(them, us);
+			const char* reason = SPTruceObstacle(us, them, ours);
 			if(!reason)
-				reason = SPTruceObstacle(them, us);
+				reason = SPTruceObstacle(them, us, theirs);
 			if(!reason)
 			{
 				// Reprice a demand only when its owner considers further
 				// fighting too costly. The other party can still refuse.
 				const bool weDemand = ePeaceTreatyImWillingToAccept > PEACE_TREATY_WHITE_PEACE;
 				const bool theyDemand = ePeaceTreatyTheyreWillingToAccept > PEACE_TREATY_WHITE_PEACE;
-				if(!SPWarExit::BothAccept(weDemand, weDemand && SPDropClaims(us, eOtherPlayer),
-					theyDemand, theyDemand && SPDropClaims(them, eMyPlayer)))
+				if(!SPWarExit::BothAccept(weDemand, weDemand && SPDropClaims(us, eOtherPlayer, ours),
+					theyDemand, theyDemand && SPDropClaims(them, eMyPlayer, theirs)))
 					reason = "Terms";
 			}
 			if(reason)

@@ -5645,9 +5645,38 @@ void CvDiplomacyAI::DoMakePeaceWithMinors()
 	}
 }
 
+// Both loss ledgers cover the same five turns, even during the other
+// player's turn. Only count captured cities still held by this player.
+SPWarExit::Campaign SPWarExit::Inspect(CvPlayer& us, CvPlayer& them)
+{
+	const PlayerTypes enemy = them.GetID();
+	CvDiplomacyAI* ai = us.GetDiplomacyAI();
+	CvMilitaryAI* military = us.GetMilitaryAI();
+	const WarStateTypes state = ai->GetWarState(enemy);
+	const WarProjectionTypes projection = ai->GetWarProjection(enemy);
+	const int turns = ai->GetPlayerNumTurnsAtWar(enemy);
+	int gainAge = -1;
+	int index;
+	for(CvCity* city = us.firstCity(&index); city; city = us.nextCity(&index))
+	{
+		if(city->getPreviousOwner() != enemy)
+			continue;
+		const int age = GC.getGame().getGameTurn() - city->getGameTurnAcquired();
+		if(age >= 0 && age <= turns && (gainAge < 0 || age < gainAge))
+			gainAge = age;
+	}
+
+	const Campaign campaign = { turns, military->GetSPRecentLosses(enemy),
+		them.GetMilitaryAI()->GetSPRecentLosses(us.GetID()), military->GetSPBudgetPressure(enemy),
+		military->GetSPStalemate(enemy), gainAge, ai->GetWarDamageLevel(enemy) >= WAR_DAMAGE_LEVEL_MAJOR,
+		state == WAR_STATE_OFFENSIVE || projection == WAR_PROJECTION_GOOD || projection == WAR_PROJECTION_VERY_GOOD,
+		state == WAR_STATE_NEARLY_WON, them.getNumCities() <= 1 };
+	return campaign;
+}
+
 // The military AI records costly turns without a consolidated capture.
 // Use the normal peace counter, deal checks and cooldown; never change team war status here.
-static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy)
+static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy, WarGoalTypes reviewedGoal = NO_WAR_GOAL_TYPE)
 {
 	CvPlayer* us = ai.GetPlayer();
 	if(!MOD_SP_SMART_AI || !MOD_AI_SMART_V3 || us->isHuman() || !us->isMajorCiv() ||
@@ -5657,9 +5686,15 @@ static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy)
 
 	const WarStateTypes state = ai.GetWarState(enemy);
 	const WarProjectionTypes projection = ai.GetWarProjection(enemy);
-	if(!SPWarExit::Seek(ai.GetPlayerNumTurnsAtWar(enemy), us->GetMilitaryAI()->GetSPBudgetPressure(enemy),
+	const bool seek = SPWarExit::Seek(ai.GetPlayerNumTurnsAtWar(enemy), us->GetMilitaryAI()->GetSPBudgetPressure(enemy),
 		us->GetMilitaryAI()->GetSPStalemate(enemy), state == WAR_STATE_NEARLY_WON,
-		state == WAR_STATE_OFFENSIVE, projection == WAR_PROJECTION_GOOD || projection == WAR_PROJECTION_VERY_GOOD))
+		state == WAR_STATE_OFFENSIVE, projection == WAR_PROJECTION_GOOD || projection == WAR_PROJECTION_VERY_GOOD);
+	// Do not extend the reappraisal to human negotiations.
+	if(!seek && (GET_PLAYER(enemy).isHuman() || ai.GetPlayerNumTurnsAtWar(enemy) < 12))
+		return false;
+
+	const SPWarExit::Campaign campaign = SPWarExit::Inspect(*us, GET_PLAYER(enemy));
+	if(seek ? campaign.RecentGain(4) : !campaign.Reassess())
 		return false;
 
 	const TeamTypes ours = us->getTeam();
@@ -5669,11 +5704,14 @@ static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy)
 		ai.IsLockedIntoCoopWar(enemy) || GET_PLAYER(enemy).GetDiplomacyAI()->IsLockedIntoCoopWar(us->GetID()))
 		return false;
 
-	// Allow a fresh capture to consolidate before the military ledger credits it.
-	int index;
-	for(CvCity* city = us->firstCity(&index); city; city = us->nextCity(&index))
-		if(city->getPreviousOwner() == enemy && GC.getGame().getGameTurn() - city->getGameTurnAcquired() < 4)
-			return false;
+	if(!seek && reviewedGoal != NO_WAR_GOAL_TYPE && GC.getLogging() && GC.getAILogging())
+	{
+		FILogFile* log = LOGFILEMGR.GetLog("SPWarExit.csv", FILogFile::kDontTimeStamp);
+		if(log)
+			log->Msg("%03d, %d, SP11 Reassess enemy=%d turns=%d losses=%d inflicted=%d pressure=%d stalled=%d gainAge=%d state=%d goal=%d",
+				GC.getGame().getGameTurn(), (int)us->GetID(), (int)enemy, campaign.turns, campaign.losses,
+				campaign.inflicted, campaign.pressure, campaign.stalled, campaign.gainAge, (int)state, (int)reviewedGoal);
+	}
 	return true;
 }
 
@@ -7010,7 +7048,7 @@ void CvDiplomacyAI::DoUpdateWarGoals()
 					}
 				}
 
-				if(!bIsMinor && SPSeekWarExit(*this, eLoopPlayer))
+				if(!bIsMinor && SPSeekWarExit(*this, eLoopPlayer, eWarGoal))
 				{
 					SPLogWarExit(*this, eLoopPlayer, "Seek");
 					eWarGoal = WAR_GOAL_PEACE;

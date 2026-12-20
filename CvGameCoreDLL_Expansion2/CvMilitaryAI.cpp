@@ -14,6 +14,7 @@
 #include "CvMilitaryAI.h"
 #include "SPMilitaryPlan.h"
 #include "SPFrontline.h"
+#include "SPRegroup.h"
 #include "CvGrandStrategyAI.h"
 #include "CvCitySpecializationAI.h"
 #include "Fireworks/FVariableSystem.h"
@@ -718,6 +719,23 @@ int CvMilitaryAI::GetSPStalemate(PlayerTypes enemy) const
 	return progress.peace == treaty ? progress.stalled : 0;
 }
 
+bool CvMilitaryAI::ShouldSPRegroup(PlayerTypes enemy) const
+{
+	const int stalled = GetSPStalemate(enemy);
+	if(stalled < 2)
+		return false;
+
+	const int now = GC.getGame().getElapsedGameTurns();
+	const SPWarLosses::Totals t = RecentSPCombat(enemy);
+	const int pressure = m_spBudget.Pressure(now, t.losses, t.kills, t.losingTurns, t.latest);
+	if(pressure < 2)
+		return false;
+
+	const int gap = m_spBudget.Gap(GetSPWarDemand(), now);
+	const int turns = m_pPlayer->GetDiplomacyAI()->GetPlayerNumTurnsAtWar(enemy);
+	return SPRegroup::Paused(SPRegroup::Assess(t, pressure, stalled, m_spBudget, gap, turns));
+}
+
 int CvMilitaryAI::GetSPFrontStretch(CvPlot* target) const
 {
 	if(!target || !target->isVisible(m_pPlayer->getTeam(), false) || target->getOwner() == m_pPlayer->GetID())
@@ -820,6 +838,9 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 			secured[old] = true;
 	}
 	const SPReplacementBudget::Production replenished = b.Recent(now);
+	FILogFile* regroup = GC.getLogging() && GC.getAILogging() && b.fronts > 0 ?
+		LOGFILEMGR.GetLog("SPRegroup.csv", FILogFile::kDontTimeStamp) : NULL;
+	const int gap = regroup ? b.Gap(GetSPWarDemand(), now) : 0;
 	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
 	{
 		const PlayerTypes enemy = (PlayerTypes)i;
@@ -842,6 +863,17 @@ void CvMilitaryAI::UpdateSPBudget(const SPMilitaryPlan& plan)
 				GC.getGame().getGameTurn(), m_pPlayer->GetID(), i, replenished.trained, replenished.bought,
 				b.regular, b.marked, b.Allowance(now), t.losses, t.kills, pressure, progress.stalled,
 				(int)secured[i], b.fronts);
+		}
+		if(regroup)
+		{
+			// One assessment per active opponent before tactical moves and
+			// emergency orders. A live check can release the pause earlier.
+			const int turns = m_pPlayer->GetDiplomacyAI()->GetPlayerNumTurnsAtWar(enemy);
+			const SPRegroup::Reason reason = SPRegroup::Assess(t, pressure, progress.stalled, b, gap, turns);
+			regroup->Msg("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+				GC.getGame().getGameTurn(), m_pPlayer->GetID(), i, (int)SPRegroup::Paused(reason),
+				(int)reason, progress.stalled, t.losses, t.kills, t.losingTurns, t.latest, pressure,
+				gap, b.land, b.line, b.target, turns);
 		}
 	}
 }
@@ -1600,6 +1632,12 @@ CvMilitaryTarget CvMilitaryAI::FindBestAttackTarget(AIOperationTypes eAIOperatio
 		}
 	}
 
+	// Keep available reserves out of new expeditionary armies on a
+	// depleted front. Retaking visible home cities and local defence
+	// remain possible; do not disband existing armies in contact.
+	const bool regroup = (eAIOperationType == AI_OPERATION_BASIC_CITY_ATTACK ||
+		eAIOperationType == AI_OPERATION_PURE_NAVAL_CITY_ATTACK) && ShouldSPRegroup(eEnemy);
+
 	// Build a list of all the possible start city/target city pairs
 	static CvWeightedVector<CvMilitaryTarget, SAFE_ESTIMATE_NUM_CITIES* 10, true> prelimWeightedTargetList;
 	prelimWeightedTargetList.clear();
@@ -1609,6 +1647,9 @@ CvMilitaryTarget CvMilitaryAI::FindBestAttackTarget(AIOperationTypes eAIOperatio
 		{
 			if(pEnemyCity->plot()->isRevealed(m_pPlayer->getTeam()))
 			{
+				if(regroup && (!pEnemyCity->plot()->isVisible(m_pPlayer->getTeam(), false) ||
+					pEnemyCity->getOriginalOwner() != m_pPlayer->GetID()))
+					continue;
 				CvMilitaryTarget target;
 				int iWeight;
 				target.m_pMusterCity = pFriendlyCity;

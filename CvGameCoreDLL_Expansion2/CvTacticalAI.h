@@ -777,6 +777,8 @@ public:
 	bool IsTemporaryZoneCity(CvCity* pCity);
 
 	// Public routines to handle multiple unit attacks
+	// Check actual city orders, including non-tactical movement missions.
+	bool DelaySPCityEntry(CvUnit& unit, CvCity& city, bool path);
 	void InitializeQueuedAttacks();
 	bool QueueAttack(void* pAttacker, CvTacticalTarget* pTarget, bool bRanged, bool bCityAttack);
 	void LaunchAttack(void* pAttacker, CvTacticalTarget* pTarget, bool bFirstAttack, bool bRanged, bool bCityAttack);

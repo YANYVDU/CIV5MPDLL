@@ -198,6 +198,7 @@ public:
 	void RecordSPRecruit(CvUnit& unit, bool paid);
 	int GetSPBudgetPressure(PlayerTypes enemy) const;
 	int GetSPStalemate(PlayerTypes enemy) const;
+	bool ShouldSPRegroup(PlayerTypes enemy) const;
 	int GetSPFrontStretch(CvPlot* target) const;
 	int GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const;
 #if defined(MOD_API_EXTENSIONS)
