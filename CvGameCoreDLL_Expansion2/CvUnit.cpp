@@ -33,11 +33,16 @@
 #include "FStlContainerSerialization.h"
 #include "CvUnitMission.h"
 #include "CvUnitCombat.h"
+#include "CvPromotionRank.h"
+#include "CvUnitPromotionEffects.h"
+#include "CvPlayerChronicle.h"
+#include "CvPolicySlots.h"
 #include "CvEconomicAI.h"
 #include "CvAchievementUnlocker.h"
 #include "CvMilitaryAI.h"
 #include "CvTypes.h"
 #include "CvCityStateUAClasses.h"
+#include "CvBuildingCityAura.h"
 
 #include "CvDllPlot.h"
 #include "CvDllUnit.h"
@@ -616,6 +621,7 @@ CvUnit::CvUnit() :
 	, m_iNumGoodyHutsPopped(0)
 	, m_iLastGameTurnAtFullHealth(-1)
 	, m_iRouteMovementChanges("CvUnit::m_iRouteMovementChanges", m_syncArchive)
+	, m_strPromotionRankState("CvUnit::m_strPromotionRankState", m_syncArchive)
 {
 	initPromotions();
 	OBJECT_ALLOCATED
@@ -1188,6 +1194,11 @@ void CvUnit::initWithNameOffset(int iID, UnitTypes eUnit, int iNameOffset, UnitA
 #endif
 
 	kPlayer.DoInstantResearchFromFriendlyGreatScientist(this, getX(), getY());
+
+	PromotionRank::OnUnitCreated(*this);
+	UnitPromotionEffects::OnUnitCreated(*this);
+	PolicySlots::OnUnitCreated(*this);
+	PlayerChronicle::OnUnitCreated(GET_PLAYER(getOwner()), *this);
 		
 #if defined(MOD_EVENTS_UNIT_CREATED)
 	if (MOD_EVENTS_UNIT_CREATED) {
@@ -1652,6 +1663,7 @@ if (MOD_API_UNIT_CANNOT_BE_RANGED_ATTACKED)
 	m_iTourismBlastStrength = 0;
 	m_strNameIAmNotSupposedToBeUsedAnyMoreBecauseThisShouldNotBeCheckedAndWeNeedToPreserveSaveGameCompatibility = "";
 	m_strScriptData ="";
+	m_strPromotionRankState = "";
 	m_iScenarioData = 0;
 
 	m_unitMoveLocs.clear();
@@ -2950,6 +2962,7 @@ void CvUnit::doTurn()
 		GAMEEVENTINVOKE_HOOK(GAMEEVENT_UnitDoTurn, getOwner(), GetID(), getX(), getY());
 	}
 #endif
+	UnitPromotionEffects::OnUnitTurn(*this);
 	
 
 
@@ -6844,8 +6857,8 @@ void CvUnit::ChangePromotionBuilds(BuildTypes eIndex,int iChange)
 /// what improvements can this unit build from its promotions
 bool CvUnit::IsPromotionBuilds(BuildTypes eIndex) const
 {
-	CvAssertMsg(i < GC.getNumBuildInfos(), "Index out of bounds");
-	CvAssertMsg(i > -1, "Index out of bounds");
+	CvAssertMsg(eIndex < GC.getNumBuildInfos(), "Index out of bounds");
+	CvAssertMsg(eIndex > -1, "Index out of bounds");
 	auto it = m_piGetPromotionBuilds.find(eIndex);
 	if (it != m_piGetPromotionBuilds.end()) return it->second > 0;
 	else return false;
@@ -10044,7 +10057,10 @@ bool CvUnit::createGreatWork()
 #else
 		int iGWindex = pCulture->CreateGreatWork(eGreatWorkType, eClass, m_eOwner, kPlayer.GetCurrentEra(), getName());
 #endif
-		pCity->GetCityBuildings()->SetBuildingGreatWork(eBuildingClass, iSlot, iGWindex);
+		if (!pCity->GetCityBuildings()->SetBuildingGreatWork(eBuildingClass, iSlot, iGWindex))
+		{
+			return false;
+		}
 
 		if(pPlot->isActiveVisible(false))
 		{
@@ -10343,6 +10359,11 @@ bool CvUnit::canRebaseAt(const CvPlot* pPlot, int iX, int iY) const
 			bCityToRebase = true;
 		}
 
+		if (!bCityToRebase && UnitPromotionEffects::CanRebaseInCity(*this, *pToPlot->getPlotCity()))
+		{
+			bCityToRebase = true;
+		}
+
 		if (!bCityToRebase)
 		{
 #if defined(MOD_EVENTS_REBASE)
@@ -10520,6 +10541,7 @@ bool CvUnit::rebase(int iX, int iY)
 #if defined(MOD_EVENTS_REBASE)
 	}
 #endif
+	UnitPromotionEffects::OnRebaseTo(*this);
 
 	setXY(pTargetPlot->getX(), pTargetPlot->getY(), false, bShow, false);
 
@@ -14598,7 +14620,9 @@ CvUnit* CvUnit::DoUpgradeTo(UnitTypes eUnitType, bool bFree)
 #if defined(MOD_EVENTS_UNIT_UPGRADES)
 		}
 #endif
+		PromotionRank::OnUnitUpgraded(*this, *pNewUnit);
 		pNewUnit->convert(this, true);
+		PromotionRank::RefreshRankPromotions(*pNewUnit);
 		pNewUnit->setupGraphical();
 	
 #if defined(MOD_PROMOTION_NEW_EFFECT_FOR_SP)
@@ -21919,6 +21943,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 
 					GET_PLAYER(eNewOwner).acquireCity(pNewCity, true, false); // will delete the pointer
 					pNewCity = NULL;
+					PromotionRank::OnCityCaptured(*this, iX, iY);
 				}
 			}
 		}
@@ -22408,6 +22433,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 		}
 	}
 #endif
+	BuildingCityAura::RefreshAllDefense(GET_PLAYER(getOwner()));
 }
 
 //	---------------------------------------------------------------------------
@@ -27642,6 +27668,20 @@ void CvUnit::setScriptData(std::string strNewValue)
 }
 
 //	--------------------------------------------------------------------------------
+std::string CvUnit::getPromotionRankState() const
+{
+	VALIDATE_OBJECT
+	return m_strPromotionRankState;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::setPromotionRankState(const std::string& szNewValue)
+{
+	VALIDATE_OBJECT
+	m_strPromotionRankState = szNewValue;
+}
+
+//	--------------------------------------------------------------------------------
 int CvUnit::getScenarioData() const
 {
 	VALIDATE_OBJECT
@@ -30070,6 +30110,9 @@ bool CvUnit::canRangeStrikeAt(int iX, int iY, bool bNeedWar, bool bNoncombatAllo
 	}
 
 	CvPlot* pTargetPlot = GC.getMap().plot(iX, iY);
+	if (pTargetPlot && !pTargetPlot->isCity() && UnitPromotionEffects::CanRangeAttackAt(*this, iX, iY)) {
+		return true;
+	}
 
 	// If it's NOT a city, see if there are any units to aim for
 	if(!pTargetPlot->isCity())
@@ -34610,6 +34653,162 @@ void CvUnit::ChangeHeavyChargeCollateralPercent(int iChange)
 int CvUnit::GetOutsideFriendlyLandsInflictDamageChange() const
 {
 	return m_iOutsideFriendlyLandsInflictDamageChange;
+}
+int CvUnit::GetOutsideFriendlyLandsInflictDamageBonusFromPromotions() const
+{
+	if (!MOD_HAN_MOD_OPTIONS)
+	{
+		return 0;
+	}
+
+	int iBonus = 0;
+	for (int i = 0; i < GC.getNumPromotionInfos(); ++i)
+	{
+		const PromotionTypes ePromotion = static_cast<PromotionTypes>(i);
+		if (!isHasPromotion(ePromotion))
+		{
+			continue;
+		}
+
+		const CvPromotionEntry* pPromotion = GC.getPromotionInfo(ePromotion);
+		if (pPromotion == nullptr)
+		{
+			continue;
+		}
+
+		const PromotionTypes eSource = pPromotion->GetOutsideFriendlyLandsInflictDamageBonusFromPromotion();
+		const int iPercent = pPromotion->GetOutsideFriendlyLandsInflictDamageBonusPercent();
+		if (eSource == NO_PROMOTION || iPercent == 0)
+		{
+			continue;
+		}
+		if (!isHasPromotion(eSource))
+		{
+			continue;
+		}
+
+		const CvPromotionEntry* pSource = GC.getPromotionInfo(eSource);
+		if (pSource == nullptr)
+		{
+			continue;
+		}
+
+		const int iSourceDamage = pSource->GetOutsideFriendlyLandsInflictDamageChange();
+		if (iSourceDamage != 0)
+		{
+			iBonus += iSourceDamage * iPercent / 100;
+		}
+	}
+	return iBonus;
+}
+int CvUnit::GetFortifyTurnsInflictDamageChange() const
+{
+	if (!MOD_HAN_MOD_OPTIONS)
+	{
+		return 0;
+	}
+
+	int iBonus = 0;
+	const int iFortifyTurns = getFortifyTurns();
+	for (int i = 0; i < GC.getNumPromotionInfos(); ++i)
+	{
+		const PromotionTypes ePromotion = static_cast<PromotionTypes>(i);
+		if (!isHasPromotion(ePromotion))
+		{
+			continue;
+		}
+
+		const CvPromotionEntry* pPromotion = GC.getPromotionInfo(ePromotion);
+		if (pPromotion == nullptr)
+		{
+			continue;
+		}
+
+		const int iChange = pPromotion->GetFortifyTurnsInflictDamageChange();
+		if (iChange == 0)
+		{
+			continue;
+		}
+
+		int iTurns = iFortifyTurns;
+		const int iMax = pPromotion->GetFortifyTurnsInflictDamageChangeMax();
+		if (iMax > 0 && iTurns > iMax)
+		{
+			iTurns = iMax;
+		}
+		iBonus += iTurns * iChange;
+	}
+	return iBonus;
+}
+int CvUnit::GetBuildingInflictDamageFromPromotions() const
+{
+	if (!MOD_HAN_MOD_OPTIONS)
+	{
+		return 0;
+	}
+
+	const CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	std::vector<std::pair<BuildingTypes, int>> tBest;
+
+	for (int i = 0; i < GC.getNumPromotionInfos(); ++i)
+	{
+		const PromotionTypes ePromotion = static_cast<PromotionTypes>(i);
+		if (!isHasPromotion(ePromotion))
+		{
+			continue;
+		}
+
+		const CvPromotionEntry* pPromotion = GC.getPromotionInfo(ePromotion);
+		if (pPromotion == nullptr)
+		{
+			continue;
+		}
+
+		for (const CvPromotionBuildingInflictDamage& entry : pPromotion->GetBuildingInflictDamage())
+		{
+			const int iCount = kPlayer.countNumBuildings(entry.eBuilding);
+			if (iCount <= 0)
+			{
+				continue;
+			}
+
+			int iBonus = iCount * entry.iDamagePerBuilding;
+			if (entry.iMaxDamage > 0 && iBonus > entry.iMaxDamage)
+			{
+				iBonus = entry.iMaxDamage;
+			}
+			if (iBonus <= 0)
+			{
+				continue;
+			}
+
+			// Several promotions can point at the same building; do not double count.
+			bool bFound = false;
+			for (std::pair<BuildingTypes, int>& best : tBest)
+			{
+				if (best.first == entry.eBuilding)
+				{
+					if (iBonus > best.second)
+					{
+						best.second = iBonus;
+					}
+					bFound = true;
+					break;
+				}
+			}
+			if (!bFound)
+			{
+				tBest.push_back(std::make_pair(entry.eBuilding, iBonus));
+			}
+		}
+	}
+
+	int iTotal = 0;
+	for (const std::pair<BuildingTypes, int>& best : tBest)
+	{
+		iTotal += best.second;
+	}
+	return iTotal;
 }
 void CvUnit::ChangeOutsideFriendlyLandsInflictDamageChange(int iChange)
 {
