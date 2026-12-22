@@ -5537,6 +5537,7 @@ void CvPlayer::doTurn()
 	CvAssertMsg(isAlive(), "isAlive is expected to be true");
 
 	doUpdateCacheOnTurn();
+	UpdateAreaEffectUnits();
 
 	// Class-divide unrest depends on specialist counts, which change without publishing a
 	// happiness update; refresh once per turn so the player's top panel cannot stay stale.
@@ -38900,4 +38901,27 @@ UnitTypes CvPlayer::GetCivUnitWithDefault(UnitClassTypes eUnitClass) const
 		if(pUnitClassInfo) eUnitType = (UnitTypes)pUnitClassInfo->getDefaultUnitIndex();
 	}
 	return eUnitType;
+}
+
+//	--------------------------------------------------------------------------------
+// API_AREA_EFFECT_PROMOTIONS (ported from Community-Patch-DLL)
+void CvPlayer::UpdateAreaEffectUnits()
+{
+	m_unitsAreaEffectPromotion.clear();
+
+	int iLoop = 0;
+	for (CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
+	{
+		pLoopUnit->UpdateAreaEffect();
+	}
+}
+
+const std::vector< std::pair<int,int> >& CvPlayer::GetAreaEffectPromotionUnits() const
+{
+	return m_unitsAreaEffectPromotion;
+}
+
+std::vector< std::pair<int,int> >& CvPlayer::GetAreaEffectPromotionUnits()
+{
+	return m_unitsAreaEffectPromotion;
 }

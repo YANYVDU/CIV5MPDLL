@@ -2687,6 +2687,11 @@ public:
 
 	void doInstantYield(YieldTypes iYield, int iValue);
 	UnitTypes GetCivUnitWithDefault(UnitClassTypes eUnitClass) const;
+
+	// API_AREA_EFFECT_PROMOTIONS (ported from Community-Patch-DLL)
+	void UpdateAreaEffectUnits();
+	const std::vector< std::pair<int,int> >& GetAreaEffectPromotionUnits() const;
+	std::vector< std::pair<int,int> >& GetAreaEffectPromotionUnits();
 protected:
 	class ConqueredByBoolField
 	{
@@ -3538,6 +3543,9 @@ protected:
 	int m_iBossLevel = 0;
 	int m_iNumGreatPersonSincePolicy = 0;
 	int m_iNumSpaceshipPartPurchased = 0;
+
+	// API_AREA_EFFECT_PROMOTIONS: units with IsNearbyPromotion (unitID, plotIndex)
+	std::vector< std::pair<int,int> > m_unitsAreaEffectPromotion;
 };
 
 extern bool CancelActivePlayerEndTurn();
