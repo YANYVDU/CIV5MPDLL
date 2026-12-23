@@ -50,3 +50,9 @@ ALTER TABLE Resolutions ADD COLUMN 'NonAlignedMovementInfluenceDecayModifier' IN
 ALTER TABLE Resolutions ADD COLUMN 'DiplomaticIsolationDenounceInfluenceLossBonus' INTEGER DEFAULT 0;
 ALTER TABLE Resolutions ADD COLUMN 'DiplomaticIsolationAlliesThresholdModifier' INTEGER DEFAULT 0;
 
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandCityPopulationPercent' INTEGER DEFAULT 0;
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandGoldPercent' INTEGER DEFAULT 0;
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandGoldPerTurnPercent' INTEGER DEFAULT 0;
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandLuxuryResourcePercent' INTEGER DEFAULT 0;
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandStrategicResourcePercent' INTEGER DEFAULT 0;
+ALTER TABLE Resolutions ADD COLUMN 'VassalDemandCooldownTurns' INTEGER DEFAULT 0;

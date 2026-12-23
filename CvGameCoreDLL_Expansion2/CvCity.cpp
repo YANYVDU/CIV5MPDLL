@@ -3575,6 +3575,13 @@ bool CvCity::canConstruct(BuildingTypes eBuilding, bool bContinue, bool bTestVis
 	{
 		return false;
 	}
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// A wonder placed in an overlord's reward pool is reserved: only that
+	// overlord, or a vassal it explicitly approved, may build it.
+	if (MOD_GLOBAL_SUZERAIN)
+	{
+		return false;
+	}
 
 	if(pkBuildingInfo->IsNoPuppet() && IsPuppet() && !kPlayer.GetPlayerTraits()->IsNoAnnexing())
 	{

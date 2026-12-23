@@ -1014,6 +1014,13 @@ void CvDealAI::ClearCachedDealItemValues() const
 	m_dealItemValues.clear();
 }
 
+// Technology value used by overlord technology sales.
+int CvDealAI::GetTechValue(TechTypes eTech, bool bFromMe, PlayerTypes eOtherPlayer)
+{
+	m_iDealItemValuesTurnSlice = -1;
+	m_dealItemValues.clear();
+}
+
 /// How much Gold should be provided if we're trying to make it worth iValue?
 int CvDealAI::GetGoldForForValueExchange(int iGoldOrValue, bool bNumGoldFromValue, bool bFromMe, PlayerTypes eOtherPlayer, bool bUseEvenValue, bool bRoundUp)
 {
