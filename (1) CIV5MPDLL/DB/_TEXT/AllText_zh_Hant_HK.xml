@@ -559,7 +559,7 @@
 			<Text>首次</Text>
 		</Row>
 		<Row Tag="TXT_KEY_NOTIFICATION_NW_SUBSEQUENT">
-			<Text></Text>
+			<Text>再次</Text>
 		</Row>
 		<Row Tag="TXT_KEY_CITYBANNER_CORRUPTION_SCORE_FROM_RESOURCE">
 			<Text>來自資源：{1_score}</Text>

@@ -558,7 +558,7 @@
 			<Text>First</Text>
 		</Row>
 		<Row Tag="TXT_KEY_NOTIFICATION_NW_SUBSEQUENT">
-			<Text></Text>
+			<Text>Subsequently</Text>
 		</Row>
 		<Row Tag="TXT_KEY_CITYBANNER_CORRUPTION_SCORE_FROM_RESOURCE">
 			<Text>From resource: {1_score}</Text>
