@@ -10368,6 +10368,7 @@ int CvCity::getPopulation() const
 //  the CityCitizens unassigned worker value.
 void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 {
+	CvTurnProfile::Scope _turnProfileSetPopulation("city.set_population", GC.getGame().getGameTurn(), getOwner());
 	VALIDATE_OBJECT
 	int iOldPopulation;
 	
@@ -10447,9 +10448,15 @@ void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 		GET_TEAM(getTeam()).changeTotalPopulation(getPopulation() - iOldPopulation);
 		GC.getGame().changeTotalPopulation(getPopulation() - iOldPopulation);
 
-		plot()->updateYield();
+		{
+			CvTurnProfile::Scope _turnProfileSetPopYield("setpop.update_yield", GC.getGame().getGameTurn(), getOwner());
+			plot()->updateYield();
+		}
 
-		UpdateReligion(GetCityReligions()->GetReligiousMajority());
+		{
+			CvTurnProfile::Scope _turnProfileSetPopReligion("setpop.update_religion", GC.getGame().getGameTurn(), getOwner());
+			UpdateReligion(GetCityReligions()->GetReligiousMajority());
+		}
 
 		ChangeBaseYieldRateFromMisc(YIELD_SCIENCE, (iNewValue - iOldPopulation) * GC.getSCIENCE_PER_POPULATION());
 
@@ -10463,6 +10470,7 @@ void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 				// Need to Add Citizens
 				for(int iNewPopLoop = 0; iNewPopLoop < iPopChange; iNewPopLoop++)
 				{
+					CvTurnProfile::Scope _turnProfileSetPopAddCitizen("setpop.add_citizen", GC.getGame().getGameTurn(), getOwner());
 					GetCityCitizens()->DoAddBestCitizenFromUnassigned();
 				}
 			}
@@ -10470,6 +10478,7 @@ void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 
 		setLayoutDirty(true);
 		{
+			CvTurnProfile::Scope _turnProfileSetPopEvent("setpop.pop_changed_event", GC.getGame().getGameTurn(), getOwner());
 			auto_ptr<ICvCity1> pkDllCity(new CvDllCity(this));
 			gDLL->GameplayCityPopulationChanged(pkDllCity.get(), iNewValue);
 		}
@@ -10483,12 +10492,21 @@ void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 		}
 
 		// Update Unit Maintenance for the player
-		kPlayer.UpdateUnitProductionMaintenanceMod();
+		{
+			CvTurnProfile::Scope _turnProfileSetPopUnitMaint("setpop.unit_maint_mod", GC.getGame().getGameTurn(), getOwner());
+			kPlayer.UpdateUnitProductionMaintenanceMod();
+		}
 
-		kPlayer.DoUpdateHappiness();
+		{
+			CvTurnProfile::Scope _turnProfileSetPopHappiness("setpop.happiness", GC.getGame().getGameTurn(), getOwner());
+			kPlayer.DoUpdateHappiness();
+		}
 
 		//updateGenericBuildings();
-		updateStrengthValue();
+		{
+			CvTurnProfile::Scope _turnProfileSetPopStrength("setpop.strength", GC.getGame().getGameTurn(), getOwner());
+			updateStrengthValue();
+		}
 
 #ifdef MOD_GLOBAL_CITY_SCALES
 		if (MOD_GLOBAL_CITY_SCALES)
@@ -10511,7 +10529,10 @@ void CvCity::setPopulation(int iNewValue, bool bReassignPop /* = true */)
 		args->Push(iNewValue);
 
 		bool bResult;
-		LuaSupport::CallHook(pkScriptSystem, "SetPopulation", args.get(), bResult);
+		{
+			CvTurnProfile::Scope _turnProfileSetPopLua("setpop.lua_hook", GC.getGame().getGameTurn(), getOwner());
+			LuaSupport::CallHook(pkScriptSystem, "SetPopulation", args.get(), bResult);
+		}
 	}
 }
 
@@ -10525,7 +10546,10 @@ void CvCity::changePopulation(int iChange, bool bReassignPop)
 	setPopulation(getPopulation() + iChange, bReassignPop);
 
 	// Update the religious system
-	GetCityReligions()->DoPopulationChange(iChange);
+	{
+		CvTurnProfile::Scope _turnProfilePopReligion("city.population_religion", GC.getGame().getGameTurn(), getOwner());
+		GetCityReligions()->DoPopulationChange(iChange);
+	}
 }
 
 
@@ -21821,7 +21845,11 @@ void CvCity::doGrowth()
 		return;
 	}
 
-	int iDiff = foodDifferenceTimes100();
+	int iDiff;
+	{
+		CvTurnProfile::Scope _turnProfileGrowthDiff("growth.food_diff", GC.getGame().getGameTurn(), getOwner());
+		iDiff = foodDifferenceTimes100();
+	}
 
 	if(iDiff < 0)
 	{
@@ -21837,11 +21865,18 @@ void CvCity::doGrowth()
 		}
 	}
 
-	changeFoodTimes100(iDiff);
-	changeFoodKept(iDiff/100);
+	{
+		CvTurnProfile::Scope _turnProfileGrowthFoodUpdate("growth.food_update", GC.getGame().getGameTurn(), getOwner());
+		changeFoodTimes100(iDiff);
+		changeFoodKept(iDiff/100);
+	}
 
-	int iGrowthThreshold = growthThreshold();
-	setFoodKept(range(getFoodKept(), 0, ((iGrowthThreshold * getMaxFoodKeptPercent()) / 100)));
+	int iGrowthThreshold;
+	{
+		CvTurnProfile::Scope _turnProfileGrowthThreshold("growth.threshold", GC.getGame().getGameTurn(), getOwner());
+		iGrowthThreshold = growthThreshold();
+		setFoodKept(range(getFoodKept(), 0, ((iGrowthThreshold * getMaxFoodKeptPercent()) / 100)));
+	}
 
 	int iLoopTime = 1;
 #ifdef MOD_GLOBAL_UNLIMITED_ONE_TURN_GROWTH
@@ -21860,9 +21895,15 @@ void CvCity::doGrowth()
 			break;
 		}
 
-		changeFood(-(std::max(0, (iGrowthThreshold - getFoodKept()))));
-		changePopulation(1);
-		iGrowthThreshold = growthThreshold();
+		{
+			CvTurnProfile::Scope _turnProfileGrowthChangeFood("growth.change_food", GC.getGame().getGameTurn(), getOwner());
+			changeFood(-(std::max(0, (iGrowthThreshold - getFoodKept()))));
+		}
+		{
+			CvTurnProfile::Scope _turnProfileGrowthChangePopulation("growth.change_pop", GC.getGame().getGameTurn(), getOwner());
+			changePopulation(1);
+			iGrowthThreshold = growthThreshold();
+		}
 
 		// Only show notification if the city is small
 		if(getPopulation() <= GC.getMAX_POPULATION_INCREASE_NOTIOFACATION())
@@ -21881,6 +21922,7 @@ void CvCity::doGrowth()
 
 	if (getFood() < 0)
 	{
+		CvTurnProfile::Scope _turnProfileGrowthStarve("growth.starve", GC.getGame().getGameTurn(), getOwner());
 		changeFood(-(getFood()));
 
 		if(getPopulation() > 1)

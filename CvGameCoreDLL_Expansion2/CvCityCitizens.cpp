@@ -262,8 +262,11 @@ void CvCityCitizens::DoTurn()
 {
 	CvTurnProfile::Scope _turnProfileCitizens("citizens.turn", GC.getGame().getGameTurn(), GetOwner());
 	AI_PERF_FORMAT("City-AI-perf.csv", ("CvCityCitizens::DoTurn, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
-	RefreshBlockades();
-	DoVerifyWorkingPlots();
+	{
+		CvTurnProfile::Scope _turnProfileCitizensVerify("citizens.verify", GC.getGame().getGameTurn(), GetOwner());
+		RefreshBlockades();
+		DoVerifyWorkingPlots();
+	}
 
 	CvPlayerAI& thisPlayer = GET_PLAYER(GetOwner());
 
@@ -2040,6 +2043,7 @@ CvPlot* CvCityCitizens::GetBestCityPlotWithValue(int& iValue, bool bWantBest, bo
 /// Optimize our Citizen Placement
 void CvCityCitizens::DoReallocateCitizens()
 {
+	CvTurnProfile::Scope _turnProfileAllocClassic("citizens.alloc_classic", GC.getGame().getGameTurn(), GetOwner());
 	// Make sure we don't have more forced working plots than we have citizens working.  If so, clean it up before reallocating
 	DoValidateForcedWorkingPlots();
 
@@ -2103,6 +2107,7 @@ void CvCityCitizens::DoReallocateCitizens()
 /// "unassign everybody, then assign everybody again" pass.
 void CvCityCitizens::DoReallocateCitizensPlanned()
 {
+	CvTurnProfile::Scope _turnProfileAllocPlanned("citizens.alloc_planned", GC.getGame().getGameTurn(), GetOwner());
 	DoValidateForcedWorkingPlots();
 
 	CvCity* pCity = GetCity();
@@ -2484,6 +2489,7 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 	const int iFinalExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
 	if(iFinalExcessFoodTimes100 < 0)
 	{
+		CvTurnProfile::Scope _turnProfileAllocFallback("citizens.alloc_fallback", GC.getGame().getGameTurn(), GetOwner());
 		DoReallocateCitizens();
 	}
 }
