@@ -2472,6 +2472,16 @@ void CvCityCitizens::DoReallocateCitizensPlanned()
 	// Planned reallocation moved citizens and specialists around, so the cached per-turn
 	// yield averages are stale
 	pCity->GetCityStrategyAI()->InvalidateYieldAverages();
+
+	// The plan valued every candidate against the food surplus of the OLD assignment. If it
+	// left the city at a food deficit, the static valuations were wrong for this city: the
+	// classic search revalues the surplus after each assignment. Fall back to it instead of
+	// starving the city until the next turn (or until a city-screen refresh happens).
+	const int iFinalExcessFoodTimes100 = m_pCity->getYieldRateTimes100(YIELD_FOOD, false) - (m_pCity->foodConsumption() * 100);
+	if(iFinalExcessFoodTimes100 < 0)
+	{
+		DoReallocateCitizens();
+	}
 }
 
 
