@@ -2638,7 +2638,7 @@ bool CvCity::canBeSelected() const
 
 
 //	--------------------------------------------------------------------------------
-void CvCity::updateYield(bool bRecalcPlotYields)
+void CvCity::updateYield(bool bRecalcPlotYields, bool bUpdateNonPlotYields)
 {
 	VALIDATE_OBJECT
 		if (bRecalcPlotYields)
@@ -2660,7 +2660,8 @@ void CvCity::updateYield(bool bRecalcPlotYields)
 				}
 			}
 		}
-	UpdateAllNonPlotYields();
+	if (bUpdateNonPlotYields)
+		UpdateAllNonPlotYields();
 }
 
 
@@ -9098,7 +9099,8 @@ void CvCity::UpdateReligion(ReligionTypes eNewMajority)
 	m_bUpdatingReligion = true;
 #endif
 
-	updateYield();
+	// core_refresh rebuilds the non-plot yields after the religion values change; only the plot pass is needed here.
+	updateYield(true, false);
 
 	// Reset city level yields
 	for(int iYield = 0; iYield < NUM_YIELD_TYPES; iYield++)

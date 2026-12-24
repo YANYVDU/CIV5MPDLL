@@ -111,7 +111,7 @@ public:
 	bool canBeSelected() const;
 	void updateSelectedCity();
 
-	void updateYield(bool bRecalcPlotYields = true);
+	void updateYield(bool bRecalcPlotYields = true, bool bUpdateNonPlotYields = true);
 
 
 	void UpdateAllNonPlotYields();
