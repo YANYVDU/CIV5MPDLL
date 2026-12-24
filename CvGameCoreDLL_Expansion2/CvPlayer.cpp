@@ -6915,12 +6915,16 @@ void CvPlayer::UpdateReligion()
 	// Deferred while acquiring a city (acquireCity() publishes once at the end).
 	if (GC.getGame().IsSuppressingHappinessUpdate()) return;
 
+#ifdef MOD_GLOBAL_CORRUPTION
+	// Guard against recursion: CvCity::UpdateReligion() calls us back at its end.
+	// Check the guard before the happiness refresh so a recursive callback is a no-op.
+	if (m_bUpdatingReligion)
+		return;
+#endif
+
 	DoUpdateHappiness();
 
 #ifdef MOD_GLOBAL_CORRUPTION
-	// Guard against recursion: CvCity::UpdateReligion() calls us back at its end
-	if (m_bUpdatingReligion)
-		return;
 	m_bUpdatingReligion = true;
 
 	// Update each city's religion yields after belief changes (e.g., corruption score)
@@ -6930,6 +6934,8 @@ void CvPlayer::UpdateReligion()
 		pCity->UpdateReligion(pCity->GetCityReligions()->GetReligiousMajority());
 	}
 
+	// Nested callbacks used to refresh happiness after every city; once after the loop is enough.
+	DoUpdateHappiness();
 	m_bUpdatingReligion = false;
 #endif
 }
