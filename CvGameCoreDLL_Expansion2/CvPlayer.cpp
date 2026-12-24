@@ -485,6 +485,7 @@ CvPlayer::CvPlayer() :
 	, m_aiEmpireSnapshot("CvPlayer::m_aiEmpireSnapshot", m_syncArchive)
 	, m_iProvinceUnhappinessMod("CvPlayer::m_iProvinceUnhappinessMod", m_syncArchive)
 	, m_iProvinceMobilization("CvPlayer::m_iProvinceMobilization", m_syncArchive)
+	, m_iLastPolicyAdoptedTurn("CvPlayer::m_iLastPolicyAdoptedTurn", m_syncArchive)
 	, m_iNationalStrategy("CvPlayer::m_iNationalStrategy", m_syncArchive)
 	, m_iFavourBonusTurn("CvPlayer::m_iFavourBonusTurn", m_syncArchive)
 	, m_aiVassalBreachCount("CvPlayer::m_aiVassalBreachCount", m_syncArchive)
@@ -1474,6 +1475,7 @@ void CvPlayer::uninit()
 	m_aiEmpireSnapshot.clear();
 	m_iProvinceUnhappinessMod = 0;
 	m_iProvinceMobilization = 0;
+	m_iLastPolicyAdoptedTurn = -1;
 	m_iNationalStrategy = 0; // NATIONAL_STRATEGY_BALANCED
 	m_iOfficialExamStart = -1;
 	m_iOfficialExamTurn = 0;
@@ -33161,6 +33163,7 @@ void CvPlayer::Read(FDataStream& kStream)
 	}
 	// Merged tdxjk field: read last to match the Write order.
 	MOD_SERIALIZE_READ(172, kStream, m_iProvinceMobilization, 0);
+	MOD_SERIALIZE_READ(172, kStream, m_iLastPolicyAdoptedTurn, -1);
 }
 
 //	--------------------------------------------------------------------------------
@@ -34046,6 +34049,7 @@ void CvPlayer::Write(FDataStream& kStream) const
 
 	// Must stay last: see the read side.
 	MOD_SERIALIZE_WRITE(kStream, m_iProvinceMobilization);
+	MOD_SERIALIZE_WRITE(kStream, m_iLastPolicyAdoptedTurn);
 }
 
 //	--------------------------------------------------------------------------------
@@ -35475,6 +35479,35 @@ int CvPlayer::GetCSLuxuryHappinessValue() const
 int CvPlayer::GetCSTreasuryInterestRate() const
 {
 	return GetCSAllyCountByTrait(MINOR_CIV_TRAIT_MERCANTILE) * GC.getCS_MERCANTILE_TREASURY_INTEREST_RATE();
+}
+
+//	------------------------------------------------------------------------
+// City-State basic effect: game turn of the newest city this player founded and still owns.
+// Cities acquired from someone else are excluded (their original owner is different).
+int CvPlayer::GetLatestCityFoundedTurn() const
+{
+	int iLatest = -1;
+	int iLoop = 0;
+	for (const CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		if (pCity->getOriginalOwner() == GetID())
+		{
+			const int iFounded = pCity->getGameTurnFounded();
+			if (iFounded > iLatest)
+				iLatest = iFounded;
+		}
+	}
+	return iLatest;
+}
+
+int CvPlayer::GetLastPolicyAdoptedTurn() const
+{
+	return m_iLastPolicyAdoptedTurn;
+}
+
+void CvPlayer::SetLastPolicyAdoptedTurn(int iTurn)
+{
+	m_iLastPolicyAdoptedTurn = iTurn;
 }
 
 #endif

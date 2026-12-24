@@ -4244,6 +4244,12 @@ void CvPlayerPolicies::SetPolicy(PolicyTypes eIndex, bool bNewValue)
 
 			if(m_pPlayer->GetID() == GC.getGame().getActivePlayer())
 				GC.GetEngineUserInterface()->SetPolicyNotificationSeen(false);
+
+#if defined(MOD_SP_CITYSTATE_BASIC)
+			// City-State basic effect: remember when the last new policy was adopted (refresh, never stack).
+			if (MOD_SP_CITYSTATE_BASIC)
+				m_pPlayer->SetLastPolicyAdoptedTurn(GC.getGame().getGameTurn());
+#endif
 		}
 
 		PolicyBranchTypes eThisBranch = (PolicyBranchTypes) pkPolicyInfo->GetPolicyBranchType();

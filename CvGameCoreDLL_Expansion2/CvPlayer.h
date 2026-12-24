@@ -2073,6 +2073,9 @@ public:
 	int GetCSLuxuryHappinessModifier() const;
 	int GetCSLuxuryHappinessValue() const;
 	int GetCSTreasuryInterestRate() const;
+	int GetLatestCityFoundedTurn() const;
+	int GetLastPolicyAdoptedTurn() const;
+	void SetLastPolicyAdoptedTurn(int iTurn);
 #endif
 
 	// Jerusalem CS UA: per holy city religious pressure / per following-city capital yield / denounce immunity
@@ -3815,6 +3818,8 @@ protected:
 	// National mobilisation: 1 = every province builds as if at war until
 	// the player stands the realm down.
 	FAutoVariable<int, CvPlayer> m_iProvinceMobilization;
+	// City-State basic effect: turn of the last adopted policy (-1 = never); a new policy only refreshes the timer
+	FAutoVariable<int, CvPlayer> m_iLastPolicyAdoptedTurn;
 	// National strategy (0=balanced, 1=military, 2=economic, 3=cultural, 4=scientific)
 	FAutoVariable<int, CvPlayer> m_iNationalStrategy;
 	// Wars already counted as breaches (derived, rebuilt each turn; not serialized)

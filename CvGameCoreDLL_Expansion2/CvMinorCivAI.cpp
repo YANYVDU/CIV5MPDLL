@@ -8616,6 +8616,11 @@ int CvMinorCivAI::GetFriendshipChangePerTurnTimes100(PlayerTypes ePlayer)
 	CvPlayer& kPlayer = GET_PLAYER(ePlayer);
 	int iChangeThisTurn = 0;
 
+#if defined(MOD_SP_CITYSTATE_BASIC)
+	// Five city-state basic effects: flat influence added after game speed scaling (Times100)
+	int iBasicEffectInfluence = 0;
+#endif
+
 #if defined(MOD_SP_UNIQUE_CITYSTATE)
 	if (kPlayer.IsPermanentAlly(GetPlayer()->GetID()))
 		return 0;
@@ -8733,11 +8738,64 @@ int CvMinorCivAI::GetFriendshipChangePerTurnTimes100(PlayerTypes ePlayer)
 		{
 			iChangeThisTurn += iShift;
 		}
+
+#if defined(MOD_SP_CITYSTATE_BASIC)
+		if (MOD_SP_CITYSTATE_BASIC)
+		{
+			// City-State basic effects: +X influence per turn while the condition holds.
+			// Founding another city / adopting another policy only refreshes the timer.
+			switch (GetTrait())
+			{
+			case MINOR_CIV_TRAIT_MERCANTILE:
+				if (GC.getGame().GetGameTrade()->IsPlayerConnectedToPlayer(ePlayer, GetPlayer()->GetID()))
+					iBasicEffectInfluence += GC.getCS_MERCANTILE_TRADE_ROUTE_INFLUENCE_PER_TURN() * 100;
+				break;
+			case MINOR_CIV_TRAIT_MARITIME:
+				{
+					const int iTurns = GC.getCS_MARITIME_FOUND_CITY_INFLUENCE_TURNS();
+					const int iFounded = kPlayer.GetLatestCityFoundedTurn();
+					if (iTurns > 0 && iFounded >= 0 && GC.getGame().getGameTurn() - iFounded < iTurns)
+						iBasicEffectInfluence += GC.getCS_MARITIME_FOUND_CITY_INFLUENCE_PER_TURN() * 100;
+				}
+				break;
+			case MINOR_CIV_TRAIT_RELIGIOUS:
+				{
+					CvCity* pMinorCapital = GetPlayer()->getCapitalCity();
+					if (pMinorCapital)
+					{
+						ReligionTypes eMinorReligion = pMinorCapital->GetCityReligions()->GetReligiousMajority();
+						if (eMinorReligion != NO_RELIGION && eMinorReligion == kPlayer.GetReligions()->GetReligionInMostCities())
+							iBasicEffectInfluence += GC.getCS_RELIGIOUS_SAME_RELIGION_INFLUENCE_PER_TURN() * 100;
+					}
+				}
+				break;
+			case MINOR_CIV_TRAIT_MILITARISTIC:
+				if (CanMajorBullyGold(ePlayer))
+					iBasicEffectInfluence += GC.getCS_MILITARISTIC_AFRAID_INFLUENCE_PER_TURN() * 100;
+				break;
+			case MINOR_CIV_TRAIT_CULTURED:
+				{
+					const int iTurns = GC.getCS_CULTURED_NEW_POLICY_INFLUENCE_TURNS();
+					const int iLast = kPlayer.GetLastPolicyAdoptedTurn();
+					if (iTurns > 0 && iLast >= 0 && GC.getGame().getGameTurn() - iLast < iTurns)
+						iBasicEffectInfluence += GC.getCS_CULTURED_NEW_POLICY_INFLUENCE_PER_TURN() * 100;
+				}
+				break;
+			default:
+				break;
+			}
+		}
+#endif
 	}
 
 	// Mod everything by game speed
 	iChangeThisTurn *= GC.getGame().getGameSpeedInfo().getGoldGiftMod();
 	iChangeThisTurn /= 100;
+
+#if defined(MOD_SP_CITYSTATE_BASIC)
+	if (MOD_SP_CITYSTATE_BASIC)
+		iChangeThisTurn += iBasicEffectInfluence;
+#endif
 
 #if defined(MOD_VOTING_NEW_EFFECT_FOR_SP)
 	if (iChangeThisTurn < 0 && MOD_VOTING_NEW_EFFECT_FOR_SP)
