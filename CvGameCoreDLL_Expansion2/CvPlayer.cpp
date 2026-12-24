@@ -58,6 +58,7 @@
 #endif
 #include "CvDiplomacyRequests.h"
 #include "cvStopWatch.h"
+#include "CvTurnProfile.h"
 #include "CvTypes.h"
 #if defined(MOD_BUGFIX_NO_PUPPET_CAPITALS)
 #include "CvEnums.h"
@@ -5908,6 +5909,8 @@ void CvPlayer::doTurn()
 	// Time building of these maps
 	AI_PERF_FORMAT("AI-perf.csv", ("CvPlayer::doTurn(), Turn %d, %s", GC.getGame().getGameTurn(), getCivilizationShortDescription()));
 
+	CvTurnProfile::Scope _turnProfilePlayerTurn("player.doTurn", GC.getGame().getGameTurn(), GetID());
+
 	CvAssertMsg(isAlive(), "isAlive is expected to be true");
 
 	doUpdateCacheOnTurn();
@@ -6037,7 +6040,10 @@ void CvPlayer::doTurn()
 	m_iCSUAFaithInfluencePurchaseUsed = 0;
 #endif
 
-	AI_doTurnPre();
+	{
+		CvTurnProfile::Scope _turnProfileAiPre("player.ai_pre", GC.getGame().getGameTurn(), GetID());
+		AI_doTurnPre();
+	}
 
 	if(getCultureBombTimer() > 0)
 		changeCultureBombTimer(-1);
@@ -6066,6 +6072,7 @@ void CvPlayer::doTurn()
 	bool bHasActiveDiploRequest = false;
 	if(isAlive() && isMajorCiv())
 	{
+		CvTurnProfile::Scope _turnProfileDiploBlock("player.diplo_block", GC.getGame().getGameTurn(), GetID());
 #if defined(MOD_GLOBAL_SUZERAIN)
 		DoVassalLevy();
 #endif
@@ -6167,13 +6174,18 @@ void CvPlayer::doTurn()
 //	--------------------------------------------------------------------------------
 void CvPlayer::doTurnPostDiplomacy()
 {
+	CvTurnProfile::Scope _turnProfilePostDiplo("player.post_diplo", GC.getGame().getGameTurn(), GetID());
 	CvGame& kGame = GC.getGame();
 
 	if(isAlive())
 	{
-		kGame.GetTacticalAnalysisMap()->RefreshDataForNextPlayer(this);
+		{
+			CvTurnProfile::Scope _turnProfileTacticalMap("post.tactical_map", GC.getGame().getGameTurn(), GetID());
+			kGame.GetTacticalAnalysisMap()->RefreshDataForNextPlayer(this);
+		}
 
 		{
+			CvTurnProfile::Scope _turnProfilePlotsDanger("post.plots_danger", GC.getGame().getGameTurn(), GetID());
 			AI_PERF_FORMAT("AI-perf.csv", ("Plots/Danger, Turn %03d, %s", kGame.getElapsedGameTurns(), getCivilizationShortDescription()) );
 
 			UpdatePlots();
@@ -6182,16 +6194,35 @@ void CvPlayer::doTurnPostDiplomacy()
 
 		if(!isBarbarian())
 		{
-			GetEconomicAI()->DoTurn();
-			GetMilitaryAI()->DoTurn();
-			GetReligionAI()->DoTurn();
-			GetTradeAI()->DoTurn();
-			GetCitySpecializationAI()->DoTurn();
-			GetLeagueAI()->DoTurn();
+			{
+				CvTurnProfile::Scope _turnProfileEconomicAI("post.economic_ai", GC.getGame().getGameTurn(), GetID());
+				GetEconomicAI()->DoTurn();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileMilitaryAI("post.military_ai", GC.getGame().getGameTurn(), GetID());
+				GetMilitaryAI()->DoTurn();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileReligionAI("post.religion_ai", GC.getGame().getGameTurn(), GetID());
+				GetReligionAI()->DoTurn();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileTradeAI("post.trade_ai", GC.getGame().getGameTurn(), GetID());
+				GetTradeAI()->DoTurn();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileCitySpecAI("post.city_spec_ai", GC.getGame().getGameTurn(), GetID());
+				GetCitySpecializationAI()->DoTurn();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileLeagueAI("post.league_ai", GC.getGame().getGameTurn(), GetID());
+				GetLeagueAI()->DoTurn();
+			}
 		}
 
 		if(isMinorCiv())
 		{
+			CvTurnProfile::Scope _turnProfileMinorAI("post.minor_ai", GC.getGame().getGameTurn(), GetID());
 			GetMinorCivAI()->DoTurn();
 		}
 	}
@@ -6219,13 +6250,20 @@ void CvPlayer::doTurnPostDiplomacy()
 #endif
 
 	// Golden Age
-	DoProcessGoldenAge();
+	{
+		CvTurnProfile::Scope _turnProfileGoldenAge("post.golden_age", GC.getGame().getGameTurn(), GetID());
+		DoProcessGoldenAge();
+	}
 
 	// Great People gifts from Allied City States (if we have that policy)
-	DoGreatPeopleSpawnTurn();
+	{
+		CvTurnProfile::Scope _turnProfileGreatPeople("post.great_people", GC.getGame().getGameTurn(), GetID());
+		DoGreatPeopleSpawnTurn();
+	}
 
 	// Do turn for all Cities
 	{
+		CvTurnProfile::Scope _turnProfileCityTurns("player.city_turns", GC.getGame().getGameTurn(), GetID());
 		AI_PERF_FORMAT("AI-perf.csv", ("Do City Turns, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), getCivilizationShortDescription()) );
 		// Try to solve rng desync problem.
 		int iRandLogging = GC.getRandLogging();
@@ -6259,7 +6297,10 @@ void CvPlayer::doTurnPostDiplomacy()
 	}
 
 	// Gold
-	GetTreasury()->DoGold();
+	{
+		CvTurnProfile::Scope _turnProfileGold("post.gold", GC.getGame().getGameTurn(), GetID());
+		GetTreasury()->DoGold();
+	}
 
 #if defined(MOD_SP_UNIQUE_CITYSTATE)
 	// Economic Aid (Super Power V11): per-turn gold transfer from aiding majors to city-states.
@@ -6357,53 +6398,82 @@ void CvPlayer::doTurnPostDiplomacy()
 	if(!isBarbarian() && !isHuman())
 	{
 		AI_PERF_FORMAT("AI-perf.csv", ("DoPolicyAI, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), getCivilizationShortDescription()) );
+		CvTurnProfile::Scope _turnProfilePolicyAI("post.policy_ai", GC.getGame().getGameTurn(), GetID());
 		GetPlayerPolicies()->DoPolicyAI();
 	}
 
 	// Science
-	doResearch();
+	{
+		CvTurnProfile::Scope _turnProfileResearch("post.research", GC.getGame().getGameTurn(), GetID());
+		doResearch();
+	}
 
-	GetEspionage()->DoTurn();
+	{
+		CvTurnProfile::Scope _turnProfileEspionage("post.espionage", GC.getGame().getGameTurn(), GetID());
+		GetEspionage()->DoTurn();
+	}
 
 	// Spy points from buildings/policies/beliefs/traits (Great General style)
 	ChangeSpyPoints(GetSpyPointsPerTurn());
 
 	// Faith
 	CvGameReligions* pGameReligions = kGame.GetGameReligions();
-	pGameReligions->DoPlayerTurn(*this);
+	{
+		CvTurnProfile::Scope _turnProfileReligionPlayer("post.religion_player", GC.getGame().getGameTurn(), GetID());
+		pGameReligions->DoPlayerTurn(*this);
+	}
 	PolicySlots::ReconcileAll(*this);
 	PolicySlots::ApplyTurnEffects(*this);
 
 	// Leagues
 	CvGameLeagues* pGameLeagues = kGame.GetGameLeagues();
-	pGameLeagues->DoPlayerTurn(*this);
+	{
+		CvTurnProfile::Scope _turnProfileLeaguePlayer("post.league_player", GC.getGame().getGameTurn(), GetID());
+		pGameLeagues->DoPlayerTurn(*this);
+	}
 
 	// Anarchy counter
 	if(GetAnarchyNumTurns() > 0)
 		ChangeAnarchyNumTurns(-1);
 
-	DoIncomingUnits();
+	{
+		CvTurnProfile::Scope _turnProfileIncomingUnits("post.incoming_units", GC.getGame().getGameTurn(), GetID());
+		DoIncomingUnits();
+	}
 
 	const int iGameTurn = kGame.getGameTurn();
 
-	GatherPerTurnReplayStats(iGameTurn);
+	{
+		CvTurnProfile::Scope _turnProfileReplayStats("post.replay_stats", GC.getGame().getGameTurn(), GetID());
+		GatherPerTurnReplayStats(iGameTurn);
+	}
 
 	GC.GetEngineUserInterface()->setDirty(CityInfo_DIRTY_BIT, true);
 
-	AI_doTurnPost();
+	{
+		CvTurnProfile::Scope _turnProfileAiPost("player.ai_post", GC.getGame().getGameTurn(), GetID());
+		AI_doTurnPost();
+	}
 }
 
 //	--------------------------------------------------------------------------------
 void CvPlayer::doTurnUnits()
 {
+	CvTurnProfile::Scope _turnProfileDoTurnUnits("player.doTurnUnits", GC.getGame().getGameTurn(), GetID());
 	CvArmyAI* pLoopArmyAI;
 	CvUnit* pLoopUnit;
 	int iLoop;
 
-	AI_doTurnUnitsPre();
+	{
+		CvTurnProfile::Scope _turnProfileUnitsPre("units.pre", GC.getGame().getGameTurn(), GetID());
+		AI_doTurnUnitsPre();
+	}
 
 	// Start: TACTICAL AI UNIT PROCESSING
-	m_pTacticalAI->DoTurn();
+	{
+		CvTurnProfile::Scope _turnProfileTactical("units.tactical", GC.getGame().getGameTurn(), GetID());
+		m_pTacticalAI->DoTurn();
+	}
 
 	// Start: OPERATIONAL AI UNIT PROCESSING
 	std::map<int, CvAIOperation*>::iterator iter;
@@ -6437,12 +6507,15 @@ void CvPlayer::doTurnUnits()
 		pLoopUnit->doDelayedDeath();
 	}
 
-	for(iter = m_AIOperations.begin(); iter != m_AIOperations.end(); ++iter)
 	{
-		CvAIOperation* pThisOperation = iter->second;
-		if(pThisOperation)
+		CvTurnProfile::Scope _turnProfileOperations("units.operations", GC.getGame().getGameTurn(), GetID());
+		for(iter = m_AIOperations.begin(); iter != m_AIOperations.end(); ++iter)
 		{
-			pThisOperation->DoTurn();
+			CvAIOperation* pThisOperation = iter->second;
+			if(pThisOperation)
+			{
+				pThisOperation->DoTurn();
+			}
 		}
 	}
 
@@ -6465,17 +6538,25 @@ void CvPlayer::doTurnUnits()
 	}
 	while(bKilledSomething);
 
-	for(pLoopArmyAI = firstArmyAI(&iLoop); pLoopArmyAI != NULL; pLoopArmyAI = nextArmyAI(&iLoop))
 	{
-		pLoopArmyAI->DoTurn();
+		CvTurnProfile::Scope _turnProfileArmy("units.army", GC.getGame().getGameTurn(), GetID());
+		for(pLoopArmyAI = firstArmyAI(&iLoop); pLoopArmyAI != NULL; pLoopArmyAI = nextArmyAI(&iLoop))
+		{
+			pLoopArmyAI->DoTurn();
+		}
 	}
 
 	// Homeland AI
-	m_pHomelandAI->DoTurn();
+	{
+		CvTurnProfile::Scope _turnProfileHomeland("units.homeland", GC.getGame().getGameTurn(), GetID());
+		m_pHomelandAI->DoTurn();
+	}
 
 	// Start: old unit AI processing
-	for(int iPass = 0; iPass < 4; iPass++)
 	{
+		CvTurnProfile::Scope _turnProfileLegacy("units.legacy", GC.getGame().getGameTurn(), GetID());
+		for(int iPass = 0; iPass < 4; iPass++)
+		{
 		for(pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))
 		{
 			switch(pLoopUnit->getDomainType())
@@ -6516,6 +6597,7 @@ void CvPlayer::doTurnUnits()
 			}
 		}
 	}
+	}
 
 	if(GetID() == GC.getGame().getActivePlayer())
 	{
@@ -6525,7 +6607,10 @@ void CvPlayer::doTurnUnits()
 
 	GC.GetEngineUserInterface()->setDirty(UnitInfo_DIRTY_BIT, true);
 
-	AI_doTurnUnitsPost();
+	{
+		CvTurnProfile::Scope _turnProfileUnitsPost("units.post", GC.getGame().getGameTurn(), GetID());
+		AI_doTurnUnitsPost();
+	}
 #if defined(MOD_GLOBAL_SUZERAIN)
 	// Refresh provincial orders after unit wakeup/turn processing.
 	DoProvinceUnitOrders();
@@ -23869,6 +23954,7 @@ void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn)
 
 		if(isTurnActive())
 		{
+			CvTurnProfile::Scope _turnProfilePlayerActive("player.active", GC.getGame().getGameTurn(), GetID());
 			CvAssertMsg(isAlive(), "isAlive is expected to be true");
 
 			setEndTurn(false);

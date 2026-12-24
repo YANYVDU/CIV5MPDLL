@@ -48,6 +48,7 @@
 
 #include "CvInfosSerializationHelper.h"
 #include "cvStopWatch.h"
+#include "CvTurnProfile.h"
 #include "CvCityManager.h"
 
 // include after all other headers
@@ -2259,6 +2260,7 @@ CvPlayer* CvCity::GetPlayer()
 //	--------------------------------------------------------------------------------
 void CvCity::doTurn()
 {
+	CvTurnProfile::Scope _turnProfileCityTurn("city.doTurn", GC.getGame().getGameTurn(), getOwner());
 	AI_PERF_FORMAT("City-AI-perf.csv", ("CvCity::doTurn, Turn %03d, %s, %s,", GC.getGame().getElapsedGameTurns(), GetPlayer()->getCivilizationShortDescription(), getName().c_str()) );
 
 	VALIDATE_OBJECT
@@ -2340,11 +2342,20 @@ void CvCity::doTurn()
 	// city turn, before the city strategy and the citizen AI read them.
 	GetCityCitizens()->RefreshBlockades(true);
 
-	GetCityStrategyAI()->DoTurn();
+	{
+		CvTurnProfile::Scope _turnProfileCityStrategy("city.strategy_ai", GC.getGame().getGameTurn(), getOwner());
+		GetCityStrategyAI()->DoTurn();
+	}
 
-	GetCityCitizens()->DoTurn();
+	{
+		CvTurnProfile::Scope _turnProfileCityCitizens("city.citizens", GC.getGame().getGameTurn(), getOwner());
+		GetCityCitizens()->DoTurn();
+	}
 
-	AI_doTurn();
+	{
+		CvTurnProfile::Scope _turnProfileCityAI("city.ai_turn", GC.getGame().getGameTurn(), getOwner());
+		AI_doTurn();
+	}
 
 	bool bRazed = DoRazingTurn();
 
@@ -2353,15 +2364,31 @@ void CvCity::doTurn()
 		DoResistanceTurn();
 		DoReligionFounderChange();
 
-		bool bAllowNoProduction = !doCheckProduction();
+		bool bAllowNoProduction;
+		{
+			CvTurnProfile::Scope _turnProfileCityCheckProduction("city.check_production", GC.getGame().getGameTurn(), getOwner());
+			bAllowNoProduction = !doCheckProduction();
+		}
 
-		doGrowth();
+		{
+			CvTurnProfile::Scope _turnProfileCityGrowth("city.growth", GC.getGame().getGameTurn(), getOwner());
+			doGrowth();
+		}
 
-		DoUpdateIndustrialRouteToCapital();
+		{
+			CvTurnProfile::Scope _turnProfileCityIndustrialRoute("city.industrial_route", GC.getGame().getGameTurn(), getOwner());
+			DoUpdateIndustrialRouteToCapital();
+		}
 
-		doProduction(bAllowNoProduction);
+		{
+			CvTurnProfile::Scope _turnProfileCityProduction("city.production", GC.getGame().getGameTurn(), getOwner());
+			doProduction(bAllowNoProduction);
+		}
 
-		doDecay();
+		{
+			CvTurnProfile::Scope _turnProfileCityDecay("city.decay", GC.getGame().getGameTurn(), getOwner());
+			doDecay();
+		}
 
 #if defined(MOD_INTERNATIONAL_IMMIGRATION_FOR_SP)
 		SetCanDoImmigration(true);
@@ -2369,6 +2396,7 @@ void CvCity::doTurn()
 
 
 		{
+			CvTurnProfile::Scope _turnProfileCityImprovement("city.improvement", GC.getGame().getGameTurn(), getOwner());
 			AI_PERF_FORMAT_NESTED("City-AI-perf.csv", ("doImprovement, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), GetPlayer()->getCivilizationShortDescription(), getName().c_str()) );
 #if defined(MOD_GLOBAL_CITY_WORKING)
 			for(iI = 0; iI < GetNumWorkablePlots(); iI++)
@@ -2392,7 +2420,10 @@ void CvCity::doTurn()
 		}
 
 		// Following function also looks at WLTKD stuff
-		DoTestResourceDemanded();
+		{
+			CvTurnProfile::Scope _turnProfileCityResourceDemanded("city.resource_demanded", GC.getGame().getGameTurn(), getOwner());
+			DoTestResourceDemanded();
+		}
 
 		// Culture accumulation
 		if(getJONSCulturePerTurn() > 0)
@@ -2435,9 +2466,15 @@ void CvCity::doTurn()
 			}
 		}
 
-		updateStrengthValue();
+		{
+			CvTurnProfile::Scope _turnProfileCityStrength("city.strength", GC.getGame().getGameTurn(), getOwner());
+			updateStrengthValue();
+		}
 
-		DoNearbyEnemy();
+		{
+			CvTurnProfile::Scope _turnProfileCityNearbyEnemy("city.nearby_enemy", GC.getGame().getGameTurn(), getOwner());
+			DoNearbyEnemy();
+		}
 
 #if !defined(NO_ACHIEVEMENTS)
 		//Check for Achievements
@@ -2563,7 +2600,10 @@ void CvCity::doTurn()
 		// Keep the last turn of siege active through healing, growth and production.
 		DoSiegeTurn();
 	}
-	ModEvents::OnCityTurn(*this);
+	{
+		CvTurnProfile::Scope _turnProfileCityModEvents("city.mod_events", GC.getGame().getGameTurn(), getOwner());
+		ModEvents::OnCityTurn(*this);
+	}
 }
 
 

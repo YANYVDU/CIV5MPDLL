@@ -15,6 +15,7 @@
 #include "CvDllInterfaces.h"
 #include "CvInfosSerializationHelper.h"
 #include "cvStopWatch.h"
+#include "CvTurnProfile.h"
 
 // must be included after all other headers
 #include "LintFree.h"
@@ -259,6 +260,7 @@ void CvCityCitizens::DoFoundCity()
 /// Processed every turn
 void CvCityCitizens::DoTurn()
 {
+	CvTurnProfile::Scope _turnProfileCitizens("citizens.turn", GC.getGame().getGameTurn(), GetOwner());
 	AI_PERF_FORMAT("City-AI-perf.csv", ("CvCityCitizens::DoTurn, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
 	RefreshBlockades();
 	DoVerifyWorkingPlots();
@@ -482,6 +484,7 @@ void CvCityCitizens::DoTurn()
 	CvAssertMsg((GetNumCitizensWorkingPlots() + GetTotalSpecialistCount() + GetNumUnassignedCitizens()) <= GetCity()->getPopulation(), "Gameplay: More workers than population in the city.");
 #endif
 	{
+		CvTurnProfile::Scope _turnProfileCitizensRealloc("city.citizens.realloc", GC.getGame().getGameTurn(), GetOwner());
 		AI_PERF_FORMAT_NESTED("City-AI-perf.csv", ("CvCityCitizens::DoReallocateCitizens, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
 		if (MOD_SP_CITIZEN_REALLOC_PLANNED)
 		{
@@ -498,6 +501,7 @@ void CvCityCitizens::DoTurn()
 	CvAssertMsg((GetNumCitizensWorkingPlots() + GetTotalSpecialistCount() + GetNumUnassignedCitizens()) <= GetCity()->getPopulation(), "Gameplay: More workers than population in the city.");
 #endif
 	{
+		CvTurnProfile::Scope _turnProfileCitizensSpecialists("city.citizens.specialists", GC.getGame().getGameTurn(), GetOwner());
 		AI_PERF_FORMAT_NESTED("City-AI-perf.csv", ("CvCityCitizens::DoSpecialists, Turn %03d, %s, %s", GC.getGame().getElapsedGameTurns(), m_pCity->GetPlayer()->getCivilizationShortDescription(), m_pCity->getName().c_str()) );
 		DoSpecialists();
 	}
