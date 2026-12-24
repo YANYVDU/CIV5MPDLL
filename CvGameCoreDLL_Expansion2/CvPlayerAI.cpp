@@ -1352,26 +1352,19 @@ GreatPeopleDirectiveTypes CvPlayerAI::GetDirectiveMerchant(CvUnit* pGreatMerchan
 		return NO_GREAT_PEOPLE_DIRECTIVE_TYPE;
 	}
 
-#if defined(MOD_AI_SMART_V3)
-	// Create improvement only for first quarter of the game, and not with venice powers. 
-	int iMultiplier = MOD_AI_SMART_V3 ? 1 : 2;
-	if (eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && GC.getGame().getGameTurn() <= ((GC.getGame().getEstimateEndTurn() * iMultiplier) / 4))
-#else
-	if (eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && GC.getGame().getGameTurn() <= ((GC.getGame().getEstimateEndTurn() * 2) / 4))
-#endif
+	bool bPrestigeFull = false;
+#if defined(MOD_SP_UNIQUE_CITYSTATE)
+	if (MOD_SP_UNIQUE_CITYSTATE)
 	{
-#if defined(MOD_AI_SMART_V3)
-		if ((MOD_AI_SMART_V3 || GetDiplomacyAI()->IsGoingForDiploVictory()) && !bTheVeniceException)
-#else
-		if (GetDiplomacyAI()->IsGoingForDiploVictory() && !bTheVeniceException)
-#endif
-		{
-			eDirective = GREAT_PEOPLE_DIRECTIVE_CONSTRUCT_IMPROVEMENT;
-		}
+		// Full means no spare diplomatic prestige: another ally would overextend us.
+		const int iSparePrestige = GetDiplomaticPrestige() - (GetNumCityStateAllies() - GetPrestigeExemptAllyCount());
+		bPrestigeFull = iSparePrestige <= 0;
 	}
+#endif
 
-	// Attempt a run to a minor civ
-	if(eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && IsSafe(this))
+	// A Customs House is the last resort. Try a city-state trade mission first;
+	// once diplomatic prestige is full there is no point in seeking another ally.
+	if(eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && IsSafe(this) && (!bPrestigeFull || bTheVeniceException))
 	{
 		CvPlot* pTarget = FindBestMerchantTargetPlot(pGreatMerchant, true);
 		if(pTarget)
@@ -1380,7 +1373,10 @@ GreatPeopleDirectiveTypes CvPlayerAI::GetDirectiveMerchant(CvUnit* pGreatMerchan
 		}
 	}
 
-	if(eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && (GC.getGame().getGameTurn() - pGreatMerchant->getGameTurnCreated()) >= GC.getAI_HOMELAND_GREAT_PERSON_TURNS_TO_WAIT() && !bTheVeniceException)
+	// Keep the timeout as a last-resort safeguard when no mission target is available.
+	if(eDirective == NO_GREAT_PEOPLE_DIRECTIVE_TYPE && !bTheVeniceException
+		&& (bPrestigeFull
+			|| (GC.getGame().getGameTurn() - pGreatMerchant->getGameTurnCreated()) >= GC.getAI_HOMELAND_GREAT_PERSON_TURNS_TO_WAIT()))
 	{
 		eDirective = GREAT_PEOPLE_DIRECTIVE_CONSTRUCT_IMPROVEMENT;
 	}
