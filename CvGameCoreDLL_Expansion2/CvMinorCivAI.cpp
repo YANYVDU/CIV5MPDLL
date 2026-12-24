@@ -2891,11 +2891,13 @@ bool CvMinorCivQuest::DoCancelQuest()
 				strSummary = Localization::Lookup(pQuestInfo->getCancelSummary().c_str());
 			} else {
 				const CvString sSuffix = QuestTypeSuffix(pQuestInfo->GetType());
-				CvString sMessageKey = "TXT_KEY_NTFN_QUEST_ENDED_";
+				// Reuse the existing translated contest-expiry texts; the NTFN_*_S naming
+				// only exists for the vanilla KILL_CAMP notification, not for contests.
+				CvString sMessageKey = "TXT_KEY_NOTIFICATION_QUEST_ENDED_";
 				sMessageKey += sSuffix;
 				strMessage = Localization::Lookup(sMessageKey.c_str());
-				CvString sSummaryKey = sMessageKey;
-				sSummaryKey += "_S";
+				CvString sSummaryKey = "TXT_KEY_NOTIFICATION_SUMMARY_QUEST_ENDED_";
+				sSummaryKey += sSuffix;
 				strSummary = Localization::Lookup(sSummaryKey.c_str());
 			}
 		} else if (UseEvents() && !IsInternal()) {
