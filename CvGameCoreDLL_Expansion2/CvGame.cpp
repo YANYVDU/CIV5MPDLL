@@ -9333,6 +9333,7 @@ void CvGame::updateWar()
 //	-----------------------------------------------------------------------------------------------
 void CvGame::updateMoves()
 {
+	CvTurnProfile::Scope _turnProfileUpdateMoves("game.updateMoves", getGameTurn(), -1);
 	UnitHandle pLoopUnit;
 	pLoopUnit.ignoreDestruction(true); // It's acceptable for the unit to become invalid during AutoMoves()
 

@@ -31,6 +31,7 @@
 #include "CvWonderProductionAI.h"
 #include "CvCitySpecializationAI.h"
 #include "cvStopWatch.h"
+#include "CvTurnProfile.h"
 #include "CvEconomicAI.h"
 #include "CvCityStateUAClasses.h"
 #if defined(MOD_AI_GREAT_PEOPLE_CHOICES)
@@ -221,6 +222,7 @@ void CvPlayerAI::AI_updateFoundValues(bool bStartingLoc)
 //	---------------------------------------------------------------------------
 void CvPlayerAI::AI_unitUpdate()
 {
+	CvTurnProfile::Scope _turnProfileUnitUpdate("units.ai_update", GC.getGame().getGameTurn(), GetID());
 	GC.getPathFinder().ForceReset();
 	GC.getIgnoreUnitsPathFinder().ForceReset();
 	GC.getRouteFinder().ForceReset();
@@ -257,8 +259,14 @@ void CvPlayerAI::AI_unitUpdate()
 	{
 		CvUnit::dispatchingNetMessage(true);
 		// The homeland AI goes first.
-		GetHomelandAI()->FindAutomatedUnits();
-		GetHomelandAI()->Update();
+		{
+			CvTurnProfile::Scope _turnProfileHomelandFind("units.homeland_find", GC.getGame().getGameTurn(), GetID());
+			GetHomelandAI()->FindAutomatedUnits();
+		}
+		{
+			CvTurnProfile::Scope _turnProfileHumanHomelandUpdate("units.homeland_update", GC.getGame().getGameTurn(), GetID());
+			GetHomelandAI()->Update();
+		}
 		CvUnit::dispatchingNetMessage(false);
 	}
 	else
@@ -273,20 +281,32 @@ void CvPlayerAI::AI_unitUpdate()
 		if(!isBarbarian() || !hasBusyUnitOrCity())
 		{
 			// Update tactical AI
-			GetTacticalAI()->CommandeerUnits();
+			{
+				CvTurnProfile::Scope _turnProfileTacticalCommandeer("units.tactical_commandeer", GC.getGame().getGameTurn(), GetID());
+				GetTacticalAI()->CommandeerUnits();
+			}
 
 			// Now let the tactical AI run.  Putting it after the operations update allows units who have
 			// just been handed off to the tactical AI to get a move in the same turn they switch between
 			// AI subsystems
-			GetTacticalAI()->Update();
+			{
+				CvTurnProfile::Scope _turnProfileTacticalUpdate("units.tactical_update", GC.getGame().getGameTurn(), GetID());
+				GetTacticalAI()->Update();
+			}
 		}
 
 		// Skip homeland AI processing if a barbarian
 		if(m_eID != BARBARIAN_PLAYER)
 		{
 			// Now its the homeland AI's turn.
-			GetHomelandAI()->RecruitUnits();
-			GetHomelandAI()->Update();
+			{
+				CvTurnProfile::Scope _turnProfileHomelandRecruit("units.homeland_recruit", GC.getGame().getGameTurn(), GetID());
+				GetHomelandAI()->RecruitUnits();
+			}
+			{
+				CvTurnProfile::Scope _turnProfileHomelandUpdate("units.homeland_update", GC.getGame().getGameTurn(), GetID());
+				GetHomelandAI()->Update();
+			}
 		}
 	}
 
@@ -1943,4 +1963,3 @@ CvPlot* CvPlayerAI::FindBestArtistTargetPlot(CvUnit* pGreatArtist, int& iResultS
 	iResultScore = iBestScore;
 	return pBestPlot;
 }
-
