@@ -1593,6 +1593,50 @@ CvPlot* CvPlayerAI::FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnl
 		bool bNotAtWar = !kTeam.isAtWar(kPlayer.getTeam());
 		bool bNotPlanningAWar = GetDiplomacyAI()->GetWarGoal(kPlayer.GetID()) == NO_WAR_GOAL_TYPE;
 
+		bool bSafeAllyTarget = false;
+#if defined(MOD_SP_UNIQUE_CITYSTATE)
+		if (MOD_SP_UNIQUE_CITYSTATE)
+		{
+			CvMinorCivAI* pMinorCivAI = kPlayer.GetMinorCivAI();
+			if (pMinorCivAI != NULL && pMinorCivAI->IsAllies(GetID()))
+			{
+				const int iOurInfluenceTimes100 = pMinorCivAI->GetEffectiveFriendshipWithMajorTimes100(GetID());
+				const int iAllyThreshold = pMinorCivAI->GetAlliesThresholdForPlayer(GetID());
+				// Only consider skipping when we are clearly above 120% of the alliance threshold.
+				if ((long long)iOurInfluenceTimes100 > (long long)iAllyThreshold * 120)
+				{
+					PlayerTypes eSecondMajor = NO_PLAYER;
+					int iSecondInfluenceTimes100 = -1;
+					for (int iMajorLoop = 0; iMajorLoop < MAX_MAJOR_CIVS; iMajorLoop++)
+					{
+						if (iMajorLoop == GetID())
+							continue;
+						if (!GET_PLAYER((PlayerTypes)iMajorLoop).isAlive())
+							continue;
+						if (!pMinorCivAI->IsHasMetPlayer((PlayerTypes)iMajorLoop))
+							continue;
+						const int iOtherInfluenceTimes100 = pMinorCivAI->GetEffectiveFriendshipWithMajorTimes100((PlayerTypes)iMajorLoop);
+						if (iOtherInfluenceTimes100 > iSecondInfluenceTimes100)
+						{
+							iSecondInfluenceTimes100 = iOtherInfluenceTimes100;
+							eSecondMajor = (PlayerTypes)iMajorLoop;
+						}
+					}
+					if (eSecondMajor != NO_PLAYER)
+					{
+						// Project both influences 20 turns ahead at their current net per-turn rate.
+						const long long iOurProjected = (long long)iOurInfluenceTimes100
+							+ 20LL * pMinorCivAI->GetFriendshipChangePerTurnTimes100(GetID());
+						const long long iSecondProjected = (long long)iSecondInfluenceTimes100
+							+ 20LL * pMinorCivAI->GetFriendshipChangePerTurnTimes100(eSecondMajor);
+						if (iSecondProjected < iOurProjected)
+							bSafeAllyTarget = true;
+					}
+				}
+			}
+		}
+#endif
+
 		if(bMinorCivApproachIsCorrect && bNotAtWar && bNotPlanningAWar)
 		{
 			// Search all the plots adjacent to this city (since can't enter the minor city plot itself)
@@ -1620,13 +1664,21 @@ CvPlot* CvPlayerAI::FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnl
 							{
 								iCityStateScore = GetDiplomacyAI()->GetCSUAAIDesirability(kPlayer.GetID());
 
-								// A trade mission that closes the remaining influence gap to alliance
-								// makes this city-state 50% more attractive.
-								CvMinorCivAI* pMinorCivAI = kPlayer.GetMinorCivAI();
-								int iAllyGap = max(0, pMinorCivAI->GetAlliesThresholdForPlayer(GetID()) - pMinorCivAI->GetEffectiveFriendshipWithMajor(GetID()));
-								if (iInf > iAllyGap)
+								if (bSafeAllyTarget)
 								{
-									iCityStateScore = iCityStateScore * 3 / 2;
+									// Already a secure ally: do not spend the Great Merchant here.
+									iCityStateScore = 0;
+								}
+								else
+								{
+									// A trade mission that closes the remaining influence gap to alliance
+									// makes this city-state 50% more attractive. An existing ally already has the alliance.
+									CvMinorCivAI* pMinorCivAI = kPlayer.GetMinorCivAI();
+									int iAllyGap = max(0, pMinorCivAI->GetAlliesThresholdForPlayer(GetID()) - pMinorCivAI->GetEffectiveFriendshipWithMajor(GetID()));
+									if (!pMinorCivAI->IsAllies(GetID()) && iInf > iAllyGap)
+									{
+										iCityStateScore = iCityStateScore * 3 / 2;
+									}
 								}
 							}
 #endif
