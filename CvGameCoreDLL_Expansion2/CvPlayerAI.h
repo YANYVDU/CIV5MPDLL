@@ -82,6 +82,7 @@ public:
 	GreatPeopleDirectiveTypes GetDirectiveAdmiral(CvUnit* pGreatAdmiral);
 
 	bool GreatMerchantWantsCash();
+	bool HasSuitableCityStateForGreatMerchant();
 	CvPlot* FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnlySafePaths);
 	CvPlot* FindBestArtistTargetPlot(CvUnit* pGreatArtist, int& iScore);
 	CvPlot* FindBestMusicianTargetPlot(CvUnit* pGreatMerchant, bool bOnlySafePaths);

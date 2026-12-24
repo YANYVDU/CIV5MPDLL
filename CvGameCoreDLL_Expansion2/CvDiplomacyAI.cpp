@@ -26343,21 +26343,7 @@ UnitTypes CvDiplomacyAI::GetAidPointGreatPersonChoice()
 		return m_pPlayer->GetSpecificUnitType("UNITCLASS_ENGINEER");
 	}
 
-	AIGrandStrategyTypes eStrategy = m_pPlayer->GetGrandStrategyAI()->GetActiveGrandStrategy();
-
-	if (eStrategy == (AIGrandStrategyTypes)GC.getInfoTypeForString("AIGRANDSTRATEGY_CONQUEST"))
-		return m_pPlayer->GetSpecificUnitType("UNITCLASS_GREAT_GENERAL");
-
-	if (eStrategy == (AIGrandStrategyTypes)GC.getInfoTypeForString("AIGRANDSTRATEGY_CULTURE"))
-	{
-		if (m_pPlayer->GetCulture()->GetNumAvailableGreatWorkSlots(CvTypes::getGREAT_WORK_SLOT_ART_ARTIFACT()) > 0)
-			return m_pPlayer->GetSpecificUnitType("UNITCLASS_ARTIST");
-		if (m_pPlayer->GetCulture()->GetNumAvailableGreatWorkSlots(CvTypes::getGREAT_WORK_SLOT_LITERATURE()) > 0)
-			return m_pPlayer->GetSpecificUnitType("UNITCLASS_WRITER");
-		return m_pPlayer->GetSpecificUnitType("UNITCLASS_MUSICIAN");
-	}
-
-	if (eStrategy == (AIGrandStrategyTypes)GC.getInfoTypeForString("AIGRANDSTRATEGY_UNITED_NATIONS"))
+	if (GET_PLAYER(m_pPlayer->GetID()).HasSuitableCityStateForGreatMerchant())
 		return m_pPlayer->GetSpecificUnitType("UNITCLASS_MERCHANT");
 
 	return m_pPlayer->GetSpecificUnitType("UNITCLASS_SCIENTIST");
