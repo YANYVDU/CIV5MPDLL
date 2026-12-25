@@ -2182,11 +2182,12 @@ fleet.ships = test.ships
 -- The same units against the same city, first of player 0 and then of a computer player, and against a city-state: what the preview says,
 -- and what the city loses in real attacks
 function test.owner()
+    local STRENGTH = 15   -- too weak to take the fortress in one blow on any level
     local shooter
     for row in GameInfo.Units({Domain = "DOMAIN_SEA"}) do if not shooter and row.RangedCombat > 0 then shooter = row.Type:gsub("^UNIT_", "") end end
     local place = ring(TARGET, 1)[1]
-    local warrior, archer = member(nil, place, 30), member("ARCHER", ring(TARGET, 2)[1], 30)
-    local galley, frigate = member("TRIREME", at(0, -4), 30), member(shooter, at(3, -4), 30)
+    local warrior, archer = member(nil, place, STRENGTH), member("ARCHER", ring(TARGET, 2)[1], STRENGTH)
+    local galley, frigate = member("TRIREME", at(0, -4), STRENGTH), member(shooter, at(3, -4), STRENGTH)
     local share = SET.BARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCENT / 100
     local function shot(unit, city) return unit:GetMaxRangedCombatStrength(nil, city, true, true) end
     -- The part that belongs to the tribe: compared with the same unit without one
@@ -2196,7 +2197,7 @@ function test.owner()
         unit:SetBarbarianTribe(-1)
         local without = worth(unit, city)
         unit:SetBarbarianTribe(whose)
-        return math.floor((with - without) / 30 + 0.5)
+        return math.floor((with - without) / STRENGTH + 0.5)
     end
     local function push(unit, city) return unit:GetMaxAttackStrength(unit:GetPlot(), city:Plot(), nil) end
     local level = math.min(tribe().Burned, SET.BARBARIAN_TRIBE_BURN_MAX_LEVEL) * SET.BARBARIAN_TRIBE_BURN_STRENGTH
@@ -2208,29 +2209,25 @@ function test.owner()
         equal(gain(frigate, city, shot), math.floor(want * share) + level, "bonus of a ship that shoots at " .. what)
         return want
     end
-    -- The average of many attacks is close to the damage that the preview expects
+    -- The dice depend on the turn, the place and both strengths, so a real attack does exactly what the preview says with dice
     local function fight(piece, city, mission, expected, what)
-        local rounds, sum = 40, 0
-        for _ = 1, rounds do
-            local unit = live(piece)
-            heal(unit)
-            city:SetDamage(0)
-            unit:SetMadeAttack(false)
-            unit:SetMoves(unit:MaxMoves())
-            unit:PushMission(mission, city:GetX(), city:GetY())
-            assert(live(piece), "the attacker is gone")
-            sum = sum + city:GetDamage()
-        end
+        local unit = live(piece)
         city:SetDamage(0)
-        local real = sum / rounds
-        assert(math.abs(real - expected) <= math.max(2, expected * 0.1), string.format("damage to %s: expected %.1f, got %.1f", what, expected, real))
+        unit:SetMadeAttack(false)
+        unit:SetMoves(unit:MaxMoves())
+        unit:PushMission(mission, city:GetX(), city:GetY())
+        local real = city:GetDamage()
+        city:SetDamage(0)
+        heal(live(piece))
+        equal(real, expected, "damage to " .. what)
         return real
     end
     local function real(city, what)
         local unit, bow = live(warrior), live(archer)
-        local a = fight(warrior, city, MissionTypes.MISSION_MOVE_TO, blow(unit, city), what)
-        local b = fight(archer, city, MissionTypes.MISSION_RANGE_ATTACK, bow:GetRangeCombatDamage(nil, city, false), what)
-        return string.format("blow %.1f, shot %.1f", a, b)
+        local dice = unit:GetCombatDamage(push(unit, city), city:GetStrengthValue(), unit:GetDamage(), true, false, true)
+        local a = fight(warrior, city, MissionTypes.MISSION_MOVE_TO, dice, what)
+        local b = fight(archer, city, MissionTypes.MISSION_RANGE_ATTACK, bow:GetRangeCombatDamage(nil, city, true), what)
+        return string.format("blow %d, shot %d", a, b)
     end
     local seen = {}
     for _, owner in ipairs({HERO, RIVAL}) do
@@ -2257,7 +2254,7 @@ function test.patience()
         local city = TARGET:GetPlotCity()
         if city:GetOwner() ~= owner then Players[owner]:AcquireCity(city, false, true) end
         tidy()
-        return target(false)
+        return target(true)   -- the king alone would take a weak one
     end
     local ratio
     -- Do they go with units of this strength?
