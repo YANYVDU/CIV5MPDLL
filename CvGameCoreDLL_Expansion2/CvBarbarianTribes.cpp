@@ -555,6 +555,26 @@ bool CvBarbarianTribes::HasAvailableKing()
 }
 
 //	--------------------------------------------------------------------------------
+/// Does a civilization have a city near this plot? City-states do not count. A mod sets the distance, and without one no city is too near
+static bool IsNearCivilization(const CvPlot& kPlot)
+{
+	const int iMinimum = GC.getBARBARIAN_CITY_MINIMUM_DISTANCE_CIVILIZATION();
+	if(iMinimum <= 0)
+		return false;
+	for(int iPlayerLoop = 0; iPlayerLoop < MAX_MAJOR_CIVS; iPlayerLoop++)
+	{
+		const CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)iPlayerLoop);
+		int iLoop = 0;
+		for(const CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
+		{
+			if(plotDistance(kPlot.getX(), kPlot.getY(), pCity->getX(), pCity->getY()) < iMinimum)
+				return true;
+		}
+	}
+	return false;
+}
+
+//	--------------------------------------------------------------------------------
 /// Every camp may turn into a city, as long as a king is left to rule it
 void CvBarbarianTribes::DoCities()
 {
@@ -579,7 +599,7 @@ void CvBarbarianTribes::DoCities()
 		if(kGame.getJonRandNum(iSpeed * 100, "Barbarian camp becomes a city") >= GC.getBARBARIAN_CITY_CHANCE_PERCENT() * 100)
 			continue;
 		// Camps may stand closer to a city than another city may
-		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()))
+		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()) || IsNearCivilization(*pPlot))
 			continue;
 		const int iKing = ChooseKing(pPlot);
 		if(iKing >= 0)
