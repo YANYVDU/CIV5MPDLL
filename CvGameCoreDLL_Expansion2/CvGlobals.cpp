@@ -68,6 +68,35 @@ void deleteInfoArray(std::vector<T*>& array)
 //////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
+namespace
+{
+// The game core and the EXE's drawing thread (ICvGameContext1::GetDefineSTRING, without the game core lock) look up
+// Defines at the same time, and both use the one prepared statement m_kGlobalDefinesLookup. This lock keeps one lookup
+// whole, from Bind to Reset. Nothing else is locked inside it. It is not the game core lock, because drawing would then
+// wait for whole AI turns
+class DefinesLookupLock
+{
+public:
+	DefinesLookupLock() { InitializeCriticalSection(&m_kSection); }
+	~DefinesLookupLock() { DeleteCriticalSection(&m_kSection); }
+	void Enter() { EnterCriticalSection(&m_kSection); }
+	void Leave() { LeaveCriticalSection(&m_kSection); }
+private:
+	CRITICAL_SECTION m_kSection;
+};
+DefinesLookupLock s_kDefinesLookupLock;		// before gGlobals, so that it lives longer
+
+class DefinesLookupGuard
+{
+public:
+	DefinesLookupGuard() { s_kDefinesLookupLock.Enter(); }
+	~DefinesLookupGuard() { s_kDefinesLookupLock.Leave(); }
+private:
+	DefinesLookupGuard(const DefinesLookupGuard&);
+	DefinesLookupGuard& operator=(const DefinesLookupGuard&);
+};
+}
+
 CvGlobals gGlobals;
 
 //
@@ -2895,7 +2924,10 @@ void CvGlobals::uninit()
 
 	SAFE_DELETE(m_asyncRand);
 
-	m_kGlobalDefinesLookup.Release();
+	{
+		DefinesLookupGuard kGuard;
+		m_kGlobalDefinesLookup.Release();
+	}
 
 	if(gDLL)
 		gDLL->UninitGlobals();	// free globals allocated outside the dll
@@ -7383,16 +7415,19 @@ CvString CvGlobals::getDefineSTRING(const char* szName, bool bReportErrors)
 bool CvGlobals::getDefineValue(const char* szName, int& iValue, bool bReportErrors)
 {
 	bool bSuccess = false;
-	if(m_kGlobalDefinesLookup.Bind(1, szName))
 	{
-		if(m_kGlobalDefinesLookup.Step())
+		DefinesLookupGuard kGuard;
+		if(m_kGlobalDefinesLookup.Bind(1, szName))
 		{
-			iValue = m_kGlobalDefinesLookup.GetInt(0);
-			bSuccess = true;
+			if(m_kGlobalDefinesLookup.Step())
+			{
+				iValue = m_kGlobalDefinesLookup.GetInt(0);
+				bSuccess = true;
+			}
 		}
-	}
 
-	m_kGlobalDefinesLookup.Reset();
+		m_kGlobalDefinesLookup.Reset();
+	}
 
 	if(bReportErrors)
 	{
@@ -7405,16 +7440,19 @@ bool CvGlobals::getDefineValue(const char* szName, int& iValue, bool bReportErro
 bool CvGlobals::getDefineValue(const char* szName, float& fValue, bool bReportErrors)
 {
 	bool bSuccess = false;
-	if(m_kGlobalDefinesLookup.Bind(1, szName))
 	{
-		if(m_kGlobalDefinesLookup.Step())
+		DefinesLookupGuard kGuard;
+		if(m_kGlobalDefinesLookup.Bind(1, szName))
 		{
-			fValue = m_kGlobalDefinesLookup.GetFloat(0);
-			bSuccess = true;
+			if(m_kGlobalDefinesLookup.Step())
+			{
+				fValue = m_kGlobalDefinesLookup.GetFloat(0);
+				bSuccess = true;
+			}
 		}
-	}
 
-	m_kGlobalDefinesLookup.Reset();
+		m_kGlobalDefinesLookup.Reset();
+	}
 
 	if(bReportErrors)
 	{
@@ -7427,16 +7465,19 @@ bool CvGlobals::getDefineValue(const char* szName, float& fValue, bool bReportEr
 bool CvGlobals::getDefineValue(const char* szName, CvString& strValue, bool bReportErrors)
 {
 	bool bSuccess = false;
-	if(m_kGlobalDefinesLookup.Bind(1, szName))
 	{
-		if(m_kGlobalDefinesLookup.Step())
+		DefinesLookupGuard kGuard;
+		if(m_kGlobalDefinesLookup.Bind(1, szName))
 		{
-			strValue = m_kGlobalDefinesLookup.GetText(0);
-			bSuccess = true;
+			if(m_kGlobalDefinesLookup.Step())
+			{
+				strValue = m_kGlobalDefinesLookup.GetText(0);
+				bSuccess = true;
+			}
 		}
-	}
 
-	m_kGlobalDefinesLookup.Reset();
+		m_kGlobalDefinesLookup.Reset();
+	}
 
 	if(bReportErrors)
 	{
@@ -7646,7 +7687,10 @@ void CvGlobals::SetGameDatabase(Database::Connection* pGameDatabase)
 	if(m_pGameDatabase != pGameDatabase)
 	{
 		if(m_pGameDatabase)
+		{
+			DefinesLookupGuard kGuard;
 			m_kGlobalDefinesLookup.Release();
+		}
 
 		m_pGameDatabase = pGameDatabase;
 	}
@@ -7654,7 +7698,10 @@ void CvGlobals::SetGameDatabase(Database::Connection* pGameDatabase)
 	// The host injects the loaded database through this hook after boot; the Defines lookup the
 	// 32-bit build prepares in CvGlobals::init is prepared here instead (boot has no database yet).
 	if(m_pGameDatabase)
+	{
+		DefinesLookupGuard kGuard;
 		m_pGameDatabase->Execute(m_kGlobalDefinesLookup, "SELECT Value from Defines where Name = ? LIMIT 1");
+	}
 #endif
 }
 //------------------------------------------------------------------------------
