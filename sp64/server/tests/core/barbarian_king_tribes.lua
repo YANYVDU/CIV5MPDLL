@@ -9,6 +9,8 @@
 -- "discount" is of most interest on HANDICAP_DEITY.
 -- The tests from "keep" to "burnt" and those of turncoats change who owns the cities on the map, so run each of them alone. Their kings keep their cities, which
 -- needs BARBARIAN_TRIBE_RAGING_KEEPS_CITIES=1. "crowd" needs BARBARIAN_TRIBE_TURNCOAT_WITHIN_LIMIT=0, and "room" 1. The human gets the empire with --player opening.
+-- "owner" and "patience" compare a city of a human with one of a computer player. Run them alone, with --player opening and on several levels.
+-- Without it a computer plays for the human, and both of his cities count as such.
 -- The tests from "spoils" to "growth" are about plunder, which needs BARBARIAN_TRIBE_RAGING_PLUNDER=1. Run them alone, too.
 local id, SET, BARB = GameInfoTypes, GameDefines, GameDefines.BARBARIAN_PLAYER
 local HERO, RIVAL, OTHER, TOWN = 0, 1, 2, nil   -- three civilizations and a city-state
@@ -149,6 +151,13 @@ local function many(count, strength) local list = {}; for i = 1, count do list[i
 local LEVEL = GameInfo.HandicapInfos[Game.GetHandicapType()]
 local LIMIT = SET.BARBARIAN_TRIBE_MAX_UNITS + LEVEL.BarbarianTribeMaxUnitsChange   -- the units of a tribe
 local AGAINST_CITIES = SET.BARBARIAN_TRIBE_CITY_ATTACK_MODIFIER + LEVEL.BarbarianTribeCityAttackChange
+-- What a tribe has against the cities of this player. A mod can name a level above which it is no more against a human
+local HUMAN_LEVEL = GameInfo.HandicapInfos[SET.BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL or -1]
+local function against(owner)
+    local change = LEVEL.BarbarianTribeCityAttackChange
+    if HUMAN_LEVEL and Players[owner]:IsHuman() then change = math.min(change, HUMAN_LEVEL.BarbarianTribeCityAttackChange) end
+    return SET.BARBARIAN_TRIBE_CITY_ATTACK_MODIFIER + change
+end
 local ARMY = SET.BARBARIAN_INVASION_MIN_UNITS + SET.BARBARIAN_TRIBE_GUARDS   -- enough for an invasion, and for a raid
 local BAND = SET.BARBARIAN_RAID_MIN_UNITS + SET.BARBARIAN_TRIBE_GUARDS
 local function found(owner, p)
@@ -2169,6 +2178,115 @@ function test.ships()
     say("ships: %d for land units, %d for ships and for %s, own bonus of the king against cities %d", AGAINST_CITIES, share, sea and "this king at sea" or "nobody else", king():CityAttackModifier())
 end
 fleet.ships = test.ships
+
+-- The same units against the same city, first of player 0 and then of a computer player, and against a city-state: what the preview says,
+-- and what the city loses in real attacks
+function test.owner()
+    local shooter
+    for row in GameInfo.Units({Domain = "DOMAIN_SEA"}) do if not shooter and row.RangedCombat > 0 then shooter = row.Type:gsub("^UNIT_", "") end end
+    local place = ring(TARGET, 1)[1]
+    local warrior, archer = member(nil, place, 30), member("ARCHER", ring(TARGET, 2)[1], 30)
+    local galley, frigate = member("TRIREME", at(0, -4), 30), member(shooter, at(3, -4), 30)
+    local share = SET.BARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCENT / 100
+    local function shot(unit, city) return unit:GetMaxRangedCombatStrength(nil, city, true, true) end
+    -- The part that belongs to the tribe: compared with the same unit without one
+    local function gain(piece, city, worth)
+        local unit = live(piece)
+        local with, whose = worth(unit, city), unit:GetBarbarianTribe()
+        unit:SetBarbarianTribe(-1)
+        local without = worth(unit, city)
+        unit:SetBarbarianTribe(whose)
+        return math.floor((with - without) / 30 + 0.5)
+    end
+    local function push(unit, city) return unit:GetMaxAttackStrength(unit:GetPlot(), city:Plot(), nil) end
+    local level = math.min(tribe().Burned, SET.BARBARIAN_TRIBE_BURN_MAX_LEVEL) * SET.BARBARIAN_TRIBE_BURN_STRENGTH
+    local function preview(city, what)
+        local want = against(city:GetOwner())
+        equal(gain(warrior, city, push), want + level, "bonus of a land unit against " .. what)
+        equal(gain(archer, city, shot), want + level, "bonus of a land unit that shoots at " .. what)
+        equal(gain(galley, city, push), math.floor(want * share) + level, "bonus of a ship against " .. what)
+        equal(gain(frigate, city, shot), math.floor(want * share) + level, "bonus of a ship that shoots at " .. what)
+        return want
+    end
+    -- The average of many attacks is close to the damage that the preview expects
+    local function fight(piece, city, mission, expected, what)
+        local rounds, sum = 40, 0
+        for _ = 1, rounds do
+            local unit = live(piece)
+            heal(unit)
+            city:SetDamage(0)
+            unit:SetMadeAttack(false)
+            unit:SetMoves(unit:MaxMoves())
+            unit:PushMission(mission, city:GetX(), city:GetY())
+            assert(live(piece), "the attacker is gone")
+            sum = sum + city:GetDamage()
+        end
+        city:SetDamage(0)
+        local real = sum / rounds
+        assert(math.abs(real - expected) <= math.max(2, expected * 0.1), string.format("damage to %s: expected %.1f, got %.1f", what, expected, real))
+        return real
+    end
+    local function real(city, what)
+        local unit, bow = live(warrior), live(archer)
+        local a = fight(warrior, city, MissionTypes.MISSION_MOVE_TO, blow(unit, city), what)
+        local b = fight(archer, city, MissionTypes.MISSION_RANGE_ATTACK, bow:GetRangeCombatDamage(nil, city, false), what)
+        return string.format("blow %.1f, shot %.1f", a, b)
+    end
+    local seen = {}
+    for _, owner in ipairs({HERO, RIVAL}) do
+        local city = TARGET:GetPlotCity()
+        if city:GetOwner() ~= owner then Players[owner]:AcquireCity(city, false, true); city = TARGET:GetPlotCity() end
+        equal(city:GetOwner(), owner, "owner of the city")
+        tidy()
+        -- Both have to be attackable and equally strong
+        for direction = 0, DirectionTypes.NUM_DIRECTION_TYPES - 1 do Map.PlotDirection(TARGET:GetX(), TARGET:GetY(), direction):SetOwner(owner, city:GetID(), true, true) end
+        local who = Players[owner]:IsHuman() and "a human's city" or "a computer player's city"
+        local want = preview(city, who)
+        seen[#seen + 1] = string.format("%s +%d (strength %d, %s)", who, want, city:GetStrengthValue(), real(city, who))
+    end
+    local town = preview(TOWNPLOT:GetPlotCity(), "a city-state")
+    equal(town, AGAINST_CITIES, "a city-state meets the whole bonus")
+    equal(against(RIVAL), AGAINST_CITIES, "a computer player meets the whole bonus")
+    say("owner: %s, limit %s: %s; city-state +%d; ships %d%% of it", LEVEL.Type, HUMAN_LEVEL and HUMAN_LEVEL.Type or "none", table.concat(seen, "; "), town, share * 100)
+end
+
+-- How strong must an army be before it goes for a city? The estimate of the tribe counts the same bonus as the fight: whoever owns the city,
+-- they go as soon as their attack is this strong compared to its defense
+function test.patience()
+    local function own(owner)
+        local city = TARGET:GetPlotCity()
+        if city:GetOwner() ~= owner then Players[owner]:AcquireCity(city, false, true) end
+        tidy()
+        return target(false)
+    end
+    local ratio
+    -- Do they go with units of this strength?
+    local function goes(owner, strength)
+        clean()
+        local city = own(owner)
+        local t = troops(many(ARMY, strength))
+        ratio = live(t[1]):GetMaxAttackStrength(live(t[1]):GetPlot(), city:Plot(), nil) / city:GetStrengthValue()
+        local k = turn()
+        for _, piece in ipairs(t) do remove(piece) end
+        return k.Strategy == INVADE and k.TargetPlayer == owner, ratio
+    end
+    local function threshold(owner)
+        local low, high, at = 1, 200, nil
+        assert(goes(owner, high), "they never go")
+        at = ratio
+        while high - low > 1 do
+            local middle = math.floor((low + high) / 2)
+            local yes, r = goes(owner, middle)
+            if yes then high, at = middle, r else low = middle end
+        end
+        return high, at
+    end
+    local mine, own_ratio = threshold(HERO)
+    local theirs, their_ratio = threshold(RIVAL)
+    say("patience: %s, they go for a city of %s with units of strength %d (ratio %.2f, +%d), and of a computer player with %d (ratio %.2f, +%d)", LEVEL.Type,
+        Players[HERO]:IsHuman() and "a human" or "player 0", mine, own_ratio, against(HERO), theirs, their_ratio, against(RIVAL))
+    assert(math.abs(own_ratio / their_ratio - 1) < 0.12, "the estimate is not the same as the fight")
+end
 
 -- A tribe's city builds its ships although the barbarians have as many of that class as one player may have
 function test.docks()

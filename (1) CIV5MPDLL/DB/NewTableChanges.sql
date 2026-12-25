@@ -194,6 +194,10 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCEN
 -- What the difficulty level adds to BARBARIAN_TRIBE_MAX_UNITS and to BARBARIAN_TRIBE_CITY_ATTACK_MODIFIER. Can be negative.
 ALTER TABLE HandicapInfos ADD BarbarianTribeMaxUnitsChange INTEGER DEFAULT 0;
 ALTER TABLE HandicapInfos ADD BarbarianTribeCityAttackChange INTEGER DEFAULT 0;
+-- Against the cities of human players the level adds no more to the second one than this level does: the ID of a row of HandicapInfos.
+-- -1 = the same as against everyone else. A mod names the level in PostDefines, which looks up its ID after all mods are loaded:
+-- INSERT INTO PostDefines(Name, "Key", "Table") VALUES('BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL', 'HANDICAP_PRINCE', 'HandicapInfos');
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL', -1);
 -- They burn a city that they take. Each makes them stronger for good: combat strength in percent and HP. This works for so many cities.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURN_STRENGTH', 20);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURN_HIT_POINTS', 20);

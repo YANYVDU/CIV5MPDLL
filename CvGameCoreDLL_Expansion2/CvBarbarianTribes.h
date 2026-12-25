@@ -132,7 +132,7 @@ public:
 	// What its members are better at than other barbarians
 	static int GetExtraHitPoints(const CvUnit& kUnit);
 	static int GetCombatModifier(const CvUnit& kUnit, PlayerTypes eEnemy);
-	static int GetCityAttackModifier(const CvUnit& kUnit);
+	static int GetCityAttackModifier(const CvUnit& kUnit, PlayerTypes eCityOwner);
 	static int GetMaxUnits();
 	static bool CanCapture(const CvUnit& kUnit);
 

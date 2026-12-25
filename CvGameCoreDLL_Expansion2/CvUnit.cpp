@@ -16542,7 +16542,7 @@ int CvUnit::GetMaxAttackStrength(const CvPlot* pFromPlot, const CvPlot* pToPlot,
 			{
 				iTempModifier = GC.getBARBARIAN_CITY_ATTACK_MODIFIER();
 				iModifier += iTempModifier;
-				iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
+				iModifier += CvBarbarianTribes::GetCityAttackModifier(*this, pToPlot->getPlotCity()->getOwner());
 			}
 		}
 		// Some bonuses only apply when NOT attacking a city
@@ -17607,7 +17607,7 @@ int CvUnit::GetMaxRangedCombatStrengthWithBase(int iBaseStrength, const CvUnit* 
 
 		if(m_iBarbarianTribe >= 0)
 		{
-			iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
+			iModifier += CvBarbarianTribes::GetCityAttackModifier(*this, pCity->getOwner());
 		}
 	}
 

@@ -315,12 +315,18 @@ int CvBarbarianTribes::GetCombatModifier(const CvUnit& kUnit, PlayerTypes eEnemy
 }
 
 //	--------------------------------------------------------------------------------
-/// In percent
-int CvBarbarianTribes::GetCityAttackModifier(const CvUnit& kUnit)
+/// In percent. A mod can name a difficulty level (BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL) above which the level adds nothing more against
+/// the cities of humans: unlike computer players they get no bonuses from a higher one that would make up for it
+int CvBarbarianTribes::GetCityAttackModifier(const CvUnit& kUnit, PlayerTypes eCityOwner)
 {
 	if(FindTribe(kUnit) == NULL)
 		return 0;
-	const int iModifier = GC.getBARBARIAN_TRIBE_CITY_ATTACK_MODIFIER() + GC.getGame().getHandicapInfo().GetBarbarianTribeCityAttackChange();
+	int iLevelChange = GC.getGame().getHandicapInfo().GetBarbarianTribeCityAttackChange();
+	const HandicapTypes eHumanLevel = (HandicapTypes)GC.getBARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL();
+	const CvHandicapInfo* pkHumanLevel = (eHumanLevel >= 0 && eHumanLevel < GC.getNumHandicapInfos()) ? GC.getHandicapInfo(eHumanLevel) : NULL;
+	if(pkHumanLevel != NULL && eCityOwner != NO_PLAYER && GET_PLAYER(eCityOwner).isHuman())
+		iLevelChange = min(iLevelChange, pkHumanLevel->GetBarbarianTribeCityAttackChange());
+	const int iModifier = GC.getBARBARIAN_TRIBE_CITY_ATTACK_MODIFIER() + iLevelChange;
 	return (kUnit.getDomainType() == DOMAIN_SEA) ? iModifier * GC.getBARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCENT() / 100 : iModifier;
 }
 
