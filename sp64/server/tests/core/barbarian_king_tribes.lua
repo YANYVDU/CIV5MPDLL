@@ -1634,12 +1634,19 @@ end
 
 -- Pillaging speeds up what the king's own city is training by a part of its cost: every unit once, only units, never past the cost, and not
 -- while the tribe has all its units. "boost" is without Raging Barbarians and "rush" with them. Run them alone
-local BOOST = SET.BARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT or 0
+local function dearest(city)
+    local best
+    for row in GameInfo.Units() do if row.Combat > 0 and city:CanTrain(row.ID) and (not best or city:GetUnitProductionNeeded(row.ID) > city:GetUnitProductionNeeded(best)) then best = row.ID end end
+    return assert(best, "the city can train nobody")
+end
 function test.boost(raging)
+    local BOOST = SET[raging and "BARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT" or "BARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT"] or 0
+    local full = BOOST >= 100   -- the unit is ready on the city's next turn
     if raging then rage(true) else Game.SetOption(RAGING, false) end
     assert(BOOST > 0, "pillaging does not speed up training in this database")
     T.grow = true   -- nobody touches the production of the city
-    local city, kind = HOME:GetPlotCity(), id.UNIT_BARBARIAN_SWORDSMAN
+    local city = HOME:GetPlotCity()
+    local kind = dearest(city)
     local cost = city:GetUnitProductionNeeded(kind)
     local part = math.floor(cost * BOOST / 100)
     local function state() return tribe().TrainingBoost end
@@ -1658,6 +1665,7 @@ function test.boost(raging)
     loot("MINE"); equal(done(), part, "production after the second tile")
     sweep(); arrivals = {}
     turn()
+    assert(#arrivals >= 1 or not full, "the unit is not finished on the next turn")
     if #arrivals == 0 then
         local before = done()
         assert(before > part, "the city does not train")
@@ -1688,16 +1696,16 @@ function test.boost(raging)
     else
         loot("FARM"); equal(state(), 2, "boost while the city trains nobody"); sweep()
     end
-    local waiting = tribe().TrainingBoost
-    loot("MINE"); equal(tribe().TrainingBoost, waiting, "only one is saved"); sweep()
+    -- Only the first pillaging of a turn counts. The saved boost comes with the next turn
+    order(0)
+    loot("MINE"); equal(state(), 2, "only one is saved"); equal(done(), 0, "production after the second tile of the turn"); sweep()
+    arrivals = {}
     turn()
-    equal(state(), 1, "boost of the unit that the city chose next")
-    assert(city:GetProductionUnit() >= 0, "the city trains nobody")
-    assert(city:GetUnitProduction(city:GetProductionUnit()) >= math.floor(city:GetUnitProductionNeeded(city:GetProductionUnit()) * BOOST / 100), "the saved boost is lost")
+    if full then assert(#arrivals >= 1, "the saved boost is lost")
+    else equal(state(), 1, "boost of the next unit"); assert(done() >= part, "the saved boost is lost"); city:SetUnitProduction(kind, cost); turn() end
     -- At the troop limit it waits, and nobody is trained
-    kind = city:GetProductionUnit()
-    city:SetUnitProduction(kind, city:GetUnitProductionNeeded(kind)); turn(); sweep()
-    kind = id.UNIT_BARBARIAN_SWORDSMAN
+    sweep()
+    kind = dearest(city)
     equal(state(), 0, "boost before the limit")
     order(0)
     local places, fillers = {}, {}
@@ -1712,10 +1720,10 @@ function test.boost(raging)
     equal(#arrivals, 0, "units trained at the limit"); equal(size(), LIMIT, "troops at the limit"); equal(state(), 2, "boost after three turns at the limit")
     for _ = 1, 3 do remove(table.remove(fillers)) end
     turn()
-    equal(state(), 1, "boost once there is room")
     kind = city:GetProductionUnit()
-    assert(kind >= 0 and done() >= math.floor(city:GetUnitProductionNeeded(kind) * BOOST / 100), "the boost of the limit is lost")
-    say("boost: %d of %d for a swordsman", part, cost)
+    if full then assert(#arrivals == 1 and size() == LIMIT - 2, "the boost of the limit is lost") else equal(state(), 1, "boost once there is room") end
+    assert(full or kind >= 0 and done() >= math.floor(city:GetUnitProductionNeeded(kind) * BOOST / 100), "the boost of the limit is lost")
+    say("boost: %d of %d", part, cost)
     T.grow = nil
 end
 function test.rush() test.boost(true) end
@@ -1723,7 +1731,7 @@ function test.rush() test.boost(true) end
 function test.hold()
     local city = HOME:GetPlotCity()
     while city:GetOrderQueueLength() > 0 do city:PopOrder() end
-    if HOLD == 1 then city:PushOrder(OrderTypes.ORDER_TRAIN, id.UNIT_BARBARIAN_SWORDSMAN, -1, 0, false, false) else
+    if HOLD == 1 then city:PushOrder(OrderTypes.ORDER_TRAIN, dearest(city), -1, 0, false, false) else
         for i = 1, LIMIT do member(nil, assert(ring(HOME, 5 + math.floor(i / 12))[1 + i % 12]), 1) end
     end
     loot("FARM")
@@ -2281,6 +2289,7 @@ function test.ships()
     say("ships: %d for land units, %d for ships and for %s, own bonus of the king against cities %d", AGAINST_CITIES, share, sea and "this king at sea" or "nobody else", king():CityAttackModifier())
 end
 fleet.ships = test.ships
+fleet.boost = test.boost
 
 -- The same units against the same city, first of player 0 and then of a computer player, and against a city-state: what the preview says,
 -- and what the city loses in real attacks

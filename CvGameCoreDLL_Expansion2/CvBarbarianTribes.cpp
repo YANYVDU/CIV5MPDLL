@@ -774,21 +774,28 @@ static int CountBarbarians(const CvPlot& kPlace, int iRange)
 }
 
 //	--------------------------------------------------------------------------------
+/// The troops of a tribe that keeps its cities, and those whom its cities other than this one are training: together they would overshoot
+/// the limit
+int CvBarbarianTribes::CountTroopsAndTrainees(const Tribe& kTribe, const CvCity& kCity)
+{
+	int iTroops = CountTroops(kTribe.iKing);
+	if(!KeepsCities())
+		return iTroops;
+	const std::vector<CvCity*> vpBases = GetBases(kTribe);
+	for(size_t i = 0; i < vpBases.size(); i++)
+	{
+		if(vpBases[i] != &kCity && vpBases[i]->isProductionUnit())
+			iTroops++;
+	}
+	return iTroops;
+}
+
+//	--------------------------------------------------------------------------------
 /// A king's city is an army camp: it trains troops and builds nothing else. A city that has lost its king trains guards for itself
 void CvBarbarianTribes::DoCityProduction(CvCity* pCity)
 {
 	const Tribe* pTribe = FindTribeOfCity(pCity->GetID());
-	int iTroops = (pTribe != NULL) ? CountTroops(pTribe->iKing) : CountBarbarians(*pCity->plot(), 3);
-	if(pTribe != NULL && KeepsCities())
-	{
-		// Many cities would overshoot the limit together, so those who are in training count as well
-		const std::vector<CvCity*> vpBases = GetBases(*pTribe);
-		for(size_t i = 0; i < vpBases.size(); i++)
-		{
-			if(vpBases[i] != pCity && vpBases[i]->isProductionUnit())
-				iTroops++;
-		}
-	}
+	const int iTroops = (pTribe != NULL) ? CountTroopsAndTrainees(*pTribe, *pCity) : CountBarbarians(*pCity->plot(), 3);
 	if(iTroops >= ((pTribe != NULL) ? GetMaxUnits() : 2 * GC.getBARBARIAN_TRIBE_GUARDS()))
 		return;
 
@@ -1196,12 +1203,13 @@ void CvBarbarianTribes::AddPlunderedBuilding(const Tribe& kTribe)
 /// left over for anything else. At the troop limit this waits, so that it does not help the tribe over it
 void CvBarbarianTribes::SpeedUpTraining(Tribe& kTribe)
 {
-	const int iPercent = GC.getBARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT();
+	const bool bRaging = GC.getGame().isOption(GAMEOPTION_RAGING_BARBARIANS);
+	const int iPercent = bRaging ? GC.getBARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT() : GC.getBARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT();
 	if(iPercent <= 0 || kTribe.eTrainingBoost == TRAINING_BOOST_USED)
 		return;
 	CvCity* pCity = GET_PLAYER(BARBARIAN_PLAYER).getCity(kTribe.iCityID);
 	const UnitTypes eUnit = (pCity != NULL) ? pCity->getProductionUnit() : NO_UNIT;
-	if(eUnit == NO_UNIT || CountTroops(kTribe.iKing) >= GetMaxUnits())
+	if(eUnit == NO_UNIT || CountTroopsAndTrainees(kTribe, *pCity) >= GetMaxUnits())
 	{
 		kTribe.eTrainingBoost = TRAINING_BOOST_SAVED;
 		return;
@@ -1223,9 +1231,9 @@ void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 	const bool bPlunder = IsPlunderUsed();
 	if(bPlunder)
 		HealFromPlunder(kUnit, eImprovement != NO_IMPROVEMENT);
-	SpeedUpTraining(*pTribe);
 	if(pTribe->iPillageTurn == iTurn)
 		return;
+	SpeedUpTraining(*pTribe);
 	const bool bRoom = CountTroops(pTribe->iKing) < GetMaxUnits();
 	if(!bRoom && !bPlunder)
 		return;

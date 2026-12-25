@@ -216,6 +216,7 @@ private:
 	static void GetUnitWeights(const CvCity& kCity, const Tribe* pTribe, UnitWeights avChoices[2]);
 	static UnitTypes ChooseUnit(const CvCity& kCity, const Tribe* pTribe);
 	static int CountTroops(int iKing, int* piShips = NULL);
+	static int CountTroopsAndTrainees(const Tribe& kTribe, const CvCity& kCity);
 	static void AddFreeUnit(const Tribe& kTribe);
 	static void HealFromPlunder(CvUnit& kPlunderer, bool bImprovement);
 	static bool AddPlunderedImprovement(const Tribe& kTribe, ImprovementTypes eImprovement);

@@ -220,9 +220,11 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_UNITS', 1);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_PILLAGE_UNITS', 1);
 -- The first of the two for a city that they burn instead of holding it. -1 = the same number.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURNED_CITY_UNITS', -1);
--- Pillaging speeds up the unit that the king's own city is training by this percentage of its cost, but every unit only once. If it trains
--- nobody or they have as many units as they may, this waits for the next one. 0 = never.
+-- The first pillaging of a turn speeds up the unit that the king's own city is training by this percentage of its cost, but every unit only
+-- once. If it trains nobody or they have as many units as they may, this waits for the next one. 100 = the unit is ready on the city's next
+-- turn, 0 = never. The second number is for games with Raging Barbarians.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT', 0);
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT', 0);
 -- 1 = with the game option Raging Barbarians the first plunder of a turn also brings one of their cities an improvement and a building
 -- from BarbarianCity_PlunderBuildings, even if the tribe has all its units, and every plunder heals them (the numbers below).
 -- When no tile is left to improve, the city claims one that nobody owns instead. Whoever defeats the king or takes his first city gets his
