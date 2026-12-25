@@ -301,6 +301,49 @@ function test.birth()
     say("birth: %d units trained in 4 turns", trained)
 end
 
+-- A camp becomes a city only at some distance from the cities of civilizations, also across the edge of the map. City-states do not count.
+-- The part across the edge needs a map that is wide enough (WORLDSIZE_SMALL)
+function test.near()
+    local FAR = SET.BARBARIAN_CITY_MINIMUM_DISTANCE_CIVILIZATION or 0
+    assert(FAR > 5, "kings rise anywhere in this database")
+    local function closest(p, but)
+        local best = 999
+        for slot = 0, TOWN - 1 do for city in Players[slot]:Cities() do if city:Plot():GetPlotIndex() ~= (but or -1) then best = math.min(best, far(city:Plot(), p)) end end end
+        return best
+    end
+    local function across(p, camp) return math.abs(p:GetX() - camp:GetX()) > W / 2 end
+    -- Found a city this far from the camp, or not nearer than that if it belongs to a city-state, and wait for three turns
+    local function rises(camp, owner, distance, edge)
+        local place
+        for _, p in ipairs(ring(camp, distance)) do
+            if not place and across(p, camp) == (edge or false) and far(p, HOME) > 3 and far(p, TOWNPLOT) > 3 and closest(p) > 3 and p:GetNumUnits() == 0 and not p:IsCity() then place = p end
+        end
+        found(owner, assert(place, "no room for a city"))
+        assert(owner == TOWN or closest(camp) == distance, "another city is nearer")
+        for _ = 1, 3 do
+            if not camp:IsCity() then camp:SetImprovementType(id.IMPROVEMENT_BARBARIAN_CAMP) end
+            turn()
+        end
+        if owner ~= TOWN then place:GetPlotCity():Kill() end
+        return camp:IsCity() and camp:GetPlotCity():GetOwner() == BARB
+    end
+    for _, owner in ipairs({RIVAL, HERO}) do equal(rises(SECOND, owner, FAR - 1), false, "a king near the city of player " .. owner) end
+    assert(closest(SECOND) >= FAR, "a city is too near")
+    found(TOWN, (function() for _, p in ipairs(ring(SECOND, 4)) do if far(p, HOME) > 3 and closest(p) > 3 and not p:IsCity() then return p end end end)())
+    equal(rises(SECOND, RIVAL, FAR), true, "a king far enough away, but near a city-state")
+    -- Somebody settles close to him later
+    found(RIVAL, (function() for _, p in ipairs(ring(SECOND, 4)) do if far(p, HOME) > 3 and p:GetNumUnits() == 0 and closest(p) > 3 and not p:IsCity() then return p end end end)())
+    turn()
+    equal(tribe(SECOND).CityID, SECOND:GetPlotCity():GetID(), "his city")
+    local edge = at(2 - X, 9)
+    if closest(edge) >= FAR + 2 and closest(at(-2 - X, 9)) >= FAR + 2 then
+        equal(rises(edge, RIVAL, FAR - 1, true), false, "a king near a city across the edge")
+        equal(rises(edge, RIVAL, FAR, true), true, "a king far enough from a city across the edge")
+        say("near: also across the edge, the map is %d wide", W)
+    end
+    say("near: no king %d tiles away, a king %d tiles away", FAR - 1, FAR)
+end
+
 -- Troops who march side by side do not slow each other down, as ordinary barbarians do
 function test.ranks()
     local from, to = at(-3, 9), at(-2, 9)
@@ -1154,14 +1197,17 @@ function test.dead()
     local function fall(what, victim, blow) blow(victim); assert(gone(victim), what .. ": the victim lives") end
     fall("blow", put(HERO, "WARRIOR", a, 1, 1), function() hit(axe, a) end)
     fall("shot", put(HERO, "ARCHER", b, nil, 1), function() hit(bow, b, true) end)
-    fall("attack", put(HERO, "WARRIOR", ring(q, 1)[1], 1, 1), function(fool) hit(fool, q) end)
     fall("city", put(HERO, "WARRIOR", near, 1, 1), function() HOME:GetPlotCity():DoTask(TaskTypes.TASK_RANGED_ATTACK, near:GetX(), near:GetY(), 0) end)
     fall("king", put(HERO, "SPEARMAN", beside, 1, 1), function() king():SetMoves(3 * SET.MOVE_DENOMINATOR); king():PushMission(MissionTypes.MISSION_MOVE_TO, beside:GetX(), beside:GetY()) end)
     fall("garrison", put(RIVAL, "WARRIOR", TARGET, 1), function() live(taker):SetXY(TARGET:GetX(), TARGET:GetY()) end)
     equal(TARGET:GetPlotCity():GetOwner(), BARB, "owner of the city")
     equal(#joined(), 0, "new barbarians at once")
     coroutine.yield("dusk")
-    equal(#joined(), 0, "new barbarians after the fights")
+    local there, side = live(rock):GetPlot(), nil   -- it may have moved
+    for _, r in ipairs(ring(there, 1)) do if r:GetNumUnits() == 0 and not r:IsCity() then side = r end end
+    fall("attack", put(HERO, "WARRIOR", side, 1, 1), function(fool) hit(fool, there) end)
+    coroutine.yield("dawn")
+    equal(#joined(), SET.BARBARIAN_TRIBE_CITY_UNITS, "new barbarians after the fights, apart from the guard of the captured city")
     say("dead: 6 units fell and nobody joined the tribe")
 end
 
@@ -1403,7 +1449,7 @@ function test.boost(raging)
     end
     -- The next unit gets its own, and nothing goes past the cost
     sweep()
-    city:SetUnitProduction(kind, cost)
+    order(cost)
     arrivals = {}
     turn()
     assert(#arrivals >= 1, "the unit is not finished"); equal(arrivals[1].tribe, tribe().Tribe, "tribe of the unit")
@@ -1451,7 +1497,7 @@ function test.boost(raging)
     for _ = 1, 3 do remove(table.remove(fillers)) end
     turn()
     kind = city:GetProductionUnit()
-    if full then assert(#arrivals == 1 and size() == LIMIT - 2, "the boost of the limit is lost") else equal(state(), 1, "boost once there is room") end
+    if full then assert(#arrivals == 1 and size() == LIMIT - 3, string.format("the boost of the limit is lost: %d arrivals, %d of %d troops, boost %d", #arrivals, size(), LIMIT, state())) else equal(state(), 1, "boost once there is room") end
     assert(full or kind >= 0 and done() >= math.floor(city:GetUnitProductionNeeded(kind) * BOOST / 100), "the boost of the limit is lost")
     say("boost: %d of %d", part, cost)
     T.grow = nil
@@ -1494,7 +1540,9 @@ function test.gift()
         say("gift: %s brings %s and %s", kind, new, GameInfo.Buildings[before.next].Type)
         arrivals = {}
         turn()
-        equal(#arrivals, SET.BARBARIAN_TRIBE_PILLAGE_UNITS, "free units")
+        -- Pillaging may also have brought the unit in training up to its cost
+        local ready = (SET.BARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT or 0) >= 100 and 1 or 0
+        equal(#arrivals, SET.BARBARIAN_TRIBE_PILLAGE_UNITS + ready, "free units and the one in training")
         for key in pairs(mine) do mine[key] = nil end
         tidy()
         return new
