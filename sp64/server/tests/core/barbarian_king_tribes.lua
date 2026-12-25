@@ -158,6 +158,9 @@ local function against(owner)
     if HUMAN_LEVEL and Players[owner]:IsHuman() then change = math.min(change, HUMAN_LEVEL.BarbarianTribeCityAttackChange) end
     return SET.BARBARIAN_TRIBE_CITY_ATTACK_MODIFIER + change
 end
+-- Free units for a city that they burn
+local BURNED_UNITS = SET.BARBARIAN_TRIBE_BURNED_CITY_UNITS or -1
+if BURNED_UNITS < 0 then BURNED_UNITS = SET.BARBARIAN_TRIBE_CITY_UNITS end
 local ARMY = SET.BARBARIAN_INVASION_MIN_UNITS + SET.BARBARIAN_TRIBE_GUARDS   -- enough for an invasion, and for a raid
 local BAND = SET.BARBARIAN_RAID_MIN_UNITS + SET.BARBARIAN_TRIBE_GUARDS
 local function found(owner, p)
@@ -421,12 +424,12 @@ function test.burn(full)
     local first = now() - 1
     equal(k.Burned, before + 1, "cities burned")
     assert(not TARGET:IsCity() or not NEXT:IsCity(), "both cities are left")
-    equal(#arrivals, SET.BARBARIAN_TRIBE_CITY_UNITS, "free units for the city")
-    equal(arrivals[1] and arrivals[1].tribe, k.Tribe, "tribe of a free unit")
+    equal(#arrivals, BURNED_UNITS, "free units for the city")
+    for _, a in ipairs(arrivals) do equal(a.tribe, k.Tribe, "tribe of a free unit") end
     if full then
         local survivors = count(t, function() return true end)
         equal(survivors, LIMIT, "survivors at the production limit")
-        assert(survivors + #arrivals > LIMIT, "city reward capped")
+        equal(survivors + #arrivals, LIMIT + BURNED_UNITS, "troops with those for the city")
         say("overflow: survivors=%d, recruits=%d", survivors, #arrivals)
         return
     end
@@ -1627,6 +1630,106 @@ function test.spoils()
     live(walker):PushMission(MissionTypes.MISSION_PILLAGE)
     assert(road:IsRoutePillaged(), "nobody pillaged the road")
     equal(health(live(walker)), 20, "hit points after pillaging a road")
+end
+
+-- Pillaging speeds up what the king's own city is training by a part of its cost: every unit once, only units, never past the cost, and not
+-- while the tribe has all its units. "boost" is without Raging Barbarians and "rush" with them. Run them alone
+local BOOST = SET.BARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT or 0
+function test.boost(raging)
+    if raging then rage(true) else Game.SetOption(RAGING, false) end
+    assert(BOOST > 0, "pillaging does not speed up training in this database")
+    T.grow = true   -- nobody touches the production of the city
+    local city, kind = HOME:GetPlotCity(), id.UNIT_BARBARIAN_SWORDSMAN
+    local cost = city:GetUnitProductionNeeded(kind)
+    local part = math.floor(cost * BOOST / 100)
+    local function state() return tribe().TrainingBoost end
+    local function done() return city:GetUnitProduction(kind) end
+    local function order(progress)
+        while city:GetOrderQueueLength() > 0 do city:PopOrder() end
+        city:PushOrder(OrderTypes.ORDER_TRAIN, kind, -1, 0, false, false)
+        equal(city:GetProductionUnit(), kind, "the unit in training")
+        city:SetUnitProduction(kind, progress)
+    end
+    local function size() local all = 0; for unit in barb:Units() do if unit:GetBarbarianTribe() == tribe().Tribe and unit:IsCombatUnit() and not unit:IsDelayedDeath() and unit:GetID() ~= tribe().UnitID then all = all + 1 end end return all end
+    local function sweep() for key in pairs(mine) do mine[key] = nil end tidy() end
+    order(0)
+    equal(state(), 0, "boost before")
+    loot("FARM"); equal(done(), part, "production after pillaging"); equal(state(), 1, "boost after pillaging")
+    loot("MINE"); equal(done(), part, "production after the second tile")
+    sweep(); arrivals = {}
+    turn()
+    if #arrivals == 0 then
+        local before = done()
+        assert(before > part, "the city does not train")
+        loot("FARM"); equal(done(), before, "production after pillaging in the next turn")
+    end
+    -- The next unit gets its own, and nothing goes past the cost
+    sweep()
+    city:SetUnitProduction(kind, cost)
+    arrivals = {}
+    turn()
+    assert(#arrivals >= 1, "the unit is not finished"); equal(arrivals[1].tribe, tribe().Tribe, "tribe of the unit")
+    equal(state(), 0, "boost after the unit was trained")
+    order(cost - 1)
+    local over = city:GetOverflowProduction()
+    loot("FARM"); equal(done(), cost, "production of a unit that was nearly ready"); equal(city:GetOverflowProduction(), over, "production left over")
+    sweep(); arrivals = {}
+    turn()
+    equal(state(), 0, "boost after the second unit")
+    -- A building gets nothing. The next unit gets it instead
+    while city:GetOrderQueueLength() > 0 do city:PopOrder() end
+    local building
+    for row in GameInfo.Buildings() do if not building and city:CanConstruct(row.ID) and row.Cost > 50 then building = row.ID end end
+    if building then
+        city:PushOrder(OrderTypes.ORDER_CONSTRUCT, building, -1, 0, false, false)
+        local had = city:GetBuildingProduction(building)
+        loot("FARM"); equal(city:GetBuildingProduction(building), had, "production of a building"); equal(state(), 2, "boost while the city builds")
+        city:PopOrder(); sweep()
+    else
+        loot("FARM"); equal(state(), 2, "boost while the city trains nobody"); sweep()
+    end
+    local waiting = tribe().TrainingBoost
+    loot("MINE"); equal(tribe().TrainingBoost, waiting, "only one is saved"); sweep()
+    turn()
+    equal(state(), 1, "boost of the unit that the city chose next")
+    assert(city:GetProductionUnit() >= 0, "the city trains nobody")
+    assert(city:GetUnitProduction(city:GetProductionUnit()) >= math.floor(city:GetUnitProductionNeeded(city:GetProductionUnit()) * BOOST / 100), "the saved boost is lost")
+    -- At the troop limit it waits, and nobody is trained
+    kind = city:GetProductionUnit()
+    city:SetUnitProduction(kind, city:GetUnitProductionNeeded(kind)); turn(); sweep()
+    kind = id.UNIT_BARBARIAN_SWORDSMAN
+    equal(state(), 0, "boost before the limit")
+    order(0)
+    local places, fillers = {}, {}
+    for distance = 5, 9 do for _, p in ipairs(ring(HOME, distance)) do if p:GetNumUnits() == 0 and not p:IsCity() and far(p, TOWNPLOT) > 1 then places[#places + 1] = p end end end
+    while size() < LIMIT - 1 do fillers[#fillers + 1] = member(nil, assert(table.remove(places), "no room"), 1) end
+    loot("FARM")   -- the last place
+    equal(size(), LIMIT, "troops")
+    equal(done(), 0, "production at the limit"); equal(state(), 2, "boost at the limit")
+    while city:GetOrderQueueLength() > 0 do city:PopOrder() end   -- as if it had just finished
+    arrivals = {}
+    for _ = 1, 3 do turn() end
+    equal(#arrivals, 0, "units trained at the limit"); equal(size(), LIMIT, "troops at the limit"); equal(state(), 2, "boost after three turns at the limit")
+    for _ = 1, 3 do remove(table.remove(fillers)) end
+    turn()
+    equal(state(), 1, "boost once there is room")
+    kind = city:GetProductionUnit()
+    assert(kind >= 0 and done() >= math.floor(city:GetUnitProductionNeeded(kind) * BOOST / 100), "the boost of the limit is lost")
+    say("boost: %d of %d for a swordsman", part, cost)
+    T.grow = nil
+end
+function test.rush() test.boost(true) end
+-- For a save: the boost is used or saved, and the game goes on like that. HOLD = 1 or 2
+function test.hold()
+    local city = HOME:GetPlotCity()
+    while city:GetOrderQueueLength() > 0 do city:PopOrder() end
+    if HOLD == 1 then city:PushOrder(OrderTypes.ORDER_TRAIN, id.UNIT_BARBARIAN_SWORDSMAN, -1, 0, false, false) else
+        for i = 1, LIMIT do member(nil, assert(ring(HOME, 5 + math.floor(i / 12))[1 + i % 12]), 1) end
+    end
+    loot("FARM")
+    equal(tribe().TrainingBoost, HOLD, "boost")
+    T.result.hold = "ok"
+    while true do turn(); assert(tribe().TrainingBoost == HOLD, "the boost changed") end
 end
 
 -- One improvement and one building per turn, of the pillaged kind if it fits, and a pillaged tile first

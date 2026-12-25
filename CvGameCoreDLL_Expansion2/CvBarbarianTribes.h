@@ -74,6 +74,13 @@ public:
 		bool IsActive() const { return eStrategy != STRATEGY_GATHER; }
 		bool HasUnit(int iUnitID) const { return std::find(viUnits.begin(), viUnits.end(), iUnitID) != viUnits.end(); }
 	};
+	// Pillaging speeds up every unit of the king's own city once
+	enum TrainingBoost
+	{
+		TRAINING_BOOST_NONE,
+		TRAINING_BOOST_USED,	// for the unit that the city is training
+		TRAINING_BOOST_SAVED,	// for the next one, or for this one as soon as the tribe has room for it
+	};
 	struct Tribe
 	{
 		int iKing = -1;					// row of the BarbarianKings table, and the number of the tribe (CvUnit::GetBarbarianTribe)
@@ -83,6 +90,7 @@ public:
 		std::vector<int> viCaptured;	// cities that it has just taken (DoCaptured)
 		int iBurned = 0;				// cities that it has burned
 		int iPillageTurn = -1;			// last turn when pillaging brought it a free unit, or something for its cities
+		TrainingBoost eTrainingBoost = TRAINING_BOOST_NONE;
 		Campaign kCampaign;
 	};
 
@@ -213,6 +221,7 @@ private:
 	static bool AddPlunderedImprovement(const Tribe& kTribe, ImprovementTypes eImprovement);
 	static void ClaimLand(const Tribe& kTribe);
 	static void AddPlunderedBuilding(const Tribe& kTribe);
+	static void SpeedUpTraining(Tribe& kTribe);
 	static void HealTroops(const Tribe& kTribe);
 	static void AddSurrender(const Tribe& kTribe, const CvUnit& kKing, PlayerTypes eVictor, int iCityID);
 	static void Dissolve(size_t iTribe);

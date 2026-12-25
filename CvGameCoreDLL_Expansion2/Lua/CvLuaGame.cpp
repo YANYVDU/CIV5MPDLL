@@ -1437,7 +1437,7 @@ int CvLuaGame::lGetAIAutoPlay(lua_State* L)
 //------------------------------------------------------------------------------
 // table Game.GetBarbarianKings()
 // The kings whom nobody has beaten yet, and what their tribes are doing. Strategy: 0 = they gather, 1 = they raid, 2 = they invade.
-// Phase: 0 = they march, 1 = they attack
+// Phase: 0 = they march, 1 = they attack. TrainingBoost by pillaging: 1 = the unit in training has had it, 2 = saved for the next one
 int CvLuaGame::lGetBarbarianKings(lua_State* L)
 {
 	const std::vector<CvBarbarianTribes::Tribe>& vTribes = CvBarbarianTribes::GetTribes();
@@ -1452,8 +1452,9 @@ int CvLuaGame::lGetBarbarianKings(lua_State* L)
 			std::make_pair("TargetPlayer", (int)kCampaign.eEnemy), std::make_pair("TargetCityID", kCampaign.iCityID),
 			std::make_pair("LandMeeting", kCampaign.iLandMeeting), std::make_pair("SeaMeeting", kCampaign.iSeaMeeting),
 			std::make_pair("PhaseTurn", kCampaign.iPhaseTurn), std::make_pair("CommitUntil", kCampaign.iCommitUntil), std::make_pair("NextTurn", kCampaign.iNextTurn),
+			std::make_pair("TrainingBoost", (int)kTribe.eTrainingBoost),
 		};
-		lua_createtable(L, 0, 15);
+		lua_createtable(L, 0, 16);
 		for(size_t j = 0; j < sizeof(akNumbers) / sizeof(akNumbers[0]); j++)
 		{
 			lua_pushinteger(L, akNumbers[j].second);

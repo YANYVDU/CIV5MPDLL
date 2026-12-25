@@ -449,6 +449,8 @@ static bool EnsureHome(CvBarbarianTribes::Tribe& kTribe)
 		if(kBarbarians.getCity(kTribe.viHeld[i]) != NULL)
 		{
 			kTribe.iCityID = kTribe.viHeld[i];
+			if(kTribe.eTrainingBoost == CvBarbarianTribes::TRAINING_BOOST_USED)
+				kTribe.eTrainingBoost = CvBarbarianTribes::TRAINING_BOOST_NONE;	// that was for a unit of the lost city
 			return true;
 		}
 	}
@@ -481,9 +483,12 @@ void CvBarbarianTribes::BeginTurn()
 		}
 		UpdateKingStrength(*pKing, *m_vpKingInfos[iKing]);
 		DoCaptured(iKing);
-		const Tribe* pTribe = FindTribe(iKing);
-		if(pTribe != NULL)
-			HealTroops(*pTribe);
+		Tribe* pTribe = FindTribe(iKing);
+		if(pTribe == NULL)
+			continue;
+		HealTroops(*pTribe);
+		if(pTribe->eTrainingBoost == TRAINING_BOOST_SAVED)
+			SpeedUpTraining(*pTribe);
 	}
 }
 
@@ -790,6 +795,9 @@ void CvBarbarianTribes::DoCityProduction(CvCity* pCity)
 	const UnitTypes eUnit = ChooseUnit(*pCity, pTribe);
 	if(eUnit != NO_UNIT)
 		pCity->pushOrder(ORDER_TRAIN, eUnit, GC.getUnitInfo(eUnit)->GetDefaultUnitAIType(), false, true, false);
+	Tribe* pOwnTribe = (pTribe != NULL && pTribe->iCityID == pCity->GetID()) ? FindTribe(pTribe->iKing) : NULL;
+	if(pOwnTribe != NULL && pOwnTribe->eTrainingBoost == TRAINING_BOOST_SAVED)
+		SpeedUpTraining(*pOwnTribe);
 }
 
 //	--------------------------------------------------------------------------------
@@ -835,7 +843,10 @@ void CvBarbarianTribes::DoCaptured(int iKing)
 		if(kBarbarians.getCity(iCityID) == NULL)
 			continue;
 
-		for(int i = 0; i < GC.getBARBARIAN_TRIBE_CITY_UNITS() && pTribe != NULL; i++)
+		int iFreeUnits = GC.getBARBARIAN_TRIBE_CITY_UNITS();
+		if(GC.getBARBARIAN_TRIBE_BURNED_CITY_UNITS() >= 0 && !KeepsCities() && kBarbarians.canRaze(kBarbarians.getCity(iCityID)))
+			iFreeUnits = GC.getBARBARIAN_TRIBE_BURNED_CITY_UNITS();
+		for(int i = 0; i < iFreeUnits && pTribe != NULL; i++)
 		{
 			AddFreeUnit(*pTribe);
 			pTribe = FindTribe(iKing);
@@ -940,7 +951,12 @@ bool CvBarbarianTribes::IsSpared(const CvUnit& kUnit)
 void CvBarbarianTribes::DoUnitTrained(const CvCity& kCity, CvUnit* pUnit)
 {
 	const Tribe* pTribe = FindTribeOfCity(kCity.GetID());
-	if(pTribe != NULL && pUnit->IsCombatUnit())
+	if(pTribe == NULL)
+		return;
+	// Pillaging can speed up the next one
+	if(pTribe->iCityID == kCity.GetID() && pTribe->eTrainingBoost == TRAINING_BOOST_USED)
+		FindTribe(pTribe->iKing)->eTrainingBoost = TRAINING_BOOST_NONE;
+	if(pUnit->IsCombatUnit())
 		pUnit->SetBarbarianTribe(pTribe->iKing);
 }
 
@@ -1176,6 +1192,27 @@ void CvBarbarianTribes::AddPlunderedBuilding(const Tribe& kTribe)
 }
 
 //	--------------------------------------------------------------------------------
+/// Pillaging brings the unit that the king's own city is training closer to the day when it is ready, but never past its cost: nothing is
+/// left over for anything else. At the troop limit this waits, so that it does not help the tribe over it
+void CvBarbarianTribes::SpeedUpTraining(Tribe& kTribe)
+{
+	const int iPercent = GC.getBARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT();
+	if(iPercent <= 0 || kTribe.eTrainingBoost == TRAINING_BOOST_USED)
+		return;
+	CvCity* pCity = GET_PLAYER(BARBARIAN_PLAYER).getCity(kTribe.iCityID);
+	const UnitTypes eUnit = (pCity != NULL) ? pCity->getProductionUnit() : NO_UNIT;
+	if(eUnit == NO_UNIT || CountTroops(kTribe.iKing) >= GetMaxUnits())
+	{
+		kTribe.eTrainingBoost = TRAINING_BOOST_SAVED;
+		return;
+	}
+	const int iCost = pCity->getProductionNeeded(eUnit);
+	const int iMissingTimes100 = max(0, iCost * 100 - pCity->getUnitProductionTimes100(eUnit));
+	pCity->changeUnitProductionTimes100(eUnit, min(iMissingTimes100, iCost * iPercent));
+	kTribe.eTrainingBoost = TRAINING_BOOST_USED;
+}
+
+//	--------------------------------------------------------------------------------
 /// Someone pillaged this improvement, or plundered a trade route (NO_IMPROVEMENT)
 void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 {
@@ -1186,6 +1223,7 @@ void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 	const bool bPlunder = IsPlunderUsed();
 	if(bPlunder)
 		HealFromPlunder(kUnit, eImprovement != NO_IMPROVEMENT);
+	SpeedUpTraining(*pTribe);
 	if(pTribe->iPillageTurn == iTurn)
 		return;
 	const bool bRoom = CountTroops(pTribe->iKing) < GetMaxUnits();
@@ -1884,6 +1922,27 @@ static void WriteList(FDataStream& kStream, const std::vector<int>& viList)
 }
 
 //	--------------------------------------------------------------------------------
+// A save has no place of its own for eTrainingBoost, so it goes into the high bits of iPillageTurn. The layout stays the same, and without a
+// boost the number does, too. A DLL that does not know this reads it as a turn that never comes
+static const int TRAINING_BOOST_SHIFT = 28;
+
+static int PackTrainingBoost(const CvBarbarianTribes::Tribe& kTribe)
+{
+	if(kTribe.eTrainingBoost == CvBarbarianTribes::TRAINING_BOOST_NONE)
+		return kTribe.iPillageTurn;
+	return ((int)kTribe.eTrainingBoost << TRAINING_BOOST_SHIFT) + kTribe.iPillageTurn + 1;	// the turn can be -1
+}
+
+static void UnpackTrainingBoost(CvBarbarianTribes::Tribe& kTribe)
+{
+	const int iBoost = (kTribe.iPillageTurn > 0) ? kTribe.iPillageTurn >> TRAINING_BOOST_SHIFT : 0;
+	if(iBoost == 0)
+		return;
+	kTribe.iPillageTurn = (kTribe.iPillageTurn & ((1 << TRAINING_BOOST_SHIFT) - 1)) - 1;
+	kTribe.eTrainingBoost = (iBoost == CvBarbarianTribes::TRAINING_BOOST_USED) ? CvBarbarianTribes::TRAINING_BOOST_USED : CvBarbarianTribes::TRAINING_BOOST_SAVED;
+}
+
+//	--------------------------------------------------------------------------------
 static void ReadCampaign(FDataStream& kStream, CvBarbarianTribes::Campaign& kCampaign)
 {
 	int iStrategy = CvBarbarianTribes::STRATEGY_GATHER;
@@ -1953,6 +2012,7 @@ void CvBarbarianTribes::Read(FDataStream& kStream, uint uiVersion)
 			ReadList(kStream, kTribe.viHeld);
 			ReadList(kStream, kTribe.viCaptured);
 			kStream >> kTribe.iBurned >> kTribe.iPillageTurn;
+			UnpackTrainingBoost(kTribe);
 			ReadCampaign(kStream, kTribe.kCampaign);
 		}
 		else if(uiVersion == 3)
@@ -2051,7 +2111,7 @@ void CvBarbarianTribes::Write(FDataStream& kStream)
 		kStream << GetKingHash(kTribe.iKing) << kTribe.iUnitID << kTribe.iCityID;
 		WriteList(kStream, kTribe.viHeld);
 		WriteList(kStream, kTribe.viCaptured);
-		kStream << kTribe.iBurned << kTribe.iPillageTurn;
+		kStream << kTribe.iBurned << PackTrainingBoost(kTribe);
 		WriteCampaign(kStream, kTribe.kCampaign);
 	}
 
