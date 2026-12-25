@@ -1113,7 +1113,7 @@ void CvGameReligions::FoundReligion(PlayerTypes ePlayer, ReligionTypes eReligion
 	ApplyBeliefDiplomaticPrestige(ePlayer, eBelief4);
 #endif
 
-	if(szCustomName != NULL && strlen(szCustomName) <= sizeof(kReligion.m_szCustomName))
+	if(szCustomName != NULL && strlen(szCustomName) < sizeof(kReligion.m_szCustomName))
 	{
 		strcpy_s(kReligion.m_szCustomName, szCustomName);
 	}
@@ -1330,7 +1330,7 @@ CvGameReligions::FOUNDING_RESULT CvGameReligions::CanFoundReligion(PlayerTypes e
 		kReligion.m_Beliefs.AddBelief(eBelief4, NO_PLAYER);
 	}
 
-	if(szCustomName != NULL && strlen(szCustomName) <= sizeof(kReligion.m_szCustomName))
+	if(szCustomName != NULL && strlen(szCustomName) < sizeof(kReligion.m_szCustomName))
 	{
 		strcpy_s(kReligion.m_szCustomName, szCustomName);
 	}

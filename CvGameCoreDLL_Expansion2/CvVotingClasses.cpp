@@ -2472,8 +2472,8 @@ void CvLeague::DoChangeCustomName(PlayerTypes ePlayer, const char* szCustomName)
 	CvAssertMsg(CanChangeCustomName(ePlayer), "Player is not allowed to edit league name.");
 	if (CanChangeCustomName(ePlayer))
 	{
-		CvAssertMsg(strlen(szCustomName) <= sizeof(m_szCustomName), "Custom name for league is too long.");
-		if(szCustomName != NULL && strlen(szCustomName) <= sizeof(m_szCustomName))
+		CvAssertMsg(strlen(szCustomName) < sizeof(m_szCustomName), "Custom name for league is too long.");
+		if(szCustomName != NULL && strlen(szCustomName) < sizeof(m_szCustomName))
 		{
 			strcpy_s(m_szCustomName, szCustomName);
 		}
