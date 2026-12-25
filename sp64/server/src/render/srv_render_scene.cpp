@@ -2225,7 +2225,7 @@ void Scene::forestDecalPoll()
 	std::string why;
 	if(!m_res->setDecals(composedDecals(cur), why))
 	{
-		decalFail(why);   // a name the install cannot resolve: as decalPoll's refusal
+		decalFail(why);   // an install failure (setDecals): as decalPoll's refusal
 		return;
 	}
 	if(m_res->fieldReady())
@@ -2290,7 +2290,7 @@ void Scene::roadsDecalPoll()
 	std::string why;
 	if(!m_res->setDecals(composedDecals(cur), why))
 	{
-		decalFail(why);   // a name the install cannot resolve: as decalPoll's refusal
+		decalFail(why);   // an install failure (setDecals): as decalPoll's refusal
 		return;
 	}
 	if(any && m_res->fieldReady())
@@ -2333,7 +2333,7 @@ c5r::Status Scene::loadDecalImage(const uint8_t* image, size_t n, std::string* w
 	m_dcount.generation = cur ? cur->generation : 0;
 	m_decalEverSet = cur != nullptr;
 	std::string w;
-	if(!m_res->setDecals(composedDecals(cur), w))   // epic 0431: with the Tree_Shadow decals
+	if(!m_res->setDecals(composedDecals(cur), w, true))   // epic 0431: with the Tree_Shadow decals; ticket 5858: every name
 	{
 		if(why)
 			*why = w;
