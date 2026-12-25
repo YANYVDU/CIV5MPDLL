@@ -935,7 +935,7 @@ const char* CvLuaUnit::GetTypeName()
 //bool isNone();
 int CvLuaUnit::lIsNone(lua_State* L)
 {
-	const bool bDoesNotExist = (GetInstance(L, false) == NULL);
+	const bool bDoesNotExist = (GetInstance(L, 1, false) == NULL);
 	lua_pushboolean(L, bDoesNotExist);
 
 	return 1;
