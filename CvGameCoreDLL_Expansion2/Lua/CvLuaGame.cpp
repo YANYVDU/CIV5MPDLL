@@ -3685,6 +3685,33 @@ int CvLuaGame::lIsProcessingMessages(lua_State* L)
 	lua_pushboolean(L, gDLL->IsProcessingGameCoreMessages());
 	return 1;
 }
+//------------------------------------------------------------------------------
+// The Game.GetGreatWork* bindings below take a great work's index, and the CvGameCulture function each one calls starts
+// with PRECONDITION(iIndex >= 0 && iIndex < GetNumGreatWorks()), which stops the game in release builds too. The
+// bindings always returned nothing for an index past the end but let a negative one through: City:GetBuildingGreatWork
+// returns -1 for an empty slot, and a script that passed that on stopped the game. Outside the range a binding now makes
+// no call and returns nothing (nil to Lua), as it did past the end. The first negative indices (the calls that used to
+// stop the game; an index past the end stays silent, as before) are logged to CustomMods.log with the Lua caller's
+// position (stack level 2, as in CvLuaIsMajorCivIndex), to find the script that made the call.
+static bool IsLuaGreatWorkIndex(lua_State* L, int iIndex, const char* szFunction)
+{
+	const int iNumGreatWorks = GC.getGame().GetGameCulture()->GetNumGreatWorks();
+	if (iIndex >= 0 && iIndex < iNumGreatWorks)
+		return true;
+
+	static int s_iNumLogged = 0;
+	const int iMaxLogged = 20;
+	if (iIndex < 0 && s_iNumLogged < iMaxLogged)
+	{
+		s_iNumLogged++;
+		luaL_where(L, 2);
+		const char* szWhere = lua_tostring(L, -1);
+		CUSTOMLOG("Game.%s: %d is not a great work index (the game has %d); call refused, called from %s%s", szFunction, iIndex, iNumGreatWorks,
+			(szWhere && *szWhere) ? szWhere : "(unknown)", (s_iNumLogged == iMaxLogged) ? " (later refusals are not logged)" : "");
+		lua_pop(L, 1);
+	}
+	return false;
+}
 #if defined(MOD_API_LUA_EXTENSIONS)
 //------------------------------------------------------------------------------
 int CvLuaGame::lCreateGreatWork(lua_State* L)
@@ -3705,7 +3732,7 @@ int CvLuaGame::lGetGreatWorkTooltip(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
 	PlayerTypes eOwner = (PlayerTypes)lua_tointeger(L, 2);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkTooltip"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkTooltip(iIndex, eOwner);
 		lua_pushstring(L, szTooltip);
@@ -3717,7 +3744,7 @@ int CvLuaGame::lGetGreatWorkTooltip(lua_State* L)
 int CvLuaGame::lGetGreatWorkName(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkName"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkName(iIndex);
 		lua_pushstring(L, szTooltip);
@@ -3729,7 +3756,7 @@ int CvLuaGame::lGetGreatWorkName(lua_State* L)
 int CvLuaGame::lGetGreatWorkType(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkType"))
 	{
 		GreatWorkType eGreatWork = GC.getGame().GetGameCulture()->GetGreatWorkType(iIndex);
 		lua_pushinteger(L, eGreatWork);
@@ -3742,7 +3769,7 @@ int CvLuaGame::lGetGreatWorkType(lua_State* L)
 int CvLuaGame::lGetGreatWorkClass(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkClass"))
 	{
 		GreatWorkClass eGreatWork = GC.getGame().GetGameCulture()->GetGreatWorkClass(iIndex);
 		lua_pushinteger(L, eGreatWork);
@@ -3755,7 +3782,7 @@ int CvLuaGame::lGetGreatWorkClass(lua_State* L)
 int CvLuaGame::lGetGreatWorkArtist(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkArtist"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkArtist(iIndex);
 		lua_pushstring(L, szTooltip);
@@ -3767,7 +3794,7 @@ int CvLuaGame::lGetGreatWorkArtist(lua_State* L)
 int CvLuaGame::lGetGreatWorkEra(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkEra"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkEra(iIndex);
 		lua_pushstring(L, szTooltip);
@@ -3779,7 +3806,7 @@ int CvLuaGame::lGetGreatWorkEra(lua_State* L)
 int CvLuaGame::lGetGreatWorkEraAbbreviation(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkEraAbbreviation"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkEraAbbreviation(iIndex);
 		lua_pushstring(L, szTooltip);
@@ -3792,7 +3819,7 @@ int CvLuaGame::lGetGreatWorkEraAbbreviation(lua_State* L)
 int CvLuaGame::lGetGreatWorkEraShort(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkEraShort"))
 	{
 		CvString szTooltip = GC.getGame().GetGameCulture()->GetGreatWorkEraShort(iIndex);
 		lua_pushstring(L, szTooltip);
@@ -3805,7 +3832,7 @@ int CvLuaGame::lGetGreatWorkEraShort(lua_State* L)
 int CvLuaGame::lGetGreatWorkCreator(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkCreator"))
 	{
 		PlayerTypes ePlayer = GC.getGame().GetGameCulture()->GetGreatWorkCreator(iIndex);
 		lua_pushinteger(L, ePlayer);
@@ -3818,7 +3845,7 @@ int CvLuaGame::lGetGreatWorkCreator(lua_State* L)
 int CvLuaGame::lGetGreatWorkController(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkController"))
 	{
 		PlayerTypes ePlayer = GC.getGame().GetGameCulture()->GetGreatWorkController(iIndex);
 		lua_pushinteger(L, ePlayer);
@@ -3831,7 +3858,7 @@ int CvLuaGame::lGetGreatWorkController(lua_State* L)
 int CvLuaGame::lGetGreatWorkCurrentThemingBonus(lua_State* L)
 {
 	const int iIndex = lua_tointeger(L, 1);
-	if (iIndex < GC.getGame().GetGameCulture()->GetNumGreatWorks())
+	if (IsLuaGreatWorkIndex(L, iIndex, "GetGreatWorkCurrentThemingBonus"))
 	{
 		int iBonus = GC.getGame().GetGameCulture()->GetGreatWorkCurrentThemingBonus(iIndex);
 		lua_pushinteger(L, iBonus);
