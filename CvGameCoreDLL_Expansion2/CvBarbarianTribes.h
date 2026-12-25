@@ -94,26 +94,6 @@ public:
 		Campaign kCampaign;
 	};
 
-	// A unit that a tribe has killed and that joins it
-	struct Turncoat
-	{
-		UnitTypes eUnit = NO_UNIT;
-		PlayerTypes eOldOwner = NO_PLAYER;
-		int iTribe = -1;
-		int iX = -1;
-		int iY = -1;
-		int iLevel = 1;
-		int iExperienceTimes100 = 0;
-		int iCombat = 0;
-		int iRangedCombat = 0;
-		int iCombatFromKills = 0;
-		int iRangedCombatFromKills = 0;
-		int iTotalKills = 0;
-		int iHitPointsFromCities = 0;
-		CvString strName;
-		std::vector<std::pair<PromotionTypes, int> > vPromotions;	// and turns remaining, if they are limited
-	};
-
 	static bool IsEnabled();
 	static bool KeepsCities();
 	static bool IsPlunderUsed();
@@ -165,13 +145,6 @@ public:
 	static void DoCityCaptured(const CvUnit& kUnit, int iCityID);
 	static void DoCityLost(int iCityID, PlayerTypes eNewOwner);
 	static void DoKingBeaten(const CvUnit* pKing, PlayerTypes eVictor);
-
-	// Called when they kill a unit of somebody else, and when it is deleted
-	static void DoUnitKilled(CvUnit& kUnit, PlayerTypes eKiller, int iKillerUnit);
-	static void DoUnitKilledByCity(CvUnit& kUnit, const CvCity& kCity);
-	static void NoteMark() { m_bMarked = true; }
-	static bool GetTurncoat(const CvUnit& kUnit, Turncoat& kTurncoat);
-	static void AddTurncoat(const Turncoat& kTurncoat);
 
 	// Scripts cannot delete the units of this player for the moment
 	static void SetSparedPlayer(PlayerTypes ePlayer) { m_eSparedPlayer = ePlayer; }
@@ -226,8 +199,6 @@ private:
 	static void HealTroops(const Tribe& kTribe);
 	static void AddSurrender(const Tribe& kTribe, const CvUnit& kKing, PlayerTypes eVictor, int iCityID);
 	static void Dissolve(size_t iTribe);
-	static void MarkTurncoat(CvUnit& kUnit, const Tribe* pTribe);
-	static CvPlot* FindRoomForTurncoat(const Turncoat& kTurncoat);
 	static void AdoptTroops();
 
 	static std::vector<CvBarbarianKingEntry*> m_vpKingInfos;
@@ -239,8 +210,6 @@ private:
 	static std::vector<DeletedUnit> m_vDeletedUnits;
 	static PlayerTypes m_eSparedPlayer;
 	static int m_iHandedOver;			// the city that DoSurrenders gives to the victor right now
-	static bool m_bMarked;				// some unit that is not barbarian may have the number of a tribe (FinishOrder)
-	static int m_aiTurncoatNews[MAX_MAJOR_CIVS];	// last turn when a player heard of turncoats, only to say it once
 };
 
 #endif // CVBARBARIANTRIBES_H
