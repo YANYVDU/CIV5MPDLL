@@ -1,7 +1,7 @@
 -- Barbarian kings, with the game's own AI playing every side. A mod brings them along, so this needs a database with
 -- Super Power and the Barbarian King mod, and these two Defines changed so that the first camp converts at once:
 -- BARBARIAN_CITY_START_TURN = 0, BARBARIAN_CITY_CHANCE_PERCENT = 100. All scenarios but "all" also need a database with a
--- single row in BarbarianKings. It can be any of the kings.
+-- single row in BarbarianKings, and "all" needs Worlds.BarbarianKingCityDistance = 0, or some kings may find no place. It can be any of the kings.
 -- Pass this file twice: --setup barbarian_king.lua --check barbarian_king.lua --steps 24
 -- An earlier --setup file can set KING_SCENARIO:
 --   "guard"     (default) with too few troops for a campaign the king stays by his city, and strikes what comes close. The city trains

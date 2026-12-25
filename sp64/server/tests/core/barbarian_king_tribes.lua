@@ -335,7 +335,7 @@ function test.near()
     assert(FAR > 4, "this test needs a distance of 5 or more, or 0")
     for _, owner in ipairs({RIVAL, HERO}) do equal(rises(SECOND, owner, FAR - 1), false, "a king near the city of player " .. owner) end
     assert(closest(SECOND) >= FAR, "a city is too near")
-    found(TOWN, (function() for _, p in ipairs(ring(SECOND, 4)) do if far(p, HOME) > 3 and closest(p) > 3 and not p:IsCity() then return p end end end)())
+    found(TOWN, (function() for _, p in ipairs(ring(SECOND, 5)) do if far(p, HOME) > 3 and closest(p) > 3 and not p:IsCity() then return p end end end)())
     equal(rises(SECOND, RIVAL, FAR), true, "a king far enough away, but near a city-state")
     -- Somebody settles close to him later
     found(RIVAL, (function() for _, p in ipairs(ring(SECOND, 4)) do if far(p, HOME) > 3 and p:GetNumUnits() == 0 and closest(p) > 3 and not p:IsCity() then return p end end end)())
