@@ -68,6 +68,8 @@ void CvGameTrade::Reset (void)
 {
 	m_aTradeConnections.clear();
 	m_iNextID = 0;
+	// The upstream fix also calls ResetPolicyDifference, which SP does not have; only clear the tech difference here.
+	ResetTechDifference();
 	m_landTradePathValid.clear();
 	m_waterTradePathValid.clear();
 	m_iTradePathCacheTurn = -1;
