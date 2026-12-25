@@ -12,6 +12,7 @@
 std::vector<CvBarbarianKingEntry*> CvBarbarianTribes::m_vpKingInfos;
 std::vector<BuildingTypes> CvBarbarianTribes::m_veCityBuildings;
 std::vector<BuildingTypes> CvBarbarianTribes::m_vePlunderBuildings;
+std::vector<CvBarbarianTribes::WorldDistance> CvBarbarianTribes::m_vWorldDistances;
 std::vector<bool> CvBarbarianTribes::m_vbKingSeen;
 std::vector<CvBarbarianTribes::Tribe> CvBarbarianTribes::m_vTribes;
 std::vector<CvBarbarianTribes::Surrender> CvBarbarianTribes::m_vSurrenders;
@@ -109,6 +110,48 @@ void CvBarbarianTribes::CacheCityBuildings()
 {
 	ReadBuildings("select Buildings.ID from BarbarianCity_FreeBuildings inner join Buildings on BuildingType = Buildings.Type order by Buildings.ID", m_veCityBuildings);
 	ReadBuildings("select Buildings.ID from BarbarianCity_PlunderBuildings inner join Buildings on BuildingType = Buildings.Type order by Buildings.ID", m_vePlunderBuildings);
+}
+
+//	--------------------------------------------------------------------------------
+/// How far kings rise from civilizations on each map size. This is not in CvWorldInfo, because that one is part of every save
+void CvBarbarianTribes::CacheWorldDistances()
+{
+	m_vWorldDistances.clear();
+	Database::Results kResults;
+	if(!DB.Execute(kResults, "select ID, GridWidth * GridHeight, ifnull(BarbarianKingCityDistance, -1) from Worlds order by 2, ID"))
+		return;
+	while(kResults.Step())
+	{
+		WorldDistance kWorld;
+		kWorld.iWorldSize = kResults.GetInt(0);
+		kWorld.iPlots = kResults.GetInt(1);
+		kWorld.iDistance = kResults.GetInt(2);
+		m_vWorldDistances.push_back(kWorld);
+	}
+}
+
+//	--------------------------------------------------------------------------------
+/// The distance on this map. A size without a number, for example one of another mod, has that of the biggest size with a number that is
+/// not bigger than it, or else of the smallest one. They are in the order of their size
+int CvBarbarianTribes::GetCivilizationDistance()
+{
+	const int iWorldSize = (int)CvPreGame::worldSize();
+	int iPlots = -1;
+	for(size_t i = 0; i < m_vWorldDistances.size(); i++)
+	{
+		if(m_vWorldDistances[i].iWorldSize != iWorldSize)
+			continue;
+		if(m_vWorldDistances[i].iDistance >= 0)
+			return m_vWorldDistances[i].iDistance;
+		iPlots = m_vWorldDistances[i].iPlots;
+	}
+	int iDistance = -1;
+	for(size_t i = 0; iPlots >= 0 && i < m_vWorldDistances.size(); i++)
+	{
+		if(m_vWorldDistances[i].iDistance >= 0 && (iDistance < 0 || m_vWorldDistances[i].iPlots <= iPlots))
+			iDistance = m_vWorldDistances[i].iDistance;
+	}
+	return max(0, iDistance);
 }
 
 //	--------------------------------------------------------------------------------
@@ -555,10 +598,9 @@ bool CvBarbarianTribes::HasAvailableKing()
 }
 
 //	--------------------------------------------------------------------------------
-/// Does a civilization have a city near this plot? City-states do not count. A mod sets the distance, and without one no city is too near
-static bool IsNearCivilization(const CvPlot& kPlot)
+/// Does a civilization have a city nearer to this plot than the minimum? City-states do not count
+static bool IsNearCivilization(const CvPlot& kPlot, int iMinimum)
 {
-	const int iMinimum = GC.getBARBARIAN_CITY_MINIMUM_DISTANCE_CIVILIZATION();
 	if(iMinimum <= 0)
 		return false;
 	for(int iPlayerLoop = 0; iPlayerLoop < MAX_MAJOR_CIVS; iPlayerLoop++)
@@ -590,6 +632,7 @@ void CvBarbarianTribes::DoCities()
 	if(!HasAvailableKing())
 		return;
 
+	const int iMinDistance = GetCivilizationDistance();
 	CvMap& kMap = GC.getMap();
 	for(int iPlotLoop = 0; iPlotLoop < kMap.numPlots(); iPlotLoop++)
 	{
@@ -599,7 +642,7 @@ void CvBarbarianTribes::DoCities()
 		if(kGame.getJonRandNum(iSpeed * 100, "Barbarian camp becomes a city") >= GC.getBARBARIAN_CITY_CHANCE_PERCENT() * 100)
 			continue;
 		// Camps may stand closer to a city than another city may
-		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()) || IsNearCivilization(*pPlot))
+		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()) || IsNearCivilization(*pPlot, iMinDistance))
 			continue;
 		const int iKing = ChooseKing(pPlot);
 		if(iKing >= 0)

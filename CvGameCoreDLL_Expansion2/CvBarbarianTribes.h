@@ -99,6 +99,7 @@ public:
 	static bool IsPlunderUsed();
 	static std::vector<CvBarbarianKingEntry*>& GetKingInfos() { return m_vpKingInfos; }
 	static void CacheCityBuildings();
+	static void CacheWorldDistances();
 	static int FindKingInfo(uint uiHash);
 	static uint GetKingHash(int iKing);
 
@@ -201,9 +202,19 @@ private:
 	static void Dissolve(size_t iTribe);
 	static void AdoptTroops();
 
+	// A map size: its number in the database, its tiles, and how far kings rise from civilizations there, or -1
+	struct WorldDistance
+	{
+		int iWorldSize;
+		int iPlots;
+		int iDistance;
+	};
+	static int GetCivilizationDistance();
+
 	static std::vector<CvBarbarianKingEntry*> m_vpKingInfos;
 	static std::vector<BuildingTypes> m_veCityBuildings;
 	static std::vector<BuildingTypes> m_vePlunderBuildings;
+	static std::vector<WorldDistance> m_vWorldDistances;
 	static std::vector<bool> m_vbKingSeen;
 	static std::vector<Tribe> m_vTribes;
 	static std::vector<Surrender> m_vSurrenders;

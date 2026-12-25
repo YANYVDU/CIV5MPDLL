@@ -31,6 +31,10 @@ alter table HandicapInfos add StrategicResourceModPerEra integer default 0;
 alter table HandicapInfos add AIFirstProphetPercent integer default 0;
 
 alter table Worlds add ExtraCityDistance integer default 0;
+-- A barbarian camp can only become a king's city this many tiles or more away from every city of a civilization, human or computer.
+-- City-states do not count, and nothing happens if somebody settles closer later. 0 = anywhere. -1 = not set: such a size has the number
+-- of the biggest one with a number that is not bigger than it, or else of the smallest one. Without any number a camp can do it anywhere.
+alter table Worlds add BarbarianKingCityDistance integer default -1;
 create table World_HandicapExtraAIStartingUnit (
     WorldType text references Worlds(Type),
     HandicapType text references HandicapInfos(Type),
@@ -157,9 +161,6 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_RAGING_COMBAT_MODIFIER', 25);
 -- Both are scaled by the game speed's ConstructPercent: the first turn with a barbarian city, and the chance per camp and turn.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_CITY_START_TURN', 10);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_CITY_CHANCE_PERCENT', 1);
--- A camp can only become a city this many tiles or more away from every city of a civilization, human or computer. City-states do not
--- count, and nothing happens if somebody settles closer later. 0 = anywhere
-INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_CITY_MINIMUM_DISTANCE_CIVILIZATION', 0);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_CITY_POPULATION', 3);
 -- Their cities train troops this much faster, in percent, on top of the discount that computer players have on the difficulty level
 -- (HandicapInfos.AITrainPercent and AIPerEraModifier), and so much more for each era that barbarians have reached.

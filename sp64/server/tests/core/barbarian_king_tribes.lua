@@ -302,10 +302,10 @@ function test.birth()
 end
 
 -- A camp becomes a city only at some distance from the cities of civilizations, also across the edge of the map. City-states do not count.
--- The part across the edge needs a map that is wide enough (WORLDSIZE_SMALL)
+-- The part across the edge needs a map that is wide enough (WORLDSIZE_SMALL). An earlier --setup file can set KING_FAR to the distance
+-- that this map size should have. Without it that is the number in Worlds
 function test.near()
-    local FAR = SET.BARBARIAN_CITY_MINIMUM_DISTANCE_CIVILIZATION or 0
-    assert(FAR > 5, "kings rise anywhere in this database")
+    local FAR = KING_FAR or GameInfo.Worlds[Map.GetWorldSize()].BarbarianKingCityDistance
     local function closest(p, but)
         local best = 999
         for slot = 0, TOWN - 1 do for city in Players[slot]:Cities() do if city:Plot():GetPlotIndex() ~= (but or -1) then best = math.min(best, far(city:Plot(), p)) end end end
@@ -327,6 +327,12 @@ function test.near()
         if owner ~= TOWN then place:GetPlotCity():Kill() end
         return camp:IsCity() and camp:GetPlotCity():GetOwner() == BARB
     end
+    if FAR == 0 then
+        equal(rises(SECOND, RIVAL, 4), true, "a king near a city, if any distance will do")
+        say("near: a king 4 tiles away, the distance is 0")
+        return
+    end
+    assert(FAR > 4, "this test needs a distance of 5 or more, or 0")
     for _, owner in ipairs({RIVAL, HERO}) do equal(rises(SECOND, owner, FAR - 1), false, "a king near the city of player " .. owner) end
     assert(closest(SECOND) >= FAR, "a city is too near")
     found(TOWN, (function() for _, p in ipairs(ring(SECOND, 4)) do if far(p, HOME) > 3 and closest(p) > 3 and not p:IsCity() then return p end end end)())
