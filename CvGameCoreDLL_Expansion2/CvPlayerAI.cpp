@@ -1642,7 +1642,8 @@ CvPlot* CvPlayerAI::FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnl
 				if ((long long)iOurInfluenceTimes100 > (long long)iAllyThreshold * 120)
 				{
 					PlayerTypes eSecondMajor = NO_PLAYER;
-					int iSecondInfluenceTimes100 = -1;
+					// Only evaluate met majors whose influence is above the at-war baseline (-60).
+					int iSecondInfluenceTimes100 = GC.getMINOR_FRIENDSHIP_AT_WAR() * 100;
 					for (int iMajorLoop = 0; iMajorLoop < MAX_MAJOR_CIVS; iMajorLoop++)
 					{
 						if (iMajorLoop == GetID())
@@ -1658,7 +1659,12 @@ CvPlot* CvPlayerAI::FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnl
 							eSecondMajor = (PlayerTypes)iMajorLoop;
 						}
 					}
-					if (eSecondMajor != NO_PLAYER)
+					if (eSecondMajor == NO_PLAYER)
+					{
+						// No met competitor above the at-war baseline: treat as a safe ally.
+						bSafeAllyTarget = true;
+					}
+					else
 					{
 						// Project both influences 20 turns ahead at their current net per-turn rate.
 						const long long iOurProjected = (long long)iOurInfluenceTimes100
@@ -1698,7 +1704,7 @@ CvPlot* CvPlayerAI::FindBestMerchantTargetPlot(CvUnit* pGreatMerchant, bool bOnl
 #if defined(MOD_SP_UNIQUE_CITYSTATE)
 							if (MOD_SP_UNIQUE_CITYSTATE)
 							{
-								iCityStateScore = GetDiplomacyAI()->GetCSUAAIDesirability(kPlayer.GetID());
+								iCityStateScore = max(1, GetDiplomacyAI()->GetCSUAAIDesirability(kPlayer.GetID()));
 
 								if (bSafeAllyTarget)
 								{
