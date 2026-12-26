@@ -75,6 +75,8 @@ public:
 	int GetUnhappinessMod() const;
 	int GetCityCountUnhappinessMod() const;
 	int GetLocalHappinessCapModifier() const;
+	bool IsConnectsCoastForLaborPower() const;
+	int GetNewCityLaborPowerSpeedModifier() const;
 	int GetCorruptionUnhappinessModifier() const;
 	int GetOccupiedPopulationUnhappinessMod() const;
 	int GetCapitalUnhappinessMod() const;
@@ -456,6 +458,8 @@ private:
 	int m_iUnhappinessMod;
 	int m_iCityCountUnhappinessMod;
 	int m_iLocalHappinessCapModifier;
+	bool m_bConnectsCoastForLaborPower;
+	int m_iNewCityLaborPowerSpeedModifier;
 	int m_iCorruptionUnhappinessModifier;
 	int m_iOccupiedPopulationUnhappinessMod;
 	int m_iCapitalUnhappinessMod;

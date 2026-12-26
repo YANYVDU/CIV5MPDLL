@@ -330,3 +330,23 @@ ALTER TABLE Builds ADD OutsideBorders BOOLEAN DEFAULT 0;
 ALTER TABLE Builds ADD CooldownPromotionType TEXT DEFAULT NULL;
 -- A unit of this class appears with the improvement, unless a unit bound to the improvement is already there.
 ALTER TABLE Builds ADD GarrisonUnitClassType TEXT DEFAULT NULL;
+
+-- Labor Power (GAMEOPTION_SP_CITY_CREWS): it takes the place of workers.
+alter table Buildings add LaborPowerSpeedModifier integer default 0;			-- percent, all laborers of the owner
+alter table Policies add ConnectsCoastForLaborPower boolean default 0;	-- cities at the coast share laborers without a road or harbor
+alter table Policies add NewCityLaborPowerSpeedModifier integer default 0;	-- percent, for LABOR_POWER_NEW_CITY_TURNS turns
+alter table Technologies add AllowsLaborPowerAtSea boolean default 0;		-- without any such technology laborers always work at sea
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_AI_BONUS_SHARE', 20);			-- percent of Handicap AIWorkRateModifier that laborers of the AI get
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_MAX_ON_ONE_TILE', 3);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_ON_NEUTRAL_TILE', 2);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_ON_ENEMY_ROAD', 4);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_ON_ENEMY_REPAIR', 2);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_PER_UNIT_IN_ENEMY_LAND', 2);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_TRAVEL_TURNS', 1);	-- to any other city that shares laborers
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_ROAD_STEP_TILES', 3);	-- laborers go on with a road this far away at once
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_SEND_TURNS', 3);	-- to a city that shares no laborers, by order only
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_WAIT_OUTSIDE_TURNS', 2);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_LOST_ON_SITE_TURNS', 5);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_LOST_WITH_CITY_TURNS', 10);
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_MAX_DISTANCE_OUTSIDE', 30);	-- tiles from a city, for roads and land outside
+INSERT INTO Defines(Name, Value) VALUES('LABOR_POWER_NEW_CITY_TURNS', 15);

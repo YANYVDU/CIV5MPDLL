@@ -9,6 +9,7 @@
 
 #include "CvGameCoreDLLPCH.h"
 #include "CvUnit.h"
+#include "CvLaborPower.h"
 #include "CvArea.h"
 #include "CvPlot.h"
 #include "CvCity.h"
@@ -22024,6 +22025,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 #endif
 
 			pNewPlot->addUnit(this, bUpdate);
+			CvLaborPower::UnitEntered(this, pNewPlot);
 
 			pNewPlot->area()->changeUnitsPerPlayer(getOwner(), 1);
 			pNewCity = pNewPlot->getPlotCity();

@@ -102,6 +102,7 @@ CvBuildingEntry::CvBuildingEntry(void):
 	m_iHappinessPerXPolicies(0),
 	m_iCityCountUnhappinessMod(0),
 	m_iLocalHappinessCapModifier(0),
+	m_iLaborPowerSpeedModifier(0),
 	m_iCorruptionUnhappinessModifier(0),
 	m_iReligiousUnrestModifier(0),
 	m_iClassDivideUnrestModifier(0),
@@ -616,6 +617,7 @@ bool CvBuildingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtilit
 	m_iHappinessPerXPolicies = kResults.GetInt("HappinessPerXPolicies");
 	m_iCityCountUnhappinessMod = kResults.GetInt("CityCountUnhappinessMod");
 	m_iLocalHappinessCapModifier = kResults.GetInt("LocalHappinessCapModifier");
+	m_iLaborPowerSpeedModifier = kResults.GetInt("LaborPowerSpeedModifier");
 	m_iCorruptionUnhappinessModifier = kResults.GetInt("CorruptionUnhappinessModifier");
 	m_iReligiousUnrestModifier = kResults.GetInt("ReligiousUnrestModifier");
 	m_iClassDivideUnrestModifier = kResults.GetInt("ClassDivideUnrestModifier");
@@ -2750,6 +2752,12 @@ int CvBuildingEntry::GetCityCountUnhappinessMod() const
 int CvBuildingEntry::GetLocalHappinessCapModifier() const
 {
 	return m_iLocalHappinessCapModifier;
+}
+
+/// Work speed of all Labor Power of the owner in percent
+int CvBuildingEntry::GetLaborPowerSpeedModifier() const
+{
+	return m_iLaborPowerSpeedModifier;
 }
 
 int CvBuildingEntry::GetCorruptionUnhappinessModifier() const

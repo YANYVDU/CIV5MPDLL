@@ -73,6 +73,7 @@ CvTechEntry::CvTechEntry(void):
 	m_bCitySplashDamage(false),
 	m_bTriggersArchaeologicalSites(false),
 	m_bAllowsWorldCongress(false),
+	m_bAllowsLaborPowerAtSea(false),
 	m_piDomainExtraMoves(NULL),
 	m_piTradeRouteDomainExtraRange(NULL),
 	m_piFlavorValue(NULL),
@@ -123,6 +124,7 @@ bool CvTechEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility& k
 	m_bGoodyTech = kResults.GetBool("GoodyTech");
 	m_bTriggersArchaeologicalSites = kResults.GetBool("TriggersArchaeologicalSites");
 	m_bAllowsWorldCongress = kResults.GetBool("AllowsWorldCongress");
+	m_bAllowsLaborPowerAtSea = kResults.GetBool("AllowsLaborPowerAtSea");
 	m_bExtraWaterSeeFrom = kResults.GetBool("ExtraWaterSeeFrom");
 	m_bMapCentering = kResults.GetBool("MapCentering");
 	m_bMapVisible = kResults.GetBool("MapVisible");
@@ -423,6 +425,12 @@ bool CvTechEntry::IsTriggersArchaeologicalSites() const
 bool CvTechEntry::IsAllowsWorldCongress() const
 {
 	return m_bAllowsWorldCongress;
+}
+
+/// Labor Power can improve water tiles
+bool CvTechEntry::IsAllowsLaborPowerAtSea() const
+{
+	return m_bAllowsLaborPowerAtSea;
 }
 
 /// Expand visibility over water?

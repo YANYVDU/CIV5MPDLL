@@ -12,6 +12,7 @@
 #include "CvBarbarianTribes.h"
 #include "CvGlobals.h"
 #include "CvCity.h"
+#include "CvLaborPower.h"
 #include "CvBuildingCityAura.h"
 #include "CvPlayerChronicle.h"
 #include "CvPlayerRelic.h"
@@ -9006,7 +9007,7 @@ void CvCity::processSpecialist(SpecialistTypes eSpecialist, int iChange)
 //	--------------------------------------------------------------------------------
 void CvCity::initFreeUnit(CvPlayer& owningPlayer, UnitTypes eUnit, int iCount, bool bToCivType)
 {
-	if (eUnit == NO_UNIT)
+	if (eUnit == NO_UNIT || CvLaborPower::IsWorker(eUnit))
 		return;
 	int iFreeUnitLoop = 0;
 	CvUnit* pFreeUnit = NULL;
