@@ -234,7 +234,7 @@ int CvAIOperation::GetGatherTolerance(CvArmyAI* pArmy, CvPlot* pPlot) const
 	else
 	{
 		int iRange = OperationalAIHelpers::GetGatherRangeForXUnits(iNumUnits);
-		if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && GET_PLAYER(m_eOwner).isMajorCiv() && !GET_PLAYER(m_eOwner).isHuman())
+		if(SP_SMART_WAR_AI_ON && GET_PLAYER(m_eOwner).isMajorCiv() && !GET_PLAYER(m_eOwner).isHuman())
 		{
 			// Count usable hexes around the muster point, not repeated copies of the center.
 			const bool bNaval = IsMixedLandNavalOperation() || IsAllNavalOperation();

@@ -20582,7 +20582,7 @@ int CvCity::CreateUnit(UnitTypes eUnitType, bool bIsGold, bool bIsFaith, UnitAIT
 		}
 		
 	}
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3)
+	if(SP_SMART_WAR_AI_ON)
 		thisPlayer.GetMilitaryAI()->RecordSPRecruit(*pUnit, bIsGold || bIsFaith);
 
 #if defined(MOD_GLOBAL_SUZERAIN)

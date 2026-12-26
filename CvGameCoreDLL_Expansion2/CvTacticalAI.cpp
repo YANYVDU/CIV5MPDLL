@@ -126,7 +126,16 @@ void CvTacticalMoveXMLEntries::DeleteArray()
 // survives a change of owner, peace treaty or loss of sight.
 static bool UseSPTactics(CvPlayer* player)
 {
-	return MOD_SP_SMART_AI && MOD_AI_SMART_V3 && player->isMajorCiv() && !player->isHuman();
+	return SP_SMART_WAR_AI_ON && player->isMajorCiv() && !player->isHuman();
+}
+
+// A mission can resolve combat at once and remove the unit that carries it out.
+static bool SPStillThere(CvPlayer* player, int unitID)
+{
+	if(!SP_SMART_WAR_AI_ON)
+		return true;
+	CvUnit* unit = player->getUnit(unitID);
+	return unit && !unit->isDelayedDeath();
 }
 
 static bool IsSPEnemyCity(CvPlayer* player, CvTacticalTarget& target, CvPlot* plot)
@@ -450,18 +459,29 @@ void CvTacticalAI::Read(FDataStream& kStream)
 		kStream >> m_SPMuster.plot >> m_SPMuster.enemy >> m_SPMuster.acquired >> m_SPMuster.treaty >> m_SPMuster.turn;
 		kStream >> m_SPMuster.line >> m_SPMuster.battery >> m_SPMuster.escort;
 	}
+
+	// Saved with the new war AI on, loaded with it off: forget its memory.
+	if(!SP_SMART_WAR_AI_ON)
+	{
+		m_SPSieges.Clear();
+		m_SPMuster.Clear();
+	}
 }
 
 /// Serialization write
 void CvTacticalAI::Write(FDataStream& kStream)
 {
-	// Version 3 appends the active assault assignments after the v2 siege history.
-	uint uiVersion = 3;
+	// Version 2 appends the siege history of the new war AI, version 3 its assault assignments.
+	// With it off the save stays at version 1.
+	uint uiVersion = SP_SMART_WAR_AI_ON ? 3 : 1;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 	int phony = 0;
 	kStream << phony;
 	kStream << m_TempZones;
+	if(uiVersion < 2)
+		return;
+
 	for(int i = 0; i < SPSiegeHistory::CAPACITY; ++i)
 	{
 		const SPSiegeRecord& r = m_SPSieges.sites[i];
@@ -2913,9 +2933,12 @@ void CvTacticalAI::LaunchAttack(void* pAttacker, CvTacticalTarget* pTarget, bool
 
 		// Make sure we did make an attack, if not we should take out this unit from the queue
 		// A mission can resolve combat and remove the attacker synchronously.
-		pUnit = m_pPlayer->getUnit(attackerID);
-		if(!pUnit || pUnit->isDelayedDeath())
-			return;
+		if(SP_SMART_WAR_AI_ON)
+		{
+			pUnit = m_pPlayer->getUnit(attackerID);
+			if(!pUnit || pUnit->isDelayedDeath())
+				return;
+		}
 		if(!bSendAttack || (!pUnit->isOutOfAttacks() && !pUnit->isFighting()))
 		{
 			pUnit->SetTurnProcessed(false);
@@ -4506,15 +4529,17 @@ bool CvTacticalAI::PlotDamageCityMoves()
 				if(!FindUnitsWithinStrikingDistance(pPlot, 2, 0, true /*bNoRangedUnits*/, false /*bNavalOnly*/, false /*bMustMoveThrough*/, true /*bIncludeBlockedUnits*/))
 				{
 					CvTacticalDominanceZone* pZone = m_pMap->GetZoneByCity(pCity, false);
-					if(!pZone || pZone->GetDominanceFlag() == TACTICAL_DOMINANCE_ENEMY)
+					const bool bBadDominance = !pZone || pZone->GetDominanceFlag() == TACTICAL_DOMINANCE_ENEMY;
+					if(bBadDominance && !UseSPTactics(m_pPlayer))
+						return bAttackMade;
+					if(bLog)
 					{
-						if(bLog)
-						{
-							CvString message = "PlotDamageCityMoves: No capturer and no local advantage.";
-							LogTacticalMessage(message);
-						}
-						if(!UseSPTactics(m_pPlayer))
-							return bAttackMade;
+						CvString strLogString;
+						strLogString = "PlotDamageCityMoves: Not damaging city because Bad dominance and no units able to take city near."; 
+						LogTacticalMessage(strLogString);
+					}
+					if(bBadDominance)
+					{
 						pTarget = GetNextZoneTarget();
 						continue;
 					}
@@ -4525,7 +4550,7 @@ bool CvTacticalAI::PlotDamageCityMoves()
 				//AMS: If we have the city already down to minimum, don't use ranged... Only try to capture.
 				bool bSelectNoRanged = (iRequiredDamage <= 1);
 
-				if(bLog && bSelectNoRanged)
+				if(bLog)
 				{
 					CvString strLogString;
 					strLogString.Format("City is at 1HP at X: %d, Y: %d", pPlot->getX(), pPlot->getY());
@@ -8689,8 +8714,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 					if (pTarget)
 					{
 						pUnit->PushMission(CvTypes::getMISSION_AIR_SWEEP(), pTargetPlot->getX(), pTargetPlot->getY());
-						pUnit = m_pPlayer->getUnit(m_CurrentAirUnits[iI].GetID());
-						if(!pUnit || pUnit->isDelayedDeath())
+						if(!SPStillThere(m_pPlayer, m_CurrentAirUnits[iI].GetID()))
 							continue;
 						UnitProcessed(m_CurrentAirUnits[iI].GetID(), false /*bMarkTacticalMap*/);
 
@@ -8890,8 +8914,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 									}
 
 									pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), repositionPlot->getX(), repositionPlot->getY());
-									pUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[iI].GetID());
-									if(!pUnit || pUnit->isDelayedDeath())
+									if(!SPStillThere(m_pPlayer, m_CurrentMoveUnits[iI].GetID()))
 										continue;
 									bQueueTryRangedAttack = true;
 								}
@@ -9520,7 +9543,7 @@ void CvTacticalAI::ExecuteMovesToSafestPlot()
 					CvString strLogString;
 					CvString strTemp;
 					strTemp = GC.getUnitInfo(pUnit->getUnitType())->GetDescription();
-					strLogString.Format("Moving %s to safety, To X: %d, Y: %d, From X: %d, Y: %d", strTemp.GetCString(), pBestPlot->getX(), pBestPlot->getY(), iUnitX, iUnitY);
+					strLogString.Format("Moving %s to safety, To X: %d, Y: %d, From X: %d, Y: %d", strTemp.GetCString(), pBestPlot->getX(), pBestPlot->getY(), pUnit->getX(), pUnit->getY());
 					LogTacticalMessage(strLogString);
 				}
 			}
@@ -10300,8 +10323,7 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 										if(!pBlockingUnit || ExecuteMoveOfBlockingUnit(pBlockingUnit))
 										{
 											pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pLoopPlot->getX(), pLoopPlot->getY());
-											pUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[0].GetID());
-											if(!pUnit || pUnit->isDelayedDeath())
+											if(!SPStillThere(m_pPlayer, m_CurrentMoveUnits[0].GetID()))
 												continue;
 
 											if(GC.getLogging() && GC.getAILogging())
@@ -10522,15 +10544,13 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 							LogTacticalMessage(strMsg, false);
 						}
 						pChosenUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), m_ChosenBlocks[iI].GetPlot()->getX(), m_ChosenBlocks[iI].GetPlot()->getY());
-						pChosenUnit = m_pPlayer->getUnit(m_ChosenBlocks[iI].GetUnitID());
-						if(!pChosenUnit || pChosenUnit->isDelayedDeath())
+						if(!SPStillThere(m_pPlayer, m_ChosenBlocks[iI].GetUnitID()))
 							continue;
 					}
 					else if (pChosenUnit->canPillage(pChosenUnit->plot()) && pChosenUnit->getDamage() > 0)
 					{
 						pChosenUnit->PushMission(CvTypes::getMISSION_PILLAGE());
-						pChosenUnit = m_pPlayer->getUnit(m_ChosenBlocks[iI].GetUnitID());
-						if(!pChosenUnit || pChosenUnit->isDelayedDeath())
+						if(!SPStillThere(m_pPlayer, m_ChosenBlocks[iI].GetUnitID()))
 							continue;
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -10543,8 +10563,7 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 					else if(pChosenUnit->canFortify(pChosenUnit->plot()))
 					{
 						pChosenUnit->PushMission(CvTypes::getMISSION_FORTIFY());
-						pChosenUnit = m_pPlayer->getUnit(m_ChosenBlocks[iI].GetUnitID());
-						if(!pChosenUnit || pChosenUnit->isDelayedDeath())
+						if(!SPStillThere(m_pPlayer, m_ChosenBlocks[iI].GetUnitID()))
 							continue;
 						if(GC.getLogging() && GC.getAILogging())
 						{
@@ -10576,8 +10595,7 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 				if(pAttackPlot != pUnit->plot())
 				{
 					pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pAttackPlot->getX(), pAttackPlot->getY());
-					pUnit = m_pPlayer->getUnit(iAttackingUnitID);
-					if(!pUnit || pUnit->isDelayedDeath())
+					if(!SPStillThere(m_pPlayer, iAttackingUnitID))
 						return false;
 
 					if(GC.getLogging() && GC.getAILogging())
@@ -10727,11 +10745,10 @@ bool CvTacticalAI::ExecuteFlankAttack(CvTacticalTarget& kTarget)
 			if (pUnit)
 			{
 				const int flankID = pUnit->GetID();
-				if(pUnit->plot() == targetPlot)
+				if(SP_SMART_WAR_AI_ON && pUnit->plot() == targetPlot)
 					continue;
 				pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), targetPlot->getX(), targetPlot->getY());
-				pUnit = m_pPlayer->getUnit(flankID);
-				if(!pUnit || pUnit->isDelayedDeath())
+				if(!SPStillThere(m_pPlayer, flankID))
 					continue;
 				if(GC.getLogging() && GC.getAILogging())
 				{
@@ -12134,7 +12151,7 @@ int CvTacticalAI::ComputeTotalExpectedDamage(CvTacticalTarget* pTarget, CvPlot* 
 	for(unsigned int iI = 0; iI < m_CurrentMoveUnits.size(); iI++)
 	{
 		UnitHandle pAttacker = m_pPlayer->getUnit(m_CurrentMoveUnits[iI].GetID());
-		if(!pAttacker || pAttacker->isDelayedDeath())
+		if(SP_SMART_WAR_AI_ON && (!pAttacker || pAttacker->isDelayedDeath()))
 			continue;
 #if defined(MOD_AI_SMART_V3)
 		// If the unit is out of initial range, may not reach successfully to target (we still not know), so value is halved.
@@ -14098,7 +14115,7 @@ void CvTacticalAI::UnitProcessed(int iID, bool bMarkTacticalMap)
 	m_CurrentTurnUnits.remove(iID);
 	pUnit = m_pPlayer->getUnit(iID);
 
-	if(!pUnit || pUnit->isDelayedDeath())
+	if(SP_SMART_WAR_AI_ON && (!pUnit || pUnit->isDelayedDeath()))
 		return;
 	CvAssert(pUnit);
 	pUnit->SetTurnProcessed(true);

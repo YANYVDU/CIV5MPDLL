@@ -3637,7 +3637,7 @@ void CvDealAI::DoRemoveGoldFromUs(CvDeal* pDeal, PlayerTypes eThem, int& iTotalV
 // item vetoes and final validation. Do not change either side's stored terms.
 static bool SPBilateralPeace(CvPlayer& us, CvPlayer& them)
 {
-	return MOD_SP_SMART_AI && MOD_AI_SMART_V3 && us.isMajorCiv() && them.isMajorCiv() &&
+	return SP_SMART_WAR_AI_ON && us.isMajorCiv() && them.isMajorCiv() &&
 		!us.isHuman() && !them.isHuman();
 }
 

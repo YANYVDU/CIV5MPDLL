@@ -282,6 +282,12 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_SIEGE_EMPIRE_PERCENT', 100);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_SIEGE_THREAT_RANGE', 8);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_SIEGE_THREAT_PERCENT', 150);
 
+-- 1 = computer players use the new war AI: they plan their army, count losses, group before a siege, defend taken cities, rebuild and
+-- end wars that lead nowhere. It needs AI_SMART_V3 and SP_SMART_AI, and with it Super Power gives them no free troops or unit
+-- conversions in war. 0 = the AI from before. It can be changed between two sessions of a running game, but in multiplayer all players
+-- need the same value.
+INSERT INTO Defines(Name, Value) VALUES('SP_SMART_WAR_AI', 0);
+
 -- What kings can do. Nothing here is limited to them.
 -- Base combat strength grows by this percentage of the summed base strength of all visible enemy units within this range.
 ALTER TABLE UnitPromotions ADD NearbyEnemyStrengthPercent INTEGER DEFAULT 0;

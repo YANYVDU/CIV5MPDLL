@@ -5697,7 +5697,7 @@ SPWarExit::Campaign SPWarExit::Inspect(CvPlayer& us, CvPlayer& them)
 static bool SPSeekWarExit(CvDiplomacyAI& ai, PlayerTypes enemy, WarGoalTypes reviewedGoal = NO_WAR_GOAL_TYPE)
 {
 	CvPlayer* us = ai.GetPlayer();
-	if(!MOD_SP_SMART_AI || !MOD_AI_SMART_V3 || us->isHuman() || !us->isMajorCiv() ||
+	if(!SP_SMART_WAR_AI_ON || us->isHuman() || !us->isMajorCiv() ||
 		enemy < 0 || enemy >= MAX_MAJOR_CIVS || !GET_PLAYER(enemy).isMajorCiv() ||
 		GC.getGame().isOption(GAMEOPTION_ALWAYS_WAR))
 		return false;
@@ -13138,7 +13138,7 @@ void CvDiplomacyAI::DoSendStatementToPlayer(PlayerTypes ePlayer, DiploStatementT
 			}
 #endif
 
-			if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && GetPlayer()->isMajorCiv() &&
+			if(SP_SMART_WAR_AI_ON && GetPlayer()->isMajorCiv() &&
 				GET_PLAYER(ePlayer).isMajorCiv() && GC.getLogging() && GC.getAILogging())
 			{
 				FILogFile* log = LOGFILEMGR.GetLog("SPWarExit.csv", FILogFile::kDontTimeStamp);

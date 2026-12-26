@@ -65,17 +65,19 @@ its provenance. A standalone server build may have copied an older core from its
   This needs player 0 to have founded a capital by turn two.
 - `--ai-logs` writes the DLL's AI logs to the run's `Logs` directory. Leave it off for normal checks.
   `militarydecisions.csv` records each major AI decision, including the active slot while under autoplay.
+  This file and the `SP...` entries below need the new war AI: `SP_SMART_WAR_AI` = 1 in the `Defines` table of the
+  database, with the options AI_SMART_V3 and SP_SMART_AI. The define is 0 by default, and then none of them is written.
   The strength columns reflect the force before that turn's purchases and disbands. The four land roles
   sum to `land`. `committed` counts units assigned to armies. `reserve` is the minimum home force and
   `target` the recommended national land force. Defense states use 0 for enough, 1 for neutral, 2 for
   needed and 3 for critical. `army` is the pending army type (-1 none, 0 land, 1 naval invasion).
   `strategies` lists active strategies separated by pipes. They can persist across a state change.
   The final turn may contain only some players. In game enable logging and AI logging for the same file.
-- For a role and force-size regression use SP v11 with AI_SMART_V3 and SP_SMART_AI enabled, the default
+- For a role and force-size regression use SP v11 with the new war AI on, the default
   new game and `--ai-logs --setup sp64/server/tests/core/military_roles.lua --steps 1`. Pass the JSON
   result's `folder` to `python sp64/server/tests/core/check_military.py FOLDER`. The setup creates
   test units and is only for a fresh isolated game.
-- To check sieges on wartime saves with both Smart AI options, run with `--ai-logs`, then use
+- To check sieges on wartime saves with the new war AI on, run with `--ai-logs`, then use
   `python sp64/server/tests/core/check_siege.py --require-combined FOLDER [FOLDER ...]` with the
   successful runs' `folder` values. The check rejects plans against the acting AI's own cities
   and requires at least one hostile city launch across the runs. The optional `--require-combined`
@@ -103,7 +105,7 @@ its provenance. A standalone server build may have copied an older core from its
   an exit without relief. Both require a lower map danger score at the destination. The checker
   rejects repeated assignments on a turn. Run offline tests with
   `python -B -m unittest discover -s sp64/server/tests/core -p "test_check*.py"`.
-- With both SP_SMART_AI and AI_SMART_V3, major AI players budget the discretionary part of the
+- With the new war AI on, major AI players budget the discretionary part of the
   land target each turn. `raw_target` is the original Smart AI recommendation before budgeting.
   `phase` is `war` (active major opponent), `prepare` (specific attack plan), `recovery` (first half
   of the game-speed peace duration) or `peace`, in that order. Other configurations use `legacy`.
@@ -112,7 +114,7 @@ its provenance. A standalone server build may have copied an older core from its
   visible enemy units, active opponents (`fronts`), net income after aid and the shared troop pool.
   A zero `troop_limit` means this pool is disabled. The old `wars` column still records diplomatic
   war states, which can lag actual team war declarations. See `CvGameCoreDLL_Expansion2/SPMilitaryPlan.h`
-  for the integer limits and production heuristics. No new game state is serialized.
+  for the integer limits and production heuristics. The plan itself is not saved.
 - For the policy boundary tests compile `sp64/server/tests/core/military_plan.cpp` as a standalone
   executable with assertions enabled, then run it. For example, in a Visual Studio developer shell
   from the repository root, use `cl /EHsc /W4 sp64/server/tests/core/military_plan.cpp` followed by

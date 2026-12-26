@@ -3435,7 +3435,7 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 
 	// The old city object is already gone. Record the actual change once,
 	// before AI_conquerCity can liberate the city via a nested transfer.
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && pNewCity && pCityPlot->getPlotCity() == pNewCity &&
+	if(SP_SMART_WAR_AI_ON && pNewCity && pCityPlot->getPlotCity() == pNewCity &&
 		pNewCity->getOwner() == GetID() && eOldOwner >= 0 && eOldOwner < MAX_PLAYERS && eOldOwner != GetID())
 	{
 		const int plotIndex = pCityPlot->GetPlotIndex();
@@ -18150,7 +18150,7 @@ void CvPlayer::DoUnitKilledCombat(CvUnit* pKillingUnit, PlayerTypes eKilledPlaye
 	CvPlayerAI &pKilledPlayer = GET_PLAYER(eKilledPlayer);
 	// Record military combat deaths only. City strikes and some ordinary
 	// kills have no killing unit, so use the credited player's identity.
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && isMajorCiv() && pKilledPlayer.isMajorCiv())
+	if(SP_SMART_WAR_AI_ON && isMajorCiv() && pKilledPlayer.isMajorCiv())
 	{
 		const CvUnitEntry* casualty = GC.getUnitInfo(eUnitType);
 		if(casualty && (casualty->GetCombat() > 0 || casualty->GetRangedCombat() > 0))

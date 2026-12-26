@@ -320,6 +320,7 @@ public:
 private:
 
 	// Functions to process a turn
+	void ResetSPMemory();
 	SPWarLosses::Totals RecentSPCombat(PlayerTypes enemy) const;
 	void UpdateBaseData();
 	void ScanForBarbarians();

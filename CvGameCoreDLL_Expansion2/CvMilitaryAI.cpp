@@ -323,15 +323,7 @@ void CvMilitaryAI::Reset()
 {
 	int iI;
 
-	for(iI = 0; iI < MAX_MAJOR_CIVS; ++iI)
-		m_spWarLosses[iI].Reset();
-	m_spCampaign.Reset();
-	m_spBudget.Reset();
-	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
-	{
-		m_spProgress[i].Reset();
-		m_spCycles[i].Reset();
-	}
+	ResetSPMemory();
 
 	m_iTotalThreatWeight = 1;  // Don't ever assume there is no threat at all
 	m_eArmyTypeBeingBuilt = NO_ARMY_TYPE;
@@ -362,6 +354,19 @@ void CvMilitaryAI::Reset()
 		m_paeLastTurnMilitaryStrength[iI] = NO_STRENGTH_VALUE;
 		m_paeLastTurnTargetValue[iI] = NO_TARGET_VALUE;
 	}
+}
+
+/// Forget everything the new war AI remembers
+void CvMilitaryAI::ResetSPMemory()
+{
+	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
+	{
+		m_spWarLosses[i].Reset();
+		m_spProgress[i].Reset();
+		m_spCycles[i].Reset();
+	}
+	m_spCampaign.Reset();
+	m_spBudget.Reset();
 }
 
 /// Serialization read
@@ -451,13 +456,17 @@ void CvMilitaryAI::Read(FDataStream& kStream)
 		if(uiVersion >= 5)
 			kStream >> m_spCycles[i].paused >> m_spCycles[i].released;
 	}
+
+	// Saved with the new war AI on, loaded with it off: forget its memory.
+	if(!SP_SMART_WAR_AI_ON)
+		ResetSPMemory();
 }
 
 /// Serialization write
 void CvMilitaryAI::Write(FDataStream& kStream)
 {
-	// Current version number
-	uint uiVersion = 5;
+	// Versions 2 to 5 append the memory of the new war AI. With it off the save stays at version 1.
+	uint uiVersion = SP_SMART_WAR_AI_ON ? 5 : 1;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -472,6 +481,8 @@ void CvMilitaryAI::Write(FDataStream& kStream)
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnMilitaryThreat);
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnMilitaryStrength);
 	kStream << ArrayWrapper<int>(MAX_CIV_PLAYERS, m_paeLastTurnTargetValue);
+	if(uiVersion < 2)
+		return;
 
 	for(int i = 0; i < MAX_MAJOR_CIVS; ++i)
 	{
@@ -659,7 +670,7 @@ static void PlanSPLandForces(CvPlayer& player, SPMilitaryPlan& plan)
 // another player's turn. A common elapsed-turn clock keeps both sides aligned.
 static bool SPActiveWar(CvPlayer& self, PlayerTypes enemy)
 {
-	return MOD_SP_SMART_AI && MOD_AI_SMART_V3 && self.isMajorCiv() && !self.isHuman() &&
+	return SP_SMART_WAR_AI_ON && self.isMajorCiv() && !self.isHuman() &&
 		enemy >= 0 && enemy < MAX_MAJOR_CIVS && enemy != self.GetID() && GET_PLAYER(enemy).isAlive() &&
 		GET_TEAM(self.getTeam()).isAtWar(GET_PLAYER(enemy).getTeam());
 }
@@ -692,7 +703,7 @@ int CvMilitaryAI::GetSPRecentLosses(PlayerTypes enemy) const
 
 void CvMilitaryAI::RecordSPCityChange(int plotIndex, bool gained, bool conquest)
 {
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+	if(SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
 		m_spCampaign.Transfer(plotIndex, GC.getGame().getElapsedGameTurns(), gained, conquest);
 }
 
@@ -708,7 +719,7 @@ int CvMilitaryAI::GetSPLossAge(int plotIndex) const
 
 void CvMilitaryAI::RecordSPRecruit(CvUnit& unit, bool paid)
 {
-	if(!MOD_SP_SMART_AI || !MOD_AI_SMART_V3 || !m_pPlayer->isMajorCiv() || m_pPlayer->isHuman() ||
+	if(!SP_SMART_WAR_AI_ON || !m_pPlayer->isMajorCiv() || m_pPlayer->isHuman() ||
 		unit.IsCheat() || unit.isDelayedDeath())
 		return;
 	const CvUnitEntry& info = unit.getUnitInfo();
@@ -1077,7 +1088,7 @@ void CvMilitaryAI::DoTurn()
 
 	SPMilitaryPlan plan = {};
 	plan.rawTarget = m_iRecommendedMilitarySize;
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+	if(SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
 	{
 		PlanSPLandForces(*m_pPlayer, plan);
 		m_iRecommendedMilitarySize = plan.Target(m_iMandatoryReserveSize, m_iNumLandUnits, m_pPlayer->getNumCities());
@@ -2091,7 +2102,7 @@ int CvMilitaryAI::ScoreTarget(CvMilitaryTarget& target, AIOperationTypes eAIOper
 	// of worthwhile objectives. Do not read new information through fog.
 	CvCity* objective = target.m_pTargetCity;
 	const PlayerTypes enemy = objective->getOwner();
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman() &&
+	if(SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman() &&
 		enemy >= 0 && enemy < MAX_MAJOR_CIVS && GET_TEAM(m_pPlayer->getTeam()).isAtWar(objective->getTeam()) &&
 		objective->plot()->isVisible(m_pPlayer->getTeam(), false))
 	{
@@ -2818,7 +2829,7 @@ void CvMilitaryAI::UpdateBaseData()
 	m_iNumLandUnitsInArmies = 0;
 	m_iNumNavalUnitsInArmies = 0;
 
-	const bool bSPArmy = MOD_SP_SMART_AI && m_pPlayer->isMajorCiv();
+	const bool bSPArmy = SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv();
 	const int iArmor = bSPArmy ? GC.getInfoTypeForString("UNITCOMBAT_ARMOR", true) : -1;
 	for(pLoopUnit = m_pPlayer->firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = m_pPlayer->nextUnit(&iLoop))
 	{
@@ -2914,7 +2925,7 @@ void CvMilitaryAI::UpdateBaseData()
 	iNumUnitsWanted += m_pPlayer->GetNumUnitsWithUnitAI(UNITAI_SETTLE, true);
 
 #if defined(MOD_AI_SMART_V3)
-	// The maintenance multiplier applies to both reserves and strike forces.
+	// The maintenance multiplier applies to the reserves, and with the new war AI also to the strike forces.
 	// It is independent of the flat difficulty bonus used by the original AI.
 	const int iMilitaryScale = MOD_AI_SMART_V3 ? 200 - GC.getGame().getHandicapInfo().getAIUnitCostPercent() : 100;
 	iNumUnitsWanted = (iNumUnitsWanted * iMilitaryScale) / 100;
@@ -2978,7 +2989,7 @@ void CvMilitaryAI::UpdateBaseData()
 #if defined(MOD_AI_SMART_V3)
 		if (MOD_AI_SMART_V3)
 		{
-			iNumUnitsWanted = (iNumUnitsWanted * iMilitaryScale) / 125;
+			iNumUnitsWanted = (iNumUnitsWanted * (SP_SMART_WAR_AI_ON ? iMilitaryScale : iDifficulty)) / 125;
 
 			iNumUnitsWanted = (int)((float)iNumUnitsWanted * fMultiplier);
 
@@ -3016,7 +3027,7 @@ void CvMilitaryAI::UpdateDefenseState()
 
 	// Committed units cannot fill the home reserve, but already count towards
 	// the national strike force. Subtract them only for the critical check.
-	const bool bSPArmy = MOD_SP_SMART_AI && m_pPlayer->isMajorCiv();
+	const bool bSPArmy = SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv();
 	const int iReserveUnits = bSPArmy ? m_iNumLandUnits - m_iNumLandUnitsInArmies : m_iNumLandUnits;
 	const int iNavalUnitsNotInArmies = m_iNumNavalUnits;
 
@@ -5492,7 +5503,7 @@ void CvMilitaryAI::LogMilitaryStatus(const SPMilitaryPlan& plan)
 
 		// One machine-readable row per major AI turn. Keep the existing mixed log intact.
 		// Strength is the snapshot used to make decisions, before purchases and disbands.
-		if(m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
+		if(SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman())
 		{
 			FILogFile* pDecisions = LOGFILEMGR.GetLog("MilitaryDecisions.csv", FILogFile::kDontTimeStamp);
 			static bool bHeaderWritten = false;

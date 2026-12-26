@@ -2079,6 +2079,7 @@ CvGlobals::CvGlobals() :
 	GD_INT_INIT(BARBARIAN_SIEGE_EMPIRE_PERCENT, 100),
 	GD_INT_INIT(BARBARIAN_SIEGE_THREAT_RANGE, 8),
 	GD_INT_INIT(BARBARIAN_SIEGE_THREAT_PERCENT, 150),
+	GD_INT_INIT(SP_SMART_WAR_AI, 0),
 #endif
 	GD_INT_INIT(MAX_CITY_ATTACK_RANGE, 2),
 #if defined(MOD_UI_CITY_EXPANSION)
@@ -7321,6 +7322,7 @@ void CvGlobals::cacheGlobals()
 	GD_INT_CACHE(BARBARIAN_SIEGE_EMPIRE_PERCENT);
 	GD_INT_CACHE(BARBARIAN_SIEGE_THREAT_RANGE);
 	GD_INT_CACHE(BARBARIAN_SIEGE_THREAT_PERCENT);
+	GD_INT_CACHE(SP_SMART_WAR_AI);
 
 	// Great person rows are loaded after this and the previous generation may still be in the
 	// tables, so only drop them here; they rebuild lazily from the freshly loaded rows on the

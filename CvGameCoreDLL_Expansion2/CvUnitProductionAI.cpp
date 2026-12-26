@@ -206,7 +206,7 @@ int CvUnitProductionAI::GetTempWeightRevised(UnitTypes eUnit, int iTempWeight)
 		}
 	}
 
-	if(MOD_SP_SMART_AI && MOD_AI_SMART_V3 && kPlayer.isMajorCiv() && !kPlayer.isHuman() && tempWeightRevised > 0)
+	if(SP_SMART_WAR_AI_ON && kPlayer.isMajorCiv() && !kPlayer.isHuman() && tempWeightRevised > 0)
 	{
 		const bool threatened = isDefenseCriticalStatus || m_pCity->getDamage() > 0 ||
 			kPlayer.GetPlotDanger(*m_pCity->plot()) > 0;

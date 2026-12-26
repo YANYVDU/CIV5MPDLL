@@ -22157,7 +22157,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 #endif
 
 					// Audit the actual occupier separately from planned attacks.
-					if(GC.getLogging() && GC.getAILogging() && MOD_SP_SMART_AI && MOD_AI_SMART_V3 &&
+					if(GC.getLogging() && GC.getAILogging() && SP_SMART_WAR_AI_ON &&
 						GET_PLAYER(getOwner()).isMajorCiv() && !isHuman() && pNewCity->getOwner() < MAX_MAJOR_CIVS)
 					{
 						FILogFile* log = LOGFILEMGR.GetLog("SPConquest.csv", FILogFile::kDontTimeStamp);
@@ -32042,7 +32042,7 @@ int CvUnit::UnitPathTo(int iX, int iY, int iFlags, int iPrevETA, bool bBuildingR
 
 	// Only the actual next step matters, never pathfinder probes. This
 	// path can enter a hostile city with MOVE_UNITS_THROUGH_ENEMY.
-	if(pPathPlot && (iFlags & MOVE_UNITS_THROUGH_ENEMY) && pPathPlot->isCity() &&
+	if(SP_SMART_WAR_AI_ON && pPathPlot && (iFlags & MOVE_UNITS_THROUGH_ENEMY) && pPathPlot->isCity() &&
 		pPathPlot->isEnemyCity(*this) && !isNoCapture() &&
 		canMoveOrAttackInto(*pPathPlot, MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE) &&
 		GET_PLAYER(getOwner()).GetTacticalAI()->DelaySPCityEntry(*this, *pPathPlot->getPlotCity(), true))
