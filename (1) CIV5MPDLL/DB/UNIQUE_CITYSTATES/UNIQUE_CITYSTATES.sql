@@ -483,9 +483,12 @@ create table CityStateUAEffect_UnitBornYield (
 
 -- MinorCivilizations free building classes (analogous to Civilization_FreeBuildingClasses):
 -- grants the building class to the city-state's first city, also at game start
+-- BuildingType is optional: it selects an explicit building when several city-states
+-- share one building class but still grant different buildings.
 create table MinorCivilization_FreeBuildingClasses (
     MinorCivType text references MinorCivilizations(Type),
-    BuildingClassType text references BuildingClasses(Type)
+    BuildingClassType text references BuildingClasses(Type),
+    BuildingType text references Buildings(Type)
 );
 
 -- MinorCivilizations purchasable building classes (a single global list shared by every

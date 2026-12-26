@@ -856,6 +856,11 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 				if(pkMinorCivInfo->isFreeBuildingClass(iI))
 				{
 					eLoopBuilding = owningPlayer.GetCivBuilding((BuildingClassTypes)iI);
+					int iFreeBuildingType = pkMinorCivInfo->getFreeBuildingType(iI);
+					if(iFreeBuildingType != NO_BUILDING)
+					{
+						eLoopBuilding = (BuildingTypes)iFreeBuildingType;
+					}
 					if(eLoopBuilding != NO_BUILDING)
 					{
 						m_pCityBuildings->SetNumRealBuilding(eLoopBuilding, true);
