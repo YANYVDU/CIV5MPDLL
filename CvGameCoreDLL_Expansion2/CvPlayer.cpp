@@ -49117,6 +49117,8 @@ UnitTypes CvPlayer::GetCivUnitWithDefault(UnitClassTypes eUnitClass) const
 void CvPlayer::UpdateAreaEffectUnits()
 {
 	m_unitsAreaEffectPromotion.clear();
+	m_uiAreaEffectPromotionFlags = 0;
+	m_iAreaEffectPromotionMaxRange = 0;
 
 	int iLoop = 0;
 	for (CvUnit* pLoopUnit = firstUnit(&iLoop); pLoopUnit != NULL; pLoopUnit = nextUnit(&iLoop))

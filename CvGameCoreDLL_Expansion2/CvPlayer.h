@@ -3349,9 +3349,28 @@ public:
 	UnitTypes GetCivUnitWithDefault(UnitClassTypes eUnitClass) const;
 
 	// API_AREA_EFFECT_PROMOTIONS (ported from Community-Patch-DLL)
+	enum AreaEffectPromotionFlags
+	{
+		AREA_EFFECT_PROMO_COMBAT = 1 << 0,
+		AREA_EFFECT_PROMO_DEFENSE = 1 << 1,
+		AREA_EFFECT_PROMO_EXPERIENCE = 1 << 2,
+		AREA_EFFECT_PROMO_OUTSIDE_LANDS = 1 << 3,
+		AREA_EFFECT_PROMO_EXTRA_ATTACKS = 1 << 4,
+		AREA_EFFECT_PROMO_HP_ON_KILL = 1 << 5,
+		AREA_EFFECT_PROMO_INVISIBILITY = 1 << 6,
+		AREA_EFFECT_PROMO_HEAL_ENEMY = 1 << 7,
+		AREA_EFFECT_PROMO_HEAL_NEUTRAL = 1 << 8,
+		AREA_EFFECT_PROMO_HEAL_FRIENDLY = 1 << 9,
+	};
 	void UpdateAreaEffectUnits();
 	const std::vector< std::pair<int,int> >& GetAreaEffectPromotionUnits() const;
 	std::vector< std::pair<int,int> >& GetAreaEffectPromotionUnits();
+	// Cached summary of the units in m_unitsAreaEffectPromotion, maintained by
+	// UpdateAreaEffectUnits/UpdateAreaEffect: which aura types exist and the largest range.
+	unsigned int GetAreaEffectPromotionFlags() const { return m_uiAreaEffectPromotionFlags; }
+	void AddAreaEffectPromotionFlags(unsigned int uiFlags) { m_uiAreaEffectPromotionFlags |= uiFlags; }
+	int GetAreaEffectPromotionMaxRange() const { return m_iAreaEffectPromotionMaxRange; }
+	void AddAreaEffectPromotionMaxRange(int iRange) { if (iRange > m_iAreaEffectPromotionMaxRange) m_iAreaEffectPromotionMaxRange = iRange; }
 protected:
 	CvUnit* initUnitInternal(UnitTypes eUnit, int iX, int iY, UnitAITypes eUnitAI, DirectionTypes eFacingDirection, bool bNoMove, bool bSetupGraphical, int iMapLayer, int iNumGoodyHutsPopped, bool bProtectedUpgrade);
 
@@ -4389,6 +4408,9 @@ protected:
 
 	// API_AREA_EFFECT_PROMOTIONS: units with IsNearbyPromotion (unitID, plotIndex)
 	std::vector< std::pair<int,int> > m_unitsAreaEffectPromotion;
+	// API_AREA_EFFECT_PROMOTIONS: summary of m_unitsAreaEffectPromotion (see AreaEffectPromotionFlags)
+	unsigned int m_uiAreaEffectPromotionFlags = 0;
+	int m_iAreaEffectPromotionMaxRange = 0;
 	// Serialized promotion-rank counters (gate points, player stats); appended to the sync archive.
 	FAutoVariable<CvString, CvPlayer> m_strPromotionRankState;
 	// Serialized per-player chronicle state; appended to the sync archive.
