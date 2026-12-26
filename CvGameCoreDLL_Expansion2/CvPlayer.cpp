@@ -1684,6 +1684,8 @@ void CvPlayer::uninit()
 	m_lastGameTurnInitialAIProcessed = -1;
 
 	m_iGlobalGrowthFoodNeededModifier = 0;
+	m_iPlagueThresholdModGlobal = 0;
+	m_iPlagueTurnModGlobal = 0;
 
 	m_sUUFromExtra.clear();
 	m_sUBFromExtra.clear();
@@ -11509,6 +11511,9 @@ void CvPlayer::processBuilding(BuildingTypes eBuilding, int iChange, bool bFirst
 	ChangeInstantResearchFromFriendlyGreatScientist(pBuildingInfo->GetInstantResearchFromFriendlyGreatScientist() * iChange);
 
 	ChangeGlobalGrowthFoodNeededModifier(pBuildingInfo->GetGlobalGrowthFoodNeededModifier() * iChange);
+
+	ChangePlagueThresholdModGlobal(pBuildingInfo->GetPlagueThresholdModGlobal() * iChange);
+	ChangePlagueTurnModGlobal(pBuildingInfo->GetPlagueTurnModGlobal() * iChange);
 
 	// Fast path: this loop is O(cities x building classes x yields) and a pure
 	// no-op for buildings that grant no building-class yield effects. Most
@@ -33256,6 +33261,8 @@ void CvPlayer::Read(FDataStream& kStream)
 	// Merged tdxjk field: read last to match the Write order.
 	MOD_SERIALIZE_READ(172, kStream, m_iProvinceMobilization, 0);
 	MOD_SERIALIZE_READ(172, kStream, m_iLastPolicyAdoptedTurn, -1);
+	MOD_SERIALIZE_READ(174, kStream, m_iPlagueThresholdModGlobal, 0);
+	MOD_SERIALIZE_READ(174, kStream, m_iPlagueTurnModGlobal, 0);
 }
 
 //	--------------------------------------------------------------------------------
@@ -34142,6 +34149,8 @@ void CvPlayer::Write(FDataStream& kStream) const
 	// Must stay last: see the read side.
 	MOD_SERIALIZE_WRITE(kStream, m_iProvinceMobilization);
 	MOD_SERIALIZE_WRITE(kStream, m_iLastPolicyAdoptedTurn);
+	MOD_SERIALIZE_WRITE(kStream, m_iPlagueThresholdModGlobal);
+	MOD_SERIALIZE_WRITE(kStream, m_iPlagueTurnModGlobal);
 }
 
 //	--------------------------------------------------------------------------------
@@ -48994,6 +49003,29 @@ int CvPlayer::GetGlobalGrowthFoodNeededModifier() const
 void CvPlayer::ChangeGlobalGrowthFoodNeededModifier(int iChange)
 {
 	m_iGlobalGrowthFoodNeededModifier += iChange;
+}
+
+int CvPlayer::GetPlagueThresholdModGlobal() const
+{
+	return m_iPlagueThresholdModGlobal;
+}
+void CvPlayer::ChangePlagueThresholdModGlobal(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iPlagueThresholdModGlobal += iChange;
+	}
+}
+int CvPlayer::GetPlagueTurnModGlobal() const
+{
+	return m_iPlagueTurnModGlobal;
+}
+void CvPlayer::ChangePlagueTurnModGlobal(int iChange)
+{
+	if (iChange != 0)
+	{
+		m_iPlagueTurnModGlobal += iChange;
+	}
 }
 
 const std::vector<int>& CvPlayer::GetSecondCapitals() const

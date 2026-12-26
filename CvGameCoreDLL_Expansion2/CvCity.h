@@ -615,6 +615,10 @@ public:
 	void ChangeSecondCapitalsExtraScore(int iChange);
 	int GetFoodKeptFromPollution() const;
 	void ChangeFoodKeptFromPollution(int iChange);
+	int GetCityPlagueThreshold() const;
+	void ChangeCityPlagueThreshold(int iChange);
+	int GetCityPlagueTurn() const;
+	void ChangeCityPlagueTurn(int iChange);
 	bool IsAllowsFoodTradeRoutes();
 	void ChangeNumAllowsFoodTradeRoutes(int iChange);
 	bool IsAllowsProductionTradeRoutes();
@@ -1913,6 +1917,8 @@ protected:
 	int m_iPlagueCounter;
 	int m_iPlagueTurns;
 	int m_iPlagueType;
+	int m_iCityPlagueThreshold;
+	int m_iCityPlagueTurn;
 	int m_iLoyaltyCounter;
 	int m_iDisloyaltyCounter;
 	int m_iLoyaltyStateType;
