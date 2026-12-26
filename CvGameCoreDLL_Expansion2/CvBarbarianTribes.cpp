@@ -12,14 +12,13 @@
 std::vector<CvBarbarianKingEntry*> CvBarbarianTribes::m_vpKingInfos;
 std::vector<BuildingTypes> CvBarbarianTribes::m_veCityBuildings;
 std::vector<BuildingTypes> CvBarbarianTribes::m_vePlunderBuildings;
+std::vector<CvBarbarianTribes::WorldDistance> CvBarbarianTribes::m_vWorldDistances;
 std::vector<bool> CvBarbarianTribes::m_vbKingSeen;
 std::vector<CvBarbarianTribes::Tribe> CvBarbarianTribes::m_vTribes;
 std::vector<CvBarbarianTribes::Surrender> CvBarbarianTribes::m_vSurrenders;
 std::vector<CvBarbarianTribes::DeletedUnit> CvBarbarianTribes::m_vDeletedUnits;
 PlayerTypes CvBarbarianTribes::m_eSparedPlayer = NO_PLAYER;
 int CvBarbarianTribes::m_iHandedOver = -1;
-bool CvBarbarianTribes::m_bMarked = true;
-int CvBarbarianTribes::m_aiTurncoatNews[MAX_MAJOR_CIVS];
 
 //	--------------------------------------------------------------------------------
 bool CvBarbarianKingEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility& kUtility)
@@ -111,6 +110,48 @@ void CvBarbarianTribes::CacheCityBuildings()
 {
 	ReadBuildings("select Buildings.ID from BarbarianCity_FreeBuildings inner join Buildings on BuildingType = Buildings.Type order by Buildings.ID", m_veCityBuildings);
 	ReadBuildings("select Buildings.ID from BarbarianCity_PlunderBuildings inner join Buildings on BuildingType = Buildings.Type order by Buildings.ID", m_vePlunderBuildings);
+}
+
+//	--------------------------------------------------------------------------------
+/// How far kings rise from civilizations on each map size. This is not in CvWorldInfo, because that one is part of every save
+void CvBarbarianTribes::CacheWorldDistances()
+{
+	m_vWorldDistances.clear();
+	Database::Results kResults;
+	if(!DB.Execute(kResults, "select ID, GridWidth * GridHeight, ifnull(BarbarianKingCityDistance, -1) from Worlds order by 2, ID"))
+		return;
+	while(kResults.Step())
+	{
+		WorldDistance kWorld;
+		kWorld.iWorldSize = kResults.GetInt(0);
+		kWorld.iPlots = kResults.GetInt(1);
+		kWorld.iDistance = kResults.GetInt(2);
+		m_vWorldDistances.push_back(kWorld);
+	}
+}
+
+//	--------------------------------------------------------------------------------
+/// The distance on this map. A size without a number, for example one of another mod, has that of the biggest size with a number that is
+/// not bigger than it, or else of the smallest one. They are in the order of their size
+int CvBarbarianTribes::GetCivilizationDistance()
+{
+	const int iWorldSize = (int)CvPreGame::worldSize();
+	int iPlots = -1;
+	for(size_t i = 0; i < m_vWorldDistances.size(); i++)
+	{
+		if(m_vWorldDistances[i].iWorldSize != iWorldSize)
+			continue;
+		if(m_vWorldDistances[i].iDistance >= 0)
+			return m_vWorldDistances[i].iDistance;
+		iPlots = m_vWorldDistances[i].iPlots;
+	}
+	int iDistance = -1;
+	for(size_t i = 0; iPlots >= 0 && i < m_vWorldDistances.size(); i++)
+	{
+		if(m_vWorldDistances[i].iDistance >= 0 && (iDistance < 0 || m_vWorldDistances[i].iPlots <= iPlots))
+			iDistance = m_vWorldDistances[i].iDistance;
+	}
+	return max(0, iDistance);
 }
 
 //	--------------------------------------------------------------------------------
@@ -315,12 +356,18 @@ int CvBarbarianTribes::GetCombatModifier(const CvUnit& kUnit, PlayerTypes eEnemy
 }
 
 //	--------------------------------------------------------------------------------
-/// In percent
-int CvBarbarianTribes::GetCityAttackModifier(const CvUnit& kUnit)
+/// In percent. A mod can name a difficulty level (BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL) above which the level adds nothing more against
+/// the cities of humans: unlike computer players they get no bonuses from a higher one that would make up for it
+int CvBarbarianTribes::GetCityAttackModifier(const CvUnit& kUnit, PlayerTypes eCityOwner)
 {
 	if(FindTribe(kUnit) == NULL)
 		return 0;
-	const int iModifier = GC.getBARBARIAN_TRIBE_CITY_ATTACK_MODIFIER() + GC.getGame().getHandicapInfo().GetBarbarianTribeCityAttackChange();
+	int iLevelChange = GC.getGame().getHandicapInfo().GetBarbarianTribeCityAttackChange();
+	const HandicapTypes eHumanLevel = (HandicapTypes)GC.getBARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL();
+	const CvHandicapInfo* pkHumanLevel = (eHumanLevel >= 0 && eHumanLevel < GC.getNumHandicapInfos()) ? GC.getHandicapInfo(eHumanLevel) : NULL;
+	if(pkHumanLevel != NULL && eCityOwner != NO_PLAYER && GET_PLAYER(eCityOwner).isHuman())
+		iLevelChange = min(iLevelChange, pkHumanLevel->GetBarbarianTribeCityAttackChange());
+	const int iModifier = GC.getBARBARIAN_TRIBE_CITY_ATTACK_MODIFIER() + iLevelChange;
 	return (kUnit.getDomainType() == DOMAIN_SEA) ? iModifier * GC.getBARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCENT() / 100 : iModifier;
 }
 
@@ -443,6 +490,8 @@ static bool EnsureHome(CvBarbarianTribes::Tribe& kTribe)
 		if(kBarbarians.getCity(kTribe.viHeld[i]) != NULL)
 		{
 			kTribe.iCityID = kTribe.viHeld[i];
+			if(kTribe.eTrainingBoost == CvBarbarianTribes::TRAINING_BOOST_USED)
+				kTribe.eTrainingBoost = CvBarbarianTribes::TRAINING_BOOST_NONE;	// that was for a unit of the lost city
 			return true;
 		}
 	}
@@ -475,9 +524,12 @@ void CvBarbarianTribes::BeginTurn()
 		}
 		UpdateKingStrength(*pKing, *m_vpKingInfos[iKing]);
 		DoCaptured(iKing);
-		const Tribe* pTribe = FindTribe(iKing);
-		if(pTribe != NULL)
-			HealTroops(*pTribe);
+		Tribe* pTribe = FindTribe(iKing);
+		if(pTribe == NULL)
+			continue;
+		HealTroops(*pTribe);
+		if(pTribe->eTrainingBoost == TRAINING_BOOST_SAVED)
+			SpeedUpTraining(*pTribe);
 	}
 }
 
@@ -546,6 +598,25 @@ bool CvBarbarianTribes::HasAvailableKing()
 }
 
 //	--------------------------------------------------------------------------------
+/// Does a civilization have a city nearer to this plot than the minimum? City-states do not count
+static bool IsNearCivilization(const CvPlot& kPlot, int iMinimum)
+{
+	if(iMinimum <= 0)
+		return false;
+	for(int iPlayerLoop = 0; iPlayerLoop < MAX_MAJOR_CIVS; iPlayerLoop++)
+	{
+		const CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)iPlayerLoop);
+		int iLoop = 0;
+		for(const CvCity* pCity = kPlayer.firstCity(&iLoop); pCity != NULL; pCity = kPlayer.nextCity(&iLoop))
+		{
+			if(plotDistance(kPlot.getX(), kPlot.getY(), pCity->getX(), pCity->getY()) < iMinimum)
+				return true;
+		}
+	}
+	return false;
+}
+
+//	--------------------------------------------------------------------------------
 /// Every camp may turn into a city, as long as a king is left to rule it
 void CvBarbarianTribes::DoCities()
 {
@@ -561,6 +632,7 @@ void CvBarbarianTribes::DoCities()
 	if(!HasAvailableKing())
 		return;
 
+	const int iMinDistance = GetCivilizationDistance();
 	CvMap& kMap = GC.getMap();
 	for(int iPlotLoop = 0; iPlotLoop < kMap.numPlots(); iPlotLoop++)
 	{
@@ -570,7 +642,7 @@ void CvBarbarianTribes::DoCities()
 		if(kGame.getJonRandNum(iSpeed * 100, "Barbarian camp becomes a city") >= GC.getBARBARIAN_CITY_CHANCE_PERCENT() * 100)
 			continue;
 		// Camps may stand closer to a city than another city may
-		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()))
+		if(!GET_PLAYER(BARBARIAN_PLAYER).canFound(pPlot->getX(), pPlot->getY()) || IsNearCivilization(*pPlot, iMinDistance))
 			continue;
 		const int iKing = ChooseKing(pPlot);
 		if(iKing >= 0)
@@ -763,27 +835,37 @@ static int CountBarbarians(const CvPlot& kPlace, int iRange)
 }
 
 //	--------------------------------------------------------------------------------
+/// The troops of a tribe that keeps its cities, and those whom its cities other than this one are training: together they would overshoot
+/// the limit
+int CvBarbarianTribes::CountTroopsAndTrainees(const Tribe& kTribe, const CvCity& kCity)
+{
+	int iTroops = CountTroops(kTribe.iKing);
+	if(!KeepsCities())
+		return iTroops;
+	const std::vector<CvCity*> vpBases = GetBases(kTribe);
+	for(size_t i = 0; i < vpBases.size(); i++)
+	{
+		if(vpBases[i] != &kCity && vpBases[i]->isProductionUnit())
+			iTroops++;
+	}
+	return iTroops;
+}
+
+//	--------------------------------------------------------------------------------
 /// A king's city is an army camp: it trains troops and builds nothing else. A city that has lost its king trains guards for itself
 void CvBarbarianTribes::DoCityProduction(CvCity* pCity)
 {
 	const Tribe* pTribe = FindTribeOfCity(pCity->GetID());
-	int iTroops = (pTribe != NULL) ? CountTroops(pTribe->iKing) : CountBarbarians(*pCity->plot(), 3);
-	if(pTribe != NULL && KeepsCities())
-	{
-		// Many cities would overshoot the limit together, so those who are in training count as well
-		const std::vector<CvCity*> vpBases = GetBases(*pTribe);
-		for(size_t i = 0; i < vpBases.size(); i++)
-		{
-			if(vpBases[i] != pCity && vpBases[i]->isProductionUnit())
-				iTroops++;
-		}
-	}
+	const int iTroops = (pTribe != NULL) ? CountTroopsAndTrainees(*pTribe, *pCity) : CountBarbarians(*pCity->plot(), 3);
 	if(iTroops >= ((pTribe != NULL) ? GetMaxUnits() : 2 * GC.getBARBARIAN_TRIBE_GUARDS()))
 		return;
 
 	const UnitTypes eUnit = ChooseUnit(*pCity, pTribe);
 	if(eUnit != NO_UNIT)
 		pCity->pushOrder(ORDER_TRAIN, eUnit, GC.getUnitInfo(eUnit)->GetDefaultUnitAIType(), false, true, false);
+	Tribe* pOwnTribe = (pTribe != NULL && pTribe->iCityID == pCity->GetID()) ? FindTribe(pTribe->iKing) : NULL;
+	if(pOwnTribe != NULL && pOwnTribe->eTrainingBoost == TRAINING_BOOST_SAVED)
+		SpeedUpTraining(*pOwnTribe);
 }
 
 //	--------------------------------------------------------------------------------
@@ -829,7 +911,10 @@ void CvBarbarianTribes::DoCaptured(int iKing)
 		if(kBarbarians.getCity(iCityID) == NULL)
 			continue;
 
-		for(int i = 0; i < GC.getBARBARIAN_TRIBE_CITY_UNITS() && pTribe != NULL; i++)
+		int iFreeUnits = GC.getBARBARIAN_TRIBE_CITY_UNITS();
+		if(GC.getBARBARIAN_TRIBE_BURNED_CITY_UNITS() >= 0 && !KeepsCities() && kBarbarians.canRaze(kBarbarians.getCity(iCityID)))
+			iFreeUnits = GC.getBARBARIAN_TRIBE_BURNED_CITY_UNITS();
+		for(int i = 0; i < iFreeUnits && pTribe != NULL; i++)
 		{
 			AddFreeUnit(*pTribe);
 			pTribe = FindTribe(iKing);
@@ -934,7 +1019,12 @@ bool CvBarbarianTribes::IsSpared(const CvUnit& kUnit)
 void CvBarbarianTribes::DoUnitTrained(const CvCity& kCity, CvUnit* pUnit)
 {
 	const Tribe* pTribe = FindTribeOfCity(kCity.GetID());
-	if(pTribe != NULL && pUnit->IsCombatUnit())
+	if(pTribe == NULL)
+		return;
+	// Pillaging can speed up the next one
+	if(pTribe->iCityID == kCity.GetID() && pTribe->eTrainingBoost == TRAINING_BOOST_USED)
+		FindTribe(pTribe->iKing)->eTrainingBoost = TRAINING_BOOST_NONE;
+	if(pUnit->IsCombatUnit())
 		pUnit->SetBarbarianTribe(pTribe->iKing);
 }
 
@@ -1170,6 +1260,28 @@ void CvBarbarianTribes::AddPlunderedBuilding(const Tribe& kTribe)
 }
 
 //	--------------------------------------------------------------------------------
+/// Pillaging brings the unit that the king's own city is training closer to the day when it is ready, but never past its cost: nothing is
+/// left over for anything else. At the troop limit this waits, so that it does not help the tribe over it
+void CvBarbarianTribes::SpeedUpTraining(Tribe& kTribe)
+{
+	const bool bRaging = GC.getGame().isOption(GAMEOPTION_RAGING_BARBARIANS);
+	const int iPercent = bRaging ? GC.getBARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT() : GC.getBARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT();
+	if(iPercent <= 0 || kTribe.eTrainingBoost == TRAINING_BOOST_USED)
+		return;
+	CvCity* pCity = GET_PLAYER(BARBARIAN_PLAYER).getCity(kTribe.iCityID);
+	const UnitTypes eUnit = (pCity != NULL) ? pCity->getProductionUnit() : NO_UNIT;
+	if(eUnit == NO_UNIT || CountTroopsAndTrainees(kTribe, *pCity) >= GetMaxUnits())
+	{
+		kTribe.eTrainingBoost = TRAINING_BOOST_SAVED;
+		return;
+	}
+	const int iCost = pCity->getProductionNeeded(eUnit);
+	const int iMissingTimes100 = max(0, iCost * 100 - pCity->getUnitProductionTimes100(eUnit));
+	pCity->changeUnitProductionTimes100(eUnit, min(iMissingTimes100, iCost * iPercent));
+	kTribe.eTrainingBoost = TRAINING_BOOST_USED;
+}
+
+//	--------------------------------------------------------------------------------
 /// Someone pillaged this improvement, or plundered a trade route (NO_IMPROVEMENT)
 void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 {
@@ -1182,6 +1294,7 @@ void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 		HealFromPlunder(kUnit, eImprovement != NO_IMPROVEMENT);
 	if(pTribe->iPillageTurn == iTurn)
 		return;
+	SpeedUpTraining(*pTribe);
 	const bool bRoom = CountTroops(pTribe->iKing) < GetMaxUnits();
 	if(!bRoom && !bPlunder)
 		return;
@@ -1591,205 +1704,6 @@ void CvBarbarianTribes::DoSurrenders()
 }
 
 //	--------------------------------------------------------------------------------
-//	TURNCOATS
-//	With Raging Barbarians, if a mod wants it, the units that a tribe kills join it. A dying unit keeps the number of the tribe
-//	(CvUnit::GetBarbarianTribe, which is part of saved games and means nothing else for a unit that is not barbarian) until the fight on
-//	screen is over and it is deleted. Only then does the new unit appear, so its old owner has lost it like any other.
-//	--------------------------------------------------------------------------------
-
-/// This unit is dying. Will it join the tribe? NULL = the killer has none
-void CvBarbarianTribes::MarkTurncoat(CvUnit& kUnit, const Tribe* pTribe)
-{
-	if(kUnit.isBarbarian())
-		return;
-	kUnit.SetBarbarianTribe(-1);
-	const int iChance = GC.getBARBARIAN_TRIBE_RAGING_TURNCOAT_CHANCE();
-	if(pTribe == NULL || iChance <= 0 || !GC.getGame().isOption(GAMEOPTION_RAGING_BARBARIANS))
-		return;
-	if(!kUnit.IsCombatUnit() || kUnit.getDomainType() == DOMAIN_AIR || kUnit.IsImmobile() || kUnit.isSuicide() || kUnit.isEmbarked() || kUnit.isCargo())
-		return;
-	// A king who was won over serves no other king, whatever he fights as by now
-	if(GetKingUnit(kUnit) != NO_UNIT)
-		return;
-	if(GC.getGame().randRangeExclusive(0, 100, CvSeeder::fromRaw(0x7c0a7e51).mix(kUnit.GetID()).mix(kUnit.getOwner()).mix(kUnit.plot()->GetPseudoRandomSeed())) < iChance)
-		kUnit.SetBarbarianTribe(pTribe->iKing);
-}
-
-//	--------------------------------------------------------------------------------
-/// A unit of this player, or -1 = somebody or something else of his, has killed a unit
-void CvBarbarianTribes::DoUnitKilled(CvUnit& kUnit, PlayerTypes eKiller, int iKillerUnit)
-{
-	const CvUnit* pKiller = (eKiller == BARBARIAN_PLAYER && iKillerUnit != -1) ? GET_PLAYER(eKiller).getUnit(iKillerUnit) : NULL;
-	MarkTurncoat(kUnit, (pKiller != NULL) ? FindTribe(*pKiller) : NULL);
-}
-
-//	--------------------------------------------------------------------------------
-/// The same for a city. CvUnit::setDamage takes its ID for that of a unit, so this is called afterwards and decides again
-void CvBarbarianTribes::DoUnitKilledByCity(CvUnit& kUnit, const CvCity& kCity)
-{
-	if(kUnit.isDelayedDeath())
-		MarkTurncoat(kUnit, kCity.isBarbarian() ? FindTribeOfCity(kCity.GetID()) : NULL);
-}
-
-//	--------------------------------------------------------------------------------
-/// What is left of a unit that is about to be deleted, if it joins a tribe
-bool CvBarbarianTribes::GetTurncoat(const CvUnit& kUnit, Turncoat& kTurncoat)
-{
-	if(kUnit.isBarbarian() || kUnit.plot() == NULL || FindTribe(kUnit.GetBarbarianTribe()) == NULL)
-		return false;
-
-	kTurncoat.eUnit = kUnit.getUnitType();
-	kTurncoat.eOldOwner = kUnit.getOwner();
-	kTurncoat.iTribe = kUnit.GetBarbarianTribe();
-	kTurncoat.iX = kUnit.getX();
-	kTurncoat.iY = kUnit.getY();
-	kTurncoat.iLevel = kUnit.getLevel();
-	kTurncoat.iExperienceTimes100 = kUnit.getExperienceTimes100();
-	// Without the bonuses for kills and those of promotions, which it gets again on its own
-	kTurncoat.iCombat = kUnit.GetRawBaseCombatStrength();
-	kTurncoat.iRangedCombat = kUnit.GetRawBaseRangedCombatStrength();
-	kTurncoat.iCombatFromKills = kUnit.GetCombatStrengthChangeFromKilledUnits();
-	kTurncoat.iRangedCombatFromKills = kUnit.GetRangedCombatStrengthChangeFromKilledUnits();
-	kTurncoat.iTotalKills = kUnit.GetTotalKills();
-	kTurncoat.iHitPointsFromCities = kUnit.getMaxHitPointsChangeFromRazedCityPop();
-	kTurncoat.strName = kUnit.getNameNoDesc();
-	kTurncoat.vPromotions.clear();
-	for(int i = 0; i < GC.getNumPromotionInfos(); i++)
-	{
-		const PromotionTypes ePromotion = (PromotionTypes)i;
-		if(!kUnit.isHasPromotion(ePromotion))
-			continue;
-		int iTurns = -1;
-#ifdef MOD_GLOBAL_PROMOTIONS_REMOVAL
-		iTurns = kUnit.GetPromotionTurnsRemaining(ePromotion);
-#endif
-		kTurncoat.vPromotions.push_back(std::make_pair(ePromotion, iTurns));
-	}
-	return true;
-}
-
-//	--------------------------------------------------------------------------------
-/// The plot where it fell, or else the free one beside it that is closest to the tribe, and so to the killer. NULL = there is none
-CvPlot* CvBarbarianTribes::FindRoomForTurncoat(const Turncoat& kTurncoat)
-{
-	CvPlayerAI& kBarbarians = GET_PLAYER(BARBARIAN_PLAYER);
-	const bool bShip = GC.getUnitInfo(kTurncoat.eUnit)->GetDomainType() == DOMAIN_SEA;
-	const CvPlot& kPlace = *GC.getMap().plot(kTurncoat.iX, kTurncoat.iY);
-	CvPlot* pBest = NULL;
-	int iBestDistance = MAX_INT;
-	for(int iDX = -1; iDX <= 1; iDX++)
-	{
-		for(int iDY = -1; iDY <= 1; iDY++)
-		{
-			CvPlot* pPlot = plotXYWithRangeCheck(kPlace.getX(), kPlace.getY(), iDX, iDY, 1);
-			if(pPlot == NULL || pPlot->isCity() || pPlot->isWater() != bShip || pPlot->isImpassable() || pPlot->isMountain())
-				continue;
-			if(pPlot->getImprovementType() == GC.getGame().GetBarbarianCampImprovementType())
-				continue;
-			// Early ships cannot leave the coast
-			if(bShip && !pPlot->isShallowWater() && (kPlace.isShallowWater() || !kPlace.isWater()))
-				continue;
-			int iTroops = 0;
-			bool bEnemy = false;
-			for(int i = 0; i < pPlot->getNumUnits(); i++)
-			{
-				const CvUnit* pUnit = pPlot->getUnitByIndex(i);
-				if(pUnit == NULL || pUnit->isDelayedDeath())
-					continue;
-				bEnemy = bEnemy || !pUnit->isBarbarian();
-				if(pUnit->IsCombatUnit() && !pUnit->isCargo())
-					iTroops++;
-			}
-			if(bEnemy || iTroops >= pPlot->getUnitLimit())
-				continue;
-			if(pPlot == &kPlace)
-				return pPlot;
-
-			int iDistance = MAX_INT - 1;
-			int iLoop = 0;
-			for(const CvUnit* pUnit = kBarbarians.firstUnit(&iLoop); pUnit != NULL; pUnit = kBarbarians.nextUnit(&iLoop))
-			{
-				if(pUnit->GetBarbarianTribe() == kTurncoat.iTribe && !pUnit->isDelayedDeath())
-					iDistance = min(iDistance, plotDistance(pPlot->getX(), pPlot->getY(), pUnit->getX(), pUnit->getY()));
-			}
-			if(iDistance < iBestDistance)
-			{
-				iBestDistance = iDistance;
-				pBest = pPlot;
-			}
-		}
-	}
-	return pBest;
-}
-
-//	--------------------------------------------------------------------------------
-/// The old unit is gone and a new one like it joins the tribe, unless a mod keeps the tribe within its limit. It waits for the tribe's next turn
-void CvBarbarianTribes::AddTurncoat(const Turncoat& kTurncoat)
-{
-	const Tribe* pTribe = FindTribe(kTurncoat.iTribe);
-	// Counted here and not when the unit dies, so that several who die in one turn find those who joined before them
-	if(pTribe != NULL && GC.getBARBARIAN_TRIBE_TURNCOAT_WITHIN_LIMIT() != 0 && CountTroops(pTribe->iKing) >= GetMaxUnits())
-		return;
-	CvPlot* pPlot = (pTribe != NULL) ? FindRoomForTurncoat(kTurncoat) : NULL;
-	if(pPlot == NULL)
-		return;
-	const CvUnitEntry& kInfo = *GC.getUnitInfo(kTurncoat.eUnit);
-	CvUnit* pUnit = GET_PLAYER(BARBARIAN_PLAYER).initUnit(kTurncoat.eUnit, pPlot->getX(), pPlot->getY(), (UnitAITypes)kInfo.GetDefaultUnitAIType());
-	if(pUnit == NULL)
-		return;
-	pUnit->SetBarbarianTribe(kTurncoat.iTribe);
-
-	// It has the promotions that it had, and not those that new units of its type begin with if it had lost them. Only the way over the sea
-	// is that of all barbarians
-	size_t iNext = 0;
-	for(int i = 0; i < GC.getNumPromotionInfos(); i++)
-	{
-		const PromotionTypes ePromotion = (PromotionTypes)i;
-		const bool bHad = iNext < kTurncoat.vPromotions.size() && kTurncoat.vPromotions[iNext].first == ePromotion;
-		const int iTurns = bHad ? kTurncoat.vPromotions[iNext++].second : -1;
-		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo(ePromotion);
-		if(pkPromotion == NULL || pkPromotion->IsAllowsEmbarkation() || pkPromotion->IsEmbarkedAllWater() || pkPromotion->IsEmbarkedDeepWater())
-			continue;
-		if(bHad || kInfo.GetFreePromotions(i))
-			pUnit->setHasPromotion(ePromotion, bHad);
-#ifdef MOD_GLOBAL_PROMOTIONS_REMOVAL
-		if(bHad && iTurns > 0)
-			pUnit->SetPromotionTurnsRemaining(ePromotion, iTurns);
-#endif
-	}
-	pUnit->setLevel(kTurncoat.iLevel);
-	pUnit->setExperienceTimes100(kTurncoat.iExperienceTimes100);
-	pUnit->SetBaseCombatStrength(kTurncoat.iCombat);
-	pUnit->SetBaseRangedCombatStrength(kTurncoat.iRangedCombat);
-	pUnit->SetCombatStrengthChangeFromKilledUnits(kTurncoat.iCombatFromKills);
-	pUnit->SetRangedCombatStrengthChangeFromKilledUnits(kTurncoat.iRangedCombatFromKills);
-	pUnit->SetTotalKills(kTurncoat.iTotalKills);
-	pUnit->setMaxHitPointsChangeFromRazedCityPop(kTurncoat.iHitPointsFromCities);
-	pUnit->setName(kTurncoat.strName);
-
-	const int iMaxHitPoints = pUnit->GetMaxHitPoints();
-	pUnit->setDamage(iMaxHitPoints - range(iMaxHitPoints * GC.getBARBARIAN_TRIBE_TURNCOAT_HEALTH_PERCENT() / 100, 1, iMaxHitPoints));
-	pUnit->setMoves(pUnit->maxMoves());
-	if(GET_PLAYER(BARBARIAN_PLAYER).isTurnActive())
-	{
-		// Units get their moves back at the end of their turn, so during the turn of somebody else it has to keep them for the next one
-		pUnit->finishMoves();
-		pUnit->SetTurnProcessed(true);
-	}
-
-	// Its old owner hears of it once per turn, however many there are
-	CvNotifications* pNotifications = GET_PLAYER(kTurncoat.eOldOwner).GetNotifications();
-	const int iTurn = GC.getGame().getGameTurn();
-	if(pNotifications == NULL || kTurncoat.eOldOwner >= MAX_MAJOR_CIVS || m_aiTurncoatNews[kTurncoat.eOldOwner] == iTurn)
-		return;
-	m_aiTurncoatNews[kTurncoat.eOldOwner] = iTurn;
-	Localization::String strMessage = Localization::Lookup("TXT_KEY_NOTIFICATION_BARBARIAN_TURNCOAT");
-	strMessage << GC.getUnitInfo(m_vpKingInfos[pTribe->iKing]->GetUnitType())->GetTextKey() << kInfo.GetTextKey();
-	Localization::String strSummary = Localization::Lookup("TXT_KEY_NOTIFICATION_SUMMARY_BARBARIAN_TURNCOAT");
-	pNotifications->Add(NOTIFICATION_BARBARIAN, strMessage.toUTF8(), strSummary.toUTF8(), pPlot->getX(), pPlot->getY(), -1);
-}
-
-//	--------------------------------------------------------------------------------
 //	ORDERS OF HUMANS
 //	Every computer of a multiplayer game carries out the orders of all players in the same sequence, but it updates its game on its own clock,
 //	and more than one order can come in between two updates. If a beaten king waited for the next update (CvPlayer::updateTimers), the next
@@ -1798,31 +1712,11 @@ void CvBarbarianTribes::AddTurncoat(const Turncoat& kTurncoat)
 //	--------------------------------------------------------------------------------
 void CvBarbarianTribes::FinishOrder()
 {
-	// Decided only by what is part of saved games, so that somebody who has just joined decides alike. m_bMarked is not saved, but it
-	// only skips a search that would find nothing: it is set by every mark and by loading, and cleared when a search meets no mark at all
-	bool bPending = !m_vSurrenders.empty();
-	if(!bPending && (m_vTribes.empty() || !m_bMarked))
+	// Decided only by what is part of saved games, so that somebody who has just joined decides alike
+	if(m_vSurrenders.empty())
 		return;
-	bool bMarked = false;
-	for(int i = 0; i < MAX_PLAYERS && !bPending; i++)
-	{
-		int iLoop = 0;
-		const CvPlayerAI& kPlayer = GET_PLAYER((PlayerTypes)i);
-		for(const CvUnit* pUnit = kPlayer.firstUnit(&iLoop); pUnit != NULL && !bPending; pUnit = kPlayer.nextUnit(&iLoop))
-		{
-			if(pUnit->isBarbarian() || pUnit->GetBarbarianTribe() < 0)
-				continue;
-			bMarked = true;
-			bPending = pUnit->isDelayedDeath() && FindTribe(pUnit->GetBarbarianTribe()) != NULL;
-		}
-	}
-	if(!bPending)
-	{
-		m_bMarked = bMarked;
-		return;
-	}
 
-	// The same steps as in an update: first the dead leave the map, and those who join a tribe appear, then the king is handed over
+	// The same steps as in an update: first the dead leave the map, then the king is handed over
 	for(int i = 0; i < MAX_PLAYERS; i++)
 	{
 		int iLoop = 0;
@@ -1848,8 +1742,6 @@ void CvBarbarianTribes::Reset()
 	m_vTribes.clear();
 	m_vSurrenders.clear();
 	m_vDeletedUnits.clear();
-	m_bMarked = true;
-	std::fill(m_aiTurncoatNews, m_aiTurncoatNews + MAX_MAJOR_CIVS, -1);
 	CvBarbarianTribeAI::Reset();
 }
 
@@ -1875,6 +1767,27 @@ static void WriteList(FDataStream& kStream, const std::vector<int>& viList)
 	{
 		kStream << viList[i];
 	}
+}
+
+//	--------------------------------------------------------------------------------
+// A save has no place of its own for eTrainingBoost, so it goes into the high bits of iPillageTurn. The layout stays the same, and without a
+// boost the number does, too. A DLL that does not know this reads it as a turn that never comes
+static const int TRAINING_BOOST_SHIFT = 28;
+
+static int PackTrainingBoost(const CvBarbarianTribes::Tribe& kTribe)
+{
+	if(kTribe.eTrainingBoost == CvBarbarianTribes::TRAINING_BOOST_NONE)
+		return kTribe.iPillageTurn;
+	return ((int)kTribe.eTrainingBoost << TRAINING_BOOST_SHIFT) + kTribe.iPillageTurn + 1;	// the turn can be -1
+}
+
+static void UnpackTrainingBoost(CvBarbarianTribes::Tribe& kTribe)
+{
+	const int iBoost = (kTribe.iPillageTurn > 0) ? kTribe.iPillageTurn >> TRAINING_BOOST_SHIFT : 0;
+	if(iBoost == 0)
+		return;
+	kTribe.iPillageTurn = (kTribe.iPillageTurn & ((1 << TRAINING_BOOST_SHIFT) - 1)) - 1;
+	kTribe.eTrainingBoost = (iBoost == CvBarbarianTribes::TRAINING_BOOST_USED) ? CvBarbarianTribes::TRAINING_BOOST_USED : CvBarbarianTribes::TRAINING_BOOST_SAVED;
 }
 
 //	--------------------------------------------------------------------------------
@@ -1925,7 +1838,6 @@ static void ReadOldRaid(FDataStream& kStream, std::vector<int>& viUnits)
 /// 5 = promotions of beaten kings, 6 = all the cities that they lose
 void CvBarbarianTribes::Read(FDataStream& kStream, uint uiVersion)
 {
-	m_bMarked = true;
 	int iCount = 0;
 	uint uiHash = 0;
 	kStream >> iCount;
@@ -1947,6 +1859,7 @@ void CvBarbarianTribes::Read(FDataStream& kStream, uint uiVersion)
 			ReadList(kStream, kTribe.viHeld);
 			ReadList(kStream, kTribe.viCaptured);
 			kStream >> kTribe.iBurned >> kTribe.iPillageTurn;
+			UnpackTrainingBoost(kTribe);
 			ReadCampaign(kStream, kTribe.kCampaign);
 		}
 		else if(uiVersion == 3)
@@ -2045,7 +1958,7 @@ void CvBarbarianTribes::Write(FDataStream& kStream)
 		kStream << GetKingHash(kTribe.iKing) << kTribe.iUnitID << kTribe.iCityID;
 		WriteList(kStream, kTribe.viHeld);
 		WriteList(kStream, kTribe.viCaptured);
-		kStream << kTribe.iBurned << kTribe.iPillageTurn;
+		kStream << kTribe.iBurned << PackTrainingBoost(kTribe);
 		WriteCampaign(kStream, kTribe.kCampaign);
 	}
 

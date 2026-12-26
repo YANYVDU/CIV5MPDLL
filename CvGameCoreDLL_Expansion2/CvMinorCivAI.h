@@ -926,6 +926,7 @@ public:
 	int GetCityStateUAIndex() const;
 	void SetCityStateUAIndex(int iIndex);
 	bool isFreeBuildingClass(int i) const;
+	int getFreeBuildingType(int i) const;
 	bool isPurchaseBuildingClass(int i) const;
 
 	// Deprecated Members
@@ -966,6 +967,7 @@ protected:
 	// Arrays
 	int* m_piFlavorValue;
 	bool* m_pbFreeBuildingClass;
+	int* m_piFreeBuildingType;
 	bool* m_pbPurchaseBuildingClass;
 	std::vector<CvString> m_vCityNames;
 };

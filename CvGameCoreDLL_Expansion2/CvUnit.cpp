@@ -2533,10 +2533,6 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 
 	CvUnitCaptureDefinition kCaptureDef;
 	getCaptureDefinition(&kCaptureDef);
-	CvBarbarianTribes::Turncoat kTurncoat;
-	const bool bTurncoat = CvBarbarianTribes::GetTurncoat(*this, kTurncoat);
-	if(bTurncoat)
-		kCaptureDef.eCapturingPlayer = NO_PLAYER;	// Nobody gets it twice
 	
 #if defined(MOD_EVENTS_UNIT_CAPTURE)
 	if (MOD_EVENTS_UNIT_CAPTURE && (kCaptureDef.eCapturingPlayer != NO_PLAYER && kCaptureDef.eCaptureUnitType != NO_UNIT)) {
@@ -2636,8 +2632,6 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 
 	// Create the captured unit that will replace this unit (if the capture definition is valid)
 	CvUnit::createCaptureUnit(kCaptureDef);
-	if(bTurncoat)
-		CvBarbarianTribes::AddTurncoat(kTurncoat);
 
 	if(GC.getGame().getActivePlayer() == kCaptureDef.eOldPlayer)
 	{
@@ -16542,7 +16536,7 @@ int CvUnit::GetMaxAttackStrength(const CvPlot* pFromPlot, const CvPlot* pToPlot,
 			{
 				iTempModifier = GC.getBARBARIAN_CITY_ATTACK_MODIFIER();
 				iModifier += iTempModifier;
-				iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
+				iModifier += CvBarbarianTribes::GetCityAttackModifier(*this, pToPlot->getPlotCity()->getOwner());
 			}
 		}
 		// Some bonuses only apply when NOT attacking a city
@@ -17607,7 +17601,7 @@ int CvUnit::GetMaxRangedCombatStrengthWithBase(int iBaseStrength, const CvUnit* 
 
 		if(m_iBarbarianTribe >= 0)
 		{
-			iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
+			iModifier += CvBarbarianTribes::GetCityAttackModifier(*this, pCity->getOwner());
 		}
 	}
 
@@ -21650,7 +21644,6 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	CvPlot* pNewPlot = 0;
 	FStaticVector<IDInfo, 10, true, c_eCiv5GameplayDLL, 0> oldUnitList;
 	FStaticVector<CvUnitCaptureDefinition, 8, true, c_eCiv5GameplayDLL, 0> kCaptureUnitList;
-	std::vector<CvBarbarianTribes::Turncoat> vTurncoats;
 	ActivityTypes eOldActivityType = NO_ACTIVITY;
 	int iI;
 	TeamTypes activeTeam = GC.getGame().getActiveTeam();
@@ -21737,16 +21730,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 #else
 										kPlayer.DoYieldsFromKill(getUnitType(), pLoopUnit->getUnitType(), iX, iY, pLoopUnit->isBarbarian(), 0);
 #endif
-										// A turncoat has to wait like captured units: here it would take the city itself
-										const IDInfo kFallen = pLoopUnit->GetIDInfo();
-										CvBarbarianTribes::Turncoat kTurncoat;
-										CvBarbarianTribes::DoUnitKilled(*pLoopUnit, getOwner(), GetID());
-										const bool bTurncoat = CvBarbarianTribes::GetTurncoat(*pLoopUnit, kTurncoat);
-										if(bTurncoat)
-											pLoopUnit->SetBarbarianTribe(-1);
 										pLoopUnit->kill(false, getOwner());
-										if(bTurncoat && ::getUnit(kFallen) == NULL)
-											vTurncoats.push_back(kTurncoat);
 									}
 								}
 								// Ran into a noncombat unit
@@ -22556,10 +22540,6 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	{
 		createCaptureUnit(kCaptureUnitList[uiCaptureIndex]);
 	}
-	for(size_t i = 0; i < vTurncoats.size(); i++)
-	{
-		CvBarbarianTribes::AddTurncoat(vTurncoats[i]);
-	}
 
 	CvAssert(pOldPlot != pNewPlot);
 
@@ -23098,13 +23078,7 @@ int CvUnit::setDamage(int iNewValue, PlayerTypes ePlayer, float fAdditionalTextD
 #endif
 		}
 
-		const bool bWasDying = isDelayedDeath();
 		kill(true, ePlayer);
-#if defined(MOD_API_UNIT_STATS)
-		// Only the first blow kills, and a script may have saved the unit
-		if(!bWasDying && isDelayedDeath())
-			CvBarbarianTribes::DoUnitKilled(*this, ePlayer, iUnit);
-#endif
 
 		CvString szMsg;
 		CvString szUnitAIString;
@@ -25145,10 +25119,33 @@ void CvUnit::ChangeNearbyHealFriendlyTerritory(int iValue)
 }
 
 //	--------------------------------------------------------------------------------
+// API_AREA_EFFECT_PROMOTIONS: cheap bounding check against the cached plot of an
+// area effect unit. Returns true when the unit is certainly out of range, so the
+// caller can skip the unit lookup and the full plotDistance check.
+static inline bool IsAreaEffectUnitBeyondMaxRange(int iX, int iY, const std::pair<int, int>& kEntry, int iMaxRange)
+{
+	CvPlot* pUnitPlot = GC.getMap().plotByIndexUnchecked(kEntry.second);
+	if (pUnitPlot == NULL)
+		return false;
+	return plotDistance(iX, iY, pUnitPlot->getX(), pUnitPlot->getY()) > iMaxRange;
+}
+
+//	--------------------------------------------------------------------------------
 // Combat modifier when near cities (own/friendly/enemy)
 int CvUnit::GetNearbyCityBonusCombatMod(const CvPlot* pAtPlot) const
 {
 	VALIDATE_OBJECT
+	if (!MOD_API_AREA_EFFECT_PROMOTIONS)
+		return 0;
+
+	// Fast path: most units carry none of the nearby-city promotions, so do not
+	// pay for a world-wide closest-city scan in that case.
+	int iCityMod = getNearbyCityCombatMod();
+	int iFriendlyCityMod = getNearbyFriendlyCityCombatMod();
+	int iEnemyCityMod = getNearbyEnemyCityCombatMod();
+	if (iCityMod == 0 && iFriendlyCityMod == 0 && iEnemyCityMod == 0)
+		return 0;
+
 	if (pAtPlot == NULL)
 	{
 		pAtPlot = plot();
@@ -25156,25 +25153,28 @@ int CvUnit::GetNearbyCityBonusCombatMod(const CvPlot* pAtPlot) const
 			return 0;
 	}
 
-	int iRange = GetNearbyUnitPromotionsRange();
-	if (GC.getGame().GetClosestCityDistanceInPlots(pAtPlot) > iRange)
+	// One scan for the closest city; its distance tells us whether the unit is in range.
+	CvCity* pCity = GC.getGame().GetClosestCityByPlots(pAtPlot);
+	if (pCity == NULL)
 		return 0;
 
-	if (getNearbyCityCombatMod() != 0)
+	int iRange = GetNearbyUnitPromotionsRange();
+	if (plotDistance(pAtPlot->getX(), pAtPlot->getY(), pCity->getX(), pCity->getY()) > iRange)
+		return 0;
+
+	if (iCityMod != 0)
 	{
-		return getNearbyCityCombatMod();
+		return iCityMod;
 	}
-	else if (getNearbyFriendlyCityCombatMod() != 0)
+	else if (iFriendlyCityMod != 0)
 	{
-		CvCity* pCity = GC.getGame().GetClosestCityByPlots(pAtPlot);
-		if (pCity && pCity->plot()->IsFriendlyTerritory(getOwner()))
-			return getNearbyFriendlyCityCombatMod();
+		if (pCity->plot()->IsFriendlyTerritory(getOwner()))
+			return iFriendlyCityMod;
 	}
-	else if (getNearbyEnemyCityCombatMod() != 0)
+	else if (iEnemyCityMod != 0)
 	{
-		CvCity* pCity = GC.getGame().GetClosestCityByPlots(pAtPlot);
-		if (pCity && isEnemy(pCity->getTeam()))
-			return getNearbyEnemyCityCombatMod();
+		if (isEnemy(pCity->getTeam()))
+			return iEnemyCityMod;
 	}
 
 	return 0;
@@ -25193,9 +25193,16 @@ int CvUnit::GetGiveExperiencePercentToUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_EXPERIENCE) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveExperiencePercent() == 0)
 			continue;
@@ -25232,9 +25239,16 @@ int CvUnit::GetGiveCombatModToUnit(const CvPlot* pAtPlot) const
 
 	int iCombat = 0;
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_COMBAT) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = pAtPlot->getX();
+	const int iY = pAtPlot->getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveCombatMod() == 0)
 			continue;
@@ -25268,9 +25282,16 @@ int CvUnit::GetGiveDefenseModToUnit() const
 
 	int iDefense = 0;
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_DEFENSE) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveDefenseMod() == 0)
 			continue;
@@ -25304,9 +25325,16 @@ int CvUnit::GetGiveOutsideFriendlyLandsModifierToUnit() const
 
 	int iModifier = 0;
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_OUTSIDE_LANDS) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveOutsideFriendlyLandsModifier() == 0)
 			continue;
@@ -25339,9 +25367,16 @@ int CvUnit::GetGiveExtraAttacksToUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_EXTRA_ATTACKS) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveExtraAttacks() == 0)
 			continue;
@@ -25374,9 +25409,16 @@ int CvUnit::GetGiveHPIfEnemyKilledToUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_HP_ON_KILL) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getGiveHPIfEnemyKilled() == 0)
 			continue;
@@ -25409,9 +25451,16 @@ int CvUnit::GetHealEnemyTerritoryFromNearbyUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_HEAL_ENEMY) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getNearbyHealEnemyTerritory() == 0)
 			continue;
@@ -25441,9 +25490,16 @@ int CvUnit::GetHealNeutralTerritoryFromNearbyUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_HEAL_NEUTRAL) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getNearbyHealNeutralTerritory() == 0)
 			continue;
@@ -25473,9 +25529,16 @@ int CvUnit::GetHealFriendlyTerritoryFromNearbyUnit() const
 		return 0;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_HEAL_FRIENDLY) == 0)
+		return 0;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = getX();
+	const int iY = getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || pUnit->getNearbyHealFriendlyTerritory() == 0)
 			continue;
@@ -25511,9 +25574,16 @@ bool CvUnit::IsHiddenByNearbyUnit(const CvPlot* pAtPlot) const
 		return false;
 
 	CvPlayer& kPlayer = GET_PLAYER(getOwner());
+	if ((kPlayer.GetAreaEffectPromotionFlags() & CvPlayer::AREA_EFFECT_PROMO_INVISIBILITY) == 0)
+		return false;
+	const int iMaxRange = kPlayer.GetAreaEffectPromotionMaxRange();
+	const int iX = pAtPlot->getX();
+	const int iY = pAtPlot->getY();
 	const std::vector<std::pair<int, int>>& possibleUnits = kPlayer.GetAreaEffectPromotionUnits();
 	for (std::vector<std::pair<int, int>>::const_iterator it = possibleUnits.begin(); it != possibleUnits.end(); ++it)
 	{
+		if (IsAreaEffectUnitBeyondMaxRange(iX, iY, *it, iMaxRange))
+			continue;
 		CvUnit* pUnit = kPlayer.getUnit(it->first);
 		if (pUnit == NULL || pUnit == this || !pUnit->isGiveInvisibility())
 			continue;
@@ -25551,6 +25621,20 @@ void CvUnit::UpdateAreaEffect()
 	if (isNearbyPromotion())
 	{
 		CvPlayer& kPlayer = GET_PLAYER(getOwner());
+		// Keep the owner's cached summary of aura types / max range up to date.
+		unsigned int uiFlags = 0;
+		if (getGiveCombatMod() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_COMBAT;
+		if (getGiveDefenseMod() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_DEFENSE;
+		if (getGiveExperiencePercent() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_EXPERIENCE;
+		if (getGiveOutsideFriendlyLandsModifier() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_OUTSIDE_LANDS;
+		if (getGiveExtraAttacks() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_EXTRA_ATTACKS;
+		if (getGiveHPIfEnemyKilled() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_HP_ON_KILL;
+		if (isGiveInvisibility()) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_INVISIBILITY;
+		if (getNearbyHealEnemyTerritory() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_HEAL_ENEMY;
+		if (getNearbyHealNeutralTerritory() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_HEAL_NEUTRAL;
+		if (getNearbyHealFriendlyTerritory() != 0) uiFlags |= CvPlayer::AREA_EFFECT_PROMO_HEAL_FRIENDLY;
+		kPlayer.AddAreaEffectPromotionFlags(uiFlags);
+		kPlayer.AddAreaEffectPromotionMaxRange(GetNearbyUnitPromotionsRange());
 		bool bFound = false;
 		std::vector<std::pair<int, int>>& vAreaEffectPromotionUnits = kPlayer.GetAreaEffectPromotionUnits();
 		for (size_t i = 0; i < vAreaEffectPromotionUnits.size(); i++)
@@ -35175,8 +35259,6 @@ void CvUnit::SetBarbarianTribe(int iKing)
 {
 	VALIDATE_OBJECT
 	m_iBarbarianTribe = iKing;
-	if(iKing >= 0 && !isBarbarian())
-		CvBarbarianTribes::NoteMark();
 }
 
 //	--------------------------------------------------------------------------------

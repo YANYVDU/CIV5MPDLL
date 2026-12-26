@@ -15337,6 +15337,7 @@ CvMinorCivInfo::CvMinorCivInfo() :
 	m_iCityStateUAIndex(-1),
 	m_piFlavorValue(NULL),
 	m_pbFreeBuildingClass(NULL),
+	m_piFreeBuildingType(NULL),
 	m_pbPurchaseBuildingClass(NULL)
 {
 }
@@ -15345,6 +15346,7 @@ CvMinorCivInfo::~CvMinorCivInfo()
 {
 	SAFE_DELETE_ARRAY(m_piFlavorValue);
 	SAFE_DELETE_ARRAY(m_pbFreeBuildingClass);
+	SAFE_DELETE_ARRAY(m_piFreeBuildingType);
 	SAFE_DELETE_ARRAY(m_pbPurchaseBuildingClass);
 }
 //------------------------------------------------------------------------------
@@ -15460,6 +15462,15 @@ bool CvMinorCivInfo::isFreeBuildingClass(int i) const
 	return m_pbFreeBuildingClass ? m_pbFreeBuildingClass[i] : false;
 }
 //------------------------------------------------------------------------------
+int CvMinorCivInfo::getFreeBuildingType(int i) const
+{
+	CvAssertMsg(i < GC.getNumBuildingClassInfos(), "Index out of bounds");
+	CvAssertMsg(i > -1, "Index out of bounds");
+	if (!m_piFreeBuildingType || i < 0 || i >= GC.getNumBuildingClassInfos())
+		return NO_BUILDING;
+	return m_piFreeBuildingType[i];
+}
+//------------------------------------------------------------------------------
 bool CvMinorCivInfo::isPurchaseBuildingClass(int i) const
 {
 	CvAssertMsg(i < GC.getNumBuildingClassInfos(), "Index out of bounds");
@@ -15553,6 +15564,31 @@ bool CvMinorCivInfo::CacheResults(Database::Results& kResults, CvDatabaseUtility
 	kUtility.PopulateArrayByExistence(m_pbFreeBuildingClass,
 	                                  "BuildingClasses", "MinorCivilization_FreeBuildingClasses",
 	                                  "BuildingClassType", "MinorCivType", szType);
+
+	// Optional exact building per free class: several city-states may share one class
+	// while each still grants its own building type.
+	kUtility.InitializeArray(m_piFreeBuildingType, "BuildingClasses", -1);
+	{
+		std::string strKey = "MinorCiv - FreeBuildingType";
+		Database::Results* pResults = kUtility.GetResults(strKey);
+		if (pResults == NULL)
+		{
+			pResults = kUtility.PrepareResults(strKey,
+				"select BuildingClasses.ID, Buildings.ID from MinorCivilization_FreeBuildingClasses "
+				"inner join BuildingClasses on MinorCivilization_FreeBuildingClasses.BuildingClassType = BuildingClasses.Type "
+				"inner join Buildings on MinorCivilization_FreeBuildingClasses.BuildingType = Buildings.Type "
+				"where MinorCivilization_FreeBuildingClasses.MinorCivType = ?");
+		}
+		if (pResults != NULL)
+		{
+			pResults->Bind(1, szType);
+			while (pResults->Step())
+			{
+				m_piFreeBuildingType[pResults->GetInt(0)] = pResults->GetInt(1);
+			}
+			pResults->Reset();
+		}
+	}
 
 	// Purchasable building classes (a single global list shared by all city-states)
 	kUtility.InitializeArray(m_pbPurchaseBuildingClass, "BuildingClasses");

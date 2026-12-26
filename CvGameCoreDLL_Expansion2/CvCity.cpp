@@ -282,6 +282,8 @@ CvCity::CvCity() :
 	, m_iTradeRouteRiverBonusModifier(0)
 	, m_iSecondCapitalsExtraScore(0)
 	, m_iFoodKeptFromPollution(0)
+	, m_iCityPlagueThreshold(0)
+	, m_iCityPlagueTurn(0)
 	, m_iNumAllowsFoodTradeRoutes(0)
 	, m_iNumAllowsProductionTradeRoutes(0)
 #if defined(MOD_BUILDINGS_CITY_WORKING)
@@ -856,6 +858,11 @@ void CvCity::init(int iID, PlayerTypes eOwner, int iX, int iY, bool bBumpUnits, 
 				if(pkMinorCivInfo->isFreeBuildingClass(iI))
 				{
 					eLoopBuilding = owningPlayer.GetCivBuilding((BuildingClassTypes)iI);
+					int iFreeBuildingType = pkMinorCivInfo->getFreeBuildingType(iI);
+					if(iFreeBuildingType != NO_BUILDING)
+					{
+						eLoopBuilding = (BuildingTypes)iFreeBuildingType;
+					}
 					if(eLoopBuilding != NO_BUILDING)
 					{
 						m_pCityBuildings->SetNumRealBuilding(eLoopBuilding, true);
@@ -1185,6 +1192,8 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iTradeRouteRiverBonusModifier = 0;
 	m_iSecondCapitalsExtraScore = 0;
 	m_iFoodKeptFromPollution = 0;
+	m_iCityPlagueThreshold = 0;
+	m_iCityPlagueTurn = 0;
 	m_iNumAllowsFoodTradeRoutes = 0;
 	m_iNumAllowsProductionTradeRoutes = 0;
 #if defined(MOD_BUILDINGS_CITY_WORKING)
@@ -8288,6 +8297,8 @@ void CvCity::processBuilding(BuildingTypes eBuilding, int iChange, bool bFirst, 
 		ChangeTradeRouteRiverBonusModifier(pBuildingInfo->GetTradeRouteRiverBonusModifier() * iChange);
 		ChangeSecondCapitalsExtraScore(pBuildingInfo->GetSecondCapitalsExtraScore() * iChange);
 		ChangeFoodKeptFromPollution(pBuildingInfo->GetFoodKeptFromPollution() * iChange);
+		ChangeCityPlagueThreshold(pBuildingInfo->GetPlagueThresholdMod() * iChange);
+		ChangeCityPlagueTurn(pBuildingInfo->GetPlagueTurnMod() * iChange);
 		ChangeNumAllowsFoodTradeRoutes(pBuildingInfo->AllowsFoodTradeRoutes() ? iChange : 0);
 		ChangeNumAllowsProductionTradeRoutes(pBuildingInfo->AllowsProductionTradeRoutes() ? iChange : 0);
 #if defined(MOD_BUILDINGS_CITY_WORKING)
@@ -11954,6 +11965,26 @@ void CvCity::ChangeFoodKeptFromPollution(int iChange)
 {
 	VALIDATE_OBJECT
 	m_iFoodKeptFromPollution += iChange;
+}
+int CvCity::GetCityPlagueThreshold() const
+{
+	VALIDATE_OBJECT
+	return m_iCityPlagueThreshold + GET_PLAYER(getOwner()).GetPlagueThresholdModGlobal();
+}
+void CvCity::ChangeCityPlagueThreshold(int iChange)
+{
+	VALIDATE_OBJECT
+	m_iCityPlagueThreshold += iChange;
+}
+int CvCity::GetCityPlagueTurn() const
+{
+	VALIDATE_OBJECT
+	return m_iCityPlagueTurn + GET_PLAYER(getOwner()).GetPlagueTurnModGlobal();
+}
+void CvCity::ChangeCityPlagueTurn(int iChange)
+{
+	VALIDATE_OBJECT
+	m_iCityPlagueTurn += iChange;
 }
 //	--------------------------------------------------------------------------------
 bool CvCity::IsAllowsFoodTradeRoutes()
@@ -22945,6 +22976,8 @@ void CvCity::read(FDataStream& kStream)
 	MOD_SERIALIZE_READ(170, kStream, m_iReligiousUnrestModifier, 0);
 	MOD_SERIALIZE_READ(170, kStream, m_iClassDivideUnrestModifier, 0);
 	MOD_SERIALIZE_READ(170, kStream, m_iEthnicConflictUnrestModifier, 0);
+	MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueThreshold, 0);
+	MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueTurn, 0);
 	if(uiVersion >= 7)
 	{
 		kStream >> m_aiSieges;
@@ -23347,6 +23380,8 @@ void CvCity::write(FDataStream& kStream) const
 	MOD_SERIALIZE_WRITE(kStream, m_iReligiousUnrestModifier);
 	MOD_SERIALIZE_WRITE(kStream, m_iClassDivideUnrestModifier);
 	MOD_SERIALIZE_WRITE(kStream, m_iEthnicConflictUnrestModifier);
+	MOD_SERIALIZE_WRITE(kStream, m_iCityPlagueThreshold);
+	MOD_SERIALIZE_WRITE(kStream, m_iCityPlagueTurn);
 	kStream << m_aiSieges;
 }
 

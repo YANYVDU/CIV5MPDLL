@@ -74,6 +74,13 @@ public:
 		bool IsActive() const { return eStrategy != STRATEGY_GATHER; }
 		bool HasUnit(int iUnitID) const { return std::find(viUnits.begin(), viUnits.end(), iUnitID) != viUnits.end(); }
 	};
+	// Pillaging speeds up every unit of the king's own city once
+	enum TrainingBoost
+	{
+		TRAINING_BOOST_NONE,
+		TRAINING_BOOST_USED,	// for the unit that the city is training
+		TRAINING_BOOST_SAVED,	// for the next one, or for this one as soon as the tribe has room for it
+	};
 	struct Tribe
 	{
 		int iKing = -1;					// row of the BarbarianKings table, and the number of the tribe (CvUnit::GetBarbarianTribe)
@@ -83,27 +90,8 @@ public:
 		std::vector<int> viCaptured;	// cities that it has just taken (DoCaptured)
 		int iBurned = 0;				// cities that it has burned
 		int iPillageTurn = -1;			// last turn when pillaging brought it a free unit, or something for its cities
+		TrainingBoost eTrainingBoost = TRAINING_BOOST_NONE;
 		Campaign kCampaign;
-	};
-
-	// A unit that a tribe has killed and that joins it
-	struct Turncoat
-	{
-		UnitTypes eUnit = NO_UNIT;
-		PlayerTypes eOldOwner = NO_PLAYER;
-		int iTribe = -1;
-		int iX = -1;
-		int iY = -1;
-		int iLevel = 1;
-		int iExperienceTimes100 = 0;
-		int iCombat = 0;
-		int iRangedCombat = 0;
-		int iCombatFromKills = 0;
-		int iRangedCombatFromKills = 0;
-		int iTotalKills = 0;
-		int iHitPointsFromCities = 0;
-		CvString strName;
-		std::vector<std::pair<PromotionTypes, int> > vPromotions;	// and turns remaining, if they are limited
 	};
 
 	static bool IsEnabled();
@@ -111,6 +99,7 @@ public:
 	static bool IsPlunderUsed();
 	static std::vector<CvBarbarianKingEntry*>& GetKingInfos() { return m_vpKingInfos; }
 	static void CacheCityBuildings();
+	static void CacheWorldDistances();
 	static int FindKingInfo(uint uiHash);
 	static uint GetKingHash(int iKing);
 
@@ -132,7 +121,7 @@ public:
 	// What its members are better at than other barbarians
 	static int GetExtraHitPoints(const CvUnit& kUnit);
 	static int GetCombatModifier(const CvUnit& kUnit, PlayerTypes eEnemy);
-	static int GetCityAttackModifier(const CvUnit& kUnit);
+	static int GetCityAttackModifier(const CvUnit& kUnit, PlayerTypes eCityOwner);
 	static int GetMaxUnits();
 	static bool CanCapture(const CvUnit& kUnit);
 
@@ -157,13 +146,6 @@ public:
 	static void DoCityCaptured(const CvUnit& kUnit, int iCityID);
 	static void DoCityLost(int iCityID, PlayerTypes eNewOwner);
 	static void DoKingBeaten(const CvUnit* pKing, PlayerTypes eVictor);
-
-	// Called when they kill a unit of somebody else, and when it is deleted
-	static void DoUnitKilled(CvUnit& kUnit, PlayerTypes eKiller, int iKillerUnit);
-	static void DoUnitKilledByCity(CvUnit& kUnit, const CvCity& kCity);
-	static void NoteMark() { m_bMarked = true; }
-	static bool GetTurncoat(const CvUnit& kUnit, Turncoat& kTurncoat);
-	static void AddTurncoat(const Turncoat& kTurncoat);
 
 	// Scripts cannot delete the units of this player for the moment
 	static void SetSparedPlayer(PlayerTypes ePlayer) { m_eSparedPlayer = ePlayer; }
@@ -208,29 +190,37 @@ private:
 	static void GetUnitWeights(const CvCity& kCity, const Tribe* pTribe, UnitWeights avChoices[2]);
 	static UnitTypes ChooseUnit(const CvCity& kCity, const Tribe* pTribe);
 	static int CountTroops(int iKing, int* piShips = NULL);
+	static int CountTroopsAndTrainees(const Tribe& kTribe, const CvCity& kCity);
 	static void AddFreeUnit(const Tribe& kTribe);
 	static void HealFromPlunder(CvUnit& kPlunderer, bool bImprovement);
 	static bool AddPlunderedImprovement(const Tribe& kTribe, ImprovementTypes eImprovement);
 	static void ClaimLand(const Tribe& kTribe);
 	static void AddPlunderedBuilding(const Tribe& kTribe);
+	static void SpeedUpTraining(Tribe& kTribe);
 	static void HealTroops(const Tribe& kTribe);
 	static void AddSurrender(const Tribe& kTribe, const CvUnit& kKing, PlayerTypes eVictor, int iCityID);
 	static void Dissolve(size_t iTribe);
-	static void MarkTurncoat(CvUnit& kUnit, const Tribe* pTribe);
-	static CvPlot* FindRoomForTurncoat(const Turncoat& kTurncoat);
 	static void AdoptTroops();
+
+	// A map size: its number in the database, its tiles, and how far kings rise from civilizations there, or -1
+	struct WorldDistance
+	{
+		int iWorldSize;
+		int iPlots;
+		int iDistance;
+	};
+	static int GetCivilizationDistance();
 
 	static std::vector<CvBarbarianKingEntry*> m_vpKingInfos;
 	static std::vector<BuildingTypes> m_veCityBuildings;
 	static std::vector<BuildingTypes> m_vePlunderBuildings;
+	static std::vector<WorldDistance> m_vWorldDistances;
 	static std::vector<bool> m_vbKingSeen;
 	static std::vector<Tribe> m_vTribes;
 	static std::vector<Surrender> m_vSurrenders;
 	static std::vector<DeletedUnit> m_vDeletedUnits;
 	static PlayerTypes m_eSparedPlayer;
 	static int m_iHandedOver;			// the city that DoSurrenders gives to the victor right now
-	static bool m_bMarked;				// some unit that is not barbarian may have the number of a tribe (FinishOrder)
-	static int m_aiTurncoatNews[MAX_MAJOR_CIVS];	// last turn when a player heard of turncoats, only to say it once
 };
 
 #endif // CVBARBARIANTRIBES_H

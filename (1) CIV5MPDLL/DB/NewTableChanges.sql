@@ -31,6 +31,10 @@ alter table HandicapInfos add StrategicResourceModPerEra integer default 0;
 alter table HandicapInfos add AIFirstProphetPercent integer default 0;
 
 alter table Worlds add ExtraCityDistance integer default 0;
+-- A barbarian camp can only become a king's city this many tiles or more away from every city of a civilization, human or computer.
+-- City-states do not count, and nothing happens if somebody settles closer later. 0 = anywhere. -1 = not set: such a size has the number
+-- of the biggest one with a number that is not bigger than it, or else of the smallest one. Without any number a camp can do it anywhere.
+alter table Worlds add BarbarianKingCityDistance integer default -1;
 create table World_HandicapExtraAIStartingUnit (
     WorldType text references Worlds(Type),
     HandicapType text references HandicapInfos(Type),
@@ -194,6 +198,10 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_ATTACK_SHIP_PERCEN
 -- What the difficulty level adds to BARBARIAN_TRIBE_MAX_UNITS and to BARBARIAN_TRIBE_CITY_ATTACK_MODIFIER. Can be negative.
 ALTER TABLE HandicapInfos ADD BarbarianTribeMaxUnitsChange INTEGER DEFAULT 0;
 ALTER TABLE HandicapInfos ADD BarbarianTribeCityAttackChange INTEGER DEFAULT 0;
+-- Against the cities of human players the level adds no more to the second one than this level does: the ID of a row of HandicapInfos.
+-- -1 = the same as against everyone else. A mod names the level in PostDefines, which looks up its ID after all mods are loaded:
+-- INSERT INTO PostDefines(Name, "Key", "Table") VALUES('BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL', 'HANDICAP_PRINCE', 'HandicapInfos');
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_ATTACK_HUMAN_LEVEL', -1);
 -- They burn a city that they take. Each makes them stronger for good: combat strength in percent and HP. This works for so many cities.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURN_STRENGTH', 20);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURN_HIT_POINTS', 20);
@@ -203,17 +211,18 @@ INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURN_MAX_LEVEL', 5);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_RAGING_KEEPS_CITIES', 0);
 -- In such a game so many of them stay by each city that they took, and BARBARIAN_TRIBE_GUARDS only by the king's own.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_HELD_GUARDS', 1);
--- With the same game option a military unit that a tribe kills joins it with this chance in percent (0 = never), and with this percentage
--- of its HP. Not aircraft, embarked units, those that cannot move or that are used up in their attack, and kings.
-INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_RAGING_TURNCOAT_CHANCE', 0);
-INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_TURNCOAT_HEALTH_PERCENT', 50);
--- 1 = it only joins while the tribe has fewer units than BARBARIAN_TRIBE_MAX_UNITS with what the level adds. 0 = always.
-INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_TURNCOAT_WITHIN_LIMIT', 0);
 -- They hold the original capital of a civilization, and train troops there. Combat strength in percent against its founder meanwhile.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CAPITAL_MODIFIER', 50);
 -- Units that join them for each city that they take, and for the first improvement or trade route that they pillage in a turn.
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_CITY_UNITS', 1);
 INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_PILLAGE_UNITS', 1);
+-- The first of the two for a city that they burn instead of holding it. -1 = the same number.
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_BURNED_CITY_UNITS', -1);
+-- The first pillaging of a turn speeds up the unit that the king's own city is training by this percentage of its cost, but every unit only
+-- once. If it trains nobody or they have as many units as they may, this waits for the next one. 100 = the unit is ready on the city's next
+-- turn, 0 = never. The second number is for games with Raging Barbarians.
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_PILLAGE_TRAINING_PERCENT', 0);
+INSERT INTO Defines(Name, Value) VALUES('BARBARIAN_TRIBE_RAGING_PILLAGE_TRAINING_PERCENT', 0);
 -- 1 = with the game option Raging Barbarians the first plunder of a turn also brings one of their cities an improvement and a building
 -- from BarbarianCity_PlunderBuildings, even if the tribe has all its units, and every plunder heals them (the numbers below).
 -- When no tile is left to improve, the city claims one that nobody owns instead. Whoever defeats the king or takes his first city gets his
