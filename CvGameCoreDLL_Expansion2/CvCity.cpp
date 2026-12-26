@@ -20613,6 +20613,8 @@ int CvCity::CreateUnit(UnitTypes eUnitType, bool bIsGold, bool bIsFaith, UnitAIT
 		}
 		
 	}
+	if(SP_SMART_WAR_AI_ON)
+		thisPlayer.GetMilitaryAI()->RecordSPRecruit(*pUnit, bIsGold || bIsFaith);
 
 #if defined(MOD_GLOBAL_SUZERAIN)
 	// Chronicle: count units actually trained in a province (purchases excluded).

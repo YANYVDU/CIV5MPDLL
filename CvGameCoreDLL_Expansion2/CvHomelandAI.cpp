@@ -3038,7 +3038,9 @@ void CvHomelandAI::ExecuteMovesToSafestPlot()
 				{
 					int iAbsRange = iRange < 0 ? -iRange : iRange;
 					CvPlot* pPlot = GC.getMap().plot(pUnit->getX() + iX, pUnit->getY() + iY);
-					if(pPlot == NULL)
+					// An empty hostile city is an attack, never a refuge.
+					if(pPlot == NULL || (pPlot->isCity() && SP_SMART_WAR_AI_ON && m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman() &&
+						pPlot->isVisible(pUnit->getTeam(), false) && pPlot->isEnemyCity(*pUnit)))
 					{
 						continue;
 					}
@@ -5608,7 +5610,11 @@ CvPlot* CvHomelandAI::FindPatrolTarget(CvUnit* pUnit)
 							LogPatrolMessage(strLogString, pUnit);
 						}
 
-						if(iValue > iBestValue)
+						// Keep the patrol roll deterministic. Never order conquest while wandering.
+						const bool hostileCity = pAdjacentPlot->isCity() && SP_SMART_WAR_AI_ON &&
+							m_pPlayer->isMajorCiv() && !m_pPlayer->isHuman() && pAdjacentPlot->isVisible(pUnit->getTeam(), false) &&
+							pAdjacentPlot->isEnemyCity(*pUnit);
+						if(iValue > iBestValue && !hostileCity)
 						{
 							iBestValue = iValue;
 							pBestPlot = pAdjacentPlot;

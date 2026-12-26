@@ -22140,6 +22140,14 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 					}
 #endif
 
+					// Audit the actual occupier separately from planned attacks.
+					if(GC.getLogging() && GC.getAILogging() && SP_SMART_WAR_AI_ON &&
+						GET_PLAYER(getOwner()).isMajorCiv() && !isHuman() && pNewCity->getOwner() < MAX_MAJOR_CIVS)
+					{
+						FILogFile* log = LOGFILEMGR.GetLog("SPConquest.csv", FILogFile::kDontTimeStamp);
+						log->Msg("%d,%d,%d,%d,%d,%d,%d", GC.getGame().getGameTurn(), getOwner(),
+							pNewCity->getOwner(), iX, iY, GetID(), eNewOwner);
+					}
 					GET_PLAYER(eNewOwner).acquireCity(pNewCity, true, false); // will delete the pointer
 					pNewCity = NULL;
 					if(m_iBarbarianTribe >= 0 && pNewPlot->getPlotCity() != NULL && pNewPlot->getOwner() == getOwner())
@@ -31873,6 +31881,10 @@ bool CvUnit::UnitAttack(int iX, int iY, int iFlags, int iSteps)
 							return false;
 						}
 
+						// The attack order is consumed on a veto. Returning false here
+						// would make ContinueMission try to walk into the city instead.
+						if(GET_PLAYER(getOwner()).GetTacticalAI()->DelaySPCityEntry(*this, *pDestPlot->getPlotCity(), false))
+							return true;
 						CvUnitCombat::AttackCity(*this, *pDestPlot, (iFlags &  MISSION_MODIFIER_NO_DEFENSIVE_SUPPORT)?CvUnitCombat::ATTACK_OPTION_NO_DEFENSIVE_SUPPORT:CvUnitCombat::ATTACK_OPTION_NONE);
 						bAttack = true;
 					}
@@ -32111,6 +32123,18 @@ int CvUnit::UnitPathTo(int iX, int iY, int iFlags, int iPrevETA, bool bBuildingR
 		}
 	}
 	// end slewis'd
+
+	// Only the actual next step matters, never pathfinder probes. This
+	// path can enter a hostile city with MOVE_UNITS_THROUGH_ENEMY.
+	if(SP_SMART_WAR_AI_ON && pPathPlot && (iFlags & MOVE_UNITS_THROUGH_ENEMY) && pPathPlot->isCity() &&
+		pPathPlot->isEnemyCity(*this) && !isNoCapture() &&
+		canMoveOrAttackInto(*pPathPlot, MOVEFLAG_PRETEND_CORRECT_EMBARK_STATE) &&
+		GET_PLAYER(getOwner()).GetTacticalAI()->DelaySPCityEntry(*this, *pPathPlot->getPlotCity(), true))
+	{
+		m_kLastPath.clear();
+		PublishQueuedVisualizationMoves();
+		return 0;
+	}
 
 	bool bEndMove = (pPathPlot == pDestPlot);
 	bool bMoved = UnitMove(pPathPlot, iFlags & MOVE_UNITS_THROUGH_ENEMY, NULL, bEndMove);

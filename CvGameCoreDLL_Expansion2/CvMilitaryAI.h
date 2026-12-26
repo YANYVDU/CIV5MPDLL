@@ -10,6 +10,12 @@
 #ifndef CIV5_MILITARY_AI_H
 #define CIV5_MILITARY_AI_H
 
+#include "SPWarLosses.h"
+#include "SPCampaignMemory.h"
+#include "SPRegroup.h"
+
+struct SPMilitaryPlan;
+
 enum DefenseState
 {
     NO_DEFENSE_STATE = -1,
@@ -183,6 +189,20 @@ public:
 		m_eArmyTypeBeingBuilt =  NO_ARMY_TYPE;
 	}
 	void DoTurn();
+	void RecordSPCombat(PlayerTypes enemy, bool lost);
+	int GetSPWarPressure(PlayerTypes enemy) const;
+	int GetSPRecentLosses(PlayerTypes enemy) const;
+	void RecordSPCityChange(int plotIndex, bool gained, bool conquest);
+	int GetSPReversals(int plotIndex) const;
+	int GetSPLossAge(int plotIndex) const;
+	void RecordSPRecruit(CvUnit& unit, bool paid);
+	int GetSPBudgetPressure(PlayerTypes enemy) const;
+	int GetSPStalemate(PlayerTypes enemy) const;
+	bool ShouldSPRegroup(PlayerTypes enemy) const;
+	bool IsSPRebuilding(PlayerTypes enemy) const;
+	bool IsSPResuming(PlayerTypes enemy) const;
+	int GetSPFrontStretch(CvPlot* target) const;
+	int GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const;
 #if defined(MOD_API_EXTENSIONS)
 	void UseStrategy(MilitaryAIStrategyTypes eStrategy, bool bUsingStrategy);
 #endif
@@ -300,6 +320,8 @@ public:
 private:
 
 	// Functions to process a turn
+	void ResetSPMemory();
+	SPWarLosses::Totals RecentSPCombat(PlayerTypes enemy) const;
 	void UpdateBaseData();
 	void ScanForBarbarians();
 	void UpdateThreats();
@@ -308,7 +330,10 @@ private:
 	void UpdateWars();
 	void UpdateDefenseState();
 	void WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
-	void UpdateMilitaryStrategies();
+	void UpdateMilitaryStrategies(const SPMilitaryPlan& plan);
+	void UpdateSPBudget(const SPMilitaryPlan& plan);
+	SPReplacementBudget::WarDemand GetSPWarDemand() const;
+	void RebuildSPArmy(const SPMilitaryPlan& plan);
 	void UpdateOperations();
 	CvAIOperation* FindWarOperation(AIOperationTypes eType);
 	bool IsNeededAtHome();
@@ -327,7 +352,7 @@ private:
 	// Logging functions
 	void LogStrategy(MilitaryAIStrategyTypes eStrategy, bool bValue);
 	void LogWarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
-	void LogMilitaryStatus();
+	void LogMilitaryStatus(const SPMilitaryPlan& plan);
 	void LogAvailableForces();
 	void LogScrapUnit(UnitHandle pUnit, bool bDeficit, bool bConquest);
 	void LogAttackTargets(AIOperationTypes eAIOperationType, PlayerTypes eEnemy, CvWeightedVector<CvMilitaryTarget, SAFE_ESTIMATE_NUM_CITIES* 10, true>& weightedTargetList);
@@ -370,6 +395,12 @@ private:
 	int m_iNumNavalAttacksRequested;
 	DefenseState m_eLandDefenseState;
 	DefenseState m_eNavalDefenseState;
+
+	SPWarLosses m_spWarLosses[MAX_MAJOR_CIVS];
+	SPCampaignMemory m_spCampaign;
+	SPReplacementBudget m_spBudget;
+	SPCampaignProgress m_spProgress[MAX_MAJOR_CIVS];
+	SPRegroup::Cycle m_spCycles[MAX_MAJOR_CIVS];
 };
 
 namespace MilitaryAIHelpers
