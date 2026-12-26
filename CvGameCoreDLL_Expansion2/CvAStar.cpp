@@ -2868,7 +2868,7 @@ int BuildRouteCost(CvAStarNode* parent, CvAStarNode* node, int data, const void*
 	}
 
 	// if the tile already been tagged for building a road, then provide a discount
-	if(pPlot->GetBuilderAIScratchPadTurn() == GC.getGame().getGameTurn() && pPlot->GetBuilderAIScratchPadPlayer() == ePlayer)
+	if(!(iFlags & PATH_BUILD_ROUTE_BY_LABOR_POWER) && pPlot->GetBuilderAIScratchPadTurn() == GC.getGame().getGameTurn() && pPlot->GetBuilderAIScratchPadPlayer() == ePlayer)
 	{
 		iMaxValue = (int)(iMaxValue * PATH_BUILD_ROUTE_ALREADY_FLAGGED_DISCOUNT);
 	}
@@ -2910,6 +2910,11 @@ int BuildRouteValid(CvAStarNode* parent, CvAStarNode* node, int data, const void
 	}
 
 	PlayerTypes ePlotOwnerPlayer = pNewPlot->getOwner();
+	if((iFlags & PATH_BUILD_ROUTE_BY_LABOR_POWER) && ePlotOwnerPlayer != NO_PLAYER && atWar(pNewPlot->getTeam(), thisPlayer.getTeam()))
+	{
+		return pNewPlot->isCity() ? FALSE : TRUE;
+	}
+
 	if(ePlotOwnerPlayer != NO_PLAYER && !pNewPlot->IsFriendlyTerritory(ePlayer))
 	{
 		PlayerTypes eMajorPlayer = NO_PLAYER;

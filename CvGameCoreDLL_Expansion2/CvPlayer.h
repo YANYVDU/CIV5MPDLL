@@ -73,6 +73,7 @@ class CvProvinceChronicle;
 class CvMinorCivAI;
 class CvDealAI;
 class CvBuilderTaskingAI;
+class CvLaborPower;
 class CvDangerPlots;
 class CvCityConnections;
 class CvNotifications;
@@ -2939,6 +2940,7 @@ public:
 	CvMinorCivAI* GetMinorCivAI() const;
 	CvDealAI* GetDealAI() const;
 	CvBuilderTaskingAI* GetBuilderTaskingAI() const;
+	CvLaborPower* GetLaborPower() const;
 	CvCityConnections* GetCityConnections() const;
 	CvPlayerEspionage* GetEspionage() const;
 	CvEspionageAI* GetEspionageAI() const;
@@ -4249,6 +4251,7 @@ protected:
 
 	// Builder Tasking AI
 	CvBuilderTaskingAI* m_pBuilderTaskingAI;
+	CvLaborPower* m_pLaborPower;
 
 	// City Connections
 	CvCityConnections* m_pCityConnections;
