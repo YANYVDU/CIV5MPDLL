@@ -3328,6 +3328,11 @@ public:
 	int GetGlobalGrowthFoodNeededModifier() const;
 	void ChangeGlobalGrowthFoodNeededModifier(int iChange);
 
+	int GetPlagueThresholdModGlobal() const;
+	void ChangePlagueThresholdModGlobal(int iChange);
+	int GetPlagueTurnModGlobal() const;
+	void ChangePlagueTurnModGlobal(int iChange);
+
 	const std::vector<int>& GetSecondCapitals() const;
 	void AddSecondCapital(int iNewSecondCapitalID);
 	void RemoveSecondCapital(int iSecondCapitalID);
@@ -4382,6 +4387,8 @@ protected:
 	int m_iInstantResearchFromFriendlyGreatScientist = 0;
 
 	int m_iGlobalGrowthFoodNeededModifier = 0;
+	int m_iPlagueThresholdModGlobal = 0;
+	int m_iPlagueTurnModGlobal = 0;
 
 	int m_iBossLevel = 0;
 	int m_iNumGreatPersonSincePolicy = 0;
