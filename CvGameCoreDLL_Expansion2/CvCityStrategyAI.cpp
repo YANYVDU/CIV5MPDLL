@@ -6,6 +6,7 @@
 	All rights reserved. 
 	------------------------------------------------------------------------------------------------------- */
 #include "CvGameCoreDLLPCH.h"
+#include "CvBarbarianTribes.h"
 #include "ICvDLLUserInterface.h"
 #include "CvGameCoreUtils.h"
 #include "CvInternalGameCoreUtils.h"
@@ -797,6 +798,12 @@ double CvCityStrategyAI::GetDeficientYieldValue(YieldTypes eYieldType)
 /// Pick the next build for a city (unit, building or wonder)
 void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgnoreBldg /* = NO_BUILDING */, UnitTypes eIgnoreUnit/*  = NO_UNIT */)
 {
+	if(m_pCity->isBarbarian() && CvBarbarianTribes::IsEnabled())
+	{
+		CvBarbarianTribes::DoCityProduction(m_pCity);
+		return;
+	}
+
 	RandomNumberDelegate fcn;
 	int iBldgLoop, iUnitLoop, iProjectLoop, iProcessLoop, iTempWeight;
 	CvCityBuildable buildable;
@@ -3252,6 +3259,10 @@ bool CityStrategyAIHelpers::IsTestCityStrategy_CoastCity(CvCity* pCity)
 bool CityStrategyAIHelpers::IsTestCityStrategy_ManyTechsStolen(CvCity* pCity)
 {
 	PlayerTypes ePlayer = pCity->getOwner();
+	// The city's espionage lists have entries for major civilizations only, but city-states and barbarians own cities too
+	if (ePlayer < 0 || ePlayer >= MAX_MAJOR_CIVS)
+		return false;
+
 	CvEspionageAI* pEspionageAI = GET_PLAYER(ePlayer).GetEspionageAI();
 	CvCityEspionage* pCityEspionage = pCity->GetCityEspionage();
 	float fRatio = 0.0;

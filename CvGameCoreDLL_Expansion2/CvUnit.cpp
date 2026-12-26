@@ -32,6 +32,7 @@
 #include <set>
 #include "FStlContainerSerialization.h"
 #include "CvUnitMission.h"
+#include "CvNationalMilitaryDispatcher.h"
 #include "CvUnitCombat.h"
 #include "CvPromotionRank.h"
 #include "CvUnitPromotionEffects.h"
@@ -49,6 +50,7 @@
 #include "CvDllCity.h"
 #include "CvGameQueries.h"
 #include "CvBarbarians.h"
+#include "CvBarbarianTribes.h"
 
 
 
@@ -613,6 +615,12 @@ CvUnit::CvUnit() :
 	, m_missionAIUnit()
 	, m_eActivityType("CvUnit::m_eActivityType", m_syncArchive, true)
 	, m_eAutomateType("CvUnit::m_eAutomateType", m_syncArchive)
+	, m_iProvinceLevy("CvUnit::m_iProvinceLevy", m_syncArchive)
+	, m_iLevyTarget("CvUnit::m_iLevyTarget", m_syncArchive)
+	, m_iProvinceTask("CvUnit::m_iProvinceTask", m_syncArchive)
+	, m_iTaskProvince("CvUnit::m_iTaskProvince", m_syncArchive)
+	, m_iTaskPriority("CvUnit::m_iTaskPriority", m_syncArchive)
+	, m_iHomeProvince("CvUnit::m_iHomeProvince", m_syncArchive)
 	, m_eUnitAIType("CvUnit::m_eUnitAIType", m_syncArchive)
 	, m_thisHandle(this)
 	, m_bWaitingForMove(false)
@@ -651,9 +659,15 @@ CvUnit::~CvUnit()
 
 
 //	--------------------------------------------------------------------------------
-void CvUnit::init(int iID, UnitTypes eUnit, UnitAITypes eUnitAI, PlayerTypes eOwner, int iX, int iY, DirectionTypes eFacingDirection, bool bNoMove, bool bSetupGraphical, int iMapLayer /*= DEFAULT_UNIT_MAP_LAYER*/, int iNumGoodyHutsPopped)
+void CvUnit::init(int iID, UnitTypes eUnit, UnitAITypes eUnitAI, PlayerTypes eOwner, int iX, int iY, DirectionTypes eFacingDirection, bool bNoMove, bool bSetupGraphical, int iMapLayer /*= DEFAULT_UNIT_MAP_LAYER*/, int iNumGoodyHutsPopped, bool bProtectedUpgrade)
 {
+	// Creation hooks run before convert() transfers the original unit's promotions.
+	// Only this replacement is protected, even if a hook creates another unit.
+	m_bCreatingProtectedUpgrade = bProtectedUpgrade;
 	initWithNameOffset(iID, eUnit, -1, eUnitAI, eOwner, iX, iY, eFacingDirection, bNoMove, bSetupGraphical, iMapLayer, iNumGoodyHutsPopped);
+	// A script may still have killed the unit explicitly during UnitCreated.
+	if(bProtectedUpgrade && GET_PLAYER(eOwner).getUnit(iID) == this)
+		m_bCreatingProtectedUpgrade = false;
 }
 
 // ---------------------------------------------------------------------------------
@@ -974,7 +988,8 @@ void CvUnit::initWithNameOffset(int iID, UnitTypes eUnit, int iNameOffset, UnitA
 
 	// bonus xp in combat from handicap?
 	int iXPPercent = GC.getGame().getHandicapInfo().getAIFreeXPPercent();
-	if (iXPPercent && !kPlayer.isHuman() && /*kPlayer.GetID() < MAX_MAJOR_CIVS &&*/ canAcquirePromotionAny())
+	// With the rules for barbarian empires not for barbarians: the only ones who gain experience are kings, and the difficulty level does not make them learn faster
+	if (iXPPercent && !kPlayer.isHuman() && !CvBarbarianTribes::HasEmpireRules(getOwner()) && /*kPlayer.GetID() < MAX_MAJOR_CIVS &&*/ canAcquirePromotionAny())
 	{
 		changeExperiencePercent(iXPPercent);
 	}
@@ -1674,6 +1689,12 @@ if (MOD_API_UNIT_CANNOT_BE_RANGED_ATTACKED)
 	m_iMissionTimer = 0;
 	m_eActivityType = ACTIVITY_AWAKE;
 	m_eAutomateType = NO_AUTOMATE;
+	m_iProvinceLevy = -1;
+	m_iLevyTarget = -1;
+	m_iProvinceTask = 0;      // PROVINCE_TASK_NONE
+	m_iTaskProvince = -1;
+	m_iTaskPriority = 0;
+	m_iHomeProvince = -1;
 
 	m_kLastPath.clear();
 	m_uiLastPathCacheDest = (uint)-1;
@@ -1730,6 +1751,10 @@ if (MOD_API_UNIT_CANNOT_BE_RANGED_ATTACKED)
 
 	m_iMeleeAttackCityReduceDamage = 0;
 	m_iMeleeAttackUnitReduceDamage = 0;
+
+	m_kPromotionEffects = PromotionEffects();
+	m_iBarbarianTribe = -1;
+	m_bKeepInMemory = false;
 
 	m_iHeavyChargeAddMoves = 0;
 	m_iHeavyChargeExtraDamage = 0;
@@ -1974,6 +1999,7 @@ void CvUnit::convert(CvUnit* pUnit, bool bIsUpgrade)
 	pPlot = plot();
 
 	// Transfer Promotions over
+	bool bKeepBaseCombat = false;
 	std::vector<PromotionTypes> NewPromotions;
 	NewPromotions.clear();
 	for(int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
@@ -2030,6 +2056,14 @@ void CvUnit::convert(CvUnit* pUnit, bool bIsUpgrade)
 #endif
 
 			setHasPromotion(ePromotion, bGivePromotion);
+			if(bIsUpgrade && bGivePromotion && pUnit->isHasPromotion(ePromotion))
+			{
+				bKeepBaseCombat = bKeepBaseCombat || pkPromotionInfo->IsKeepBaseCombatOnUpgrade();
+#ifdef MOD_GLOBAL_PROMOTIONS_REMOVAL
+				if(pkPromotionInfo->CanAutoRemove())
+					SetPromotionTurnsRemaining(ePromotion, pUnit->GetPromotionTurnsRemaining(ePromotion));
+#endif
+			}
 		}
 	}
 
@@ -2140,6 +2174,8 @@ void CvUnit::convert(CvUnit* pUnit, bool bIsUpgrade)
 #endif
 	setFacingDirection(pUnit->getFacingDirection(false));
 	SetBeenPromotedFromGoody(pUnit->IsHasBeenPromotedFromGoody());
+	if(bIsUpgrade && (pUnit->m_iFlags & UNITFLAG_FIRST_ATTACK_SPENT))
+		m_iFlags = m_iFlags | UNITFLAG_FIRST_ATTACK_SPENT;
 	SetTourismBlastStrength(pUnit->GetTourismBlastStrength());
 
 #if defined(MOD_ROG_CORE)
@@ -2175,6 +2211,17 @@ void CvUnit::convert(CvUnit* pUnit, bool bIsUpgrade)
 	ChangeNumGoodyHutsPopped(pUnit->GetNumGoodyHutsPopped());
 
 	setMaxHitPointsChangeFromRazedCityPop(pUnit->getMaxHitPointsChangeFromRazedCityPop());
+
+	// Each upgrade in the line can inherit a higher strength and more Moves from the previous unit, and does not lose the ocean.
+	if(bKeepBaseCombat)
+	{
+		SetBaseCombatStrength(std::max((int)m_iBaseCombat, (int)pUnit->m_iBaseCombat));
+		if(m_iBaseRangedCombat > 0)
+			SetBaseRangedCombatStrength(std::max(m_iBaseRangedCombat, pUnit->m_iBaseRangedCombat));
+		RaiseOwnMoves(pUnit->GetOwnMoves());
+		if(!pUnit->isTerrainImpassable((TerrainTypes)GC.getDEEP_WATER_TERRAIN()))
+			LiftOceanBan();
+	}
 
 	SetCombatStrengthChangeFromKilledUnits(pUnit->GetCombatStrengthChangeFromKilledUnits());
 	SetRangedCombatStrengthChangeFromKilledUnits(pUnit->GetRangedCombatStrengthChangeFromKilledUnits());
@@ -2300,6 +2347,8 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 	// If a player killed this Unit...
 	if(ePlayer != NO_PLAYER)
 	{
+		CvBarbarianTribes::DoKingBeaten(this, ePlayer);
+
 		if(!isBarbarian() && !GET_PLAYER(ePlayer).isBarbarian())
 		{
 			// Notify Diplo AI that damage has been done
@@ -2359,7 +2408,7 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 	}
 #endif
 
-	if(bDelay)
+	if(bDelay || m_bKeepInMemory)
 	{
 		startDelayedDeath();
 		return;
@@ -2484,6 +2533,10 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 
 	CvUnitCaptureDefinition kCaptureDef;
 	getCaptureDefinition(&kCaptureDef);
+	CvBarbarianTribes::Turncoat kTurncoat;
+	const bool bTurncoat = CvBarbarianTribes::GetTurncoat(*this, kTurncoat);
+	if(bTurncoat)
+		kCaptureDef.eCapturingPlayer = NO_PLAYER;	// Nobody gets it twice
 	
 #if defined(MOD_EVENTS_UNIT_CAPTURE)
 	if (MOD_EVENTS_UNIT_CAPTURE && (kCaptureDef.eCapturingPlayer != NO_PLAYER && kCaptureDef.eCaptureUnitType != NO_UNIT)) {
@@ -2583,6 +2636,8 @@ void CvUnit::kill(bool bDelay, PlayerTypes ePlayer /*= NO_PLAYER*/)
 
 	// Create the captured unit that will replace this unit (if the capture definition is valid)
 	CvUnit::createCaptureUnit(kCaptureDef);
+	if(bTurncoat)
+		CvBarbarianTribes::AddTurncoat(kTurncoat);
 
 	if(GC.getGame().getActivePlayer() == kCaptureDef.eOldPlayer)
 	{
@@ -2704,7 +2759,8 @@ CvUnit *CvUnit::createCaptureUnit(const CvUnitCaptureDefinition &kCaptureDef)
 		pkCapturedUnit->SetIsNewCapture(true);
 		try // kCaptureDef.pCapturingUnit may not a valid pointer. For safety, try catch.
 		{
-			if (pkCapturedUnit && pkCapturedUnit->IsCombatUnit() && kCaptureDef.pCapturingUnit != nullptr)
+			// The prize of a barbarian king learns nothing from him
+			if (pkCapturedUnit && pkCapturedUnit->IsCombatUnit() && !CvBarbarianTribes::HasEmpireRules(pkCapturedUnit->getOwner()) && kCaptureDef.pCapturingUnit != nullptr)
 			{
 				pkCapturedUnit->setExperienceTimes100(kCaptureDef.pCapturingUnit->getExperienceTimes100() / 4);
 				pkCapturedUnit->setLevel(1);
@@ -2881,6 +2937,19 @@ CvUnit *CvUnit::createCaptureUnit(const CvUnitCaptureDefinition &kCaptureDef)
 }
 
 #ifdef MOD_GLOBAL_PROMOTIONS_REMOVAL
+int CvUnit::GetPromotionTurnsRemaining(PromotionTypes ePromotion) const
+{
+	const auto it = m_mapAutoRemovePromotions.find(ePromotion);
+	return it != m_mapAutoRemovePromotions.end() ? it->second.m_iTurnToRemove : -1;
+}
+
+void CvUnit::SetPromotionTurnsRemaining(PromotionTypes ePromotion, int iTurns)
+{
+	auto it = m_mapAutoRemovePromotions.find(ePromotion);
+	if(it != m_mapAutoRemovePromotions.end() && iTurns > 0)
+		it->second.m_iTurnToRemove = iTurns;
+}
+
 bool CvUnit::CanRemoveDebuff(AutoRemoveInfo& kAutoRemoveInfo) const
 {
 	if (kAutoRemoveInfo.m_iTurnToRemove > 0) kAutoRemoveInfo.m_iTurnToRemove--;
@@ -2949,6 +3018,9 @@ void CvUnit::doTurn()
 {
 	VALIDATE_OBJECT
 	CvAssertMsg(!IsDead(), "isDead did not return false as expected");
+
+	if(m_iFlags & UNITFLAG_FIRST_ATTACK_SPENT)
+		m_iFlags = m_iFlags & ~UNITFLAG_FIRST_ATTACK_SPENT;
 
 	// Wake unit if skipped last turn
 	ActivityTypes eActivityType = GetActivityType();
@@ -3449,7 +3521,7 @@ bool CvUnit::canDoCommand(CommandTypes eCommand, int iData1, int iData2, bool bT
 		break;
 
 	case COMMAND_STOP_AUTOMATION:
-		if(IsAutomated())
+		if(IsAutomated() || HasProvinceOrder())
 		{
 			return true;
 		}
@@ -3496,6 +3568,13 @@ void CvUnit::doCommand(CommandTypes eCommand, int iData1, int iData2)
 
 	if(canDoCommand(eCommand, iData1, iData2))
 	{
+		if (HasProvinceOrder() && (eCommand == COMMAND_WAKE || eCommand == COMMAND_CANCEL || eCommand == COMMAND_CANCEL_ALL
+			|| eCommand == COMMAND_STOP_AUTOMATION || eCommand == COMMAND_AUTOMATE))
+		{
+			CancelProvinceOrder(true);
+			// Cancellation already cleared the queue; never pop an empty queue.
+			if (eCommand == COMMAND_CANCEL || eCommand == COMMAND_CANCEL_ALL) return;
+		}
 		switch(eCommand)
 		{
 		case COMMAND_PROMOTION:
@@ -4124,8 +4203,8 @@ bool CvUnit::canMoveInto(const CvPlot& plot, byte bMoveFlags) const
 		return false;
 	}
 
-	// Barbarians have special restrictions early in the game
-	if(isBarbarian() && (GC.getGame().getGameTurn() < GC.getGame().GetBarbarianReleaseTurn()) && (plot.isOwned()))
+	// Barbarians have special restrictions early in the game, but not around their own cities
+	if(isBarbarian() && (GC.getGame().getGameTurn() < GC.getGame().GetBarbarianReleaseTurn()) && (plot.isOwned()) && !(plot.getOwner() == getOwner() && CvBarbarianTribes::HasEmpireRules(getOwner())))
 	{
 		return false;
 	}
@@ -4707,7 +4786,14 @@ void CvUnit::move(CvPlot& targetPlot, bool bShow)
 		setMoves(GC.getUNIT_MOVES_AFTER_DISEMBARK());
 	}
 #endif
+	const IDInfo kThis = GetIDInfo();
+	const bool bMoveShot = GetMoveShotDamagePercent() > 0;
 	setXY(targetPlot.getX(), targetPlot.getY(), true, true, bShow && targetPlot.isVisibleToWatchingHuman(), bShow);
+
+	// Entering a tile can be the end of a unit, so look it up again
+	CvUnit* pShooter = bMoveShot ? ::getUnit(kThis) : NULL;
+	if(pShooter != NULL)
+		CvUnitCombat::DoMoveShot(*pShooter);
 }
 
 
@@ -5260,6 +5346,11 @@ bool CvUnit::canGift(bool bTestVisible, bool bTestTransport) const
 	// Minors
 	if(GET_PLAYER(pPlot->getOwner()).isMinorCiv())
 	{
+		// Cannot gift to a city-state that already has a permanent ally
+		if (MOD_GLOBAL_SUZERAIN && GET_PLAYER(pPlot->getOwner()).GetMinorCivAI()->HasPermanentAlly()
+			&& !GET_PLAYER(getOwner()).IsPermanentAlly(pPlot->getOwner()))
+			return false;
+
 		// No settlers
 		if(isFound() || IsFoundAbroad())
 			return false;
@@ -5399,6 +5490,11 @@ bool CvUnit::CanDistanceGift(PlayerTypes eToPlayer) const
 	// Minors
 	if(GET_PLAYER(eToPlayer).isMinorCiv())
 	{
+		// Cannot gift to a city-state that already has a permanent ally
+		if (MOD_GLOBAL_SUZERAIN && GET_PLAYER(eToPlayer).GetMinorCivAI()->HasPermanentAlly()
+			&& !GET_PLAYER(getOwner()).IsPermanentAlly(eToPlayer))
+			return false;
+
 		// No settlers
 		if(isFound() || IsFoundAbroad())
 			return false;
@@ -5951,6 +6047,12 @@ int CvUnit::GetCaptureChance(CvUnit *pEnemy)
 			int iTheirCombat = pkEnemyInfo->GetCombat();
 
 			if (pEnemy->GetCannotBeCaptured())
+			{
+				return 0;
+			}
+
+			// A wild king at sea can learn to board ships, but a king who was won over never becomes a barbarian again
+			if (isBarbarian() && CvBarbarianTribes::GetKingUnit(*pEnemy) != NO_UNIT)
 			{
 				return 0;
 			}
@@ -7010,7 +7112,7 @@ int CvUnit::GetBarbarianCombatBonusTotal() const
 
 	if(GC.getGame().isOption(GAMEOPTION_RAGING_BARBARIANS))
 	{
-		iTotalBonus += 25;
+		iTotalBonus += GC.getBARBARIAN_RAGING_COMBAT_MODIFIER();
 	}
 	return iTotalBonus;
 }
@@ -8641,6 +8743,8 @@ void CvUnit::DoAttrition()
 {
 	CvPlot* pPlot = plot();
 	CvString strAppendText;
+	// Repairs come first, so a fortress cannot fall to losses that its garrison makes up for
+	int iRepairs = GetFortressHeal();
 
 	if(!IsInFriendlyTerritory())
 	{
@@ -8649,10 +8753,12 @@ void CvUnit::DoAttrition()
 			if(GC.getGame().randRangeExclusive(0, 100, CvSeeder::fromRaw(0x1a5c9e22).mix(GetID()).mix(plot()->GetPseudoRandomSeed()).mix(GC.getGame().getGameTurn())) < getEnemyDamageChance())
 			{
 				strAppendText =  GetLocalizedText("TXT_KEY_MISC_YOU_UNIT_WAS_DAMAGED_ATTRITION");
+				const int iLoss = std::max(0, getEnemyDamage() - iRepairs);
+				iRepairs = std::max(0, iRepairs - getEnemyDamage());
 #if defined(MOD_API_UNIT_STATS)
-				changeDamage(getEnemyDamage(), NO_PLAYER, -1, 0.0, &strAppendText);
+				changeDamage(iLoss, NO_PLAYER, -1, 0.0, &strAppendText);
 #else
-				changeDamage(getEnemyDamage(), NO_PLAYER, 0.0, &strAppendText);
+				changeDamage(iLoss, NO_PLAYER, 0.0, &strAppendText);
 #endif
 			}
 		}
@@ -8661,14 +8767,19 @@ void CvUnit::DoAttrition()
 			if(GC.getGame().randRangeExclusive(0, 100, CvSeeder::fromRaw(0x1a5c9e23).mix(GetID()).mix(plot()->GetPseudoRandomSeed()).mix(GC.getGame().getGameTurn())) < getNeutralDamageChance())
 			{
 				strAppendText =  GetLocalizedText("TXT_KEY_MISC_YOU_UNIT_WAS_DAMAGED_ATTRITION");
+				const int iLoss = std::max(0, getNeutralDamage() - iRepairs);
+				iRepairs = std::max(0, iRepairs - getNeutralDamage());
 #if defined(MOD_API_UNIT_STATS)
-				changeDamage(getNeutralDamage(), NO_PLAYER, -1, 0.0, &strAppendText);
+				changeDamage(iLoss, NO_PLAYER, -1, 0.0, &strAppendText);
 #else
-				changeDamage(getNeutralDamage(), NO_PLAYER, 0.0, &strAppendText);
+				changeDamage(iLoss, NO_PLAYER, 0.0, &strAppendText);
 #endif
 			}
 		}
 	}
+
+	if(iRepairs > 0)
+		changeDamage(-std::min(iRepairs, getDamage()));
 
 #if defined(MOD_API_PLOT_BASED_DAMAGE)
 	if (MOD_API_PLOT_BASED_DAMAGE) {
@@ -10587,8 +10698,8 @@ bool CvUnit::canPillage(const CvPlot* pPlot) const
 
 	if(isBarbarian())
 	{
-		// barbarian boats not allowed to pillage, as they're too annoying :)
-		if (getDomainType() == DOMAIN_SEA)
+		// barbarian boats not allowed to pillage, as they're too annoying :) Only those of a king are
+		if (getDomainType() == DOMAIN_SEA && CvBarbarianTribes::FindTribe(*this) == NULL)
 			return false;
 
 		// barbs can't pillage camps yo
@@ -10690,10 +10801,61 @@ bool CvUnit::canPillage(const CvPlot* pPlot) const
 
 
 //	--------------------------------------------------------------------------------
+/// Gold for pillaging the improvement on this tile
+void CvUnit::DoPillageGold(CvPlot& kPlot)
+{
+	VALIDATE_OBJECT
+	const ImprovementTypes eImprovement = kPlot.getImprovementType();
+	CvImprovementEntry* pkImprovement = GC.getImprovementInfo(eImprovement);
+	if(pkImprovement == NULL)
+		return;
+
+	// TODO: add scripting support for "doPillageGold"
+	int iPillageGold = GC.getGame().randRangeExclusive(0, pkImprovement->GetPillageGold(), CvSeeder::fromRaw(0x1a5c9e24).mix(GetID()).mix(kPlot.GetPseudoRandomSeed()));
+	iPillageGold += GC.getGame().randRangeExclusive(0, pkImprovement->GetPillageGold(), CvSeeder::fromRaw(0x1a5c9e25).mix(GetID()).mix(kPlot.GetPseudoRandomSeed()));
+
+#if defined(MOD_EVENTS_UNIT_ACTIONS)
+	if (MOD_EVENTS_UNIT_ACTIONS) {
+		int iValue = 0;
+		if (GAMEEVENTINVOKE_VALUE(iValue, GAMEEVENT_UnitPillageGold, getOwner(), GetID(), eImprovement, pkImprovement->GetPillageGold()) == GAMEEVENTRETURN_VALUE) {
+			iPillageGold = iValue;
+			CUSTOMLOG("Pillage gold is %i", iPillageGold);
+		}
+	}
+#endif
+
+	iPillageGold += ((getPillageChange() + m_kPromotionEffects.iImprovementPillageGoldModifier) * iPillageGold) / 100;
+
+#if defined(MOD_API_EXTENSIONS)
+	// Trust the modder if they set negative gold
+	if (iPillageGold != 0)
+#else
+	if (iPillageGold > 0)
+#endif
+	{
+		CvString strBuffer;
+		GET_PLAYER(getOwner()).GetTreasury()->ChangeGold(iPillageGold);
+
+		if(getOwner() == GC.getGame().getActivePlayer())
+		{
+			strBuffer = GetLocalizedText("TXT_KEY_MISC_PLUNDERED_GOLD_FROM_IMP", iPillageGold, pkImprovement->GetTextKey());
+			DLLUI->AddUnitMessage(0, GetIDInfo(), getOwner(), true, GC.getEVENT_MESSAGE_TIME(), strBuffer/*, "AS2D_PILLAGE", MESSAGE_TYPE_INFO, m_pUnitInfo->GetButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pPlot->getX(), pPlot->getY()*/);
+			MILITARYLOG(getOwner(), strBuffer.c_str(), plot(), plot()->getOwner());
+		}
+
+		if(kPlot.isOwned() && kPlot.getOwner() == GC.getGame().getActivePlayer())
+		{
+			strBuffer = GetLocalizedText("TXT_KEY_MISC_IMP_DESTROYED", pkImprovement->GetTextKey(), getNameKey(), getVisualCivAdjective(kPlot.getTeam()));
+			DLLUI->AddPlotMessage(0, kPlot.GetPlotIndex(), kPlot.getOwner(), false, GC.getEVENT_MESSAGE_TIME(), strBuffer/*, "AS2D_PILLAGED", MESSAGE_TYPE_INFO, m_pUnitInfo->GetButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), pPlot->getX(), pPlot->getY(), true, true*/);
+			MILITARYLOG(kPlot.getOwner(), strBuffer.c_str(), &kPlot, plot()->getOwner());
+		}
+	}
+}
+
+//	--------------------------------------------------------------------------------
 bool CvUnit::pillage()
 {
 	VALIDATE_OBJECT
-	CvString strBuffer;
 
 	ImprovementTypes eTempImprovement = NO_IMPROVEMENT;
 
@@ -10789,47 +10951,7 @@ bool CvUnit::pillage()
 				}
 			}
 #endif
-				int iPillageGold = 0;
-
-				// TODO: add scripting support for "doPillageGold"
-				iPillageGold = GC.getGame().randRangeExclusive(0, pkImprovement->GetPillageGold(), CvSeeder::fromRaw(0x1a5c9e24).mix(GetID()).mix(plot()->GetPseudoRandomSeed()));
-				iPillageGold += GC.getGame().randRangeExclusive(0, pkImprovement->GetPillageGold(), CvSeeder::fromRaw(0x1a5c9e25).mix(GetID()).mix(plot()->GetPseudoRandomSeed()));
-
-#if defined(MOD_EVENTS_UNIT_ACTIONS)
-				if (MOD_EVENTS_UNIT_ACTIONS) {
-					int iValue = 0;
-					if (GAMEEVENTINVOKE_VALUE(iValue, GAMEEVENT_UnitPillageGold, getOwner(), GetID(), eTempImprovement, pkImprovement->GetPillageGold()) == GAMEEVENTRETURN_VALUE) {
-						iPillageGold = iValue;
-						CUSTOMLOG("Pillage gold is %i", iPillageGold);
-					}
-				}
-#endif
-
-				iPillageGold += (getPillageChange() * iPillageGold) / 100;
-
-#if defined(MOD_API_EXTENSIONS)
-				// Trust the modder if they set negative gold
-				if (iPillageGold != 0)
-#else
-				if (iPillageGold > 0)
-#endif
-				{
-					GET_PLAYER(getOwner()).GetTreasury()->ChangeGold(iPillageGold);
-
-					if(getOwner() == GC.getGame().getActivePlayer())
-					{
-						strBuffer = GetLocalizedText("TXT_KEY_MISC_PLUNDERED_GOLD_FROM_IMP", iPillageGold, pkImprovement->GetTextKey());
-						DLLUI->AddUnitMessage(0, GetIDInfo(), getOwner(), true, GC.getEVENT_MESSAGE_TIME(), strBuffer/*, "AS2D_PILLAGE", MESSAGE_TYPE_INFO, m_pUnitInfo->GetButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_GREEN"), pPlot->getX(), pPlot->getY()*/);
-						MILITARYLOG(getOwner(), strBuffer.c_str(), plot(), plot()->getOwner());
-					}
-
-					if(pPlot->isOwned() && pPlot->getOwner() == GC.getGame().getActivePlayer())
-					{
-						strBuffer = GetLocalizedText("TXT_KEY_MISC_IMP_DESTROYED", pkImprovement->GetTextKey(), getNameKey(), getVisualCivAdjective(pPlot->getTeam()));
-						DLLUI->AddPlotMessage(0, pPlot->GetPlotIndex(), pPlot->getOwner(), false, GC.getEVENT_MESSAGE_TIME(), strBuffer/*, "AS2D_PILLAGED", MESSAGE_TYPE_INFO, m_pUnitInfo->GetButton(), (ColorTypes)GC.getInfoTypeForString("COLOR_RED"), pPlot->getX(), pPlot->getY(), true, true*/);
-						MILITARYLOG(pPlot->getOwner(), strBuffer.c_str(), pPlot, plot()->getOwner());
-					}
-				}
+				DoPillageGold(*pPlot);
 			}
 
 #if !defined(NO_ACHIEVEMENTS)
@@ -10909,16 +11031,16 @@ bool CvUnit::pillage()
 	{
 		DoAdjacentPlotDamage(pPlot, getAOEDamageOnPillage());
 
-		if (hasHealOnPillage())
+		HealFromPillagedImprovement();
+		if(m_kPromotionEffects.iPillageExtraPlots > 0 && !IsDead() && !isDelayedDeath() && pPlot->getTeam() != getTeam())
 		{
-			// completely heal unit
-			changeDamage(-getDamage());
+			CvCity* pCity = pPlot->getWorkingCity();
+			if(pCity != NULL && pCity->getOwner() == pPlot->getOwner())
+				PillageExtraImprovements(*pCity, m_kPromotionEffects.iPillageExtraPlots);
 		}
-		else
-		{
-			int iHealAmount = min(getDamage(), GC.getPILLAGE_HEAL_AMOUNT());
-			changeDamage(-iHealAmount);
-		}
+
+		if(!IsDead() && !isDelayedDeath())
+			CvBarbarianTribes::DoPillaged(*this, eTempImprovement);
 	}
 
 	return true;
@@ -12959,8 +13081,9 @@ void CvUnit::PerformCultureBomb(int iRadius)
 	}
 
 	// Keep track of got hit by this so we can figure the diplo ramifications later
-	FStaticVector<bool, MAX_CIV_PLAYERS, true, c_eCiv5GameplayDLL, 0> vePlayersBombed;
-	for(int iPlayerLoop = 0; iPlayerLoop < MAX_CIV_PLAYERS; iPlayerLoop++)
+	// Barbarians can own land too, so they need an entry
+	FStaticVector<bool, MAX_PLAYERS, true, c_eCiv5GameplayDLL, 0> vePlayersBombed;
+	for(int iPlayerLoop = 0; iPlayerLoop < MAX_PLAYERS; iPlayerLoop++)
 	{
 		vePlayersBombed.push_back(false);
 	}
@@ -13592,6 +13715,12 @@ bool CvUnit::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestVisible,
 		}
  	}
 
+	// The promotion tells the player why this is missing. A button that is only greyed out would blame the border
+	if(pkBuildInfo->GetCooldownPromotion() != NO_PROMOTION && isHasPromotion((PromotionTypes)pkBuildInfo->GetCooldownPromotion()))
+	{
+		return false;
+	}
+
 	if(!bTestVisible)
 	{
 		// check for any other units working in this plot
@@ -13849,6 +13978,21 @@ bool CvUnit::build(BuildTypes eBuild)
 			if(GC.getLogging() && GC.getAILogging())
 			{
 				LogWorkerEvent(eBuild, false);
+			}
+		}
+
+		if(pkBuildInfo && pkBuildInfo->GetCooldownPromotion() != NO_PROMOTION)
+		{
+			setHasPromotion((PromotionTypes)pkBuildInfo->GetCooldownPromotion(), true);
+		}
+
+		// Scripts may have put a fortress here when the improvement was finished
+		if(pkBuildInfo && pkBuildInfo->GetGarrisonUnitClass() != NO_UNITCLASS && pPlot->GetFortress() == NULL)
+		{
+			const UnitTypes eGarrison = (UnitTypes)kPlayer.getCivilizationInfo().getCivilizationUnits(pkBuildInfo->GetGarrisonUnitClass());
+			if(eGarrison != NO_UNIT)
+			{
+				kPlayer.initUnit(eGarrison, pPlot->getX(), pPlot->getY());
 			}
 		}
 
@@ -14405,9 +14549,14 @@ bool CvUnit::CanUpgradeInTerritory(bool bOnlyTestVisible) const
 
 //	--------------------------------------------------------------------------------
 /// What UnitType does this Unit upgrade into?
+//--------------------------------------------------------------------------------
 UnitTypes CvUnit::GetUpgradeUnitType() const
 {
 	VALIDATE_OBJECT
+	// A barbarian king stays who he is and grows stronger instead (CvBarbarianTribes::BeginTurn)
+	if(CvBarbarianTribes::IsKing(this))
+		return NO_UNIT;
+
 	UnitTypes eUpgradeUnitType = NO_UNIT;
 	CvPlayerAI &kPlayer = GET_PLAYER(getOwner());
 
@@ -14484,7 +14633,7 @@ int CvUnit::upgradePrice(UnitTypes eUnit) const
 
 	CvPlayerAI& kPlayer = GET_PLAYER(getOwner());
 
-	iPrice += (std::max(0, (kPlayer.getProductionNeeded(eUnit) - kPlayer.getProductionNeeded(getUnitType()))) * /*2*/ GC.getUNIT_UPGRADE_COST_PER_PRODUCTION());
+	iPrice += (std::max(0, (kPlayer.getProductionNeeded(eUnit) - kPlayer.getProductionNeeded(CvBarbarianTribes::GetLineUnit(getUnitType())))) * /*2*/ GC.getUNIT_UPGRADE_COST_PER_PRODUCTION());
 
 	// Upgrades for later units are more expensive
 	const TechTypes eTech = (TechTypes) pkUnitInfo->GetPrereqAndTech();
@@ -14589,7 +14738,7 @@ CvUnit* CvUnit::DoUpgradeTo(UnitTypes eUnitType, bool bFree)
 #endif
 
 	// Add newly upgraded Unit & kill the old one
-	CvUnit* pNewUnit = thisPlayer.initUnit(eUnitType, getX(), getY(), NO_UNITAI, NO_DIRECTION, false, false);
+	CvUnit* pNewUnit = thisPlayer.initUnitForUpgrade(*this, eUnitType, getX(), getY(), NO_UNITAI);
 
 	if(NULL != pNewUnit)
 	{
@@ -15547,6 +15696,16 @@ void CvUnit::changeRangedSupportFireCount(int iChange)
 	CvAssert(getRangedSupportFireCount() >= 0);
 }
 
+//	--------------------------------------------------------------------------------
+/// Do the rules of support fire apply to a shot of this unit: free, at half its Combat Strength and never at a city?
+/// They always do for the shot before its melee attack. A unit whose promotion turns its Combat Strength into Ranged Strength
+/// can also be ordered to shoot, and that is an ordinary ranged attack.
+bool CvUnit::IsSupportShot(bool bBeforeMelee) const
+{
+	VALIDATE_OBJECT
+	return isRangedSupportFire() && (bBeforeMelee || m_kPromotionEffects.iRangedStrengthFromCombatPercent <= 0);
+}
+
 
 //	--------------------------------------------------------------------------------
 bool CvUnit::isFighting() const
@@ -15595,6 +15754,10 @@ int CvUnit::GetMaxHitPoints() const
 	iMaxHP += GetPerKillMaxHpBonus();
 	// Almaty: extra max HP from kills x surplus horses x percent (live, not cached at kill time)
 	iMaxHP += GetCSUAKillMaxHpBonus();
+	if(m_iBarbarianTribe >= 0)
+	{
+		iMaxHP += CvBarbarianTribes::GetExtraHitPoints(*this);
+	}
 
 	return iMaxHP;
 #else
@@ -15719,6 +15882,14 @@ int CvUnit::GetBaseCombatStrength(bool bIgnoreEmbarked) const
 		return GetEmbarkedUnitDefense() / 100;
 	}
 
+	return GetOwnBaseCombatStrength() + GetNearbyEnemyStrengthBonus();
+}
+
+//	--------------------------------------------------------------------------------
+/// Base combat strength without what nearby enemies add to it, and the same on land and at sea
+int CvUnit::GetOwnBaseCombatStrength() const
+{
+	VALIDATE_OBJECT
 	int iBase = m_iBaseCombat + m_iCombatStrengthChangeFromKilledUnits;
 	// Per Kill base combat is a flat addition: kills * promotionValue / 100
 	iBase += GetPerKillBaseCombatBonus();
@@ -15824,6 +15995,10 @@ int CvUnit::GetGenericMaxStrengthModifier(const CvUnit* pOtherUnit, const CvPlot
 	iModifier += GetCombatModifierFromBuilding();
 
 	CvPlayerAI& kPlayer = GET_PLAYER(getOwner());
+
+	// Dao grace: temporary empire-wide combat strength.
+	iModifier += kPlayer.GetDaoCombatModifier();
+
 	CvGameReligions* pReligions = GC.getGame().GetGameReligions();
 	ReligionTypes eFoundedReligion = pReligions->GetFounderBenefitsReligion(kPlayer.GetID());
 
@@ -16138,6 +16313,12 @@ int CvUnit::GetGenericMaxStrengthModifier(const CvUnit* pOtherUnit, const CvPlot
 	iModifier += GetCSUACombatBonusPerTechDifference(pOtherUnit, pBattlePlot);
 #endif
 
+	if(m_iBarbarianTribe >= 0)
+	{
+		const PlayerTypes eCityOwner = (pBattlePlot != NULL && pBattlePlot->isCity()) ? pBattlePlot->getOwner() : NO_PLAYER;
+		iModifier += CvBarbarianTribes::GetCombatModifier(*this, (pOtherUnit != NULL) ? pOtherUnit->getOwner() : eCityOwner);
+	}
+
 	return iModifier;
 }
 
@@ -16361,6 +16542,7 @@ int CvUnit::GetMaxAttackStrength(const CvPlot* pFromPlot, const CvPlot* pToPlot,
 			{
 				iTempModifier = GC.getBARBARIAN_CITY_ATTACK_MODIFIER();
 				iModifier += iTempModifier;
+				iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
 			}
 		}
 		// Some bonuses only apply when NOT attacking a city
@@ -16541,6 +16723,16 @@ int CvUnit::GetMaxDefenseStrength(const CvPlot* pInPlot, const CvUnit* pAttacker
 
 	if(GetBaseCombatStrength() == 0)
 		return 0;
+
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// Dao war: a melee attacker voids every defensive bonus of the target.
+	if (MOD_GLOBAL_SUZERAIN && pAttacker != NULL && !bFromRangedAttack
+		&& !pAttacker->isRanged()
+		&& GET_PLAYER(pAttacker->getOwner()).HasDaoPerk(4))
+	{
+		return GetBaseCombatStrength();
+	}
+#endif
 
 	int iCombat;
 
@@ -16901,6 +17093,8 @@ int CvUnit::GetBaseRangedCombatStrength() const
 		int iBase = m_iBaseRangedCombat + m_iRangedCombatStrengthChangeFromKilledUnits;
 		// Per Kill ranged combat is a flat addition: kills * promotionValue / 100
 		iBase += GetPerKillRangedCombatBonus();
+		if(m_kPromotionEffects.iRangedStrengthFromCombatPercent > 0)
+			iBase = std::max(iBase, GetOwnBaseCombatStrength() * m_kPromotionEffects.iRangedStrengthFromCombatPercent / 100);
 		return iBase;
 	}
 #else
@@ -16921,13 +17115,13 @@ void CvUnit::SetBaseRangedCombatStrength(int iStrength)
 
 
 //	--------------------------------------------------------------------------------
-int CvUnit::GetMaxRangedCombatStrength(const CvUnit* pOtherUnit, const CvCity* pCity, bool bAttacking, bool bForRangedAttack, int iExtraModifier) const
+int CvUnit::GetMaxRangedCombatStrength(const CvUnit* pOtherUnit, const CvCity* pCity, bool bAttacking, bool bForRangedAttack, int iExtraModifier, bool bSupportFire) const
 {
 	VALIDATE_OBJECT
 	int iBaseStrength = 0;
 
 	//fake ranged unit (impi)
-	if (isRangedSupportFire())
+	if (IsSupportShot(bSupportFire))
 	{
 		iBaseStrength = GetBaseCombatStrength() / 2;
 		iBaseStrength *= (100 + GetRangedSupportFireMod()) / 100;
@@ -17410,6 +17604,17 @@ int CvUnit::GetMaxRangedCombatStrengthWithBase(int iBaseStrength, const CvUnit* 
 		{
 			iModifier += iTempModifier;
 		}
+
+		if(m_iBarbarianTribe >= 0)
+		{
+			iModifier += CvBarbarianTribes::GetCityAttackModifier(*this);
+		}
+	}
+
+	if(m_iBarbarianTribe >= 0)
+	{
+		const PlayerTypes eCityOwner = (pCity != NULL) ? pCity->getOwner() : NO_PLAYER;
+		iModifier += CvBarbarianTribes::GetCombatModifier(*this, (pOtherUnit != NULL) ? pOtherUnit->getOwner() : eCityOwner);
 	}
 
 	// Ranged attack mod
@@ -17921,11 +18126,11 @@ int CvUnit::GetAirCombatDamage(const CvUnit* pDefender, CvCity* pCity, bool bInc
 
 
 //	--------------------------------------------------------------------------------
-int CvUnit::GetRangeCombatDamage(const CvUnit* pDefender, CvCity* pCity, bool bIncludeRand, int iAssumeExtraDamage) const
+int CvUnit::GetRangeCombatDamage(const CvUnit* pDefender, CvCity* pCity, bool bIncludeRand, int iAssumeExtraDamage, bool bSupportFire) const
 {
 	VALIDATE_OBJECT
 
-	int iAttackerStrength = GetMaxRangedCombatStrength(pDefender, pCity, true, /*bForRangedAttack*/ true);
+	int iAttackerStrength = GetMaxRangedCombatStrength(pDefender, pCity, true, /*bForRangedAttack*/ true, 0, bSupportFire);
 	int iDefenderStrength;
 
 	CvPlayerAI& kPlayer = GET_PLAYER(getOwner());
@@ -21445,6 +21650,7 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	CvPlot* pNewPlot = 0;
 	FStaticVector<IDInfo, 10, true, c_eCiv5GameplayDLL, 0> oldUnitList;
 	FStaticVector<CvUnitCaptureDefinition, 8, true, c_eCiv5GameplayDLL, 0> kCaptureUnitList;
+	std::vector<CvBarbarianTribes::Turncoat> vTurncoats;
 	ActivityTypes eOldActivityType = NO_ACTIVITY;
 	int iI;
 	TeamTypes activeTeam = GC.getGame().getActiveTeam();
@@ -21531,7 +21737,16 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 #else
 										kPlayer.DoYieldsFromKill(getUnitType(), pLoopUnit->getUnitType(), iX, iY, pLoopUnit->isBarbarian(), 0);
 #endif
+										// A turncoat has to wait like captured units: here it would take the city itself
+										const IDInfo kFallen = pLoopUnit->GetIDInfo();
+										CvBarbarianTribes::Turncoat kTurncoat;
+										CvBarbarianTribes::DoUnitKilled(*pLoopUnit, getOwner(), GetID());
+										const bool bTurncoat = CvBarbarianTribes::GetTurncoat(*pLoopUnit, kTurncoat);
+										if(bTurncoat)
+											pLoopUnit->SetBarbarianTribe(-1);
 										pLoopUnit->kill(false, getOwner());
+										if(bTurncoat && ::getUnit(kFallen) == NULL)
+											vTurncoats.push_back(kTurncoat);
 									}
 								}
 								// Ran into a noncombat unit
@@ -21951,6 +22166,10 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 					}
 					GET_PLAYER(eNewOwner).acquireCity(pNewCity, true, false); // will delete the pointer
 					pNewCity = NULL;
+					if(m_iBarbarianTribe >= 0 && pNewPlot->getPlotCity() != NULL && pNewPlot->getOwner() == getOwner())
+					{
+						CvBarbarianTribes::DoCityCaptured(*this, pNewPlot->getPlotCity()->GetID());
+					}
 					PromotionRank::OnCityCaptured(*this, iX, iY);
 				}
 			}
@@ -22336,6 +22555,10 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	for(uint uiCaptureIndex = 0; uiCaptureIndex < kCaptureUnitList.size(); ++uiCaptureIndex)
 	{
 		createCaptureUnit(kCaptureUnitList[uiCaptureIndex]);
+	}
+	for(size_t i = 0; i < vTurncoats.size(); i++)
+	{
+		CvBarbarianTribes::AddTurncoat(vTurncoats[i]);
 	}
 
 	CvAssert(pOldPlot != pNewPlot);
@@ -22875,7 +23098,13 @@ int CvUnit::setDamage(int iNewValue, PlayerTypes ePlayer, float fAdditionalTextD
 #endif
 		}
 
+		const bool bWasDying = isDelayedDeath();
 		kill(true, ePlayer);
+#if defined(MOD_API_UNIT_STATS)
+		// Only the first blow kills, and a script may have saved the unit
+		if(!bWasDying && isDelayedDeath())
+			CvBarbarianTribes::DoUnitKilled(*this, ePlayer, iUnit);
+#endif
 
 		CvString szMsg;
 		CvString szUnitAIString;
@@ -23177,11 +23406,11 @@ void CvUnit::changeExperience(int iChange, int iMax, bool bFromCombat, bool bInB
 #endif
 {
 	VALIDATE_OBJECT
-	// Barbs don't get XP or Promotions
+	// Barbs don't get XP or Promotions, except a king in a fight
 #if defined(MOD_UNITS_XP_TIMES_100)
-		if (isBarbarian() && iChangeTimes100 > 0)
+		if (isBarbarian() && iChangeTimes100 > 0 && !(bFromCombat && CvBarbarianTribes::GainsExperience(*this)))
 #else
-		if (isBarbarian() && iChange > 0)
+		if (isBarbarian() && iChange > 0 && !(bFromCombat && CvBarbarianTribes::GainsExperience(*this)))
 #endif
 	{
 		return;
@@ -23288,7 +23517,8 @@ void CvUnit::changeExperience(int iChange, int iMax, bool bFromCombat, bool bInB
 #endif
 		}
 
-		if(bUpdateGlobal)
+		// With the rules for their empires barbarians have no Great Generals or Admirals
+		if(bUpdateGlobal && !CvBarbarianTribes::HasEmpireRules(getOwner()))
 		{
 			// Add Unit GG mod
 			if (getDomainType() == DOMAIN_LAND) 
@@ -24103,6 +24333,43 @@ void CvUnit::changeExtraMoves(int iChange)
 	m_iExtraMoves += iChange;
 }
 
+//	--------------------------------------------------------------------------------
+/// Moves without the changes by promotions: those of its unit type and what RaiseOwnMoves has added. Only promotions change the
+/// extra Moves otherwise, so the rest of them tells what was added and needs no place of its own in saved games
+int CvUnit::GetOwnMoves() const
+{
+	VALIDATE_OBJECT
+	int iMoves = m_pUnitInfo->GetMoves() + getExtraMoves();
+	for(int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
+	{
+		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo((PromotionTypes)iI);
+		if(pkPromotion != NULL && pkPromotion->GetMovesChange() != 0 && isHasPromotion((PromotionTypes)iI))
+			iMoves -= pkPromotion->GetMovesChange();
+	}
+	return iMoves;
+}
+
+//	--------------------------------------------------------------------------------
+/// Give the unit at least so many Moves before the changes by promotions
+void CvUnit::RaiseOwnMoves(int iMoves)
+{
+	VALIDATE_OBJECT
+	changeExtraMoves(std::max(0, iMoves - GetOwnMoves()));
+}
+
+//	--------------------------------------------------------------------------------
+/// Take away the promotions that keep early ships out of the ocean
+void CvUnit::LiftOceanBan()
+{
+	VALIDATE_OBJECT
+	for(int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
+	{
+		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo((PromotionTypes)iI);
+		if(pkPromotion != NULL && pkPromotion->GetTerrainImpassable(GC.getDEEP_WATER_TERRAIN()) && isHasPromotion((PromotionTypes)iI))
+			setHasPromotion((PromotionTypes)iI, false);
+	}
+}
+
 
 //	--------------------------------------------------------------------------------
 int CvUnit::getExtraNavalMoves() const
@@ -24457,20 +24724,20 @@ void CvUnit::DoPlagueTransfer(CvUnit& defender)
 		if (pNotifications)
 		{
 			Localization::String strMessage = Localization::Lookup("TXT_KEY_UNIT_PLAGUE_TRANSFER");
-			strMessage << getUnitInfo().GetTextKey();
-			strMessage << defender.getUnitInfo().GetTextKey();
+			strMessage << GetKingOrTypeNameKey();
+			strMessage << defender.GetKingOrTypeNameKey();
 			Localization::String strSummary = Localization::Lookup("TXT_KEY_UNIT_PLAGUE_TRANSFER_S");
-			strSummary << getUnitInfo().GetTextKey();
+			strSummary << GetKingOrTypeNameKey();
 			pNotifications->Add(NOTIFICATION_GENERIC, strMessage.toUTF8(), strSummary.toUTF8(), getX(), getY(), (int)getUnitType(), getOwner());
 		}
 		CvNotifications* pNotificationsOther = GET_PLAYER(defender.getOwner()).GetNotifications();
 		if (pNotificationsOther)
 		{
 			Localization::String strMessage = Localization::Lookup("TXT_KEY_UNIT_PLAGUE_TRANSFER_THEM");
-			strMessage << getUnitInfo().GetTextKey();
-			strMessage << defender.getUnitInfo().GetTextKey();
+			strMessage << GetKingOrTypeNameKey();
+			strMessage << defender.GetKingOrTypeNameKey();
 			Localization::String strSummary = Localization::Lookup("TXT_KEY_UNIT_PLAGUE_TRANSFER_THEM_S");
-			strSummary << defender.getUnitInfo().GetTextKey();
+			strSummary << defender.GetKingOrTypeNameKey();
 
 			pNotificationsOther->Add(NOTIFICATION_GENERIC, strMessage.toUTF8(), strSummary.toUTF8(), getX(), getY(), (int)getUnitType(), getOwner());
 		}
@@ -27502,21 +27769,22 @@ const CvString CvUnit::getName() const
 {
 	VALIDATE_OBJECT
 	CvString strBuffer;
+	const CvString strOwnName = GetOwnName();
 
-	if(m_strName.IsEmpty())
+	if(strOwnName.IsEmpty())
 	{
 #if defined(MOD_PROMOTIONS_UNIT_NAMING)
-		// For units, getUnitInfo().GetTextKey() (ie getNameKey()) and getUnitInfo().GetDescription() are the same
-		return GetLocalizedText(getNameKey());
+		// For units, getUnitInfo().GetTextKey() (ie GetTypeNameKey()) and getUnitInfo().GetDescription() are the same
+		return GetLocalizedText(GetTypeNameKey());
 #else
 		return getUnitInfo().GetDescription();
 #endif
 	}
 
-	Localization::String name = Localization::Lookup(m_strName);
+	Localization::String name = Localization::Lookup(strOwnName);
 #if defined(MOD_PROMOTIONS_UNIT_NAMING)
-		// For units, getUnitInfo().GetTextKey() (ie getNameKey()) and getUnitInfo().GetDescription() are the same
-	strBuffer.Format("%s (%s)", name.toUTF8(), GetLocalizedText(getNameKey()).c_str());
+		// For units, getUnitInfo().GetTextKey() (ie GetTypeNameKey()) and getUnitInfo().GetDescription() are the same
+	strBuffer.Format("%s (%s)", name.toUTF8(), GetLocalizedText(GetTypeNameKey()).c_str());
 #else
 	strBuffer.Format("%s (%s)", name.toUTF8(), getUnitInfo().GetDescription());
 #endif
@@ -27526,7 +27794,53 @@ const CvString CvUnit::getName() const
 
 
 //	--------------------------------------------------------------------------------
+/// The name that the player gave it, or that it was born with. A barbarian king who was upgraded goes by his old name unless he got
+/// another one. It is looked up each time and never saved, so it is right in every language and for kings from older saves
+const CvString CvUnit::GetOwnName() const
+{
+	VALIDATE_OBJECT
+	if(m_strName.IsEmpty())
+	{
+		const UnitTypes eKing = CvBarbarianTribes::GetKingUnit(*this);
+		if(eKing != NO_UNIT && eKing != getUnitType())
+			return GC.getUnitInfo(eKing)->GetTextKey();
+	}
+	return m_strName.GetCString();
+}
+
+
+//	--------------------------------------------------------------------------------
+/// What messages call a barbarian king: the name that the player gave him or else his own. NULL for other units
+static const char* GetKingMessageKey(const CvUnit& kUnit, const CvString& strName)
+{
+	const UnitTypes eKing = CvBarbarianTribes::GetKingUnit(kUnit);
+	if(eKing == NO_UNIT)
+		return NULL;
+	return strName.IsEmpty() ? GC.getUnitInfo(eKing)->GetTextKey() : strName.c_str();
+}
+
+
+//	--------------------------------------------------------------------------------
 const char* CvUnit::getNameKey() const
+{
+	VALIDATE_OBJECT
+	const char* szKing = GetKingMessageKey(*this, m_strName);
+	return (szKing != NULL) ? szKing : GetTypeNameKey();
+}
+
+
+//	--------------------------------------------------------------------------------
+/// For messages that name the unit row and leave out the names that promotions give (UnitPromotions_UnitName)
+const char* CvUnit::GetKingOrTypeNameKey() const
+{
+	VALIDATE_OBJECT
+	const char* szKing = GetKingMessageKey(*this, m_strName);
+	return (szKing != NULL) ? szKing : getUnitInfo().GetTextKey();
+}
+
+
+//	--------------------------------------------------------------------------------
+const char* CvUnit::GetTypeNameKey() const
 {
 	VALIDATE_OBJECT
 #if defined(MOD_PROMOTIONS_UNIT_NAMING)
@@ -28225,6 +28539,10 @@ bool CvUnit::isPromotionValid(PromotionTypes ePromotion) const
 		if(getDamage() == 0)
 			return false;
 	}
+
+	// Barbarians do not heal by themselves. A wild king cannot trade a promotion for it, and healing while he acts would be no use to him
+	if((promotionInfo->IsInstaHeal() || promotionInfo->IsAlwaysHeal()) && CvBarbarianTribes::GainsExperience(*this))
+		return false;
 
 	// Can't acquire interception promotion if unit can't intercept!
 	if(promotionInfo->GetInterceptionCombatModifier() != 0 || promotionInfo->GetInterceptionDamageMod() != 0)
@@ -28958,6 +29276,8 @@ void CvUnit::setHasPromotion(PromotionTypes eIndex, bool bNewValue)
 		{
 			ChangeUnitCombatsPromotionValid((UnitCombatTypes)iCombatType, iChange);
 		}
+		if(thisPromotion.IsUnitEffects())
+			UpdatePromotionEffects();
 
 #if defined(MOD_API_UNIT_CANNOT_BE_RANGED_ATTACKED)
 		if (MOD_API_UNIT_CANNOT_BE_RANGED_ATTACKED)
@@ -29147,6 +29467,7 @@ void CvUnit::read(FDataStream& kStream)
 	MOD_SERIALIZE_READ(73, kStream, m_iStatsKilled, 0);
 #endif
 	m_Promotions.Read(kStream);
+	UpdatePromotionEffects();
 	m_pUnitInfo = (NO_UNIT != m_eUnitType) ? GC.getUnitInfo(m_eUnitType) : NULL;
 	kStream >> m_combatUnit.eOwner;
 	kStream >> m_combatUnit.iID;
@@ -29403,7 +29724,7 @@ void CvUnit::read(FDataStream& kStream)
 #endif
 
 #if defined(MOD_PROMOTIONS_UNIT_NAMING)
-	MOD_SERIALIZE_READ(46, kStream, m_strUnitName, getNameKey());
+	MOD_SERIALIZE_READ(46, kStream, m_strUnitName, GetTypeNameKey());
 #endif
 	kStream >> m_strName;
 #if defined(MOD_GLOBAL_NO_LOST_GREATWORKS)
@@ -29606,6 +29927,13 @@ void CvUnit::read(FDataStream& kStream)
 		m_missionQueue.insertAtEnd(&Node);
 	}
 
+	if (uiVersion >= 12)
+	{
+		uint uiKing = 0;
+		kStream >> uiKing;
+		m_iBarbarianTribe = CvBarbarianTribes::FindKingInfo(uiKing);
+	}
+
 	// Re-attach to the map layer.
 	if (m_iMapLayer != DEFAULT_UNIT_MAP_LAYER)
 	{
@@ -29620,7 +29948,7 @@ void CvUnit::write(FDataStream& kStream) const
 	VALIDATE_OBJECT
 
 	// Current version number
-	uint uiVersion = 11;
+	uint uiVersion = 12;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -29984,6 +30312,8 @@ void CvUnit::write(FDataStream& kStream) const
 		kStream << pNode->iFlags;
 		kStream << pNode->iPushTurn;
 	}
+
+	kStream << CvBarbarianTribes::GetKingHash(m_iBarbarianTribe);
 }
 
 //	--------------------------------------------------------------------------------
@@ -30809,6 +31139,107 @@ bool CvUnit::IsAutomated() const
 	return (GetAutomateType() != NO_AUTOMATE);
 }
 
+//	--------------------------------------------------------------------------------
+int CvUnit::GetProvinceLevy() const
+{
+	VALIDATE_OBJECT
+	return m_iProvinceLevy;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetProvinceLevy(int iProvince)
+{
+	VALIDATE_OBJECT
+	m_iProvinceLevy = iProvince;
+}
+
+//	--------------------------------------------------------------------------------
+int CvUnit::GetLevyTarget() const
+{
+	VALIDATE_OBJECT
+	return m_iLevyTarget;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetLevyTarget(int iProvince)
+{
+	VALIDATE_OBJECT
+	m_iLevyTarget = iProvince;
+}
+
+
+//	--------------------------------------------------------------------------------
+bool CvUnit::HasProvinceOrder() const
+{
+	return MOD_GLOBAL_SUZERAIN && (GetProvinceTask() == PROVINCE_TASK_ORDER_RAID
+		|| GetProvinceTask() == PROVINCE_TASK_ORDER_MOVE);
+}
+
+void CvUnit::CancelProvinceOrder(bool bManual)
+{
+	if (!HasProvinceOrder()) return;
+	SetProvinceTask(bManual ? PROVINCE_TASK_PLAYER : PROVINCE_TASK_NONE);
+	SetTaskProvince(-1);
+	SetTaskPriority(0);
+	ClearMissionQueue();
+	SetActivityType(ACTIVITY_AWAKE);
+}
+
+int CvUnit::GetProvinceTask() const
+{
+	VALIDATE_OBJECT
+	return m_iProvinceTask;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetProvinceTask(int iTask)
+{
+	VALIDATE_OBJECT
+	m_iProvinceTask = iTask;
+}
+
+//	--------------------------------------------------------------------------------
+int CvUnit::GetTaskProvince() const
+{
+	VALIDATE_OBJECT
+	return m_iTaskProvince;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetTaskProvince(int iProv)
+{
+	VALIDATE_OBJECT
+	m_iTaskProvince = iProv;
+}
+
+//	--------------------------------------------------------------------------------
+int CvUnit::GetTaskPriority() const
+{
+	VALIDATE_OBJECT
+	return m_iTaskPriority;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetTaskPriority(int iPriority)
+{
+	VALIDATE_OBJECT
+	m_iTaskPriority = iPriority;
+}
+
+//	--------------------------------------------------------------------------------
+int CvUnit::GetHomeProvince() const
+{
+	VALIDATE_OBJECT
+	return m_iHomeProvince;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetHomeProvince(int iProv)
+{
+	VALIDATE_OBJECT
+	m_iHomeProvince = iProv;
+}
+
 
 //	--------------------------------------------------------------------------------
 void CvUnit::SetAutomateType(AutomateTypes eNewValue)
@@ -30868,6 +31299,7 @@ bool CvUnit::ReadyToSelect() const
 bool CvUnit::ReadyToMove() const
 {
 	VALIDATE_OBJECT
+	if (HasProvinceOrder()) return false;
 	if(!canMove())
 	{
 		return false;
@@ -31903,6 +32335,7 @@ void CvUnit::PushMission(MissionTypes eMission, int iData1, int iData2, int iFla
 			if(pPlot != NULL) BatchMove(*pPlot, 1);
 		}
 	}
+	if (bManual) CancelProvinceOrder(true);
 	CvUnitMission::PushMission(this, eMission, iData1, iData2, iFlags, bAppend, bManual, eMissionAI, pMissionAIPlot, pMissionAIUnit);
 }
 
@@ -34639,6 +35072,264 @@ int CvUnit::GetMeleeAttackUnitReduceDamage() const
 void CvUnit::ChangeMeleeAttackUnitReduceDamage(int iChange)
 {
 	m_iMeleeAttackUnitReduceDamage += iChange;
+}
+
+//	--------------------------------------------------------------------------------
+/// Add up what the unit's promotions do. The sums are not saved, so this also runs when the unit is loaded.
+void CvUnit::UpdatePromotionEffects()
+{
+	VALIDATE_OBJECT
+	PromotionEffects kEffects;
+	const int iNumFeatures = GC.getNumFeatureInfos();
+	for(int iI = 0; iI < GC.getNumPromotionInfos(); iI++)
+	{
+		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo((PromotionTypes)iI);
+		if(pkPromotion == NULL || !pkPromotion->IsUnitEffects() || !isHasPromotion((PromotionTypes)iI))
+			continue;
+
+		kEffects.iNearbyEnemyStrengthPercent += pkPromotion->GetNearbyEnemyStrengthPercent();
+		kEffects.iNearbyEnemyStrengthRange = std::max(kEffects.iNearbyEnemyStrengthRange, pkPromotion->GetNearbyEnemyStrengthRange());
+		kEffects.iRangedStrengthFromCombatPercent = std::max(kEffects.iRangedStrengthFromCombatPercent, pkPromotion->GetRangedStrengthFromCombatPercent());
+		kEffects.iMoveShotDamagePercent += pkPromotion->GetMoveShotDamagePercent();
+		kEffects.iCityAttackPillagePlots += pkPromotion->GetCityAttackPillagePlots();
+		kEffects.iImprovementPillageGoldModifier += pkPromotion->GetImprovementPillageGoldModifier();
+		kEffects.iImprovementPillageHeal += pkPromotion->GetImprovementPillageHeal();
+		kEffects.iPillageExtraPlots += pkPromotion->GetPillageExtraPlots();
+		kEffects.iCityAttackSiegeTurns = std::max(kEffects.iCityAttackSiegeTurns, pkPromotion->GetCityAttackSiegeTurns());
+		kEffects.iSiegeCaptureRadius = std::max(kEffects.iSiegeCaptureRadius, pkPromotion->GetSiegeCaptureRadius());
+		kEffects.iSiegeCaptureDamage = std::max(kEffects.iSiegeCaptureDamage, pkPromotion->GetSiegeCaptureDamage());
+		kEffects.iGarrisonedFortHeal += pkPromotion->GetGarrisonedFortHeal();
+		const std::vector<std::pair<int, int> >& vRewards = pkPromotion->GetKillRewards();
+		kEffects.vKillRewards.insert(kEffects.vKillRewards.end(), vRewards.begin(), vRewards.end());
+		kEffects.bNoAutoDisband = kEffects.bNoAutoDisband || pkPromotion->IsNoAutoDisband();
+
+		for(int iFeature = 0; iFeature < iNumFeatures; iFeature++)
+		{
+			if(pkPromotion->IsFeatureIgnoreTerrainCost(iFeature))
+			{
+				kEffects.vbIgnoreFeatureCost.resize(iNumFeatures, false);
+				kEffects.vbIgnoreFeatureCost[iFeature] = true;
+			}
+			const int iDamage = pkPromotion->GetFeatureFirstAttackDamage(iFeature);
+			if(iDamage != 0)
+			{
+				kEffects.viFeatureFirstAttackDamage.resize(iNumFeatures, 0);
+				kEffects.viFeatureFirstAttackDamage[iFeature] += iDamage;
+			}
+		}
+	}
+	m_kPromotionEffects = kEffects;
+}
+
+//	--------------------------------------------------------------------------------
+/// What the enemies that we see around this unit add to its base combat strength
+int CvUnit::GetNearbyEnemyStrengthBonus() const
+{
+	VALIDATE_OBJECT
+	if(m_kPromotionEffects.iNearbyEnemyStrengthPercent == 0 || plot() == NULL)
+		return 0;
+
+	int iEnemyStrength = 0;
+	const int iRange = m_kPromotionEffects.iNearbyEnemyStrengthRange;
+	for(int iDX = -iRange; iDX <= iRange; iDX++)
+	{
+		for(int iDY = -iRange; iDY <= iRange; iDY++)
+		{
+			const CvPlot* pPlot = plotXYWithRangeCheck(getX(), getY(), iDX, iDY, iRange);
+			if(pPlot == NULL || !pPlot->isVisible(getTeam()))
+				continue;
+			for(int iI = 0; iI < pPlot->getNumUnits(); iI++)
+			{
+				const CvUnit* pLoopUnit = pPlot->getUnitByIndex(iI);
+				if(pLoopUnit != NULL && pLoopUnit->IsCombatUnit() && !pLoopUnit->isDelayedDeath() && isEnemy(pLoopUnit->getTeam(), pPlot) && !pLoopUnit->isInvisible(getTeam(), false))
+					iEnemyStrength += pLoopUnit->GetOwnBaseCombatStrength();
+			}
+		}
+	}
+	return iEnemyStrength * m_kPromotionEffects.iNearbyEnemyStrengthPercent / 100;
+}
+
+//	--------------------------------------------------------------------------------
+/// Use the attack's origin, even when the unit started the turn on a different feature.
+int CvUnit::GetFeatureFirstAttackDamage() const
+{
+	VALIDATE_OBJECT
+	if(m_kPromotionEffects.viFeatureFirstAttackDamage.empty() || (m_iFlags & UNITFLAG_FIRST_ATTACK_SPENT) || plot() == NULL)
+		return 0;
+
+	const FeatureTypes eFeature = plot()->getFeatureType();
+	return eFeature == NO_FEATURE ? 0 : m_kPromotionEffects.viFeatureFirstAttackDamage[eFeature];
+}
+
+//	--------------------------------------------------------------------------------
+/// Attack counts can be refunded. Keep this bit in the existing saved and synchronized flags.
+void CvUnit::RecordAttack()
+{
+	VALIDATE_OBJECT
+	if(!m_kPromotionEffects.viFeatureFirstAttackDamage.empty() && !(m_iFlags & UNITFLAG_FIRST_ATTACK_SPENT))
+		m_iFlags = m_iFlags | UNITFLAG_FIRST_ATTACK_SPENT;
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::SetBarbarianTribe(int iKing)
+{
+	VALIDATE_OBJECT
+	m_iBarbarianTribe = iKing;
+	if(iKing >= 0 && !isBarbarian())
+		CvBarbarianTribes::NoteMark();
+}
+
+//	--------------------------------------------------------------------------------
+/// Percentage of the ranged damage that a random enemy next to the unit takes after every tile moved
+int CvUnit::GetMoveShotDamagePercent() const
+{
+	VALIDATE_OBJECT
+	return m_kPromotionEffects.iMoveShotDamagePercent;
+}
+
+//	--------------------------------------------------------------------------------
+/// Only the defeated unit's class matters. Granting a promotion can rebuild the cache, so collect the rewards first.
+void CvUnit::DoKillRewards(const CvUnit& kLoser)
+{
+	VALIDATE_OBJECT
+	if(m_kPromotionEffects.vKillRewards.empty())
+		return;
+
+	const UnitClassTypes eClass = kLoser.getUnitClassType();
+	std::vector<PromotionTypes> veRewards;
+	for(size_t i = 0; i < m_kPromotionEffects.vKillRewards.size(); i++)
+	{
+		const std::pair<int, int>& kReward = m_kPromotionEffects.vKillRewards[i];
+		if(kReward.first == eClass)
+			veRewards.push_back((PromotionTypes)kReward.second);
+	}
+
+	for(size_t i = 0; i < veRewards.size(); i++)
+	{
+		const PromotionTypes ePromotion = veRewards[i];
+		const CvPromotionEntry* pkPromotion = GC.getPromotionInfo(ePromotion);
+		if(pkPromotion == NULL || isHasPromotion(ePromotion))
+			continue;
+
+		setHasPromotion(ePromotion, true);
+		if(getOwner() == GC.getGame().getActivePlayer())
+		{
+			CvString strText;
+			strText.Format("[COLOR_POSITIVE_TEXT]+%s[ENDCOLOR]", pkPromotion->GetDescription());
+			SHOW_PLOT_POPUP(plot(), getOwner(), strText, 0.0);
+		}
+	}
+}
+
+//	--------------------------------------------------------------------------------
+void CvUnit::HealFromPillagedImprovement()
+{
+	const int iHeal = GC.getPILLAGE_HEAL_AMOUNT() + m_kPromotionEffects.iImprovementPillageHeal;
+	changeDamage(-(hasHealOnPillage() ? getDamage() : std::min(getDamage(), iHeal)));
+}
+
+//	--------------------------------------------------------------------------------
+/// Resolve on the original city, including the killing blow, before UnitMove
+/// replaces it. Pillaging cannot resurrect an attacker killed on impact.
+void CvUnit::DoCityAttackEffects(CvCity& kCity, int iDamage)
+{
+	VALIDATE_OBJECT
+	if(iDamage > 0 && m_kPromotionEffects.iCityAttackSiegeTurns > 0)
+		kCity.ApplySiege(getOwner(), m_kPromotionEffects.iCityAttackSiegeTurns, m_kPromotionEffects.iSiegeCaptureRadius, m_kPromotionEffects.iSiegeCaptureDamage);
+	if(m_kPromotionEffects.iCityAttackPillagePlots > 0 && !IsDead() && !isDelayedDeath() && !isSuicide())
+		PillageExtraImprovements(kCity, m_kPromotionEffects.iCityAttackPillagePlots);
+}
+
+//	--------------------------------------------------------------------------------
+static bool CanPillageExtra(const CvPlot& kPlot, PlayerTypes eOwner)
+{
+	if(kPlot.getOwner() != eOwner || kPlot.getImprovementType() == NO_IMPROVEMENT || kPlot.IsImprovementPillaged())
+		return false;
+	const CvImprovementEntry* pkImprovement = GC.getImprovementInfo(kPlot.getImprovementType());
+	return pkImprovement != NULL && !pkImprovement->IsPermanent() && kPlot.getImprovementType() != (ImprovementTypes)GC.getRUINS_IMPROVEMENT() && kPlot.GetFortress() == NULL;
+}
+
+//	--------------------------------------------------------------------------------
+/// Secondary pillages grant gold and healing only. They never start another pillage chain.
+void CvUnit::PillageExtraImprovements(CvCity& kCity, int iCount)
+{
+	VALIDATE_OBJECT
+
+	const PlayerTypes eOwner = kCity.getOwner();
+	const CvPlot& kCityPlot = *kCity.plot();
+	std::vector<CvPlot*> vpPlots;
+	for(int iI = 1; iI < kCity.GetNumWorkablePlots(); iI++)	// 0 is the city
+	{
+		CvPlot* pPlot = kCity.GetCityCitizens()->GetCityPlotFromIndex(iI);
+		if(pPlot != NULL && pPlot->getWorkingCity() == &kCity && CanPillageExtra(*pPlot, eOwner))
+			vpPlots.push_back(pPlot);
+	}
+
+	// Every pillage runs scripts. They may change any of these plots, the city (not used from here on) and this unit,
+	// which has to stay in memory because the callers still use it.
+	const bool bKept = m_bKeepInMemory;
+	m_bKeepInMemory = true;
+	for(int iLeft = iCount; iLeft > 0 && !IsDead() && !isDelayedDeath(); iLeft--)
+	{
+		for(size_t i = vpPlots.size(); i > 0; i--)
+		{
+			if(!CanPillageExtra(*vpPlots[i - 1], eOwner))
+				vpPlots.erase(vpPlots.begin() + (i - 1));
+		}
+		if(vpPlots.empty())
+			break;
+
+		const int i = GC.getGame().randRangeExclusive(0, vpPlots.size(), CvSeeder::fromRaw(0x1a5c9e26).mix(GetID()).mix(kCityPlot.GetPseudoRandomSeed()).mix(iLeft));
+		CvPlot& kPlot = *vpPlots[i];
+		vpPlots.erase(vpPlots.begin() + i);
+
+		DoPillageGold(kPlot);
+		if(CanPillageExtra(kPlot, eOwner))
+		{
+			if(GC.getImprovementInfo(kPlot.getImprovementType())->IsDestroyedWhenPillaged())
+				kPlot.setImprovementType(NO_IMPROVEMENT);
+			else
+				kPlot.SetImprovementPillaged(true);
+			if(!IsDead() && !isDelayedDeath())
+				HealFromPillagedImprovement();
+		}
+	}
+	m_bKeepInMemory = bKept;
+}
+
+//	--------------------------------------------------------------------------------
+/// Is this unit the fortress that belongs to the improvement here?
+bool CvUnit::IsFortress() const
+{
+	VALIDATE_OBJECT
+	const CvPlot* pPlot = plot();
+	return pPlot != NULL && pPlot->getImprovementType() != NO_IMPROVEMENT && pPlot->getImprovementType() == (pPlot->isWater() ? GetBoundWaterImprovement() : GetBoundLandImprovement());
+}
+
+//	--------------------------------------------------------------------------------
+/// HP that the garrison of this fortress repairs each turn
+int CvUnit::GetFortressHeal() const
+{
+	VALIDATE_OBJECT
+	int iHeal = 0;
+	if(IsFortress())
+	{
+		for(int iI = 0; iI < plot()->getNumUnits(); iI++)
+		{
+			const CvUnit* pLoopUnit = plot()->getUnitByIndex(iI);
+			if(pLoopUnit != NULL && pLoopUnit != this && pLoopUnit->getOwner() == getOwner())
+				iHeal = std::max(iHeal, pLoopUnit->m_kPromotionEffects.iGarrisonedFortHeal);
+		}
+	}
+	return iHeal;
+}
+
+//	--------------------------------------------------------------------------------
+/// Is this unit too precious to be disbanded by anybody but its owner?
+bool CvUnit::IsNoAutoDisband() const
+{
+	VALIDATE_OBJECT
+	return m_kPromotionEffects.bNoAutoDisband;
 }
 
 int CvUnit::GetHeavyChargeAddMoves() const
