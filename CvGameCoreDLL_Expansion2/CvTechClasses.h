@@ -88,7 +88,6 @@ public:
 	int IsFreePromotion(int i) const;
 	bool IsTriggersArchaeologicalSites() const;
 	bool IsAllowsWorldCongress() const;
-	bool IsAllowsLaborPowerAtSea() const;
 
 	std::string pyGetQuote()
 	{
@@ -171,7 +170,6 @@ private:
 	bool m_bCitySplashDamage;
 	bool m_bTriggersArchaeologicalSites;
 	bool m_bAllowsWorldCongress;
-	bool m_bAllowsLaborPowerAtSea;
 
 	int m_iRazeSpeedModifier = 0;
 	int m_iFreePromotionRemoved = NO_PROMOTION;

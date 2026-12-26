@@ -15,6 +15,7 @@
 #include "CvImprovementClasses.h"
 #include "CvBuilderTaskingAI.h"
 #include "CvMinorCivAI.h"
+#include "CvMilitaryAI.h"
 #include "CvPolicyClasses.h"
 #include "CvBuildingClasses.h"
 #include "CvTechClasses.h"
@@ -32,16 +33,25 @@ struct Tables
 {
 	std::vector<bool> abWorkerBuild;					// builds of the worker unit
 	std::vector< std::vector<BuildTypes> > aaResourceBuilds;	// builds that connect a resource, for every civilization
-	std::vector<PolicyTypes> aeSpeedPolicies;			// policies for laborers in new cities
-	std::vector<PolicyTypes> aeCoastPolicies;			// policies that connect cities at the coast for laborers
-	std::vector<BuildingTypes> aeSpeedBuildings;
-	std::vector<TechTypes> aeSeaTechs;
 	UnitClassTypes eWorkerClass;
 	BuildTypes eRepair, eFarm, eMine, ePost, eMill, eFallout;
 	FeatureTypes eForest, eJungle, eFalloutFeature;
 };
 Tables s_kTables;
 bool s_bTables = false;
+
+// A row of LaborPower_Bonuses. One of the four sources is set
+struct Bonus
+{
+	TechTypes eTech;
+	PolicyTypes ePolicy;
+	BuildingTypes eBuilding;
+	TraitTypes eTrait;
+	BuildTypes eBuild;		// only for this build, or NO_BUILD for all
+	int iValue;
+};
+std::vector<Bonus> s_aaBonuses[CvLaborPower::NUM_BONUS_KINDS];
+const char* const s_aszBonusKinds[CvLaborPower::NUM_BONUS_KINDS] = {"SPEED", "NEW_CITY_SPEED", "AT_SEA", "COAST_SHARES", "CAP", "TRAINING_COST", "NEED_UNOWNED", "NEED_ENEMY", "TRANSFER_TURNS", "ENEMY_LAND_PER_UNIT"};
 
 const Tables& GetTables()
 {
@@ -77,26 +87,6 @@ const Tables& GetTables()
 			if(pkImprovement->IsImprovementResourceTrade(iR))
 				t.aaResourceBuilds[iR].push_back((BuildTypes)i);
 		}
-	}
-	for(int i = 0; i < GC.getNumPolicyInfos(); i++)
-	{
-		CvPolicyEntry* pkPolicy = GC.getPolicyInfo((PolicyTypes)i);
-		if(pkPolicy != NULL && pkPolicy->GetNewCityLaborPowerSpeedModifier() != 0)
-			t.aeSpeedPolicies.push_back((PolicyTypes)i);
-		if(pkPolicy != NULL && pkPolicy->IsConnectsCoastForLaborPower())
-			t.aeCoastPolicies.push_back((PolicyTypes)i);
-	}
-	for(int i = 0; i < GC.getNumBuildingInfos(); i++)
-	{
-		CvBuildingEntry* pkBuilding = GC.getBuildingInfo((BuildingTypes)i);
-		if(pkBuilding != NULL && pkBuilding->GetLaborPowerSpeedModifier() != 0)
-			t.aeSpeedBuildings.push_back((BuildingTypes)i);
-	}
-	for(int i = 0; i < GC.getNumTechInfos(); i++)
-	{
-		CvTechEntry* pkTech = GC.getTechInfo((TechTypes)i);
-		if(pkTech != NULL && pkTech->IsAllowsLaborPowerAtSea())
-			t.aeSeaTechs.push_back((TechTypes)i);
 	}
 	s_bTables = true;
 	return t;
@@ -160,7 +150,7 @@ bool CvLaborPower::RoadTile::operator<(const RoadTile& other) const
 }
 
 //	--------------------------------------------------------------------------------
-CvLaborPower::CvLaborPower() : m_pPlayer(NULL), m_iNextRoad(1)
+CvLaborPower::CvLaborPower() : m_pPlayer(NULL), m_iNextRoad(1), m_iNextTransfer(1), m_bCapitalBonus(false)
 {
 }
 
@@ -179,7 +169,10 @@ void CvLaborPower::Reset()
 	m_aRoads.clear();
 	m_kPriority.clear();
 	m_kLeftAlone.clear();
-	m_iNextRoad = 1;
+	m_aTransfers.clear();
+	m_kLocked.clear();
+	m_iNextRoad = m_iNextTransfer = 1;
+	m_bCapitalBonus = false;
 }
 
 void CvLaborPower::ResetTables()
@@ -242,10 +235,12 @@ void CvLaborPower::Read(FDataStream& kStream)
 		kOrder.eBuild = (BuildTypes)CvInfosSerializationHelper::ReadHashed(kStream);
 		kStream >> bStopped;
 		kOrder.szStopped = bStopped ? "TXT_KEY_LABOR_POWER_WHY_STOPPED" : NULL;
-		kOrder.iLaborers = 1;
 		kOrder.iRank = i;
+		int iLaborers;
+		if(uiVersion == 2)
+			kStream >> iLaborers;
 		if(uiVersion >= 2)
-			kStream >> kOrder.iLaborers >> kOrder.iRank;
+			kStream >> kOrder.iRank;
 		m_aOrders.push_back(kOrder);
 	}
 	kStream >> iCount;
@@ -260,10 +255,17 @@ void CvLaborPower::Read(FDataStream& kStream)
 		kPlan.iRank = (int)m_aOrders.size() + i;
 		if(uiVersion >= 2)
 			kStream >> kPlan.iRank;
+		if(uiVersion >= 3)
+			kStream >> kPlan.aiPoints;
+		else if(!kPlan.aiPlots.empty())
+		{
+			kPlan.aiPoints.push_back(kPlan.aiPlots.front());
+			kPlan.aiPoints.push_back(kPlan.aiPlots.back());
+		}
 		m_aRoads.push_back(kPlan);
 	}
-	std::set<int>* apSets[2] = {&m_kPriority, &m_kLeftAlone};
-	for(int iSet = 0; iSet < 2; iSet++)
+	std::set<int>* apSets[3] = {&m_kPriority, &m_kLeftAlone, &m_kLocked};
+	for(int iSet = 0; iSet < (uiVersion >= 3 ? 3 : 2); iSet++)
 	{
 		kStream >> iCount;
 		for(int i = 0; i < iCount; i++)
@@ -274,11 +276,24 @@ void CvLaborPower::Read(FDataStream& kStream)
 		}
 	}
 	kStream >> m_iNextRoad;
+	if(uiVersion < 3)
+	{
+		UpdateNumbers();		// the first version counted the laborers of a city by its size
+		return;
+	}
+	kStream >> iCount;
+	for(int i = 0; i < iCount; i++)
+	{
+		Transfer t;
+		kStream >> t.iID >> t.iFrom >> t.iTo >> t.iTurn >> t.iArrival >> t.iBefore >> t.bBack;
+		m_aTransfers.push_back(t);
+	}
+	kStream >> m_iNextTransfer >> m_bCapitalBonus;
 }
 
 void CvLaborPower::Write(FDataStream& kStream) const
 {
-	const uint uiVersion = 2;		// 2: number of laborers and place in the queue
+	const uint uiVersion = 3;		// 2: number of laborers and place in the queue. 3: number stored by the cities, transfers and locks
 	kStream << uiVersion;
 
 	kStream << (int)m_aLaborers.size();
@@ -299,23 +314,375 @@ void CvLaborPower::Write(FDataStream& kStream) const
 	{
 		kStream << m_aOrders[i].iPlot;
 		CvInfosSerializationHelper::WriteHashed(kStream, GC.getBuildInfo(m_aOrders[i].eBuild));
-		kStream << (m_aOrders[i].szStopped != NULL) << m_aOrders[i].iLaborers << m_aOrders[i].iRank;
+		kStream << (m_aOrders[i].szStopped != NULL) << m_aOrders[i].iRank;
 	}
 	kStream << (int)m_aRoads.size();
 	for(uint i = 0; i < m_aRoads.size(); i++)
 	{
 		kStream << m_aRoads[i].iID;
 		CvInfosSerializationHelper::WriteHashed(kStream, GC.getRouteInfo(m_aRoads[i].eRoute));
-		kStream << m_aRoads[i].bUrgent << m_aRoads[i].aiPlots << (m_aRoads[i].szStopped != NULL) << m_aRoads[i].iRank;
+		kStream << m_aRoads[i].bUrgent << m_aRoads[i].aiPlots << (m_aRoads[i].szStopped != NULL) << m_aRoads[i].iRank << m_aRoads[i].aiPoints;
 	}
-	const std::set<int>* apSets[2] = {&m_kPriority, &m_kLeftAlone};
-	for(int iSet = 0; iSet < 2; iSet++)
+	const std::set<int>* apSets[3] = {&m_kPriority, &m_kLeftAlone, &m_kLocked};
+	for(int iSet = 0; iSet < 3; iSet++)
 	{
 		kStream << (int)apSets[iSet]->size();
 		for(std::set<int>::const_iterator it = apSets[iSet]->begin(); it != apSets[iSet]->end(); ++it)
 			kStream << *it;
 	}
 	kStream << m_iNextRoad;
+	kStream << (int)m_aTransfers.size();
+	for(uint i = 0; i < m_aTransfers.size(); i++)
+	{
+		const Transfer& t = m_aTransfers[i];
+		kStream << t.iID << t.iFrom << t.iTo << t.iTurn << t.iArrival << t.iBefore << t.bBack;
+	}
+	kStream << m_iNextTransfer << m_bCapitalBonus;
+}
+
+//	--------------------------------------------------------------------------------
+//	The number of laborers of a city
+//	--------------------------------------------------------------------------------
+int CvLaborPower::GetLevel(const CvCity* pCity)
+{
+	const CvCityScaleEntry* pkScale = pCity->GetScaleInfo();
+	if(pkScale == NULL)
+		return 1;
+	int iLevel = 0;
+	const std::vector<CvCityScaleEntry*>& apScales = GC.getCityScaleInfo();
+	for(uint i = 0; i < apScales.size(); i++)
+		if(apScales[i] != NULL && apScales[i]->GetMinPopulation() > 0 && apScales[i]->GetMinPopulation() <= pkScale->GetMinPopulation()) iLevel++;
+	return std::max(1, iLevel);
+}
+
+int CvLaborPower::GetCap(const CvCity* pCity)
+{
+	const CvCityScaleEntry* pkScale = pCity->GetScaleInfo();
+	return pkScale == NULL ? 0 : std::max(0, pkScale->GetLaborPowerCap() + GET_PLAYER(pCity->getOwner()).GetLaborPower()->Sum(BONUS_CAP));
+}
+
+// Every size level gives one laborer, once: a city that shrinks and grows again gets nothing. A new city has none, so it gets the first one here
+void CvLaborPower::UpdateCity(CvCity* pCity)
+{
+	if(!IsEnabled())
+		return;
+	const int iLevel = GetLevel(pCity);
+	const int iOld = pCity->GetLaborPowerLevel();
+	if(iLevel <= iOld)
+		return;
+	pCity->SetLaborPowerLevel(iLevel);
+	pCity->ChangeLaborPower(iLevel - iOld);
+}
+
+void CvLaborPower::UpdateNumbers()
+{
+	int iLoop;
+	for(CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL; pCity = m_pPlayer->nextCity(&iLoop))
+		UpdateCity(pCity);
+	GiveCapitalBonus();
+}
+
+void CvLaborPower::GiveCapitalBonus()
+{
+	CvCity* pCapital = m_pPlayer->getCapitalCity();
+	if(!m_bCapitalBonus && pCapital != NULL && IsEnabled() && !m_pPlayer->isMinorCiv() && !m_pPlayer->isBarbarian())
+	{
+		m_bCapitalBonus = true;		// one for the first capital of a civilization
+		pCapital->ChangeLaborPower(1);
+	}
+}
+
+void CvLaborPower::NumbersChanged()
+{
+	if(!IsEnabled())
+		return;
+	UpdateLaborers(Now());
+	if(m_pPlayer->isHuman())
+		Assign(Now() + 1);
+	Changed();
+}
+
+// The screens of this player are out of date
+void CvLaborPower::Changed() const
+{
+	GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerChanged, m_pPlayer->GetID());
+	if(m_pPlayer->GetID() == GC.getGame().getActivePlayer())
+		DLLUI->setDirty(CityInfo_DIRTY_BIT, true);
+}
+
+int CvLaborPower::GetIncoming(int iCity) const
+{
+	int iCount = 0;
+	for(uint i = 0; i < m_aTransfers.size(); i++)
+		if(m_aTransfers[i].iTo == iCity) iCount++;
+	return iCount;
+}
+
+int CvLaborPower::GetRoom(const CvCity* pCity) const
+{
+	return GetCap(pCity) - pCity->GetLaborPower() - GetIncoming(pCity->GetID());
+}
+
+// Laborers that were sent arrive. If their goal was lost they turn round
+void CvLaborPower::UpdateTransfers(int iTurn)
+{
+	for(uint i = 0; i < m_aTransfers.size();)
+	{
+		Transfer& t = m_aTransfers[i];
+		CvCity* pTo = m_pPlayer->getCity(t.iTo);
+		if(t.iFrom >= 0 && m_pPlayer->getCity(t.iFrom) == NULL)
+			t.iFrom = -1;
+		if(pTo == NULL && t.iFrom >= 0)
+		{
+			t.iTo = t.iFrom;
+			t.iFrom = -1;
+			t.iArrival = iTurn + GetTransferTurns();
+			t.bBack = true;
+		}
+		else if(pTo == NULL || t.iArrival <= iTurn)
+		{
+			if(pTo != NULL)
+				pTo->ChangeLaborPower(1);
+			m_aTransfers.erase(m_aTransfers.begin() + i);
+			continue;
+		}
+		i++;
+	}
+}
+
+//	--------------------------------------------------------------------------------
+//	Numbers and their bonuses
+//	--------------------------------------------------------------------------------
+void CvLaborPower::LoadBonuses()
+{
+	for(int i = 0; i < NUM_BONUS_KINDS; i++)
+		s_aaBonuses[i].clear();
+	Database::Results kResults;
+	if(!GC.GetGameDatabase()->Execute(kResults, "select SourceType, Kind, Value, BuildType from LaborPower_Bonuses order by rowid"))
+		return;
+	while(kResults.Step())
+	{
+		const CvString strSource = kResults.GetText(0);
+		const CvString strKind = kResults.GetText(1);
+		const char* szBuild = kResults.GetText(3);
+		const CvString strBuild = szBuild == NULL ? "" : szBuild;
+		int iKind = 0;
+		while(iKind < NUM_BONUS_KINDS && strKind != s_aszBonusKinds[iKind])
+			iKind++;
+		const int iSource = GC.getInfoTypeForString(strSource.c_str(), true);
+		Bonus b = {NO_TECH, NO_POLICY, NO_BUILDING, NO_TRAIT, NO_BUILD, kResults.GetInt(2)};
+		if(strSource.find("TECH_") == 0) b.eTech = (TechTypes)iSource;
+		else if(strSource.find("POLICY_") == 0) b.ePolicy = (PolicyTypes)iSource;
+		else if(strSource.find("BUILDING_") == 0) b.eBuilding = (BuildingTypes)iSource;
+		else if(strSource.find("TRAIT_") == 0) b.eTrait = (TraitTypes)iSource;
+		const bool bSource = b.eTech != NO_TECH || b.ePolicy != NO_POLICY || b.eBuilding != NO_BUILDING || b.eTrait != NO_TRAIT;
+		if(!strBuild.empty())
+			b.eBuild = (BuildTypes)GC.getInfoTypeForString(strBuild.c_str(), true);
+		// a wrong name must not turn into a bonus for everything
+		if(iKind == NUM_BONUS_KINDS || !bSource || (!strBuild.empty() && (b.eBuild == NO_BUILD || iKind != BONUS_SPEED)))
+		{
+			CUSTOMLOG("LaborPower_Bonuses: row left out: %s, %s, %s", strSource.c_str(), strKind.c_str(), strBuild.c_str());
+			continue;
+		}
+		s_aaBonuses[iKind].push_back(b);
+	}
+}
+
+int CvLaborPower::Sum(BonusKind eKind, BuildTypes eBuild) const
+{
+	const std::vector<Bonus>& aBonuses = s_aaBonuses[eKind];
+	int iSum = 0;
+	for(uint i = 0; i < aBonuses.size(); i++)
+	{
+		const Bonus& b = aBonuses[i];
+		if(b.eBuild != NO_BUILD && b.eBuild != eBuild)
+			continue;
+		int iCount = 0;
+		if(b.eTech != NO_TECH)
+			iCount = GET_TEAM(m_pPlayer->getTeam()).GetTeamTechs()->HasTech(b.eTech) ? 1 : 0;
+		else if(b.ePolicy != NO_POLICY)
+			iCount = m_pPlayer->HasPolicy(b.ePolicy) && !m_pPlayer->GetPlayerPolicies()->IsPolicyBlocked(b.ePolicy) ? 1 : 0;
+		else if(b.eBuilding != NO_BUILDING)
+			iCount = m_pPlayer->countNumBuildings(b.eBuilding);
+		else
+			iCount = m_pPlayer->getLeaderType() != NO_LEADER && m_pPlayer->GetPlayerTraits()->HasTrait(b.eTrait) ? 1 : 0;
+		iSum += iCount * b.iValue;
+	}
+	return iSum;
+}
+
+int CvLaborPower::GetTrainingCost() const
+{
+	return std::max(1, GC.getLABOR_POWER_TRAINING_COST() * GC.getGame().getGameSpeedInfo().getTrainPercent() / 100 * std::max(0, 100 + Sum(BONUS_TRAINING_COST)) / 100);
+}
+
+int CvLaborPower::GetTravelTurns() const
+{
+	return GC.getLABOR_POWER_TRAVEL_TURNS();
+}
+
+int CvLaborPower::GetTransferTurns() const
+{
+	return std::max(1, GC.getLABOR_POWER_TRANSFER_TURNS() + Sum(BONUS_TRANSFER_TURNS));
+}
+
+int CvLaborPower::GetMaxOnTile() const
+{
+	return std::max(1, GC.getLABOR_POWER_MAX_ON_ONE_TILE());
+}
+
+int CvLaborPower::GetNeedOutside(bool bEnemy, bool bRepair) const
+{
+	if(!bEnemy)
+		return std::max(1, GC.getLABOR_POWER_ON_NEUTRAL_TILE() + Sum(BONUS_NEED_UNOWNED));
+	return std::max(1, (bRepair ? GC.getLABOR_POWER_ON_ENEMY_REPAIR() : GC.getLABOR_POWER_ON_ENEMY_ROAD()) + Sum(BONUS_NEED_ENEMY));
+}
+
+int CvLaborPower::GetEnemyLandPerUnit() const
+{
+	return std::max(0, GC.getLABOR_POWER_PER_UNIT_IN_ENEMY_LAND() + Sum(BONUS_ENEMY_LAND_PER_UNIT));
+}
+
+int CvLaborPower::GetNewCityTurns() const
+{
+	return GC.getLABOR_POWER_NEW_CITY_TURNS();
+}
+
+int CvLaborPower::GetWaitOutsideTurns() const
+{
+	return GC.getLABOR_POWER_WAIT_OUTSIDE_TURNS();
+}
+
+int CvLaborPower::GetMaxDistanceOutside() const
+{
+	return GC.getLABOR_POWER_MAX_DISTANCE_OUTSIDE();
+}
+
+int CvLaborPower::GetRoadStepTiles() const
+{
+	return GC.getLABOR_POWER_ROAD_STEP_TILES();
+}
+
+int CvLaborPower::GetLostOnSiteTurns() const
+{
+	return GC.getLABOR_POWER_LOST_ON_SITE_TURNS();
+}
+
+int CvLaborPower::GetLostWithCityTurns() const
+{
+	return GC.getLABOR_POWER_LOST_WITH_CITY_TURNS();
+}
+
+int CvLaborPower::GetAIBonusShare() const
+{
+	return GC.getLABOR_POWER_AI_BONUS_SHARE();
+}
+
+//	--------------------------------------------------------------------------------
+//	Training
+//	--------------------------------------------------------------------------------
+UnitTypes CvLaborPower::GetTrainingUnit() const
+{
+	const UnitClassTypes eClass = GetTables().eWorkerClass;
+	if(!IsEnabled() || eClass == NO_UNITCLASS || m_pPlayer->isMinorCiv() || m_pPlayer->isBarbarian())
+		return NO_UNIT;
+	return m_pPlayer->IsLostUC() ? (UnitTypes)GC.getUnitClassInfo(eClass)->getDefaultUnitIndex() : (UnitTypes)m_pPlayer->getCivilizationInfo().getCivilizationUnits(eClass);
+}
+
+const char* CvLaborPower::WhyNotTrain(const CvCity* pCity) const
+{
+	if(m_pPlayer->isMinorCiv())
+		return "TXT_KEY_LABOR_POWER_WHY_CITY_STATE";
+	if(pCity == NULL || pCity->getOwner() != m_pPlayer->GetID() || GetTrainingUnit() == NO_UNIT)
+		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
+	if(pCity->IsPuppet())
+		return "TXT_KEY_LABOR_POWER_WHY_PUPPET";
+	if(pCity->IsRazing())
+		return "TXT_KEY_LABOR_POWER_WHY_RAZING";
+	return GetRoom(pCity) <= 0 ? "TXT_KEY_LABOR_POWER_WHY_CITY_FULL" : NULL;
+}
+
+int CvLaborPower::CountQueued(const CvCity* pCity) const
+{
+	int iCount = 0;
+	for(const OrderData* pOrder = pCity->headOrderQueueNode(); pOrder != NULL; pOrder = pCity->nextOrderQueueNode(pOrder))
+		if(pOrder->eOrderType == ORDER_TRAIN && IsWorker((UnitTypes)pOrder->iData1)) iCount++;
+	return iCount;
+}
+
+// The rules of CvCity::canTrain for this entry. A tooltip gets the reason instead of a refusal, as there
+bool CvLaborPower::CanTrain(const CvCity* pCity, UnitTypes eUnit, bool bContinue, bool bTestVisible, bool bWillPurchase, CvString* toolTipSink) const
+{
+	if(eUnit == NO_UNIT || eUnit != GetTrainingUnit() || pCity->IsPuppet())
+		return false;
+	if(bTestVisible)
+		return true;
+	const char* szWhy = WhyNotTrain(pCity);
+	if(szWhy == NULL && !bContinue && !bWillPurchase && GetRoom(pCity) <= CountQueued(pCity))
+		szWhy = "TXT_KEY_LABOR_POWER_WHY_CITY_FULL";
+	if(szWhy == NULL)
+		return true;
+	GC.getGame().BuildCannotPerformActionHelpText(toolTipSink, szWhy);
+	return toolTipSink != NULL;
+}
+
+bool CvLaborPower::Train(CvCity* pCity, bool bGold)
+{
+	if(WhyNotTrain(pCity) != NULL)
+		return false;
+	pCity->ChangeLaborPower(1);
+	NumbersChanged();
+	GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerTrained, m_pPlayer->GetID(), pCity->GetID(), pCity->GetLaborPower(), bGold);
+	return true;
+}
+
+// The city became full while it trained: the next entry goes on and gets the production made so far
+void CvLaborPower::CleanQueue(CvCity* pCity) const
+{
+	if(!IsEnabled() || CountQueued(pCity) == 0 || WhyNotTrain(pCity) == NULL)
+		return;
+	for(int i = pCity->getOrderQueueLength() - 1; i >= 0; i--)
+	{
+		const OrderData* pOrder = pCity->getOrderFromQueue(i);
+		if(pOrder == NULL || pOrder->eOrderType != ORDER_TRAIN || !IsWorker((UnitTypes)pOrder->iData1))
+			continue;
+		const UnitTypes eUnit = (UnitTypes)pOrder->iData1;
+		const int iMade = pCity->getUnitProductionTimes100(eUnit);
+		if(iMade > 0)
+		{
+			pCity->setUnitProduction(eUnit, 0);
+			pCity->changeOverflowProductionTimes100(iMade);
+		}
+		pCity->popOrder(i, false, true);
+	}
+}
+
+// Does enough work wait for one more laborer? Urgent: much work and nobody free. The computer does not ask while the empire is in danger
+bool CvLaborPower::WantsTraining(const CvCity* pCity, bool bUrgent) const
+{
+	if(WhyNotTrain(pCity) != NULL)
+		return false;
+	const MilitaryAIStrategyTypes eCritical = (MilitaryAIStrategyTypes)GC.getInfoTypeForString("MILITARYAISTRATEGY_EMPIRE_DEFENSE_CRITICAL", true);
+	if(eCritical != NO_MILITARYAISTRATEGY && m_pPlayer->GetMilitaryAI()->IsUsingStrategy(eCritical))
+		return false;
+	const int iLaborers = pCity->GetLaborPower() + GetIncoming(pCity->GetID());
+	const Waiting n = CountWaiting(pCity);
+	const int iImportant = n.iAll - n.iRest;
+	if(!bUrgent)
+		return iImportant > 0 || n.iAll > 2 * iLaborers;
+	if(iImportant <= iLaborers && n.iAll <= 2 * iLaborers)
+		return false;
+	std::map<int, CityCount> kCities;
+	CountLaborers(kCities);
+	return kCities[pCity->GetID()].iIdle == 0;
+}
+
+// The entry is cheap and would lose against everything else in the list, so the computer takes it first when much work waits.
+// Every laborer raises what has to wait for the next one, and a weak city does not block itself: units and settlers stay possible
+bool CvLaborPower::TrainsNext(const CvCity* pCity) const
+{
+	const UnitTypes eUnit = GetTrainingUnit();
+	return eUnit != NO_UNIT && pCity->getProductionTurnsLeft(eUnit, 0) <= 5 && WantsTraining(pCity, true);
 }
 
 //	--------------------------------------------------------------------------------
@@ -335,6 +702,7 @@ void CvLaborPower::DoTurn()
 	// People see at once what the laborers do next and can change it before the work begins
 	if(m_pPlayer->isHuman())
 		Assign(iNow + 1);
+	Changed();
 }
 
 bool CvLaborPower::IsAI() const
@@ -356,22 +724,25 @@ void CvLaborPower::RemoveWorkers()
 		m_pPlayer->getUnit(aiUnits[i])->kill(false);
 }
 
-// Laborers follow the size of their cities. Those in a city that fell are missing for a while
+// Laborers follow the numbers of their cities. Those in a city that fell are missing for a while
 void CvLaborPower::UpdateLaborers(int iTurn)
 {
+	UpdateTransfers(iTurn);
+	UpdateNumbers();
+
 	std::map<int, int> kMissing;		// city -> laborers that it still needs
 	std::vector<int> aiCities;
 	int iLoop;
 	for(CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL; pCity = m_pPlayer->nextCity(&iLoop))
 	{
-		kMissing[pCity->GetID()] = std::max(1, (int)pCity->GetScale());
+		kMissing[pCity->GetID()] = pCity->GetLaborPower();
 		aiCities.push_back(pCity->GetID());
 	}
 
 	int iLost = 0;
 	CvPlot* pLost = NULL;
 	std::vector<bool> abKeep(m_aLaborers.size(), false);
-	// a city that shrinks loses its free laborers first
+	// a city whose number goes down loses its free laborers first
 	for(int iPass = 0; iPass < 2; iPass++)
 	{
 		for(uint i = 0; i < m_aLaborers.size(); i++)
@@ -386,7 +757,7 @@ void CvLaborPower::UpdateLaborers(int iTurn)
 			{
 				c.iAt = c.iHome;
 				c.iPlot = c.iLast = c.iWait = -1;
-				c.iFree = iTurn + GC.getLABOR_POWER_LOST_WITH_CITY_TURNS();
+				c.iFree = iTurn + GetLostWithCityTurns();
 				c.bLost = true;
 				iLost++;
 				pLost = m_pPlayer->getCity(c.iHome)->plot();
@@ -419,10 +790,14 @@ void CvLaborPower::UpdateLaborers(int iTurn)
 	}
 	m_aLaborers.swap(aKept);
 
-	for(std::set<int>::iterator it = m_kPriority.begin(); it != m_kPriority.end();)
+	std::set<int>* apSets[2] = {&m_kPriority, &m_kLocked};
+	for(int iSet = 0; iSet < 2; iSet++)
 	{
-		if(kMissing.find(*it) == kMissing.end()) m_kPriority.erase(it++);
-		else ++it;
+		for(std::set<int>::iterator it = apSets[iSet]->begin(); it != apSets[iSet]->end();)
+		{
+			if(kMissing.find(*it) == kMissing.end()) apSets[iSet]->erase(it++);
+			else ++it;
+		}
 	}
 	// a site whose laborers are all gone ends
 	std::set<int> kManned;
@@ -435,7 +810,7 @@ void CvLaborPower::UpdateLaborers(int iTurn)
 	}
 
 	if(iLost > 0)
-		GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerLost, m_pPlayer->GetID(), iLost, pLost->getX(), pLost->getY(), 1);
+		GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerLost, m_pPlayer->GetID(), iLost, pLost->getX(), pLost->getY(), GetLostWithCityTurns());
 }
 
 // Laborers finish what they began, unless the enemy comes or the job is gone
@@ -444,6 +819,9 @@ void CvLaborPower::UpdateSites(bool bWork)
 	std::vector<int> aiSites;
 	for(std::map<int, Site>::iterator it = m_kSites.begin(); it != m_kSites.end(); ++it)
 		aiSites.push_back(it->first);
+	std::map<int, int> kLaborers;
+	for(uint i = 0; i < m_aLaborers.size(); i++)
+		if(m_aLaborers[i].iPlot >= 0) kLaborers[m_aLaborers[i].iPlot]++;
 
 	std::map<PlayerTypes, int> kUsed;
 	for(uint i = 0; i < aiSites.size(); i++)
@@ -486,10 +864,7 @@ void CvLaborPower::UpdateSites(bool bWork)
 			if(bWanted)
 				kSite.iStep = iStep;
 		}
-		int iLaborers = 0;
-		for(uint j = 0; j < m_aLaborers.size(); j++)
-			if(m_aLaborers[j].iPlot == iPlot) iLaborers++;
-		if(!bWanted || iLaborers < GetNeed(pPlot, kSite.eBuild) || WhyStopped(pPlot, kSite.eBuild, kSite.iStep) != NULL)
+		if(!bWanted || kLaborers[iPlot] < GetNeed(pPlot, kSite.eBuild) || WhyStopped(pPlot, kSite.eBuild, kSite.iStep) != NULL)
 		{
 			DropSite(iPlot);
 			continue;
@@ -510,12 +885,16 @@ void CvLaborPower::UpdateSites(bool bWork)
 void CvLaborPower::Assign(int iTurn)
 {
 	bool bIdle = false;
-	for(uint i = 0; i < m_aLaborers.size() && !bIdle; i++)
-		bIdle = m_aLaborers[i].iPlot < 0 && m_aLaborers[i].iFree <= iTurn;
+	for(uint i = 0; i < m_aLaborers.size(); i++)
+	{
+		if(m_aLaborers[i].iPlot < 0)
+			Recall(m_aLaborers[i]);		// those that would go home when this turn ends can still get work
+		bIdle |= m_aLaborers[i].iPlot < 0 && m_aLaborers[i].iFree <= iTurn;
+	}
 
 	if(bIdle || !m_aOrders.empty() || !m_aRoads.empty() || !m_kPriority.empty())
 	{
-		AssignQueue(iTurn);
+		AssignOrders(iTurn);
 
 		// Laborers that waited outside of the borders for an order go back
 		for(uint i = 0; i < m_aLaborers.size(); i++)
@@ -523,16 +902,15 @@ void CvLaborPower::Assign(int iTurn)
 			Laborer& c = m_aLaborers[i];
 			if(c.iPlot >= 0 || c.iFree > iTurn || c.iLast < 0 || c.iWait < 0 || c.iWait >= iTurn)
 				continue;
-			c.iFree = iTurn + GC.getLABOR_POWER_TRAVEL_TURNS();
+			c.iFree = iTurn + GetTravelTurns();
 			c.iLast = c.iWait = -1;
 		}
 
-		// In every step a city uses its own laborers first, then those that have nothing like it at home come
+		// In every step a city uses the laborers that are there first, then those that have nothing like it at home come
 		std::vector<CityJobs> aCities;
-		CollectJobs(aCities);
+		CollectJobs(aCities, iTurn);
 		AssignPriority(aCities, iTurn);
 		AssignLocal(aCities, STEP_NEW_LAND, STEP_LOCKED, iTurn);
-		AssignExtra(STEP_LOCKED, iTurn);
 		AssignLocal(aCities, STEP_WORKED, STEP_WORKED, iTurn);
 		AssignPool(aCities, STEP_NEW_LAND, STEP_WORKED, iTurn);
 		AssignRoads(iTurn);
@@ -541,7 +919,7 @@ void CvLaborPower::Assign(int iTurn)
 		AssignLocal(aCities, STEP_REST, STEP_REST, iTurn);
 		AssignPool(aCities, STEP_REST, STEP_REST, iTurn);
 		AssignLocal(aCities, STEP_CLEAR, STEP_CLEAR, iTurn);
-		AssignExtra(STEP_ORDER, iTurn);
+		SendHome(iTurn);
 
 		for(uint i = 0; i < m_aLaborers.size(); i++)
 		{
@@ -617,7 +995,7 @@ void CvLaborPower::Work()
 			continue;
 
 		// Done. Outside of the borders the laborers wait for the next order
-		const int iWait = pPlot->getOwner() != m_pPlayer->GetID() ? iNow + GC.getLABOR_POWER_WAIT_OUTSIDE_TURNS() : -1;
+		const int iWait = pPlot->getOwner() != m_pPlayer->GetID() ? iNow + GetWaitOutsideTurns() : -1;
 		const bool bRoad = GC.getBuildInfo(kSite.eBuild)->getRoute() != NO_ROUTE;
 		for(uint j = 0; j < m_aLaborers.size(); j++)
 		{
@@ -642,7 +1020,8 @@ void CvLaborPower::Work()
 }
 
 // One turn of work. The rules of a worker unit (CvUnit::build): the old improvement goes when the new
-// one begins, and one laborer counts double on the first turn
+// one begins, and one laborer counts double on the first turn. Laborers do not pay the gold (Builds.Cost)
+// and the resources that a unit needs for a build
 bool CvLaborPower::Advance(CvPlot* pPlot, BuildTypes eBuild, int iLaborers, int iRate) const
 {
 	CvBuildInfo* pkBuild = GC.getBuildInfo(eBuild);
@@ -661,15 +1040,6 @@ bool CvLaborPower::Advance(CvPlot* pPlot, BuildTypes eBuild, int iLaborers, int 
 		if(bNew && (eImprovement != NO_IMPROVEMENT || eRoute != NO_ROUTE) && pPlot->isVisible(GC.getGame().getActiveTeam(), true))
 			pPlot->setLayoutDirty(true);
 		return false;
-	}
-
-	for(int iR = 0; iR < GC.getNumResourceInfos(); iR++)
-	{
-		int iUsed = eImprovement == NO_IMPROVEMENT ? 0 : GC.getImprovementInfo(eImprovement)->GetResourceQuantityRequirement(iR);
-		if(eRoute != NO_ROUTE)
-			iUsed += GC.getRouteInfo(eRoute)->getResourceQuantityRequirement(iR);
-		if(iUsed > 0)
-			m_pPlayer->changeNumResourceUsed((ResourceTypes)iR, -iUsed);
 	}
 	if(eImprovement != NO_IMPROVEMENT || eRoute != NO_ROUTE)
 		m_pPlayer->changeTotalImprovementsBuilt(1);
@@ -701,8 +1071,16 @@ bool CvLaborPower::FinishRoads()
 //	--------------------------------------------------------------------------------
 //	Who does what
 //	--------------------------------------------------------------------------------
-void CvLaborPower::CollectJobs(std::vector<CityJobs>& aCities) const
+// The automatic work of every city, also what goes on already: a second laborer can join it
+void CvLaborPower::CollectJobs(std::vector<CityJobs>& aCities, int iTurn, int iOnlyCity) const
 {
+	std::set<int> kOrdered;
+	for(uint i = 0; i < m_aOrders.size(); i++)
+		kOrdered.insert(m_aOrders[i].iPlot);
+	std::map<int, std::vector<int> > kArrivals;
+	for(uint i = 0; i < m_aLaborers.size(); i++)
+		if(m_aLaborers[i].iPlot >= 0) kArrivals[m_aLaborers[i].iPlot].push_back(std::max(0, m_aLaborers[i].iFree - iTurn));
+
 	int iLoop;
 	for(CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL; pCity = m_pPlayer->nextCity(&iLoop))
 	{
@@ -717,19 +1095,34 @@ void CvLaborPower::CollectJobs(std::vector<CityJobs>& aCities) const
 	for(uint i = 0; i < aiPlots.size() && aiPlots[i] != -1; i++)
 	{
 		CvPlot* pPlot = PlotOf(aiPlots[i]);
-		if(pPlot == NULL || m_kSites.find(aiPlots[i]) != m_kSites.end())
+		if(pPlot == NULL || kOrdered.find(aiPlots[i]) != kOrdered.end())
+			continue;
+		const CvCity* pCity = GetSiteCity(pPlot);
+		if(pCity == NULL || (iOnlyCity >= 0 && pCity->GetID() != iOnlyCity))
 			continue;
 		Job j;
-		j.eBuild = GetWantedBuild(pPlot, j.iStep);
-		if(j.eBuild == NO_BUILD || WhyStopped(pPlot, j.eBuild, j.iStep) != NULL)
-			continue;
+		std::map<int, Site>::const_iterator itSite = m_kSites.find(aiPlots[i]);
+		if(itSite != m_kSites.end())
+		{
+			if(IsClosed(itSite->second.iStep))
+				continue;
+			j.eBuild = itSite->second.eBuild;
+			j.iStep = itSite->second.iStep;
+			j.aiArrival = kArrivals[aiPlots[i]];
+		}
+		else
+		{
+			j.eBuild = GetWantedBuild(pPlot, j.iStep);
+			if(j.eBuild == NO_BUILD || WhyStopped(pPlot, j.eBuild, j.iStep) != NULL)
+				continue;
+		}
 		j.pPlot = pPlot;
 		j.iPlot = aiPlots[i];
 		const int iDone = pPlot->getBuildProgress(j.eBuild);
 		j.iLeft = pPlot->getBuildTime(j.eBuild, m_pPlayer->GetID()) - iDone;
-		j.bStarted = iDone > 0;
+		j.bStarted = iDone > 0 || !j.aiArrival.empty();
 		j.bRepair = GC.getBuildInfo(j.eBuild)->isRepair();
-		const int iCity = FindCity(aCities, GetSiteCity(pPlot)->GetID());
+		const int iCity = FindCity(aCities, pCity->GetID());
 		aCities[iCity].aJobs.push_back(j);
 	}
 	for(uint i = 0; i < aCities.size(); i++)
@@ -758,7 +1151,7 @@ int CvLaborPower::GetWaitingJobs(const CityJobs& kCity, int iLow, int iHigh) con
 	for(uint i = 0; i < kCity.aJobs.size(); i++)
 	{
 		const Job& j = kCity.aJobs[i];
-		if(j.iStep >= iLow && j.iStep <= iHigh && m_kSites.find(j.iPlot) == m_kSites.end())
+		if(j.iStep >= iLow && j.iStep <= iHigh && j.aiArrival.empty())
 			iCount++;
 	}
 	return iCount;
@@ -799,7 +1192,7 @@ void CvLaborPower::Depart(Laborer& kLaborer, int iCity, int iTurn, int iTurns) c
 // An order taken back before the turn ends costs nothing: the laborer has not left yet
 void CvLaborPower::Recall(Laborer& kLaborer) const
 {
-	if(kLaborer.iDepart != Now() + 1 || kLaborer.iFree <= kLaborer.iDepart)
+	if(!IsLeaving(kLaborer))
 		return;
 	kLaborer.iAt = m_pPlayer->getCity(kLaborer.iFromAt) != NULL ? kLaborer.iFromAt : kLaborer.iHome;
 	kLaborer.iLast = kLaborer.iFromLast;
@@ -807,8 +1200,8 @@ void CvLaborPower::Recall(Laborer& kLaborer) const
 	kLaborer.iDepart = -1;
 }
 
-// A laborer begins a job of a city, or sets off to it
-void CvLaborPower::StartSite(const Job& kJob, int iLaborer, int iCity, int iTurn, int iTurns)
+// A laborer begins or joins a job of a city, or sets off to it
+void CvLaborPower::StartSite(Job& kJob, int iLaborer, int iCity, int iTurn, int iTurns)
 {
 	Site kSite;
 	kSite.eBuild = kJob.eBuild;
@@ -817,20 +1210,53 @@ void CvLaborPower::StartSite(const Job& kJob, int iLaborer, int iCity, int iTurn
 	if(iTurns > 0)
 		Depart(m_aLaborers[iLaborer], iCity, iTurn, iTurns);
 	Give(iLaborer, kJob.iPlot);
+	kJob.aiArrival.push_back(iTurns);
+}
+
+// A tile gets its full number of laborers before the next one starts, but only those who save a turn
+bool CvLaborPower::IsWorthIt(const Job& kJob, int iTurns) const
+{
+	if(kJob.aiArrival.empty())
+		return m_kSites.find(kJob.iPlot) == m_kSites.end();		// a road may be built there
+	if((int)kJob.aiArrival.size() >= GetMaxOnTile())
+		return false;
+	std::vector<int> aiMore = kJob.aiArrival;
+	aiMore.push_back(iTurns);
+	return GetTurnsWith(kJob.pPlot, kJob.eBuild, aiMore) < GetTurnsWith(kJob.pPlot, kJob.eBuild, kJob.aiArrival);
+}
+
+bool CvLaborPower::MayWorkOn(const Laborer& kLaborer, int iCity) const
+{
+	return kLaborer.iHome == iCity || !IsLocked(kLaborer.iHome);
+}
+
+// Laborers that helped another city and have nothing left to do there
+void CvLaborPower::SendHome(int iTurn)
+{
+	for(uint i = 0; i < m_aLaborers.size(); i++)
+	{
+		Laborer& c = m_aLaborers[i];
+		if(c.iPlot >= 0 || c.iFree > iTurn || c.iWait >= iTurn || c.iAt == c.iHome)
+			continue;
+		const CvCity* pHome = m_pPlayer->getCity(c.iHome);
+		const CvCity* pAt = m_pPlayer->getCity(c.iAt);
+		if(pHome != NULL)
+			Depart(c, c.iHome, iTurn, pAt == NULL || (IsInPool(pAt) && IsInPool(pHome)) ? GetTravelTurns() : GetTransferTurns());
+	}
 }
 
 void CvLaborPower::AssignLocal(std::vector<CityJobs>& aCities, int iLow, int iHigh, int iTurn)
 {
 	for(uint i = 0; i < aCities.size(); i++)
 	{
-		const std::vector<Job>& aJobs = aCities[i].aJobs;
+		std::vector<Job>& aJobs = aCities[i].aJobs;
 		uint iJob = 0;
 		for(uint n = 0; n < m_aLaborers.size(); n++)
 		{
 			const Laborer& c = m_aLaborers[n];
-			if(c.iAt != aCities[i].iID || c.iPlot >= 0 || c.iFree > iTurn || c.iWait >= iTurn)
+			if(c.iAt != aCities[i].iID || c.iPlot >= 0 || c.iFree > iTurn || c.iWait >= iTurn || !MayWorkOn(c, aCities[i].iID))
 				continue;
-			while(iJob < aJobs.size() && (aJobs[iJob].iStep < iLow || aJobs[iJob].iStep > iHigh || m_kSites.find(aJobs[iJob].iPlot) != m_kSites.end()))
+			while(iJob < aJobs.size() && (aJobs[iJob].iStep < iLow || aJobs[iJob].iStep > iHigh || !IsWorthIt(aJobs[iJob], 0)))
 				iJob++;
 			if(iJob >= aJobs.size())
 				break;
@@ -839,65 +1265,23 @@ void CvLaborPower::AssignLocal(std::vector<CityJobs>& aCities, int iLow, int iHi
 	}
 }
 
-// Free laborers of the same city join work on locked tiles if that saves turns, and on ordered ones if they have no other work
-void CvLaborPower::AssignExtra(int iStep, int iTurn)
-{
-	const int iMax = GC.getLABOR_POWER_MAX_ON_ONE_TILE();
-	for(int iCount = 2; iCount <= iMax; iCount++)
-	{
-		for(std::map<int, Site>::iterator it = m_kSites.begin(); it != m_kSites.end(); ++it)
-		{
-			CvBuildInfo* pkBuild = GC.getBuildInfo(it->second.eBuild);
-			CvPlot* pPlot = PlotOf(it->first);
-			if(it->second.iStep != iStep || (iStep != STEP_ORDER && pkBuild->isRepair()) || pkBuild->getRoute() != NO_ROUTE || !IsOwnLand(pPlot))
-				continue;
-			int iWorking, iComing, iArrival;
-			GetSiteLaborers(it->first, iTurn, iWorking, iComing, iArrival);
-			if(iWorking + iComing != iCount - 1 || GetTurns(pPlot, it->second.eBuild, iCount) >= GetTurns(pPlot, it->second.eBuild, iCount - 1))
-				continue;
-			const int iCity = GetSiteCity(pPlot)->GetID();
-			for(uint n = 0; n < m_aLaborers.size(); n++)
-			{
-				const Laborer& c = m_aLaborers[n];
-				if(c.iAt == iCity && c.iPlot < 0 && c.iFree <= iTurn && c.iWait < iTurn)
-				{
-					Give(n, it->first);
-					break;
-				}
-			}
-		}
-	}
-}
-
-// The laborers that can work on a tile from iTurn on, or go there then. A site also gets those that do less important work.
-// Those of other orders only if they stand below iPosition in the queue, -1 leaves them all alone
-void CvLaborPower::CollectCandidates(const CvPlot* pPlot, const CvCity* pSiteCity, bool bInterrupt, int iTurn, int iPosition, std::vector<Candidate>& aCandidates) const
+// The laborers that can work on a tile from iTurn on, or go there then. An order also gets those that do less important work,
+// and those of orders that stand below iPosition in its list iList (-1: the one of the roads). Position -1 leaves all orders alone
+void CvLaborPower::CollectCandidates(const CvPlot* pPlot, const CvCity* pSiteCity, bool bInterrupt, int iTurn, int iList, int iPosition, Source eSource, const std::map<int, Position>& kPositions, std::vector<Candidate>& aCandidates) const
 {
 	const int iPlot = pPlot->GetPlotIndex();
 	const bool bPoolInReach = pSiteCity != NULL ? IsInPool(pSiteCity) : IsPoolInReach(pPlot);
-	std::map<int, int> kPositions;		// tile of an order or an urgent road -> its place in the queue
-	if(iPosition >= 0)
-	{
-		std::vector<QueueItem> aQueue;
-		GetQueue(aQueue);
-		for(uint i = 0; i < aQueue.size() && !aQueue[i].bLater; i++)
-		{
-			if(!aQueue[i].bRoad)
-				kPositions[m_aOrders[aQueue[i].iIndex].iPlot] = (int)i;
-			else
-			{
-				const std::vector<int>& aiPlots = m_aRoads[aQueue[i].iIndex].aiPlots;
-				for(uint j = 0; j < aiPlots.size(); j++)
-					kPositions.insert(std::make_pair(aiPlots[j], (int)i));
-			}
-		}
-	}
+	const CvCity* pLandCity = pSiteCity != NULL ? pSiteCity : (IsOwnLand(pPlot) ? GetSiteCity(pPlot) : NULL);
+	const int iLandCity = pLandCity == NULL ? -1 : pLandCity->GetID();
 	for(uint i = 0; i < m_aLaborers.size(); i++)
 	{
 		Laborer c = m_aLaborers[i];
-		if(bInterrupt && !IsSentThere(c))
-			Recall(c);		// laborers that were sent somewhere this turn have not left yet
-		if(c.iFree > iTurn || c.iPlot == iPlot)
+		if(c.iPlot == iPlot || (eSource != FROM_ALL && (c.iHome == iList) != (eSource == FROM_OWN)) || !MayWorkOn(c, iLandCity))
+			continue;
+		const bool bLeaving = IsLeaving(c);
+		if(bInterrupt)
+			Recall(c);
+		if(c.iFree > iTurn)
 			continue;
 		Candidate k;
 		k.bOrder = false;
@@ -911,11 +1295,20 @@ void CvLaborPower::CollectCandidates(const CvPlot* pPlot, const CvCity* pSiteCit
 				continue;
 			if(k.iStep <= STEP_URGENT_ROAD)
 			{
-				std::map<int, int>::const_iterator itPosition = kPositions.find(c.iPlot);
-				if(itPosition == kPositions.end() || itPosition->second <= iPosition)
+				std::map<int, Position>::const_iterator itPosition = kPositions.find(c.iPlot);
+				if(iPosition < 0 || itPosition == kPositions.end())
 					continue;
 				k.bOrder = true;
-				k.iPosition = itPosition->second;
+				if(itPosition->second.iCity != iList)
+				{
+					if(eSource != FROM_OWN || !bLeaving)
+						continue;
+					k.iPosition = MAX_INT;		// it did not leave yet, and its own city comes first
+				}
+				else if(itPosition->second.iPlace > iPosition)
+					k.iPosition = itPosition->second.iPlace;
+				else
+					continue;
 			}
 		}
 		k.iTurns = GetTravel(c, pPlot, pSiteCity, bPoolInReach);
@@ -926,8 +1319,8 @@ void CvLaborPower::CollectCandidates(const CvPlot* pPlot, const CvCity* pSiteCit
 	std::sort(aCandidates.begin(), aCandidates.end());
 }
 
-// Orders and roads: the nearest laborers go. An order also takes laborers away from their own work
-bool CvLaborPower::AssignLaborers(CvPlot* pPlot, BuildTypes eBuild, int iStep, bool bInterrupt, int iTurn, int iPosition)
+// Roads and tiles outside of own land: the nearest laborers go, as many as the land needs
+bool CvLaborPower::AssignLaborers(CvPlot* pPlot, BuildTypes eBuild, int iStep, bool bInterrupt, int iTurn, int iPosition, const std::map<int, Position>& kPositions)
 {
 	const int iPlot = pPlot->GetPlotIndex();
 	const int iNeed = GetNeed(pPlot, eBuild);
@@ -935,14 +1328,12 @@ bool CvLaborPower::AssignLaborers(CvPlot* pPlot, BuildTypes eBuild, int iStep, b
 		return false;
 
 	const CvCity* pLandCity = IsOwnLand(pPlot) ? GetSiteCity(pPlot) : NULL;
-	const CvCity* pSiteCity = GC.getBuildInfo(eBuild)->getRoute() == NO_ROUTE ? pLandCity : NULL;
 	std::vector<Candidate> aCandidates;
-	CollectCandidates(pPlot, pSiteCity, bInterrupt, iTurn, iPosition, aCandidates);
+	CollectCandidates(pPlot, NULL, bInterrupt, iTurn, -1, iPosition, FROM_ALL, kPositions, aCandidates);
 	if((int)aCandidates.size() < iNeed)
 		return false;
 
-	std::map<int, Site>::iterator itOld = m_kSites.find(iPlot);
-	if(itOld != m_kSites.end())
+	if(m_kSites.find(iPlot) != m_kSites.end())
 		DropSite(iPlot);
 	Site kSite;
 	kSite.eBuild = eBuild;
@@ -954,69 +1345,137 @@ bool CvLaborPower::AssignLaborers(CvPlot* pPlot, BuildTypes eBuild, int iStep, b
 	for(int i = 0; i < iNeed; i++)
 	{
 		Laborer& c = m_aLaborers[aCandidates[i].iLaborer];
-		if(bInterrupt && !IsSentThere(c))
+		if(bInterrupt)
 			Recall(c);
 		// a road does not bring laborers of the pool into a city that has none of it, nor the other way round
 		const CvCity* pAt = m_pPlayer->getCity(c.iAt);
-		const bool bJoin = pLandCity != NULL && (pSiteCity != NULL || (IsInPool(pLandCity) && pAt != NULL && IsInPool(pAt)));
+		const bool bJoin = pLandCity != NULL && IsInPool(pLandCity) && pAt != NULL && IsInPool(pAt);
 		Depart(c, bJoin ? pLandCity->GetID() : -1, iTurn, iArrival);
 		Give(aCandidates[i].iLaborer, iPlot);
 	}
 	return true;
 }
 
-// More laborers for an order, as many as the player wants, but only those that save a turn
-void CvLaborPower::AddLaborers(int iPlot, int iLaborers, int iTurn)
+// An order for a tile of a city gets its full number of laborers before the next one of the list has its turn
+void CvLaborPower::AssignOrder(const Order& kOrder, int iCity, int iPlace, Source eSource, int iTurn, const std::map<int, Position>& kPositions)
 {
-	CvPlot* pPlot = PlotOf(iPlot);
-	std::map<int, Site>::const_iterator itSite = m_kSites.find(iPlot);
-	if(itSite == m_kSites.end() || itSite->second.iStep != STEP_ORDER || !IsOwnLand(pPlot) || GC.getBuildInfo(itSite->second.eBuild)->getRoute() != NO_ROUTE)
-		return;
-	const BuildTypes eBuild = itSite->second.eBuild;
-	const CvCity* pSiteCity = GetSiteCity(pPlot);
-	std::vector<int> aiArrival;
-	for(uint i = 0; i < m_aLaborers.size(); i++)
-		if(m_aLaborers[i].iPlot == iPlot) aiArrival.push_back(std::max(0, m_aLaborers[i].iFree - iTurn));
-	iLaborers = std::min(iLaborers, GC.getLABOR_POWER_MAX_ON_ONE_TILE());
-	if((int)aiArrival.size() >= iLaborers)
-		return;
-	std::vector<Candidate> aCandidates;
-	CollectCandidates(pPlot, pSiteCity, true, iTurn, -1, aCandidates);
-	for(uint i = 0; i < aCandidates.size() && (int)aiArrival.size() < iLaborers; i++)
+	Job j;
+	j.pPlot = PlotOf(kOrder.iPlot);
+	j.iPlot = kOrder.iPlot;
+	j.eBuild = kOrder.eBuild;
+	j.iStep = STEP_ORDER;
+	std::map<int, Site>::iterator it = m_kSites.find(j.iPlot);
+	if(it != m_kSites.end() && it->second.eBuild == j.eBuild)
 	{
-		std::vector<int> aiMore = aiArrival;
-		aiMore.push_back(aCandidates[i].iTurns);
-		if(GetTurnsWith(pPlot, eBuild, aiMore) >= GetTurnsWith(pPlot, eBuild, aiArrival))
-			break;
-		aiArrival = aiMore;
-		Laborer& c = m_aLaborers[aCandidates[i].iLaborer];
-		if(!IsSentThere(c))
-			Recall(c);
-		Depart(c, pSiteCity->GetID(), iTurn, aCandidates[i].iTurns);
-		Give(aCandidates[i].iLaborer, iPlot);
-	}
-}
-
-// The player wants fewer laborers on a tile: the last ones leave
-void CvLaborPower::TrimLaborers(int iPlot, int iLaborers)
-{
-	for(;;)
-	{
-		int iCount = 0, iLast = -1;
+		it->second.iStep = STEP_ORDER;		// laborers may already do it by themselves
 		for(uint i = 0; i < m_aLaborers.size(); i++)
-		{
-			if(m_aLaborers[i].iPlot != iPlot)
-				continue;
-			iCount++;
-			if(iLast < 0 || m_aLaborers[i].iFree >= m_aLaborers[iLast].iFree) iLast = (int)i;
-		}
-		if(iCount <= std::max(1, iLaborers))
+			if(m_aLaborers[i].iPlot == j.iPlot) j.aiArrival.push_back(std::max(0, m_aLaborers[i].iFree - iTurn));
+		if((int)j.aiArrival.size() >= GetMaxOnTile())
 			return;
-		m_aLaborers[iLast].iPlot = -1;
-		Recall(m_aLaborers[iLast]);
+	}
+	else
+	{
+		if(WhyStopped(j.pPlot, j.eBuild, STEP_ORDER) != NULL)
+			return;
+		if(it != m_kSites.end())
+			DropSite(j.iPlot);
+	}
+	std::vector<Candidate> aCandidates;
+	CollectCandidates(j.pPlot, m_pPlayer->getCity(iCity), true, iTurn, iCity, iPlace, eSource, kPositions, aCandidates);
+	for(uint i = 0; i < aCandidates.size() && (int)j.aiArrival.size() < GetMaxOnTile(); i++)
+	{
+		if(!IsWorthIt(j, aCandidates[i].iTurns))
+			continue;
+		Recall(m_aLaborers[aCandidates[i].iLaborer]);
+		StartSite(j, aCandidates[i].iLaborer, iCity, iTurn, aCandidates[i].iTurns);
 	}
 }
 
+// The laborers of a city serve its own list first. What is left serves the roads and then the lists of the other cities
+void CvLaborPower::AssignOrders(int iTurn)
+{
+	if(m_aOrders.empty() && m_aRoads.empty())
+		return;
+	std::map<int, Position> kPositions;
+	GetPositions(kPositions);
+	std::vector<int> aiCities;
+	std::vector< std::vector<int> > aaiOrders;
+	uint iLongest = 0;
+	for(int iPass = 0; iPass < 2; iPass++)
+	{
+		int iLoop;
+		for(const CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL && !m_aOrders.empty(); pCity = m_pPlayer->nextCity(&iLoop))
+		{
+			std::vector<int> aiOrders;
+			if(IsPriority(pCity) == (iPass == 0))
+				GetOrdersOf(pCity->GetID(), aiOrders);
+			if(aiOrders.empty())
+				continue;
+			aiCities.push_back(pCity->GetID());
+			aaiOrders.push_back(aiOrders);
+			iLongest = std::max(iLongest, (uint)aiOrders.size());
+		}
+	}
+	for(uint i = 0; i < aiCities.size(); i++)
+		for(uint k = 0; k < aaiOrders[i].size(); k++)
+			AssignOrder(m_aOrders[aaiOrders[i][k]], aiCities[i], (int)k, FROM_OWN, iTurn, kPositions);
+	AssignQueue(iTurn, kPositions);
+	for(uint k = 0; k < iLongest; k++)
+		for(uint i = 0; i < aiCities.size(); i++)
+			if(k < aaiOrders[i].size()) AssignOrder(m_aOrders[aaiOrders[i][k]], aiCities[i], (int)k, FROM_OTHERS, iTurn, kPositions);
+}
+
+// The list with an order: that of the city of the tile, or -1 for the one of the roads
+int CvLaborPower::GetOrderCity(const Order& kOrder) const
+{
+	const CvPlot* pPlot = PlotOf(kOrder.iPlot);
+	const CvCity* pCity = IsOwnLand(pPlot) ? GetSiteCity(pPlot) : NULL;
+	return pCity == NULL ? -1 : pCity->GetID();
+}
+
+void CvLaborPower::GetOrdersOf(int iCity, std::vector<int>& aiOrders) const
+{
+	std::vector< std::pair<int, int> > aRanks;
+	for(uint i = 0; i < m_aOrders.size(); i++)
+		if(GetOrderCity(m_aOrders[i]) == iCity) aRanks.push_back(std::make_pair(m_aOrders[i].iRank, (int)i));
+	std::sort(aRanks.begin(), aRanks.end());
+	aiOrders.clear();
+	for(uint i = 0; i < aRanks.size(); i++)
+		aiOrders.push_back(aRanks[i].second);
+}
+
+// Tile of an order or an urgent road -> its place
+void CvLaborPower::GetPositions(std::map<int, Position>& kPositions) const
+{
+	kPositions.clear();
+	Position k;
+	int iLoop;
+	std::vector<int> aiOrders;
+	for(const CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL && !m_aOrders.empty(); pCity = m_pPlayer->nextCity(&iLoop))
+	{
+		k.iCity = pCity->GetID();
+		GetOrdersOf(k.iCity, aiOrders);
+		for(k.iPlace = 0; k.iPlace < (int)aiOrders.size(); k.iPlace++)
+			kPositions[m_aOrders[aiOrders[k.iPlace]].iPlot] = k;
+	}
+	std::vector<QueueItem> aQueue;
+	GetQueue(aQueue);
+	k.iCity = -1;
+	for(k.iPlace = 0; k.iPlace < (int)aQueue.size() && !aQueue[k.iPlace].bLater; k.iPlace++)
+	{
+		const QueueItem& kItem = aQueue[k.iPlace];
+		if(!kItem.bRoad)
+		{
+			kPositions[m_aOrders[kItem.iIndex].iPlot] = k;
+			continue;
+		}
+		const std::vector<int>& aiPlots = m_aRoads[kItem.iIndex].aiPlots;
+		for(uint j = 0; j < aiPlots.size(); j++)
+			kPositions.insert(std::make_pair(aiPlots[j], k));
+	}
+}
+
+// The list of the roads, with the orders for tiles outside of own land
 void CvLaborPower::GetQueue(std::vector<QueueItem>& aQueue) const
 {
 	aQueue.clear();
@@ -1025,6 +1484,8 @@ void CvLaborPower::GetQueue(std::vector<QueueItem>& aQueue) const
 		const int iSize = iList == 0 ? (int)m_aOrders.size() : (int)m_aRoads.size();
 		for(int i = 0; i < iSize; i++)
 		{
+			if(iList == 0 && GetOrderCity(m_aOrders[i]) >= 0)
+				continue;
 			QueueItem k;
 			k.bRoad = iList == 1;
 			k.iIndex = i;
@@ -1046,9 +1507,9 @@ int CvLaborPower::GetNextRank() const
 	return iRank;
 }
 
-// First every order and urgent road gets what it needs to go on, from lower ones if nobody else is there.
-// Then they get more laborers
-void CvLaborPower::AssignQueue(int iTurn)
+// First every road that is urgent and every tile outside gets laborers for one tile, from lower ones if nobody else is there.
+// Then the roads get more
+void CvLaborPower::AssignQueue(int iTurn, const std::map<int, Position>& kPositions)
 {
 	std::vector<QueueItem> aQueue;
 	GetQueue(aQueue);
@@ -1069,24 +1530,21 @@ void CvLaborPower::AssignQueue(int iTurn)
 					continue;
 				std::vector<RoadTile> aTiles;
 				RankRoad(r, aTiles);
-				AssignTiles(aTiles, true, iTurn, iPass == 0 ? (int)i : -1, iPass == 0);
+				AssignTiles(aTiles, true, iTurn, iPass == 0 ? (int)i : -1, iPass == 0, kPositions);
 				continue;
 			}
-			const Order& o = m_aOrders[aQueue[i].iIndex];
 			if(iPass == 1)
-			{
-				AddLaborers(o.iPlot, o.iLaborers, iTurn);
 				continue;
-			}
+			const Order& o = m_aOrders[aQueue[i].iIndex];
 			std::map<int, Site>::iterator it = m_kSites.find(o.iPlot);
 			if(it != m_kSites.end() && it->second.eBuild == o.eBuild)
 			{
-				it->second.iStep = STEP_ORDER;		// laborers may already do it by themselves
+				it->second.iStep = STEP_ORDER;
 				continue;
 			}
 			CvPlot* pPlot = PlotOf(o.iPlot);
 			if(WhyStopped(pPlot, o.eBuild, STEP_ORDER) == NULL)
-				AssignLaborers(pPlot, o.eBuild, STEP_ORDER, true, iTurn, (int)i);
+				AssignLaborers(pPlot, o.eBuild, STEP_ORDER, true, iTurn, (int)i, kPositions);
 		}
 	}
 }
@@ -1095,10 +1553,11 @@ void CvLaborPower::AssignQueue(int iTurn)
 void CvLaborPower::AssignRoads(int iTurn)
 {
 	std::vector<RoadTile> aTiles;
+	const std::map<int, Position> kPositions;		// takes nobody from an order
 	if(IsAI())
 	{
 		CollectAIRoads(aTiles);
-		AssignTiles(aTiles, false, iTurn, -1, false);
+		AssignTiles(aTiles, false, iTurn, -1, false, kPositions);
 		return;
 	}
 	std::vector<QueueItem> aQueue;
@@ -1109,11 +1568,11 @@ void CvLaborPower::AssignRoads(int iTurn)
 			continue;
 		aTiles.clear();
 		RankRoad(m_aRoads[aQueue[i].iIndex], aTiles);
-		AssignTiles(aTiles, false, iTurn, -1, false);
+		AssignTiles(aTiles, false, iTurn, -1, false, kPositions);
 	}
 }
 
-void CvLaborPower::AssignTiles(std::vector<RoadTile>& aTiles, bool bUrgent, int iTurn, int iPosition, bool bOne)
+void CvLaborPower::AssignTiles(std::vector<RoadTile>& aTiles, bool bUrgent, int iTurn, int iPosition, bool bOne, const std::map<int, Position>& kPositions)
 {
 	std::sort(aTiles.begin(), aTiles.end());
 	for(uint i = 0; i < aTiles.size(); i++)
@@ -1126,7 +1585,7 @@ void CvLaborPower::AssignTiles(std::vector<RoadTile>& aTiles, bool bUrgent, int 
 			continue;
 		if(WhyStopped(pPlot, eBuild, iStep) != NULL)
 			continue;
-		if(AssignLaborers(pPlot, eBuild, iStep, bUrgent, iTurn, iPosition))
+		if(AssignLaborers(pPlot, eBuild, iStep, bUrgent, iTurn, iPosition, kPositions))
 		{
 			if(bOne)
 				break;
@@ -1209,16 +1668,21 @@ void CvLaborPower::RankRoad(const RoadPlan& kPlan, std::vector<RoadTile>& aTiles
 // Laborers come from where the least work waits
 void CvLaborPower::AssignPool(std::vector<CityJobs>& aCities, int iLow, int iHigh, int iTurn)
 {
-	std::vector<int> aiFree;
+	std::vector<int> aiFree, aiAt;		// laborers and the places of their cities in aCities
 	for(uint n = 0; n < m_aLaborers.size(); n++)
 	{
 		const Laborer& c = m_aLaborers[n];
-		if(c.iPlot < 0 && c.iFree <= iTurn && c.iWait < iTurn && aCities[FindCity(aCities, c.iAt)].bPool)
-			aiFree.push_back((int)n);
+		if(c.iPlot >= 0 || c.iFree > iTurn || c.iWait >= iTurn || IsLocked(c.iHome))
+			continue;
+		const int iAt = FindCity(aCities, c.iAt);
+		if(!aCities[iAt].bPool)
+			continue;
+		aiFree.push_back((int)n);
+		aiAt.push_back(iAt);
 	}
 	if(aiFree.empty())
 		return;
-	std::vector< std::pair<Job, int> > aJobs;
+	std::vector< std::pair<Job, std::pair<int, int> > > aJobs;
 	std::vector<int> aiWaiting(aCities.size(), 0);
 	for(uint i = 0; i < aCities.size(); i++)
 	{
@@ -1228,23 +1692,27 @@ void CvLaborPower::AssignPool(std::vector<CityJobs>& aCities, int iLow, int iHig
 		for(uint j = 0; j < aCities[i].aJobs.size(); j++)
 		{
 			const Job& k = aCities[i].aJobs[j];
-			if(k.iStep >= iLow && k.iStep <= iHigh && m_kSites.find(k.iPlot) == m_kSites.end())
-				aJobs.push_back(std::make_pair(k, (int)i));
+			if(k.iStep >= iLow && k.iStep <= iHigh && (int)k.aiArrival.size() < GetMaxOnTile())
+				aJobs.push_back(std::make_pair(k, std::make_pair((int)i, (int)j)));
 		}
 	}
 	std::sort(aJobs.begin(), aJobs.end());
 	for(uint j = 0; j < aJobs.size() && !aiFree.empty(); j++)
 	{
-		uint iBest = 0;
-		for(uint n = 1; n < aiFree.size(); n++)
+		const int iCity = aJobs[j].second.first;
+		Job& kJob = aCities[iCity].aJobs[aJobs[j].second.second];
+		while(!aiFree.empty())
 		{
-			if(aiWaiting[FindCity(aCities, m_aLaborers[aiFree[n]].iAt)] < aiWaiting[FindCity(aCities, m_aLaborers[aiFree[iBest]].iAt)])
-				iBest = n;
+			uint iBest = 0;
+			for(uint n = 1; n < aiFree.size(); n++)
+				if(aiWaiting[aiAt[n]] < aiWaiting[aiAt[iBest]]) iBest = n;
+			const int iTurns = aiAt[iBest] == iCity ? 0 : GetTravelTurns();
+			if(!IsWorthIt(kJob, iTurns))
+				break;
+			StartSite(kJob, aiFree[iBest], aCities[iCity].iID, iTurn, iTurns);
+			aiFree.erase(aiFree.begin() + iBest);
+			aiAt.erase(aiAt.begin() + iBest);
 		}
-		const CityJobs& kCity = aCities[aJobs[j].second];
-		const int iLaborer = aiFree[iBest];
-		aiFree.erase(aiFree.begin() + iBest);
-		StartSite(aJobs[j].first, iLaborer, kCity.iID, iTurn, m_aLaborers[iLaborer].iAt == kCity.iID ? 0 : GC.getLABOR_POWER_TRAVEL_TURNS());
 	}
 }
 
@@ -1255,17 +1723,16 @@ void CvLaborPower::AssignPriority(std::vector<CityJobs>& aCities, int iTurn)
 	{
 		if(!aCities[i].bPool || m_kPriority.find(aCities[i].iID) == m_kPriority.end())
 			continue;
-		const std::vector<Job>& aJobs = aCities[i].aJobs;
-		for(uint j = 0; j < aJobs.size(); j++)
+		for(uint j = 0; j < aCities[i].aJobs.size();)
 		{
-			if(m_kSites.find(aJobs[j].iPlot) != m_kSites.end())
-				continue;
+			Job& kJob = aCities[i].aJobs[j];
 			Candidate kBest;
 			kBest.iLaborer = -1;
-			for(uint n = 0; n < m_aLaborers.size(); n++)
+			for(uint n = 0; n < m_aLaborers.size() && (int)kJob.aiArrival.size() < GetMaxOnTile(); n++)
 			{
 				const Laborer& c = m_aLaborers[n];
-				if(c.iFree > iTurn || c.iWait >= iTurn || !aCities[FindCity(aCities, c.iAt)].bPool)
+				const int iAt = FindCity(aCities, c.iAt);
+				if(c.iFree > iTurn || c.iWait >= iTurn || !MayWorkOn(c, aCities[i].iID) || iAt < 0 || !aCities[iAt].bPool)
 					continue;
 				Candidate k;
 				k.bOrder = false;
@@ -1273,17 +1740,29 @@ void CvLaborPower::AssignPriority(std::vector<CityJobs>& aCities, int iTurn)
 				k.iStep = NO_STEP;
 				if(c.iPlot >= 0)
 				{
-					k.iStep = m_kSites.find(c.iPlot)->second.iStep;
-					if(k.iStep <= aJobs[j].iStep || k.iStep == STEP_ROAD || m_kPriority.find(c.iAt) != m_kPriority.end())
+					const std::map<int, Site>::const_iterator itSite = m_kSites.find(c.iPlot);
+					if(itSite == m_kSites.end())
+						continue;
+					k.iStep = itSite->second.iStep;
+					if(k.iStep <= kJob.iStep || k.iStep == STEP_ROAD || m_kPriority.find(c.iAt) != m_kPriority.end())
 						continue;
 				}
-				k.iTurns = c.iAt == aCities[i].iID ? 0 : GC.getLABOR_POWER_TRAVEL_TURNS();
+				k.iTurns = c.iAt == aCities[i].iID ? 0 : GetTravelTurns();
 				k.iLaborer = (int)n;
 				if(kBest.iLaborer < 0 || k < kBest)
 					kBest = k;
 			}
-			if(kBest.iLaborer >= 0)
-				StartSite(aJobs[j], kBest.iLaborer, aCities[i].iID, iTurn, kBest.iTurns);
+			if(kBest.iLaborer < 0 || !IsWorthIt(kJob, kBest.iTurns))
+			{
+				j++;
+				continue;
+			}
+			// the tile that it leaves has one less
+			const Laborer& c = m_aLaborers[kBest.iLaborer];
+			std::vector<Job>& aOld = aCities[FindCity(aCities, c.iAt)].aJobs;
+			for(uint n = 0; c.iPlot >= 0 && n < aOld.size(); n++)
+				if(aOld[n].iPlot == c.iPlot && !aOld[n].aiArrival.empty()) aOld[n].aiArrival.erase(std::min_element(aOld[n].aiArrival.begin(), aOld[n].aiArrival.end()));
+			StartSite(kJob, kBest.iLaborer, aCities[i].iID, iTurn, kBest.iTurns);
 		}
 	}
 }
@@ -1293,15 +1772,7 @@ bool CvLaborPower::IsInPool(const CvCity* pCity) const
 {
 	if(pCity->isCapital() || pCity->IsRouteToCapitalConnected())
 		return true;
-	const std::vector<PolicyTypes>& aePolicies = GetTables().aeCoastPolicies;
-	if(aePolicies.empty() || !pCity->isCoastal())
-		return false;
-	for(uint i = 0; i < aePolicies.size(); i++)
-	{
-		if(m_pPlayer->HasPolicy(aePolicies[i]) && !m_pPlayer->GetPlayerPolicies()->IsPolicyBlocked(aePolicies[i]))
-			return true;
-	}
-	return false;
+	return pCity->isCoastal() && Sum(BONUS_COAST_SHARES) > 0;
 }
 
 // Roads and land outside: is one of the cities that share laborers near enough?
@@ -1310,19 +1781,15 @@ bool CvLaborPower::IsPoolInReach(const CvPlot* pPlot) const
 	int iLoop;
 	for(const CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL; pCity = m_pPlayer->nextCity(&iLoop))
 	{
-		if(pCity->plot()->getArea() == pPlot->getArea() && plotDistance(pCity->getX(), pCity->getY(), pPlot->getX(), pPlot->getY()) <= GC.getLABOR_POWER_MAX_DISTANCE_OUTSIDE() && IsInPool(pCity))
+		if(pCity->plot()->getArea() == pPlot->getArea() && plotDistance(pCity->getX(), pCity->getY(), pPlot->getX(), pPlot->getY()) <= GetMaxDistanceOutside() && IsInPool(pCity))
 			return true;
 	}
 	return false;
 }
 
-// The player sent this laborer to a city that shares no laborers. Other orders do not call it back
-bool CvLaborPower::IsSentThere(const Laborer& kLaborer) const
+bool CvLaborPower::IsLeaving(const Laborer& kLaborer) const
 {
-	if(kLaborer.iPlot >= 0 || kLaborer.iDepart < 0 || kLaborer.iFree <= kLaborer.iDepart || kLaborer.iFree <= Now() + 1)
-		return false;
-	const CvCity* pTo = m_pPlayer->getCity(kLaborer.iAt);
-	return pTo != NULL && !IsInPool(pTo);
+	return kLaborer.iDepart == Now() + 1 && kLaborer.iFree > kLaborer.iDepart;
 }
 
 // Turns until the laborer can begin, -1 if it does not go there. pSiteCity is NULL for roads and land outside
@@ -1331,7 +1798,7 @@ int CvLaborPower::GetTravel(const Laborer& kLaborer, const CvPlot* pPlot, const 
 	const CvCity* pAt = m_pPlayer->getCity(kLaborer.iAt);
 	if(pAt == NULL)
 		return -1;		// the city fell this turn
-	const int iTravel = GC.getLABOR_POWER_TRAVEL_TURNS();
+	const int iTravel = GetTravelTurns();
 	if(pSiteCity != NULL)
 	{
 		if(pAt->GetID() == pSiteCity->GetID())
@@ -1340,11 +1807,11 @@ int CvLaborPower::GetTravel(const Laborer& kLaborer, const CvPlot* pPlot, const 
 	}
 	// a road goes on from tile to tile
 	const CvPlot* pFrom = kLaborer.iLast >= 0 ? PlotOf(kLaborer.iLast) : pAt->plot();
-	if(pFrom->getArea() == pPlot->getArea() && plotDistance(pFrom->getX(), pFrom->getY(), pPlot->getX(), pPlot->getY()) <= GC.getLABOR_POWER_ROAD_STEP_TILES())
+	if(pFrom->getArea() == pPlot->getArea() && plotDistance(pFrom->getX(), pFrom->getY(), pPlot->getX(), pPlot->getY()) <= GetRoadStepTiles())
 		return 0;
 	if(bPoolInReach && IsInPool(pAt))
 		return iTravel;
-	return pAt->plot()->getArea() == pPlot->getArea() && plotDistance(pAt->getX(), pAt->getY(), pPlot->getX(), pPlot->getY()) <= GC.getLABOR_POWER_MAX_DISTANCE_OUTSIDE() ? iTravel : -1;
+	return pAt->plot()->getArea() == pPlot->getArea() && plotDistance(pAt->getX(), pAt->getY(), pPlot->getX(), pPlot->getY()) <= GetMaxDistanceOutside() ? iTravel : -1;
 }
 
 void CvLaborPower::DropSite(int iPlot)
@@ -1374,13 +1841,13 @@ void CvLaborPower::LoseSite(int iPlot)
 			continue;		// still on its way
 		c.iAt = c.iHome;
 		c.iLast = c.iWait = -1;
-		c.iFree = iNow + GC.getLABOR_POWER_LOST_ON_SITE_TURNS();
+		c.iFree = iNow + GetLostOnSiteTurns();
 		c.bLost = true;
 		iLost++;
 	}
 	m_kSites.erase(iPlot);
 	if(iLost > 0)
-		GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerLost, m_pPlayer->GetID(), iLost, PlotOf(iPlot)->getX(), PlotOf(iPlot)->getY(), 0);
+		GAMEEVENTINVOKE_HOOK(GAMEEVENT_LaborPowerLost, m_pPlayer->GetID(), iLost, PlotOf(iPlot)->getX(), PlotOf(iPlot)->getY(), GetLostOnSiteTurns());
 }
 
 void CvLaborPower::UnitEntered(const CvUnit* pUnit, const CvPlot* pPlot)
@@ -1430,12 +1897,7 @@ bool CvLaborPower::IsSpecialAccess(const CvPlot* pPlot) const
 
 bool CvLaborPower::CanWorkAtSea() const
 {
-	const std::vector<TechTypes>& aeTechs = GetTables().aeSeaTechs;
-	if(aeTechs.empty() || m_pPlayer->GetPlayerTraits()->IsEmbarkedAllWater())
-		return true;
-	for(uint i = 0; i < aeTechs.size(); i++)
-		if(GET_TEAM(m_pPlayer->getTeam()).GetTeamTechs()->HasTech(aeTechs[i])) return true;
-	return false;
+	return s_aaBonuses[BONUS_AT_SEA].empty() || m_pPlayer->GetPlayerTraits()->IsEmbarkedAllWater() || Sum(BONUS_AT_SEA) > 0;
 }
 
 bool CvLaborPower::IsEnemyOn(const CvPlot* pPlot) const
@@ -1478,9 +1940,7 @@ int CvLaborPower::GetNeed(const CvPlot* pPlot, BuildTypes eBuild) const
 {
 	if(IsOwnLand(pPlot))
 		return 1;
-	if(!IsEnemyLand(pPlot))
-		return std::max(1, GC.getLABOR_POWER_ON_NEUTRAL_TILE());
-	return std::max(1, GC.getBuildInfo(eBuild)->isRepair() ? GC.getLABOR_POWER_ON_ENEMY_REPAIR() : GC.getLABOR_POWER_ON_ENEMY_ROAD());
+	return GetNeedOutside(IsEnemyLand(pPlot), GC.getBuildInfo(eBuild)->isRepair());
 }
 
 int CvLaborPower::GetEnemyLandCap(PlayerTypes eEnemy) const
@@ -1492,7 +1952,7 @@ int CvLaborPower::GetEnemyLandCap(PlayerTypes eEnemy) const
 		if(pUnit->IsCombatUnit() && pUnit->getDomainType() == DOMAIN_LAND && !pUnit->isEmbarked() && !pUnit->isDelayedDeath() && pUnit->plot() != NULL && pUnit->plot()->getOwner() == eEnemy)
 			iTroops++;
 	}
-	return iTroops * GC.getLABOR_POWER_PER_UNIT_IN_ENEMY_LAND();
+	return iTroops * GetEnemyLandPerUnit();
 }
 
 int CvLaborPower::GetEnemyLandUsed(PlayerTypes eEnemy) const
@@ -1574,7 +2034,7 @@ const char* CvLaborPower::WhyNotBuild(CvPlot* pPlot, BuildTypes eBuild) const
 	{
 		bool bReach = false;
 		int iLoop;
-		const int iRange = GC.getLABOR_POWER_MAX_DISTANCE_OUTSIDE();
+		const int iRange = GetMaxDistanceOutside();
 		for(const CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL && !bReach; pCity = m_pPlayer->nextCity(&iLoop))
 			bReach = pCity->plot()->getArea() == pPlot->getArea() && plotDistance(pCity->getX(), pCity->getY(), pPlot->getX(), pPlot->getY()) <= iRange;
 		if(!bReach)
@@ -1695,18 +2155,17 @@ CvCity* CvLaborPower::GetSiteCity(const CvPlot* pPlot) const
 // Work of one laborer in a turn: the speed of the player's worker unit with all its bonuses
 int CvLaborPower::GetRate(BuildTypes eBuild, const CvCity* pCity) const
 {
-	const Tables& t = GetTables();
+	const UnitClassTypes eClass = GetTables().eWorkerClass;
 	int iRate = 100;
-	if(t.eWorkerClass != NO_UNITCLASS)
+	if(eClass != NO_UNITCLASS)
 	{
-		CvUnitEntry* pkUnit = GC.getUnitInfo(m_pPlayer->GetCivUnit(t.eWorkerClass));
+		const UnitTypes eUnit = GetTrainingUnit();		// city-states train none, but have a unit of their own
+		CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit != NO_UNIT ? eUnit : m_pPlayer->GetCivUnit(eClass));
 		if(pkUnit != NULL)
 			iRate = pkUnit->GetWorkRate();
 	}
 
-	int iSpeed = 100 + m_pPlayer->getWorkerSpeedModifier() + m_pPlayer->GetPlayerTraits()->GetWorkerSpeedModifier();
-	for(uint i = 0; i < t.aeSpeedBuildings.size(); i++)
-		iSpeed += m_pPlayer->countNumBuildings(t.aeSpeedBuildings[i]) * GC.getBuildingInfo(t.aeSpeedBuildings[i])->GetLaborPowerSpeedModifier();
+	const int iSpeed = 100 + m_pPlayer->getWorkerSpeedModifier() + m_pPlayer->GetPlayerTraits()->GetWorkerSpeedModifier() + Sum(BONUS_SPEED, eBuild);
 	iRate = iRate * std::max(0, iSpeed) / 100;
 
 	int iBuild = 100 + m_pPlayer->getBuildSpeedModifier(eBuild);
@@ -1714,20 +2173,12 @@ int CvLaborPower::GetRate(BuildTypes eBuild, const CvCity* pCity) const
 		iBuild += m_pPlayer->getWaterBuildSpeedModifier();
 	iRate = iRate * std::max(0, iBuild) / 100;
 
-	if(pCity != NULL && Now() - pCity->getGameTurnAcquired() < GC.getLABOR_POWER_NEW_CITY_TURNS())
-	{
-		int iNew = 100;
-		for(uint i = 0; i < t.aeSpeedPolicies.size(); i++)
-		{
-			if(m_pPlayer->HasPolicy(t.aeSpeedPolicies[i]) && !m_pPlayer->GetPlayerPolicies()->IsPolicyBlocked(t.aeSpeedPolicies[i]))
-				iNew += GC.getPolicyInfo(t.aeSpeedPolicies[i])->GetNewCityLaborPowerSpeedModifier();
-		}
-		iRate = iRate * std::max(0, iNew) / 100;
-	}
+	if(pCity != NULL && Now() - pCity->getGameTurnAcquired() < GetNewCityTurns())
+		iRate = iRate * std::max(0, 100 + Sum(BONUS_NEW_CITY_SPEED)) / 100;
 
 	// the computer gets a share of the bonus that its workers have on this difficulty
 	if(!m_pPlayer->isHuman() && !m_pPlayer->IsAITeammateOfHuman() && !m_pPlayer->isBarbarian())
-		iRate = iRate * std::max(0, 100 + GC.getGame().getHandicapInfo().getAIWorkRateModifier() * GC.getLABOR_POWER_AI_BONUS_SHARE() / 100) / 100;
+		iRate = iRate * std::max(0, 100 + GC.getGame().getHandicapInfo().getAIWorkRateModifier() * GetAIBonusShare() / 100) / 100;
 	return iRate;
 }
 
@@ -1818,27 +2269,41 @@ bool CvLaborPower::FindRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRoute, std::
 	return true;
 }
 
-const char* CvLaborPower::PreviewRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRoute, RoadPreview& r) const
+const char* CvLaborPower::PreviewRoad(const std::vector<CvPlot*>& apPoints, RouteTypes eRoute, RoadPreview& r) const
 {
 	r.aiPlots.clear();
 	r.iTiles = r.iUpkeep = r.iOwn = r.iNeutral = r.iEnemy = 0;
-	r.iTurns = -1;
+	r.iTurns = r.iPoint = -1;
 	r.eEnemy = NO_PLAYER;
 	if(!IsEnabled() || m_pPlayer->getNumCities() == 0)
 		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
 	eRoute = GetUsableRoute(eRoute);
 	if(eRoute == NO_ROUTE)
 		return "TXT_KEY_LABOR_POWER_WHY_NO_ROAD_TECH";
+	if(apPoints.size() < 2)
+		return "TXT_KEY_LABOR_POWER_WHY_NO_PATH";
 	const TeamTypes eTeam = m_pPlayer->getTeam();
-	if(pFrom == NULL || pTo == NULL || pFrom == pTo || !pFrom->isRevealed(eTeam) || pFrom->isWater() || pFrom->isImpassable() || (pFrom->isMountain() && !pFrom->isCity()))
-		return "TXT_KEY_LABOR_POWER_WHY_NO_PATH";
-	if(pFrom->isOwned() && !IsOwnLand(pFrom) && !IsEnemyLand(pFrom) && !IsSpecialAccess(pFrom))
-		return "TXT_KEY_LABOR_POWER_WHY_NO_WAR";
-	if(!FindRoad(pFrom, pTo, eRoute, r.aiPlots))
-		return "TXT_KEY_LABOR_POWER_WHY_NO_PATH";
+	std::set<int> kPlots;
+	for(uint i = 0; i < apPoints.size(); i++)
+	{
+		CvPlot* pPoint = apPoints[i];
+		r.iPoint = (int)i;
+		if(pPoint == NULL || (i > 0 && pPoint == apPoints[i - 1]) || !pPoint->isRevealed(eTeam) || pPoint->isWater() || pPoint->isImpassable() || (pPoint->isMountain() && !pPoint->isCity()))
+			return "TXT_KEY_LABOR_POWER_WHY_NO_PATH";
+		const bool bClosed = pPoint->isOwned() && !IsOwnLand(pPoint) && !IsEnemyLand(pPoint) && !IsSpecialAccess(pPoint);
+		if(i == 0 && bClosed)
+			return "TXT_KEY_LABOR_POWER_WHY_NO_WAR";
+		std::vector<int> aiPart;
+		if(i > 0 && !FindRoad(apPoints[i - 1], pPoint, eRoute, aiPart))
+			return bClosed ? "TXT_KEY_LABOR_POWER_WHY_NO_WAR" : "TXT_KEY_LABOR_POWER_WHY_NO_PATH";
+		for(uint j = 0; j < aiPart.size(); j++)
+			if(kPlots.insert(aiPart[j]).second) r.aiPlots.push_back(aiPart[j]);
+	}
+	r.iPoint = -1;
 
 	const int iUpkeep = GC.getRouteInfo(eRoute)->GetGoldMaintenance();
 	int iWork = 0, iLongest = 0, iMostLaborers = 1;
+	bool bTroops = true;
 	for(uint i = 0; i < r.aiPlots.size(); i++)
 	{
 		CvPlot* pPlot = PlotOf(r.aiPlots[i]);
@@ -1862,6 +2327,8 @@ const char* CvLaborPower::PreviewRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRo
 			r.iUpkeep += iUpkeep - (bPaid ? GC.getRouteInfo(pPlot->getRouteType())->GetGoldMaintenance() : 0);
 		}
 		const int iNeed = GetNeed(pPlot, eBuild);
+		if(IsEnemyLand(pPlot) && GetEnemyLandCap(pPlot->getOwner()) < iNeed)
+			bTroops = false;
 		const int iTurns = GetTurns(pPlot, eBuild, 1);
 		if(iTurns < 0)
 			return "TXT_KEY_LABOR_POWER_WHY_CANNOT_BUILD";
@@ -1873,10 +2340,17 @@ const char* CvLaborPower::PreviewRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRo
 		return "TXT_KEY_LABOR_POWER_WHY_ROAD_EXISTS";
 	r.iUpkeep = r.iUpkeep * std::max(0, 100 + m_pPlayer->GetRouteGoldMaintenanceMod()) / 100 * m_pPlayer->getHandicapInfo().getRouteCostPercent() / 100;
 
+	// The road can be planned, but nobody can say when it is done while too few units stand in the land of the enemy
+	if(!bTroops)
+		return NULL;
+
 	// An estimate: all laborers in reach of one end of the road work on it from the turn on which they can be there
 	std::vector<int> aiArrival;
 	const CvPlot* apEnds[2] = {PlotOf(r.aiPlots.front()), PlotOf(r.aiPlots.back())};
 	const bool abPool[2] = {IsPoolInReach(apEnds[0]), IsPoolInReach(apEnds[1])};
+	int aiCity[2];
+	for(int k = 0; k < 2; k++)
+		aiCity[k] = IsOwnLand(apEnds[k]) ? GetSiteCity(apEnds[k])->GetID() : -1;
 	for(uint i = 0; i < m_aLaborers.size(); i++)
 	{
 		if(m_aLaborers[i].bLost)
@@ -1884,7 +2358,7 @@ const char* CvLaborPower::PreviewRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRo
 		int iNearest = MAX_INT;
 		for(int k = 0; k < 2; k++)
 		{
-			const int iTurns = GetTravel(m_aLaborers[i], apEnds[k], NULL, abPool[k]);
+			const int iTurns = MayWorkOn(m_aLaborers[i], aiCity[k]) ? GetTravel(m_aLaborers[i], apEnds[k], NULL, abPool[k]) : -1;
 			if(iTurns >= 0 && iTurns < iNearest) iNearest = iTurns;
 		}
 		if(iNearest < MAX_INT)
@@ -1908,30 +2382,28 @@ const char* CvLaborPower::PreviewRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRo
 //	--------------------------------------------------------------------------------
 //	Orders
 //	--------------------------------------------------------------------------------
-bool CvLaborPower::OrderBuild(CvPlot* pPlot, BuildTypes eBuild, int iLaborers)
+bool CvLaborPower::Done()
+{
+	Assign(Now() + 1);
+	return true;
+}
+
+bool CvLaborPower::OrderBuild(CvPlot* pPlot, BuildTypes eBuild)
 {
 	if(WhyNotBuild(pPlot, eBuild) != NULL)
 		return false;
 	UpdateLaborers(Now());
 	const int iPlot = pPlot->GetPlotIndex();
-	iLaborers = std::max(1, std::min(iLaborers, GC.getLABOR_POWER_MAX_ON_ONE_TILE()));
 	int iRank = GetNextRank();
 	for(uint i = 0; i < m_aOrders.size(); i++)
 	{
-		if(m_aOrders[i].iPlot == iPlot)
-		{
-			if(m_aOrders[i].eBuild == eBuild)
-			{
-				if(iLaborers < m_aOrders[i].iLaborers)
-					TrimLaborers(iPlot, iLaborers);
-				m_aOrders[i].iLaborers = iLaborers;
-				Assign(Now() + 1);
-				return true;
-			}
-			iRank = m_aOrders[i].iRank;		// something else on the same tile keeps its place
-			m_aOrders.erase(m_aOrders.begin() + i);
-			break;
-		}
+		if(m_aOrders[i].iPlot != iPlot)
+			continue;
+		if(m_aOrders[i].eBuild == eBuild)
+			return true;
+		iRank = m_aOrders[i].iRank;		// something else on the same tile keeps its place
+		m_aOrders.erase(m_aOrders.begin() + i);
+		break;
 	}
 	std::map<int, Site>::iterator it = m_kSites.find(iPlot);
 	if(it != m_kSites.end() && it->second.eBuild != eBuild)
@@ -1939,17 +2411,10 @@ bool CvLaborPower::OrderBuild(CvPlot* pPlot, BuildTypes eBuild, int iLaborers)
 	Order kOrder;
 	kOrder.iPlot = iPlot;
 	kOrder.eBuild = eBuild;
-	kOrder.iLaborers = iLaborers;
 	kOrder.iRank = iRank;
 	kOrder.szStopped = NULL;
 	m_aOrders.push_back(kOrder);
-	Assign(Now() + 1);
-	return true;
-}
-
-bool CvLaborPower::OrderRepair(CvPlot* pPlot)
-{
-	return OrderBuild(pPlot, GetTables().eRepair, 1);
+	return Done();
 }
 
 bool CvLaborPower::CancelOrder(CvPlot* pPlot)
@@ -1964,8 +2429,7 @@ bool CvLaborPower::CancelOrder(CvPlot* pPlot)
 			continue;
 		m_aOrders.erase(m_aOrders.begin() + i);
 		DropSite(iPlot);
-		Assign(Now() + 1);
-		return true;
+		return Done();
 	}
 	return false;
 }
@@ -1985,16 +2449,36 @@ bool CvLaborPower::LeaveAlone(CvPlot* pPlot, bool bLeave)
 	}
 	else
 		m_kLeftAlone.erase(iPlot);
-	Assign(Now() + 1);
-	return true;
+	return Done();
 }
 
-// Up and down go one step. A road that is not urgent becomes urgent when it moves up out of the last part of the queue,
-// and an urgent one moves down into it. Tile orders never do
+// Every order moves inside its own list. In the one of the roads up and down go one step. A road that is not urgent becomes urgent
+// when it moves up out of the last part, and an urgent one moves down into it. Orders for a tile never do
 bool CvLaborPower::MoveOrder(CvPlot* pPlot, int iRoad, int iMove)
 {
 	if(!IsEnabled() || (iMove != MOVE_TOP && iMove != MOVE_UP && iMove != MOVE_DOWN && iMove != MOVE_BOTTOM))
 		return false;
+	for(uint i = 0; iRoad < 0 && pPlot != NULL && i < m_aOrders.size(); i++)
+	{
+		const int iCity = m_aOrders[i].iPlot == pPlot->GetPlotIndex() ? GetOrderCity(m_aOrders[i]) : -1;
+		if(iCity < 0)
+			continue;
+		std::vector<int> aiOrders, aiRanks;
+		GetOrdersOf(iCity, aiOrders);
+		for(uint j = 0; j < aiOrders.size(); j++)
+			aiRanks.push_back(m_aOrders[aiOrders[j]].iRank);
+		const int iAt = (int)(std::find(aiOrders.begin(), aiOrders.end(), (int)i) - aiOrders.begin());
+		const int iLast = (int)aiOrders.size() - 1;
+		const int iTo = iMove == MOVE_TOP ? 0 : (iMove == MOVE_BOTTOM ? iLast : iAt + iMove);
+		if(iTo == iAt || iTo < 0 || iTo > iLast)
+			return false;
+		UpdateLaborers(Now());
+		aiOrders.erase(aiOrders.begin() + iAt);
+		aiOrders.insert(aiOrders.begin() + iTo, (int)i);
+		for(uint j = 0; j < aiOrders.size(); j++)
+			m_aOrders[aiOrders[j]].iRank = aiRanks[j];
+		return Done();
+	}
 	std::vector<QueueItem> aQueue;
 	GetQueue(aQueue);
 	int iAt = -1, iUrgent = 0;
@@ -2037,18 +2521,18 @@ bool CvLaborPower::MoveOrder(CvPlot* pPlot, int iRoad, int iMove)
 		return false;
 
 	UpdateLaborers(Now());
+	std::vector<int> aiRanks;
+	for(uint i = 0; i < aQueue.size(); i++)
+		aiRanks.push_back(aQueue[i].iRank);
+	std::sort(aiRanks.begin(), aiRanks.end());
 	aQueue.erase(aQueue.begin() + iAt);
 	aQueue.insert(aQueue.begin() + iTo, kItem);
 	for(uint i = 0; i < aQueue.size(); i++)
-	{
-		if(aQueue[i].bRoad) m_aRoads[aQueue[i].iIndex].iRank = (int)i;
-		else m_aOrders[aQueue[i].iIndex].iRank = (int)i;
-	}
+		(aQueue[i].bRoad ? m_aRoads[aQueue[i].iIndex].iRank : m_aOrders[aQueue[i].iIndex].iRank) = aiRanks[i];
 	if(kItem.bRoad)
 		m_aRoads[kItem.iIndex].bUrgent = !kItem.bLater;
 	UpdateSites(false);
-	Assign(Now() + 1);
-	return true;
+	return Done();
 }
 
 bool CvLaborPower::SetPriority(CvCity* pCity, bool bPriority)
@@ -2060,29 +2544,43 @@ bool CvLaborPower::SetPriority(CvCity* pCity, bool bPriority)
 		m_kPriority.insert(pCity->GetID());
 	else
 		m_kPriority.erase(pCity->GetID());
-	Assign(Now() + 1);
-	return true;
+	return Done();
 }
 
-// The laborer that the player can send to a city that shares none: one of its own that is away, else one of the pool.
-// Free ones first, then the least important work. Never from orders and roads
-int CvLaborPower::FindLaborerToSend(const CvCity* pCity) const
+// Those that help elsewhere finish that tile and come home, those that did not leave yet stay
+bool CvLaborPower::SetLocked(CvCity* pCity, bool bLocked)
+{
+	if(!IsEnabled() || pCity == NULL || pCity->getOwner() != m_pPlayer->GetID() || IsLocked(pCity->GetID()) == bLocked)
+		return false;
+	UpdateLaborers(Now());
+	const int iCity = pCity->GetID();
+	if(bLocked)
+		m_kLocked.insert(iCity);
+	else
+		m_kLocked.erase(iCity);
+	for(uint i = 0; bLocked && i < m_aLaborers.size(); i++)
+	{
+		const Laborer& c = m_aLaborers[i];
+		if(c.iHome != iCity || c.iPlot < 0 || !IsLeaving(c))
+			continue;
+		const CvPlot* pPlot = PlotOf(c.iPlot);
+		if(!IsOwnLand(pPlot) || GetSiteCity(pPlot) != pCity)
+			Give(i, -1);
+	}
+	return Done();
+}
+
+// Who goes when the player sends one of a city away: free ones first, then the least important work. Never a missing one
+int CvLaborPower::FindLaborerToSend(int iCity) const
 {
 	int iBest = -1, iBestValue = -1;
 	for(uint i = 0; i < m_aLaborers.size(); i++)
 	{
-		Laborer c = m_aLaborers[i];
-		if(IsSentThere(c))
+		const Laborer& c = m_aLaborers[i];
+		if(c.iHome != iCity || c.bLost)
 			continue;
-		if(c.iPlot < 0 || !IsClosed(m_kSites.find(c.iPlot)->second.iStep))
-			Recall(c);
-		const CvCity* pAt = m_pPlayer->getCity(c.iAt);
-		if(pAt == NULL || pAt->GetID() == pCity->GetID() || c.bLost || c.iFree > Now() + 1 || (c.iHome != pCity->GetID() && !IsInPool(pAt)))
-			continue;
-		const int iStep = c.iPlot < 0 ? NO_STEP : m_kSites.find(c.iPlot)->second.iStep;
-		if(IsClosed(iStep))
-			continue;
-		const int iValue = iStep + (c.iHome == pCity->GetID() ? 1000 : 0);
+		std::map<int, Site>::const_iterator it = m_kSites.find(c.iPlot);
+		const int iValue = it == m_kSites.end() ? 1000 + (c.iFree <= Now() + 1 ? 1 : 0) : it->second.iStep;
 		if(iValue > iBestValue)
 		{
 			iBestValue = iValue;
@@ -2092,100 +2590,79 @@ int CvLaborPower::FindLaborerToSend(const CvCity* pCity) const
 	return iBest;
 }
 
-// The laborer that leaves such a city: a visitor goes home, one of the city itself to the capital
-int CvLaborPower::FindLaborerToSendAway(const CvCity* pCity, const CvCity*& pTo) const
+const char* CvLaborPower::WhyNotTransfer(const CvCity* pFrom, const CvCity* pTo) const
 {
-	int iBest = -1, iBestValue = -1;
-	pTo = NULL;
-	for(uint i = 0; i < m_aLaborers.size(); i++)
-	{
-		const Laborer& c = m_aLaborers[i];
-		if(c.iAt != pCity->GetID() || c.bLost || c.iFree > Now() + 1)
-			continue;
-		const int iStep = c.iPlot < 0 ? NO_STEP : m_kSites.find(c.iPlot)->second.iStep;
-		const CvCity* pGoal = c.iHome != pCity->GetID() ? m_pPlayer->getCity(c.iHome) : m_pPlayer->getCapitalCity();
-		if(IsClosed(iStep) || pGoal == NULL || pGoal->GetID() == pCity->GetID())
-			continue;
-		const int iValue = iStep + (c.iHome != pCity->GetID() ? 1000 : 0);
-		if(iValue > iBestValue)
-		{
-			iBestValue = iValue;
-			iBest = (int)i;
-			pTo = pGoal;
-		}
-	}
-	return iBest;
-}
-
-const char* CvLaborPower::WhyNotSend(const CvCity* pCity) const
-{
-	if(!IsEnabled() || pCity == NULL || pCity->getOwner() != m_pPlayer->GetID())
+	if(!IsEnabled() || pFrom == NULL || pFrom->getOwner() != m_pPlayer->GetID() || (pTo != NULL && pTo->getOwner() != m_pPlayer->GetID()))
 		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
-	if(IsInPool(pCity))
-		return "TXT_KEY_LABOR_POWER_WHY_SHARES_LABOR_POWER";
-	return FindLaborerToSend(pCity) < 0 ? "TXT_KEY_LABOR_POWER_WHY_NONE_TO_SEND" : NULL;
+	if(pFrom == pTo)
+		return "TXT_KEY_LABOR_POWER_WHY_SAME_CITY";
+	if(pFrom->GetLaborPower() <= 1)
+		return "TXT_KEY_LABOR_POWER_WHY_KEEP_ONE";
+	if(FindLaborerToSend(pFrom->GetID()) < 0)
+		return "TXT_KEY_LABOR_POWER_WHY_ALL_MISSING";
+	if(pTo != NULL && pTo->IsRazing())
+		return "TXT_KEY_LABOR_POWER_WHY_RAZING";
+	return pTo != NULL && GetRoom(pTo) <= 0 ? "TXT_KEY_LABOR_POWER_WHY_CITY_FULL" : NULL;
 }
 
-const char* CvLaborPower::WhyNotSendAway(const CvCity* pCity) const
+int CvLaborPower::SendLaborer(CvCity* pFrom, CvCity* pTo)
 {
-	if(!IsEnabled() || pCity == NULL || pCity->getOwner() != m_pPlayer->GetID())
-		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
-	if(IsInPool(pCity))
-		return "TXT_KEY_LABOR_POWER_WHY_SHARES_LABOR_POWER";
-	for(uint i = 0; i < m_aLaborers.size(); i++)
-	{
-		const Laborer& c = m_aLaborers[i];
-		if(c.iAt == pCity->GetID() && c.iDepart == Now() + 1 && IsSentThere(c))
-			return NULL;		// it has not left yet
-	}
-	const CvCity* pTo;
-	return FindLaborerToSendAway(pCity, pTo) < 0 ? "TXT_KEY_LABOR_POWER_WHY_NONE_TO_SEND" : NULL;
+	if(!IsEnabled())
+		return -1;
+	UpdateLaborers(Now());
+	if(pTo == NULL || WhyNotTransfer(pFrom, pTo) != NULL)
+		return -1;
+	Transfer t;
+	t.iID = m_iNextTransfer++;
+	t.iFrom = pFrom->GetID();
+	t.iTo = pTo->GetID();
+	t.iTurn = Now();
+	t.iArrival = t.iTurn + GetTransferTurns();
+	t.iBefore = pFrom->GetLaborPower() + GetIncoming(t.iFrom);
+	t.bBack = false;
+	const int iLaborer = FindLaborerToSend(t.iFrom);
+	Give(iLaborer, -1);
+	m_aLaborers.erase(m_aLaborers.begin() + iLaborer);
+	pFrom->ChangeLaborPower(-1);
+	m_aTransfers.push_back(t);
+	Done();
+	return t.iID;
 }
 
-bool CvLaborPower::SendLaborer(CvCity* pCity)
+const char* CvLaborPower::WhyNotUndo(const Transfer& t) const
+{
+	const CvCity* pFrom = t.iFrom < 0 ? NULL : m_pPlayer->getCity(t.iFrom);
+	if(t.iTurn != Now() || t.bBack || pFrom == NULL)
+		return "TXT_KEY_LABOR_POWER_WHY_NO_UNDO";
+	return pFrom->GetLaborPower() + GetIncoming(t.iFrom) >= std::max(GetCap(pFrom), t.iBefore) ? "TXT_KEY_LABOR_POWER_WHY_GIVER_FULL" : NULL;
+}
+
+bool CvLaborPower::UndoTransfer(int iID)
 {
 	if(!IsEnabled())
 		return false;
 	UpdateLaborers(Now());
-	if(WhyNotSend(pCity) != NULL)
-		return false;
-	const int iLaborer = FindLaborerToSend(pCity);
-	Give(iLaborer, -1);
-	Recall(m_aLaborers[iLaborer]);
-	Depart(m_aLaborers[iLaborer], pCity->GetID(), Now() + 1, GC.getLABOR_POWER_SEND_TURNS());
-	Assign(Now() + 1);
-	return true;
-}
-
-bool CvLaborPower::SendLaborerAway(CvCity* pCity)
-{
-	if(!IsEnabled())
-		return false;
-	UpdateLaborers(Now());
-	if(WhyNotSendAway(pCity) != NULL)
-		return false;
-	for(uint i = 0; i < m_aLaborers.size(); i++)
+	for(int i = (int)m_aTransfers.size() - 1; i >= 0; i--)
 	{
-		Laborer& c = m_aLaborers[i];
-		if(c.iAt == pCity->GetID() && c.iDepart == Now() + 1 && IsSentThere(c))
-		{
-			Recall(c);
-			Assign(Now() + 1);
-			return true;
-		}
+		const Transfer t = m_aTransfers[i];
+		if(iID >= 0 && t.iID != iID)
+			continue;
+		if(WhyNotUndo(t) != NULL)
+			return false;
+		m_aTransfers.erase(m_aTransfers.begin() + i);
+		for(uint j = i; j < m_aTransfers.size(); j++)
+			if(m_aTransfers[j].iFrom == t.iFrom) m_aTransfers[j].iBefore++;
+		m_pPlayer->getCity(t.iFrom)->ChangeLaborPower(1);
+		UpdateLaborers(Now());
+		return Done();
 	}
-	const CvCity* pTo;
-	const int iLaborer = FindLaborerToSendAway(pCity, pTo);
-	Give(iLaborer, -1);
-	Depart(m_aLaborers[iLaborer], pTo->GetID(), Now() + 1, GC.getLABOR_POWER_SEND_TURNS());
-	Assign(Now() + 1);
-	return true;
+	return false;
 }
 
-int CvLaborPower::PlanRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRoute, bool bUrgent)
+int CvLaborPower::PlanRoad(const std::vector<CvPlot*>& apPoints, RouteTypes eRoute, bool bUrgent)
 {
 	RoadPreview kPreview;
-	if(PreviewRoad(pFrom, pTo, eRoute, kPreview) != NULL)
+	if(PreviewRoad(apPoints, eRoute, kPreview) != NULL)
 		return -1;
 	UpdateLaborers(Now());
 	RoadPlan kPlan;
@@ -2193,10 +2670,12 @@ int CvLaborPower::PlanRoad(CvPlot* pFrom, CvPlot* pTo, RouteTypes eRoute, bool b
 	kPlan.eRoute = GetUsableRoute(eRoute);
 	kPlan.bUrgent = bUrgent;
 	kPlan.aiPlots = kPreview.aiPlots;
+	for(uint i = 0; i < apPoints.size(); i++)
+		kPlan.aiPoints.push_back(apPoints[i]->GetPlotIndex());
 	kPlan.iRank = GetNextRank();
 	kPlan.szStopped = NULL;
 	m_aRoads.push_back(kPlan);
-	Assign(Now() + 1);
+	Done();
 	return kPlan.iID;
 }
 
@@ -2217,27 +2696,7 @@ bool CvLaborPower::CancelRoad(int iID)
 			if(it != m_kSites.end() && (it->second.iStep == STEP_ROAD || it->second.iStep == STEP_URGENT_ROAD))
 				DropSite(aiPlots[j]);
 		}
-		Assign(Now() + 1);
-		return true;
-	}
-	return false;
-}
-
-bool CvLaborPower::SetRoadUrgent(int iID, bool bUrgent)
-{
-	if(!IsEnabled())
-		return false;
-	UpdateLaborers(Now());
-	for(uint i = 0; i < m_aRoads.size(); i++)
-	{
-		if(m_aRoads[i].iID != iID)
-			continue;
-		if(m_aRoads[i].bUrgent != bUrgent)
-			m_aRoads[i].iRank = GetNextRank();
-		m_aRoads[i].bUrgent = bUrgent;
-		UpdateSites(false);
-		Assign(Now() + 1);
-		return true;
+		return Done();
 	}
 	return false;
 }
@@ -2253,6 +2712,11 @@ bool CvLaborPower::IsLeftAlone(const CvPlot* pPlot) const
 bool CvLaborPower::IsPriority(const CvCity* pCity) const
 {
 	return m_kPriority.find(pCity->GetID()) != m_kPriority.end();
+}
+
+bool CvLaborPower::IsLocked(int iCity) const
+{
+	return !m_kLocked.empty() && m_kLocked.find(iCity) != m_kLocked.end();
 }
 
 int CvLaborPower::CountPool() const
@@ -2273,8 +2737,9 @@ void CvLaborPower::GetAvailable(CvPlot* pPlot, std::vector<Available>& aLaborers
 		return;
 	const int iPlot = pPlot->GetPlotIndex();
 	const int iTurn = Now() + 1;
+	const uint iMax = (uint)GetMaxOnTile();
 	Available k;
-	for(uint i = 0; i < m_aLaborers.size(); i++)
+	for(uint i = 0; i < m_aLaborers.size() && aLaborers.size() < iMax; i++)
 	{
 		if(m_aLaborers[i].iPlot != iPlot)
 			continue;
@@ -2282,22 +2747,25 @@ void CvLaborPower::GetAvailable(CvPlot* pPlot, std::vector<Available>& aLaborers
 		k.iCity = k.iTurns > 0 ? m_aLaborers[i].iFromAt : m_aLaborers[i].iAt;
 		aLaborers.push_back(k);
 	}
-	// where the order stands or would stand: only for its first laborer it takes one from lower orders
-	int iPosition = -1;
-	std::vector<QueueItem> aQueue;
-	GetQueue(aQueue);
-	for(uint i = 0; i < aQueue.size(); i++)
-		if(!aQueue[i].bRoad && m_aOrders[aQueue[i].iIndex].iPlot == iPlot) iPosition = (int)i;
-	std::vector<Candidate> aCandidates;
-	CollectCandidates(pPlot, GetSiteCity(pPlot), true, iTurn, iPosition, aCandidates);
-	for(uint i = 0; i < aCandidates.size(); i++)
+	// where the order stands, or would stand at the end of the list: nothing is below it there
+	const CvCity* pCity = GetSiteCity(pPlot);
+	std::map<int, Position> kPositions;
+	GetPositions(kPositions);
+	std::map<int, Position>::const_iterator it = kPositions.find(iPlot);
+	const int iPosition = it != kPositions.end() && it->second.iCity == pCity->GetID() ? it->second.iPlace : MAX_INT;
+	const Source aeSources[2] = {FROM_OWN, FROM_OTHERS};
+	for(int iSource = 0; iSource < 2; iSource++)
 	{
-		if(aCandidates[i].bOrder && !aLaborers.empty())
-			break;
-		const Laborer& c = m_aLaborers[aCandidates[i].iLaborer];
-		k.iTurns = aCandidates[i].iTurns;
-		k.iCity = c.iDepart == iTurn && c.iFree > iTurn ? c.iFromAt : c.iAt;
-		aLaborers.push_back(k);
+		std::vector<Candidate> aCandidates;
+		if(aLaborers.size() < iMax)
+			CollectCandidates(pPlot, pCity, true, iTurn, pCity->GetID(), iPosition, aeSources[iSource], kPositions, aCandidates);
+		for(uint i = 0; i < aCandidates.size() && aLaborers.size() < iMax; i++)
+		{
+			const Laborer& c = m_aLaborers[aCandidates[i].iLaborer];
+			k.iTurns = aCandidates[i].iTurns;
+			k.iCity = IsLeaving(c) ? c.iFromAt : c.iAt;
+			aLaborers.push_back(k);
+		}
 	}
 }
 
@@ -2326,22 +2794,49 @@ int CvLaborPower::GetSiteTurnsLeft(int iPlot) const
 	return GetTurnsWith(PlotOf(iPlot), it->second.eBuild, aiArrival);
 }
 
-CvLaborPower::CityCount CvLaborPower::CountLaborers(int iCity) const
+void CvLaborPower::CountLaborers(std::map<int, CityCount>& kCities) const
 {
-	CityCount n;
-	n.iLaborers = n.iWorking = n.iFree = n.iTravelling = n.iMissing = 0;
+	kCities.clear();
+	int iLoop;
+	const CityCount kNone = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+	for(const CvCity* pCity = m_pPlayer->firstCity(&iLoop); pCity != NULL; pCity = m_pPlayer->nextCity(&iLoop))
+	{
+		CityCount& n = kCities[pCity->GetID()];
+		n = kNone;
+		n.iLaborers = pCity->GetLaborPower();
+	}
 	const int iNext = Now() + 1;
+	std::map<int, CityCount>::iterator it;
 	for(uint i = 0; i < m_aLaborers.size(); i++)
 	{
 		const Laborer& c = m_aLaborers[i];
-		if(iCity >= 0 && c.iAt != iCity)
+		it = kCities.find(c.iHome);
+		if(it == kCities.end())
 			continue;
-		n.iLaborers++;
+		CityCount& n = it->second;
 		if(c.iFree > iNext) (c.bLost ? n.iMissing : n.iTravelling)++;
 		else if(c.iPlot >= 0) n.iWorking++;
-		else n.iFree++;
+		if(c.iAt == c.iHome)
+			continue;
+		n.iAway++;
+		it = kCities.find(c.iAt);
+		if(it != kCities.end())
+			it->second.iHelpers++;
 	}
-	return n;
+	for(it = kCities.begin(); it != kCities.end(); ++it)
+	{
+		CityCount& n = it->second;
+		n.iIdle = std::max(0, n.iLaborers - n.iWorking - n.iTravelling - n.iMissing);
+	}
+	for(uint i = 0; i < m_aTransfers.size(); i++)
+	{
+		it = kCities.find(m_aTransfers[i].iTo);
+		if(it != kCities.end())
+			it->second.iIncoming++;
+		it = kCities.find(m_aTransfers[i].iFrom);
+		if(it != kCities.end())
+			it->second.iOutgoing++;
+	}
 }
 
 CvLaborPower::Waiting CvLaborPower::CountWaiting(const CvCity* pCity) const
@@ -2349,11 +2844,13 @@ CvLaborPower::Waiting CvLaborPower::CountWaiting(const CvCity* pCity) const
 	Waiting n;
 	n.iAll = n.iRepair = n.iNewLand = n.iLocked = n.iWorked = n.iResource = n.iRest = 0;
 	std::vector<CityJobs> aCities;
-	CollectJobs(aCities);
+	CollectJobs(aCities, Now() + 1, pCity->GetID());
 	const int iCity = FindCity(aCities, pCity->GetID());
 	for(uint i = 0; iCity >= 0 && i < aCities[iCity].aJobs.size(); i++)
 	{
 		const Job& j = aCities[iCity].aJobs[i];
+		if(!j.aiArrival.empty())
+			continue;
 		n.iAll++;
 		if(j.bRepair) n.iRepair++;
 		else if(j.iStep == STEP_NEW_LAND) n.iNewLand++;
@@ -2386,7 +2883,9 @@ bool CvLaborPower::SuggestRoad(CvCity* pCity, CvPlot*& pFrom, RoadPreview& kPrev
 			pFrom = pOther->plot();
 		}
 	}
-	return pFrom != NULL && PreviewRoad(pFrom, pCity->plot(), NO_ROUTE, kPreview) == NULL;
+	std::vector<CvPlot*> apPoints(1, pFrom);
+	apPoints.push_back(pCity->plot());
+	return pFrom != NULL && PreviewRoad(apPoints, NO_ROUTE, kPreview) == NULL;
 }
 
 //	--------------------------------------------------------------------------------
@@ -2395,16 +2894,19 @@ bool CvLaborPower::SuggestRoad(CvCity* pCity, CvPlot*& pFrom, RoadPreview& kPrev
 CvPlot* CvLaborPower::GetRewardPlot(const CvPlot* pNear, BuildTypes& eBuild) const
 {
 	std::vector<CityJobs> aCities;
-	CollectJobs(aCities);
+	CollectJobs(aCities, Now());
 	const Job* pBest = NULL;
 	int iBest = MAX_INT;
 	for(uint i = 0; i < aCities.size(); i++)
 	{
 		const int iDistance = plotDistance(pNear->getX(), pNear->getY(), aCities[i].pCity->getX(), aCities[i].pCity->getY());
-		if(!aCities[i].aJobs.empty() && iDistance < iBest)
+		uint iJob = 0;
+		while(iJob < aCities[i].aJobs.size() && !aCities[i].aJobs[iJob].aiArrival.empty())
+			iJob++;		// somebody works there
+		if(iJob < aCities[i].aJobs.size() && iDistance < iBest)
 		{
 			iBest = iDistance;
-			pBest = &aCities[i].aJobs[0];
+			pBest = &aCities[i].aJobs[iJob];
 		}
 	}
 	if(pBest == NULL)

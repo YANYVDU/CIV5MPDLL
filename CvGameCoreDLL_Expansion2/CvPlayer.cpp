@@ -3153,6 +3153,8 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	eOldOwner = pOldCity->getOwner();
 	eOriginalOwner = pOldCity->getOriginalOwner();
 	const int iOldCityID = pOldCity->GetID();
+	const int iLaborPower = pOldCity->GetLaborPower();
+	const int iLaborPowerLevel = pOldCity->GetLaborPowerLevel();
 	// What plunder can bring to a barbarian king stays in his cities when he is defeated
 	const bool bKingBeaten = bConquest && pOldCity->getOwner() == BARBARIAN_PLAYER && CvBarbarianTribes::IsSurrendering(iOldCityID, GetID());
 
@@ -3437,6 +3439,12 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	pNewCity = initCity(pCityPlot->getX(), pCityPlot->getY(), !bConquest, (!bConquest && !bGift), NO_RELIGION, strName.c_str());
 
 	CvAssertMsg(pNewCity != NULL, "NewCity is not assigned a valid value");
+	if(iLaborPowerLevel > 0)
+	{
+		// The laborers belong to the city, and a size level gives one only once. A first capital keeps its bonus
+		pNewCity->ChangeLaborPower(iLaborPower - pNewCity->GetLaborPowerLevel());
+		pNewCity->SetLaborPowerLevel(iLaborPowerLevel);
+	}
 
 #ifdef _MSC_VER
 #pragma warning ( push )
@@ -4183,6 +4191,9 @@ CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool
 	}
 	if (pNewCity != NULL)
 	{
+		m_pLaborPower->NumbersChanged();
+		if(eOldOwner != GetID() && GET_PLAYER(eOldOwner).isAlive())
+			GET_PLAYER(eOldOwner).GetLaborPower()->NumbersChanged();
 		BuildingCityAura::OnCityAcquired(*pNewCity, eOldOwner);
 		PlayerChronicle::OnCityCaptured(*this, *pNewCity, bConquest, eOldOwner);
 		ModEvents::OnCityCaptured(*this, *pNewCity, eOldOwner);
@@ -9437,6 +9448,7 @@ void CvPlayer::found(int iX, int iY)
 		}
 	}
 
+	m_pLaborPower->NumbersChanged();
 	if(isHuman() && getAdvancedStartPoints() < 0)
 	{
 		// Human player is prompted to choose production BEFORE the AI runs for the turn.
@@ -10550,6 +10562,9 @@ int CvPlayer::getProductionNeeded(UnitTypes eUnit) const
 	CvAssert(pkUnitClassInfo);
 	if(pkUnitClassInfo == NULL)
 		return 0;
+
+	if(CvLaborPower::IsWorker(eUnit))
+		return m_pLaborPower->GetTrainingCost();
 
 	int iProductionNeeded = pkUnitEntry->GetProductionCost();
 	iProductionNeeded *= 100 + getUnitClassCount(eUnitClass) * pkUnitClassInfo->getInstanceCostModifier();
@@ -22201,6 +22216,7 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 			m_iCapitalCityID = pNewCapitalCity->GetID();
 
 			pNewCapitalCity->SetEverCapital(true);
+			m_pLaborPower->GiveCapitalBonus();
 
 #ifdef MOD_GLOBAL_CORRUPTION
 			if (MOD_GLOBAL_CORRUPTION)
@@ -40467,7 +40483,9 @@ void CvPlayer::DoProvinceBuildTurn()
 					CvUnitEntry* pInfo = GC.getUnitInfo(eUnit);
 					if (pInfo != NULL)
 					{
-						if (pInfo->GetDefaultUnitAIType() == UNITAI_WORKER && iWorkers < iCities * iWorkersPerCity)
+						if (CvLaborPower::IsWorker(eUnit))
+							bUrgent = m_pLaborPower->WantsTraining(pCity, true);
+						else if (pInfo->GetDefaultUnitAIType() == UNITAI_WORKER && iWorkers < iCities * iWorkersPerCity)
 							bUrgent = true;
 						else if (pInfo->GetDomainType() == DOMAIN_SEA && pCity->isCoastal() && iNavalUnits < iCoastalCities)
 							bUrgent = true;
@@ -40506,9 +40524,9 @@ void CvPlayer::DoProvinceBuildTurn()
 			// their garrison: that is the one thing the city AI will not keep.
 			if (!isHuman() && !bNeedGarrison) continue;
 
-			if (isHuman() && iWorkersPerCity > 0 && iWorkers < iCities * iWorkersPerCity)
+			if (isHuman() && iWorkersPerCity > 0 && (CvLaborPower::IsEnabled() ? m_pLaborPower->WantsTraining(pCity, false) : iWorkers < iCities * iWorkersPerCity))
 			{
-				UnitTypes eWorker = (UnitTypes)GC.getInfoTypeForString("UNIT_WORKER", true);
+				UnitTypes eWorker = CvLaborPower::IsEnabled() ? m_pLaborPower->GetTrainingUnit() : (UnitTypes)GC.getInfoTypeForString("UNIT_WORKER", true);
 				if (eWorker != NO_UNIT && pCity->canTrain(eWorker, false, false, false, false))
 				{
 					pCity->pushOrder(ORDER_TRAIN, eWorker, -1, false, false, true);

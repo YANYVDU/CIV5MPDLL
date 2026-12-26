@@ -66,8 +66,6 @@ CvPolicyEntry::CvPolicyEntry(void):
 	m_iUnhappinessMod(0),
 	m_iCityCountUnhappinessMod(0),
 	m_iLocalHappinessCapModifier(0),
-	m_bConnectsCoastForLaborPower(false),
-	m_iNewCityLaborPowerSpeedModifier(0),
 	m_iCorruptionUnhappinessModifier(0),
 	m_iOccupiedPopulationUnhappinessMod(0),
 	m_iCapitalUnhappinessMod(0),
@@ -397,8 +395,6 @@ bool CvPolicyEntry::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 	m_iUnhappinessMod = kResults.GetInt("UnhappinessMod");
 	m_iCityCountUnhappinessMod = kResults.GetInt("CityCountUnhappinessMod");
 	m_iLocalHappinessCapModifier = kResults.GetInt("LocalHappinessCapModifier");
-	m_bConnectsCoastForLaborPower = kResults.GetBool("ConnectsCoastForLaborPower");
-	m_iNewCityLaborPowerSpeedModifier = kResults.GetInt("NewCityLaborPowerSpeedModifier");
 	m_iCorruptionUnhappinessModifier = kResults.GetInt("CorruptionUnhappinessModifier");
 	m_iOccupiedPopulationUnhappinessMod = kResults.GetInt("OccupiedPopulationUnhappinessMod");
 	m_iCapitalUnhappinessMod = kResults.GetInt("CapitalUnhappinessMod");
@@ -1899,18 +1895,6 @@ int CvPolicyEntry::GetCityCountUnhappinessMod() const
 int CvPolicyEntry::GetLocalHappinessCapModifier() const
 {
 	return m_iLocalHappinessCapModifier;
-}
-
-/// Do cities at the coast share their laborers without a road or harbor?
-bool CvPolicyEntry::IsConnectsCoastForLaborPower() const
-{
-	return m_bConnectsCoastForLaborPower;
-}
-
-/// Work speed of laborers in new cities in percent
-int CvPolicyEntry::GetNewCityLaborPowerSpeedModifier() const
-{
-	return m_iNewCityLaborPowerSpeedModifier;
 }
 
 int CvPolicyEntry::GetCorruptionUnhappinessModifier() const

@@ -314,16 +314,15 @@ void CvLuaPlayer::RegistStaticFunctions() {
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lAcceptPeaceCounter);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lPunishVassal);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerBuild);
-	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerRepair);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerCancel);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerLeaveAlone);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerMove);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerPriority);
-	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerSend);
-	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerSendAway);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerLock);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerTransfer);
+	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerUndoTransfer);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerPlanRoad);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerCancelRoad);
-	REGIST_STATIC_FUNCTION(CvLuaPlayer::lLaborPowerSetRoadUrgent);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoReturnCityToVassal);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lDoReturnCityToVassalByID);
 	REGIST_STATIC_FUNCTION(CvLuaPlayer::lResolveVassalMemorial);
@@ -1951,16 +1950,15 @@ void CvLuaPlayer::PushMethods(lua_State* L, int t)
 	Method(AcceptPeaceCounter);
 	Method(PunishVassal);
 	Method(LaborPowerBuild);
-	Method(LaborPowerRepair);
 	Method(LaborPowerCancel);
 	Method(LaborPowerLeaveAlone);
 	Method(LaborPowerMove);
 	Method(LaborPowerPriority);
-	Method(LaborPowerSend);
-	Method(LaborPowerSendAway);
+	Method(LaborPowerLock);
+	Method(LaborPowerTransfer);
+	Method(LaborPowerUndoTransfer);
 	Method(LaborPowerPlanRoad);
 	Method(LaborPowerCancelRoad);
-	Method(LaborPowerSetRoadUrgent);
 	Method(GetLaborPowerTotals);
 	Method(GetLaborPowerSites);
 	Method(GetLaborPowerOrders);
@@ -1970,7 +1968,11 @@ void CvLuaPlayer::PushMethods(lua_State* L, int t)
 	Method(GetLaborPowerRoadSuggestion);
 	Method(GetLaborPowerTile);
 	Method(GetLaborPowerCity);
-	Method(GetLaborPowerEnemyLand);
+	Method(GetLaborPowerCities);
+	Method(GetLaborPowerTransfers);
+	Method(GetLaborPowerTransferCheck);
+	Method(GetLaborPowerUnit);
+	Method(GetLaborPowerTraining);
 	Method(CanReturnCityToVassal);
 	Method(DoReturnCityToVassal);
 	Method(DoReturnCityToVassalByID);
@@ -18548,12 +18550,24 @@ int CvLuaPlayer::lPunishVassal(lua_State* L)
 	return 1;
 }
 //------------------------------------------------------------------------------
-// Labor Power. The orders have to run on every machine: call them with SendAndExecuteLuaFunction
+// Labor Power. The orders have to run on every machine in the same order: call them with SendAndExecuteLuaFunctionPostpone. They return nothing,
+// GameEvents.LaborPowerChanged follows each one
 namespace
 {
+// An argument, or -1. An order arrives in a Lua state where nothing catches an error: a wrong argument must not end the game
+int LaborPowerArg(lua_State* L, int iIndex)
+{
+	return lua_isnumber(L, iIndex) ? (int)lua_tointeger(L, iIndex) : -1;
+}
 CvPlot* LaborPowerPlot(lua_State* L, int iIndex)
 {
-	return GC.getMap().plotCheckInvalid(luaL_checkint(L, iIndex), luaL_checkint(L, iIndex + 1));
+	return GC.getMap().plot(LaborPowerArg(L, iIndex), LaborPowerArg(L, iIndex + 1));
+}
+int LaborPowerOrdered(const CvPlayer* pkPlayer)
+{
+	if(CvLaborPower::IsEnabled())
+		pkPlayer->GetLaborPower()->Changed();
+	return 0;
 }
 void LaborPowerInt(lua_State* L, const char* szField, int iValue)
 {
@@ -18586,8 +18600,9 @@ void LaborPowerPath(lua_State* L, const std::vector<int>& aiPlots, const CvLabor
 		lua_createtable(L, 0, 4);
 		LaborPowerPosition(L, aiPlots[i]);
 		LaborPowerBool(L, "Open", pLaborPower->IsNeedsRoad(aiPlots[i], eRoute));
-		const BuildTypes eBuild = (BuildTypes)GC.getInfoTypeForString("BUILD_ROAD", true);
-		LaborPowerInt(L, "LaborPowerNeeded", eBuild == NO_BUILD ? 1 : pLaborPower->GetNeed(GC.getMap().plotByIndexUnchecked(aiPlots[i]), eBuild));
+		const CvPlot* pPlot = GC.getMap().plotByIndexUnchecked(aiPlots[i]);
+		const BuildTypes eBuild = pLaborPower->GetRoadBuild(pPlot, eRoute);
+		LaborPowerInt(L, "LaborPowerNeeded", eBuild == NO_BUILD ? 1 : pLaborPower->GetNeed(pPlot, eBuild));
 		lua_rawseti(L, -2, i + 1);
 	}
 	lua_setfield(L, -2, "Path");
@@ -18601,6 +18616,9 @@ void LaborPowerPreview(lua_State* L, const CvPlayer* pkPlayer, const CvLaborPowe
 	LaborPowerInt(L, "Own", r.iOwn);
 	LaborPowerInt(L, "Neutral", r.iNeutral);
 	LaborPowerInt(L, "Enemy", r.iEnemy);
+	LaborPowerInt(L, "NeutralNeed", pLaborPower->GetNeedOutside(false, false));
+	LaborPowerInt(L, "EnemyNeed", pLaborPower->GetNeedOutside(true, false));
+	LaborPowerInt(L, "EnemyLandPerUnit", pLaborPower->GetEnemyLandPerUnit());
 	if(r.eEnemy != NO_PLAYER)
 	{
 		LaborPowerInt(L, "EnemyPlayer", r.eEnemy);
@@ -18609,105 +18627,142 @@ void LaborPowerPreview(lua_State* L, const CvPlayer* pkPlayer, const CvLaborPowe
 	}
 	LaborPowerPath(L, r.aiPlots, pLaborPower, eRoute);
 }
-int LaborPowerPlace(const std::vector<CvLaborPower::QueueItem>& aQueue, bool bRoad, uint uiIndex)
+void LaborPowerCounts(lua_State* L, const CvLaborPower::CityCount& n)
 {
-	for(uint i = 0; i < aQueue.size(); i++)
-		if(aQueue[i].bRoad == bRoad && aQueue[i].iIndex == (int)uiIndex) return (int)i + 1;
-	return 0;
-}
-void LaborPowerCounts(lua_State* L, const CvLaborPower* pLaborPower, int iCity)
-{
-	const CvLaborPower::CityCount n = pLaborPower->CountLaborers(iCity);
 	LaborPowerInt(L, "LaborPower", n.iLaborers);
 	LaborPowerInt(L, "Working", n.iWorking);
-	LaborPowerInt(L, "Free", n.iFree);
+	LaborPowerInt(L, "Idle", n.iIdle);
 	LaborPowerInt(L, "Travelling", n.iTravelling);
 	LaborPowerInt(L, "Missing", n.iMissing);
 }
+// The fields of GetLaborPowerCities. nOrders: orders in the list of the city
+void LaborPowerCity(lua_State* L, const CvLaborPower* pLaborPower, const CvCity* pCity, const CvLaborPower::CityCount& n, int nOrders)
+{
+	LaborPowerInt(L, "City", pCity->GetID());
+	LaborPowerCounts(L, n);
+	LaborPowerInt(L, "Cap", CvLaborPower::GetCap(pCity));
+	LaborPowerInt(L, "Helpers", n.iHelpers);
+	LaborPowerInt(L, "Away", n.iAway);
+	LaborPowerInt(L, "Incoming", n.iIncoming);
+	LaborPowerInt(L, "Outgoing", n.iOutgoing);
+	LaborPowerInt(L, "Room", std::max(0, pLaborPower->GetRoom(pCity)));
+	LaborPowerBool(L, "Locked", pLaborPower->IsLocked(pCity->GetID()));
+	LaborPowerBool(L, "Priority", pLaborPower->IsPriority(pCity));
+	LaborPowerBool(L, "InPool", pLaborPower->IsInPool(pCity));
+	LaborPowerBool(L, "Connected", pCity->isCapital() || pCity->IsRouteToCapitalConnected());
+	LaborPowerInt(L, "Orders", nOrders);
 }
-//bool LaborPowerBuild(int iX, int iY, BuildTypes eBuild, int iLaborers = 1); the same order again changes the number of laborers
+// An order for a tile, without its city
+void LaborPowerOrder(lua_State* L, const CvLaborPower* pLaborPower, const CvLaborPower::Order& kOrder, int iPlace)
+{
+	LaborPowerPosition(L, kOrder.iPlot);
+	LaborPowerInt(L, "Build", kOrder.eBuild);
+	LaborPowerInt(L, "Place", iPlace);
+	int iWorking, iComing, iArrival;
+	pLaborPower->GetSiteLaborers(kOrder.iPlot, GC.getGame().getGameTurn() + 1, iWorking, iComing, iArrival);
+	LaborPowerInt(L, "LaborPower", iWorking);
+	LaborPowerInt(L, "Coming", iComing);
+	LaborPowerInt(L, "TurnsLeft", pLaborPower->GetSiteTurnsLeft(kOrder.iPlot));
+	LaborPowerText(L, "Stopped", pLaborPower->WhyStopped(GC.getMap().plotByIndexUnchecked(kOrder.iPlot), kOrder.eBuild, CvLaborPower::STEP_ORDER));
+}
+// Key tiles of a road: all arguments from iIndex on
+void LaborPowerPoints(lua_State* L, int iIndex, std::vector<CvPlot*>& apPoints)
+{
+	for(; iIndex < lua_gettop(L); iIndex += 2)
+		apPoints.push_back(LaborPowerPlot(L, iIndex));
+}
+}
+//void LaborPowerBuild(int iX, int iY, BuildTypes eBuild); an order at the end of the list of its city, or of the roads for a tile outside of own land
 int CvLuaPlayer::lLaborPowerBuild(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->OrderBuild(LaborPowerPlot(L, 2), (BuildTypes)luaL_checkint(L, 4), luaL_optint(L, 5, 1)));
-	return 1;
+	pkPlayer->GetLaborPower()->OrderBuild(LaborPowerPlot(L, 2), (BuildTypes)LaborPowerArg(L, 4));
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerRepair(int iX, int iY);
-int CvLuaPlayer::lLaborPowerRepair(lua_State* L)
-{
-	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->OrderRepair(LaborPowerPlot(L, 2)));
-	return 1;
-}
-//bool LaborPowerCancel(int iX, int iY); takes back an order for a tile
+//void LaborPowerCancel(int iX, int iY); takes back an order for a tile
 int CvLuaPlayer::lLaborPowerCancel(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->CancelOrder(LaborPowerPlot(L, 2)));
-	return 1;
+	pkPlayer->GetLaborPower()->CancelOrder(LaborPowerPlot(L, 2));
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerLeaveAlone(int iX, int iY, bool bLeave); laborers do not touch the tile by themselves
+//void LaborPowerLeaveAlone(int iX, int iY, bool bLeave); laborers do not touch the tile by themselves
 int CvLuaPlayer::lLaborPowerLeaveAlone(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->LeaveAlone(LaborPowerPlot(L, 2), lua_toboolean(L, 4) != 0));
-	return 1;
+	pkPlayer->GetLaborPower()->LeaveAlone(LaborPowerPlot(L, 2), lua_toboolean(L, 4) != 0);
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerMove(int iX, int iY, int iRoad, int iMove); place in the queue of the order for a tile, or of a road if iRoad is not -1. -1 up, 1 down, -2 top, 2 bottom
+//void LaborPowerMove(int iX, int iY, int iRoad, int iMove); place in the queue of the order for a tile, or of a road if iRoad is not -1. -1 up, 1 down, -2 top, 2 bottom
 int CvLuaPlayer::lLaborPowerMove(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->MoveOrder(LaborPowerPlot(L, 2), luaL_checkint(L, 4), luaL_checkint(L, 5)));
-	return 1;
+	pkPlayer->GetLaborPower()->MoveOrder(LaborPowerPlot(L, 2), LaborPowerArg(L, 4), LaborPowerArg(L, 5));
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerPriority(int iCityID, bool bPriority); work of this city comes before that of the others
+//void LaborPowerPriority(int iCityID, bool bPriority); work of this city comes before that of the others
 int CvLuaPlayer::lLaborPowerPriority(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->SetPriority(pkPlayer->getCity(luaL_checkint(L, 2)), lua_toboolean(L, 3) != 0));
-	return 1;
+	pkPlayer->GetLaborPower()->SetPriority(pkPlayer->getCity(LaborPowerArg(L, 2)), lua_toboolean(L, 3) != 0);
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerSend(int iCityID); one laborer goes to a city that shares no laborers
-int CvLuaPlayer::lLaborPowerSend(lua_State* L)
+//void LaborPowerLock(int iCityID, bool bLocked); its laborers work only on the tiles of their city
+int CvLuaPlayer::lLaborPowerLock(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->SendLaborer(pkPlayer->getCity(luaL_checkint(L, 2))));
-	return 1;
+	pkPlayer->GetLaborPower()->SetLocked(pkPlayer->getCity(LaborPowerArg(L, 2)), lua_toboolean(L, 3) != 0);
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerSendAway(int iCityID); one laborer leaves such a city
-int CvLuaPlayer::lLaborPowerSendAway(lua_State* L)
+//void LaborPowerTransfer(int iFromCityID, int iToCityID); one laborer moves to another city
+int CvLuaPlayer::lLaborPowerTransfer(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->SendLaborerAway(pkPlayer->getCity(luaL_checkint(L, 2))));
-	return 1;
+	pkPlayer->GetLaborPower()->SendLaborer(pkPlayer->getCity(LaborPowerArg(L, 2)), pkPlayer->getCity(LaborPowerArg(L, 3)));
+	return LaborPowerOrdered(pkPlayer);
 }
-//int LaborPowerPlanRoad(int iFromX, int iFromY, int iToX, int iToY, RouteTypes eRoute, bool bUrgent); route -1 takes the best, returns -1 if not possible
+//void LaborPowerUndoTransfer(int iTransfer = -1); only on the turn of the transfer. -1 takes the last one
+int CvLuaPlayer::lLaborPowerUndoTransfer(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	pkPlayer->GetLaborPower()->UndoTransfer(LaborPowerArg(L, 2));
+	return LaborPowerOrdered(pkPlayer);
+}
+//void LaborPowerPlanRoad(RouteTypes eRoute, bool bUrgent, int iX1, int iY1, int iX2, int iY2, ...); two or more key tiles. Route -1 takes the best
 int CvLuaPlayer::lLaborPowerPlanRoad(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushinteger(L, pkPlayer->GetLaborPower()->PlanRoad(LaborPowerPlot(L, 2), LaborPowerPlot(L, 4), (RouteTypes)luaL_optint(L, 6, NO_ROUTE), lua_toboolean(L, 7) != 0));
-	return 1;
+	std::vector<CvPlot*> apPoints;
+	LaborPowerPoints(L, 4, apPoints);
+	pkPlayer->GetLaborPower()->PlanRoad(apPoints, (RouteTypes)LaborPowerArg(L, 2), lua_toboolean(L, 3) != 0);
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerCancelRoad(int iRoad);
+//void LaborPowerCancelRoad(int iRoad);
 int CvLuaPlayer::lLaborPowerCancelRoad(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->CancelRoad(luaL_checkint(L, 2)));
-	return 1;
+	pkPlayer->GetLaborPower()->CancelRoad(LaborPowerArg(L, 2));
+	return LaborPowerOrdered(pkPlayer);
 }
-//bool LaborPowerSetRoadUrgent(int iRoad, bool bUrgent);
-int CvLuaPlayer::lLaborPowerSetRoadUrgent(lua_State* L)
-{
-	CvPlayer* pkPlayer = GetInstance(L);
-	lua_pushboolean(L, pkPlayer->GetLaborPower()->SetRoadUrgent(luaL_checkint(L, 2), lua_toboolean(L, 3) != 0));
-	return 1;
-}
-//table GetLaborPowerTotals(); LaborPower, Working, Free, Travelling, Missing
+//table GetLaborPowerTotals(); LaborPower, Working, Idle, Travelling, Missing, OnTheWay (transfers, not in LaborPower)
 int CvLuaPlayer::lGetLaborPowerTotals(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	lua_createtable(L, 0, 5);
-	LaborPowerCounts(L, pkPlayer->GetLaborPower(), -1);
+	std::map<int, CvLaborPower::CityCount> kCities;
+	if(CvLaborPower::IsEnabled())
+		pkPlayer->GetLaborPower()->CountLaborers(kCities);
+	CvLaborPower::CityCount n = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+	for(std::map<int, CvLaborPower::CityCount>::const_iterator it = kCities.begin(); it != kCities.end(); ++it)
+	{
+		n.iLaborers += it->second.iLaborers;
+		n.iWorking += it->second.iWorking;
+		n.iIdle += it->second.iIdle;
+		n.iTravelling += it->second.iTravelling;
+		n.iMissing += it->second.iMissing;
+	}
+	lua_createtable(L, 0, 6);
+	LaborPowerCounts(L, n);
+	LaborPowerInt(L, "OnTheWay", (int)pkPlayer->GetLaborPower()->GetTransfers().size());
 	return 1;
 }
 //table GetLaborPowerSites(); list of X, Y, City (whose land it is, or the nearest), Build, Step, Ordered, LaborPower, Coming, Arrival, From (city of the last one that comes), TurnsLeft and Stopped (text key, only if it stands still)
@@ -18748,29 +18803,29 @@ int CvLuaPlayer::lGetLaborPowerSites(lua_State* L)
 	}
 	return 1;
 }
-//table GetLaborPowerOrders(); list of X, Y, Build, Place (in the queue, together with the roads), Wanted (laborers), LaborPower, Coming, TurnsLeft (-1 while no laborer is on it) and Stopped
+//table GetLaborPowerOrders(int iCityID = -1); the list of this city, first one first, or all of them one after the other: X, Y, City, Build, Place (1 is the first in its list),
+//LaborPower, Coming, TurnsLeft (-1 while no laborer is on it) and Stopped
 int CvLuaPlayer::lGetLaborPowerOrders(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
 	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
-	const std::vector<CvLaborPower::Order>& aOrders = pLaborPower->GetOrders();
-	std::vector<CvLaborPower::QueueItem> aQueue;
-	pLaborPower->GetQueue(aQueue);
-	lua_createtable(L, (int)aOrders.size(), 0);
-	for(uint i = 0; i < aOrders.size(); i++)
+	const int iOnly = luaL_optint(L, 2, -1);
+	lua_createtable(L, (int)pLaborPower->GetOrders().size(), 0);
+	int n = 0;
+	int iLoop;
+	std::vector<int> aiOrders;
+	for(const CvCity* pCity = pkPlayer->firstCity(&iLoop); pCity != NULL; pCity = pkPlayer->nextCity(&iLoop))
 	{
-		lua_createtable(L, 0, 5);
-		LaborPowerPosition(L, aOrders[i].iPlot);
-		LaborPowerInt(L, "Build", aOrders[i].eBuild);
-		LaborPowerInt(L, "Place", LaborPowerPlace(aQueue, false, i));
-		LaborPowerInt(L, "Wanted", aOrders[i].iLaborers);
-		int iWorking, iComing, iArrival;
-		pLaborPower->GetSiteLaborers(aOrders[i].iPlot, GC.getGame().getGameTurn() + 1, iWorking, iComing, iArrival);
-		LaborPowerInt(L, "LaborPower", iWorking);
-		LaborPowerInt(L, "Coming", iComing);
-		LaborPowerInt(L, "TurnsLeft", pLaborPower->GetSiteTurnsLeft(aOrders[i].iPlot));
-		LaborPowerText(L, "Stopped", pLaborPower->WhyStopped(GC.getMap().plotByIndexUnchecked(aOrders[i].iPlot), aOrders[i].eBuild, CvLaborPower::STEP_ORDER));
-		lua_rawseti(L, -2, i + 1);
+		if(iOnly >= 0 && pCity->GetID() != iOnly)
+			continue;
+		pLaborPower->GetOrdersOf(pCity->GetID(), aiOrders);
+		for(uint i = 0; i < aiOrders.size(); i++)
+		{
+			lua_createtable(L, 0, 9);
+			LaborPowerInt(L, "City", pCity->GetID());
+			LaborPowerOrder(L, pLaborPower, pLaborPower->GetOrders()[aiOrders[i]], (int)i + 1);
+			lua_rawseti(L, -2, ++n);
+		}
 	}
 	return 1;
 }
@@ -18789,22 +18844,31 @@ int CvLuaPlayer::lGetLaborPowerTilesLeftAlone(lua_State* L)
 	}
 	return 1;
 }
-//table GetLaborPowerRoads(); list of ID, Route, Urgent, Place (in the queue, together with the orders), TilesLeft, LaborPower, Coming, Path and Stopped
+//table GetLaborPowerRoads(); planned roads and orders for tiles outside of own land in one list, first one first. All: Place, LaborPower, Coming, Urgent, Stopped.
+//Roads: ID, Route, TilesLeft, Path and Points (list of X, Y: the key tiles). Tiles: X, Y, Build, TurnsLeft
 int CvLuaPlayer::lGetLaborPowerRoads(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
 	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
-	const std::vector<CvLaborPower::RoadPlan>& aRoads = pLaborPower->GetRoads();
 	std::vector<CvLaborPower::QueueItem> aQueue;
 	pLaborPower->GetQueue(aQueue);
-	lua_createtable(L, (int)aRoads.size(), 0);
-	for(uint i = 0; i < aRoads.size(); i++)
+	lua_createtable(L, (int)aQueue.size(), 0);
+	for(uint i = 0; i < aQueue.size(); i++)
 	{
-		int iLeft = 0, iLaborers = 0, iOnTheWay = 0;
-		for(uint j = 0; j < aRoads[i].aiPlots.size(); j++)
+		lua_createtable(L, 0, 10);
+		if(!aQueue[i].bRoad)
 		{
-			const int iPlot = aRoads[i].aiPlots[j];
-			iLeft += pLaborPower->IsNeedsRoad(iPlot, aRoads[i].eRoute) ? 1 : 0;
+			LaborPowerOrder(L, pLaborPower, pLaborPower->GetOrders()[aQueue[i].iIndex], (int)i + 1);
+			LaborPowerBool(L, "Urgent", true);
+			lua_rawseti(L, -2, i + 1);
+			continue;
+		}
+		const CvLaborPower::RoadPlan& r = pLaborPower->GetRoads()[aQueue[i].iIndex];
+		int iLeft = 0, iLaborers = 0, iOnTheWay = 0;
+		for(uint j = 0; j < r.aiPlots.size(); j++)
+		{
+			const int iPlot = r.aiPlots[j];
+			iLeft += pLaborPower->IsNeedsRoad(iPlot, r.eRoute) ? 1 : 0;
 			std::map<int, CvLaborPower::Site>::const_iterator it = pLaborPower->GetSites().find(iPlot);
 			if(it == pLaborPower->GetSites().end() || (it->second.iStep != CvLaborPower::STEP_ROAD && it->second.iStep != CvLaborPower::STEP_URGENT_ROAD))
 				continue;
@@ -18813,32 +18877,43 @@ int CvLuaPlayer::lGetLaborPowerRoads(lua_State* L)
 			iLaborers += iWorking;
 			iOnTheWay += iComing;
 		}
-		lua_createtable(L, 0, 6);
-		LaborPowerInt(L, "ID", aRoads[i].iID);
-		LaborPowerInt(L, "Route", aRoads[i].eRoute);
-		LaborPowerBool(L, "Urgent", aRoads[i].bUrgent);
-		LaborPowerInt(L, "Place", LaborPowerPlace(aQueue, true, i));
+		LaborPowerInt(L, "ID", r.iID);
+		LaborPowerInt(L, "Route", r.eRoute);
+		LaborPowerBool(L, "Urgent", r.bUrgent);
+		LaborPowerInt(L, "Place", (int)i + 1);
 		LaborPowerInt(L, "TilesLeft", iLeft);
 		LaborPowerInt(L, "LaborPower", iLaborers);
 		LaborPowerInt(L, "Coming", iOnTheWay);
-		LaborPowerPath(L, aRoads[i].aiPlots, pLaborPower, aRoads[i].eRoute);
-		LaborPowerText(L, "Stopped", aRoads[i].szStopped);
+		LaborPowerPath(L, r.aiPlots, pLaborPower, r.eRoute);
+		lua_createtable(L, (int)r.aiPoints.size(), 0);
+		for(uint j = 0; j < r.aiPoints.size(); j++)
+		{
+			lua_createtable(L, 0, 2);
+			LaborPowerPosition(L, r.aiPoints[j]);
+			lua_rawseti(L, -2, j + 1);
+		}
+		lua_setfield(L, -2, "Points");
+		LaborPowerText(L, "Stopped", r.szStopped);
 		lua_rawseti(L, -2, i + 1);
 	}
 	return 1;
 }
-//table GetLaborPowerRoadPreview(int iFromX, int iFromY, int iToX, int iToY, RouteTypes eRoute); Why (text key) if not possible, else
-//Tiles, Turns, Upkeep, Own, Neutral, Enemy, Path and for enemy land EnemyPlayer, EnemyLandUsed, EnemyLandCap. Saves nothing
+//table GetLaborPowerRoadPreview(RouteTypes eRoute, int iX1, int iY1, int iX2, int iY2, ...); two or more key tiles. Why (text key) and Point (the key tile that cannot be reached) if not possible, else
+//Tiles, Turns, Upkeep, Own, Neutral, Enemy, Path (list of X, Y, Open, LaborPowerNeeded) and for enemy land EnemyPlayer, EnemyLandUsed, EnemyLandCap
 int CvLuaPlayer::lGetLaborPowerRoadPreview(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	const RouteTypes eRoute = (RouteTypes)luaL_optint(L, 6, NO_ROUTE);
+	const RouteTypes eRoute = (RouteTypes)luaL_checkint(L, 2);
+	std::vector<CvPlot*> apPoints;
+	LaborPowerPoints(L, 3, apPoints);
 	CvLaborPower::RoadPreview kPreview;
-	const char* szWhy = pkPlayer->GetLaborPower()->PreviewRoad(LaborPowerPlot(L, 2), LaborPowerPlot(L, 4), eRoute, kPreview);
+	const char* szWhy = pkPlayer->GetLaborPower()->PreviewRoad(apPoints, eRoute, kPreview);
 	lua_createtable(L, 0, 10);
 	LaborPowerText(L, "Why", szWhy);
 	if(szWhy == NULL)
 		LaborPowerPreview(L, pkPlayer, kPreview, eRoute == NO_ROUTE ? pkPlayer->getBestRoute() : eRoute);
+	else if(kPreview.iPoint >= 0)
+		LaborPowerInt(L, "Point", kPreview.iPoint + 1);
 	return 1;
 }
 //table GetLaborPowerRoadSuggestion(int iCityID); like GetLaborPowerRoadPreview with FromX, FromY, ToX, ToY. nil if the city is connected or nothing fits
@@ -18858,9 +18933,9 @@ int CvLuaPlayer::lGetLaborPowerRoadSuggestion(lua_State* L)
 	LaborPowerPreview(L, pkPlayer, kPreview, pkPlayer->getBestRoute());
 	return 1;
 }
-//table GetLaborPowerTile(int iX, int iY); City, LeftAlone, Wanted (what laborers choose by themselves), Ordered, OrderedLaborPower,
-//Available: list of City, Turns (laborers that would come, the first ones first), only in own land. Builds: list of Build, LaborPowerNeeded and Why (text key),
-//or Turns with one laborer and TurnsWith: list of turns with one, two ... laborers
+//table GetLaborPowerTile(int iX, int iY); City, LeftAlone, Wanted (what laborers choose by themselves), Ordered and Place (in its list),
+//Available: list of City, Turns (laborers that would come for an order), only in own land. Builds: list of Build, LaborPowerNeeded and Why (text key),
+//or Turns with the laborers that would come
 int CvLuaPlayer::lGetLaborPowerTile(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
@@ -18868,32 +18943,48 @@ int CvLuaPlayer::lGetLaborPowerTile(lua_State* L)
 	CvPlot* pPlot = LaborPowerPlot(L, 2);
 	if(pPlot == NULL || !CvLaborPower::IsEnabled())
 		return 0;
-	lua_createtable(L, 0, 6);
+	const int iPlot = pPlot->GetPlotIndex();
+	lua_createtable(L, 0, 7);
 	const CvCity* pCity = pLaborPower->GetSiteCity(pPlot);
 	if(pCity != NULL)
 		LaborPowerInt(L, "City", pCity->GetID());
 	LaborPowerBool(L, "LeftAlone", pLaborPower->IsLeftAlone(pPlot));
 	int iStep;
 	LaborPowerInt(L, "Wanted", pLaborPower->GetWantedBuild(pPlot, iStep));
-	for(uint i = 0; i < pLaborPower->GetOrders().size(); i++)
+	const std::vector<CvLaborPower::Order>& aOrders = pLaborPower->GetOrders();
+	for(uint i = 0; i < aOrders.size(); i++)
 	{
-		if(pLaborPower->GetOrders()[i].iPlot == pPlot->GetPlotIndex())
+		if(aOrders[i].iPlot != iPlot)
+			continue;
+		LaborPowerInt(L, "Ordered", aOrders[i].eBuild);
+		const int iCity = pLaborPower->GetOrderCity(aOrders[i]);
+		int iPlace = 0;
+		if(iCity >= 0)
 		{
-			LaborPowerInt(L, "Ordered", pLaborPower->GetOrders()[i].eBuild);
-			LaborPowerInt(L, "OrderedLaborPower", pLaborPower->GetOrders()[i].iLaborers);
+			std::vector<int> aiOrders;
+			pLaborPower->GetOrdersOf(iCity, aiOrders);
+			iPlace = (int)(std::find(aiOrders.begin(), aiOrders.end(), (int)i) - aiOrders.begin());
 		}
+		else
+		{
+			std::vector<CvLaborPower::QueueItem> aQueue;
+			pLaborPower->GetQueue(aQueue);
+			while(iPlace < (int)aQueue.size() && (aQueue[iPlace].bRoad || aQueue[iPlace].iIndex != (int)i))
+				iPlace++;
+		}
+		LaborPowerInt(L, "Place", iPlace + 1);
 	}
 	std::vector<CvLaborPower::Available> aAvailable;
 	pLaborPower->GetAvailable(pPlot, aAvailable);
-	if((int)aAvailable.size() > GC.getLABOR_POWER_MAX_ON_ONE_TILE())
-		aAvailable.resize(GC.getLABOR_POWER_MAX_ON_ONE_TILE());
-	lua_newtable(L);
+	std::vector<int> aiArrival;
+	lua_createtable(L, (int)aAvailable.size(), 0);
 	for(uint i = 0; i < aAvailable.size(); i++)
 	{
 		lua_createtable(L, 0, 2);
 		LaborPowerInt(L, "City", aAvailable[i].iCity);
 		LaborPowerInt(L, "Turns", aAvailable[i].iTurns);
 		lua_rawseti(L, -2, i + 1);
+		aiArrival.push_back(aAvailable[i].iTurns);
 	}
 	lua_setfield(L, -2, "Available");
 	lua_newtable(L);
@@ -18917,43 +19008,53 @@ int CvLuaPlayer::lGetLaborPowerTile(lua_State* L)
 		LaborPowerInt(L, "LaborPowerNeeded", pLaborPower->GetNeed(pPlot, eBuild));
 		LaborPowerText(L, "Why", szWhy);
 		if(szWhy == NULL)
-		{
-			const bool bShared = !aAvailable.empty() && pkBuild->getRoute() == NO_ROUTE;
-			std::vector<int> aiArrival;
-			lua_newtable(L);
-			for(uint j = 0; bShared && j < aAvailable.size(); j++)
-			{
-				aiArrival.push_back(aAvailable[j].iTurns);
-				lua_pushinteger(L, pLaborPower->GetTurnsWith(pPlot, eBuild, aiArrival));
-				lua_rawseti(L, -2, j + 1);
-			}
-			lua_setfield(L, -2, "TurnsWith");
-			LaborPowerInt(L, "Turns", bShared ? pLaborPower->GetTurnsWith(pPlot, eBuild, std::vector<int>(1, aAvailable[0].iTurns)) : pLaborPower->GetTurns(pPlot, eBuild, 1));
-		}
+			LaborPowerInt(L, "Turns", aiArrival.empty() ? pLaborPower->GetTurns(pPlot, eBuild, 1) : pLaborPower->GetTurnsWith(pPlot, eBuild, aiArrival));
 		lua_rawseti(L, -2, ++n);
 	}
 	lua_setfield(L, -2, "Builds");
 	return 1;
 }
-//table GetLaborPowerCity(int iCityID); LaborPower (now at the city), Working, Free, Travelling, Missing, Size (own laborers), Connected (to the capital), InPool (shares laborers), Pool (number of shared laborers),
-//Priority, SendWhy and AwayWhy (text keys, missing if a laborer can be sent there or away),
-//Waiting {All, Repair, NewLand, Locked, Worked, Resource, Rest}, Visitors: list of Home, Arrival and Away: list of City, Arrival. Arrival is a turn, or missing when there
+//table GetLaborPowerCities(); a list in the order of Cities(): City, LaborPower (laborers of the city), Cap, Working, Idle, Travelling, Missing, Helpers (of other cities, here), Away (at other cities),
+//Incoming and Outgoing (transfers), Room (that can still come), Locked, Priority, InPool (shares laborers), Connected (to the capital), Orders
+int CvLuaPlayer::lGetLaborPowerCities(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
+	lua_newtable(L);
+	if(!CvLaborPower::IsEnabled())
+		return 1;
+	std::map<int, CvLaborPower::CityCount> kCities;
+	pLaborPower->CountLaborers(kCities);
+	std::map<int, int> kOrders;
+	for(uint i = 0; i < pLaborPower->GetOrders().size(); i++)
+		kOrders[pLaborPower->GetOrderCity(pLaborPower->GetOrders()[i])]++;
+	int iLoop, n = 0;
+	for(const CvCity* pCity = pkPlayer->firstCity(&iLoop); pCity != NULL; pCity = pkPlayer->nextCity(&iLoop))
+	{
+		lua_createtable(L, 0, 18);
+		LaborPowerCity(L, pLaborPower, pCity, kCities[pCity->GetID()], kOrders[pCity->GetID()]);
+		lua_rawseti(L, -2, ++n);
+	}
+	return 1;
+}
+//table GetLaborPowerCity(int iCityID); like GetLaborPowerCities with Level (highest size level that gave one), Pool (number of shared laborers), Waiting: All, Repair, NewLand, Locked, Worked, Resource, Rest.
+//Visitors: list of Home, Arrival. AwayList: list of City, Arrival. Arrival only for those on their way
 int CvLuaPlayer::lGetLaborPowerCity(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	CvCity* pCity = pkPlayer->getCity(luaL_checkint(L, 2));
+	const CvCity* pCity = pkPlayer->getCity(luaL_checkint(L, 2));
 	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
 	if(pCity == NULL || !CvLaborPower::IsEnabled())
 		return 0;
 	const int iCity = pCity->GetID();
-	lua_createtable(L, 0, 12);
-	LaborPowerCounts(L, pLaborPower, iCity);
-	LaborPowerBool(L, "Connected", pCity->isCapital() || pCity->IsRouteToCapitalConnected());
-	LaborPowerBool(L, "InPool", pLaborPower->IsInPool(pCity));
+	std::map<int, CvLaborPower::CityCount> kCities;
+	pLaborPower->CountLaborers(kCities);
+	std::vector<int> aiOrders;
+	pLaborPower->GetOrdersOf(iCity, aiOrders);
+	lua_createtable(L, 0, 23);
+	LaborPowerCity(L, pLaborPower, pCity, kCities[iCity], (int)aiOrders.size());
+	LaborPowerInt(L, "Level", pCity->GetLaborPowerLevel());
 	LaborPowerInt(L, "Pool", pLaborPower->CountPool());
-	LaborPowerBool(L, "Priority", pLaborPower->IsPriority(pCity));
-	LaborPowerText(L, "SendWhy", pLaborPower->WhyNotSend(pCity));
-	LaborPowerText(L, "AwayWhy", pLaborPower->WhyNotSendAway(pCity));
 	const CvLaborPower::Waiting w = pLaborPower->CountWaiting(pCity);
 	lua_createtable(L, 0, 7);
 	LaborPowerInt(L, "All", w.iAll);
@@ -18966,7 +19067,6 @@ int CvLuaPlayer::lGetLaborPowerCity(lua_State* L)
 	lua_setfield(L, -2, "Waiting");
 	const std::vector<CvLaborPower::Laborer>& aLaborers = pLaborPower->GetLaborers();
 	const int iNext = GC.getGame().getGameTurn() + 1;
-	int iSize = 0;
 	for(int iList = 0; iList < 2; iList++)
 	{
 		lua_newtable(L);
@@ -18974,8 +19074,6 @@ int CvLuaPlayer::lGetLaborPowerCity(lua_State* L)
 		for(uint i = 0; i < aLaborers.size(); i++)
 		{
 			const CvLaborPower::Laborer& c = aLaborers[i];
-			if(iList == 0 && c.iHome == iCity)
-				iSize++;
 			if(c.iHome == c.iAt || (iList == 0 ? c.iAt : c.iHome) != iCity)
 				continue;
 			lua_createtable(L, 0, 2);
@@ -18984,17 +19082,103 @@ int CvLuaPlayer::lGetLaborPowerCity(lua_State* L)
 				LaborPowerInt(L, "Arrival", c.iFree);
 			lua_rawseti(L, -2, ++n);
 		}
-		lua_setfield(L, -2, iList == 0 ? "Visitors" : "Away");
+		lua_setfield(L, -2, iList == 0 ? "Visitors" : "AwayList");
 	}
-	LaborPowerInt(L, "Size", iSize);
 	return 1;
 }
-//int, int GetLaborPowerEnemyLand(PlayerTypes eEnemy); laborers in the land of this enemy and how many may be there
-int CvLuaPlayer::lGetLaborPowerEnemyLand(lua_State* L)
+//table GetLaborPowerTransfers(); list, oldest first: ID, From (missing if the city was lost), To, Arrival, Turns, CanUndo, UndoWhy, Returning (the goal was lost)
+int CvLuaPlayer::lGetLaborPowerTransfers(lua_State* L)
 {
 	CvPlayer* pkPlayer = GetInstance(L);
-	const PlayerTypes eEnemy = (PlayerTypes)luaL_checkint(L, 2);
-	lua_pushinteger(L, pkPlayer->GetLaborPower()->GetEnemyLandUsed(eEnemy));
-	lua_pushinteger(L, pkPlayer->GetLaborPower()->GetEnemyLandCap(eEnemy));
-	return 2;
+	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
+	const std::vector<CvLaborPower::Transfer>& aTransfers = pLaborPower->GetTransfers();
+	lua_createtable(L, (int)aTransfers.size(), 0);
+	for(uint i = 0; i < aTransfers.size(); i++)
+	{
+		const CvLaborPower::Transfer& t = aTransfers[i];
+		const char* szWhy = pLaborPower->WhyNotUndo(t);
+		lua_createtable(L, 0, 8);
+		LaborPowerInt(L, "ID", t.iID);
+		if(t.iFrom >= 0 && pkPlayer->getCity(t.iFrom) != NULL)
+			LaborPowerInt(L, "From", t.iFrom);
+		LaborPowerInt(L, "To", t.iTo);
+		LaborPowerInt(L, "Arrival", t.iArrival);
+		LaborPowerInt(L, "Turns", std::max(0, t.iArrival - GC.getGame().getGameTurn()));
+		LaborPowerBool(L, "CanUndo", szWhy == NULL);
+		LaborPowerText(L, "UndoWhy", szWhy);
+		LaborPowerBool(L, "Returning", t.bBack);
+		lua_rawseti(L, -2, i + 1);
+	}
+	return 1;
+}
+//table GetLaborPowerTransferCheck(int iFromCityID, int iToCityID); Why, Turns, CanGive (laborers that the giver can still send), Room (that the other city can still take). To -1 checks only the giver
+int CvLuaPlayer::lGetLaborPowerTransferCheck(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	if(!CvLaborPower::IsEnabled())
+		return 0;
+	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
+	const CvCity* pFrom = pkPlayer->getCity(luaL_checkint(L, 2));
+	const int iTo = luaL_optint(L, 3, -1);
+	const CvCity* pTo = iTo >= 0 ? pkPlayer->getCity(iTo) : NULL;
+	const char* szWhy = iTo >= 0 && pTo == NULL ? "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER" : pLaborPower->WhyNotTransfer(pFrom, pTo);
+	std::map<int, CvLaborPower::CityCount> kCities;
+	pLaborPower->CountLaborers(kCities);
+	lua_createtable(L, 0, 4);
+	LaborPowerText(L, "Why", szWhy);
+	LaborPowerInt(L, "Turns", pLaborPower->GetTransferTurns());
+	if(pFrom != NULL)
+	{
+		const CvLaborPower::CityCount& n = kCities[pFrom->GetID()];
+		LaborPowerInt(L, "CanGive", std::max(0, std::min(n.iLaborers - 1, n.iLaborers - n.iMissing)));
+	}
+	if(pTo != NULL)
+		LaborPowerInt(L, "Room", std::max(0, pLaborPower->GetRoom(pTo)));
+	return 1;
+}
+//int GetLaborPowerUnit(); the entry for training in the production list, -1 if this player never trains
+int CvLuaPlayer::lGetLaborPowerUnit(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	lua_pushinteger(L, pkPlayer->GetLaborPower()->GetTrainingUnit());
+	return 1;
+}
+//table GetLaborPowerTraining(int iCityID); Unit, Price (production), GoldPrice, Turns, LaborPower, Cap, Incoming, Room, Queued (entries in the queue), Repeat, Why (cannot be added), GoldWhy (cannot be bought)
+int CvLuaPlayer::lGetLaborPowerTraining(lua_State* L)
+{
+	CvPlayer* pkPlayer = GetInstance(L);
+	CvCity* pCity = pkPlayer->getCity(luaL_checkint(L, 2));
+	const CvLaborPower* pLaborPower = pkPlayer->GetLaborPower();
+	const UnitTypes eUnit = pLaborPower->GetTrainingUnit();
+	if(pCity == NULL || eUnit == NO_UNIT)
+		return 0;
+	const int iRoom = pLaborPower->GetRoom(pCity);
+	const int iQueued = pLaborPower->CountQueued(pCity);
+	const int iGold = pCity->GetPurchaseCost(eUnit);
+	const char* szWhy = pLaborPower->WhyNotTrain(pCity);
+	const char* szGold = szWhy;
+	if(szWhy == NULL && iRoom <= iQueued)
+		szWhy = "TXT_KEY_LABOR_POWER_WHY_CITY_FULL";
+	if(szGold == NULL && !pCity->IsCanPurchase(true, true, eUnit, NO_BUILDING, NO_PROJECT, YIELD_GOLD))
+		szGold = pCity->IsResistance() ? "TXT_KEY_LABOR_POWER_WHY_RESISTANCE" : (iGold < 0 ? "TXT_KEY_LABOR_POWER_WHY_CANNOT_BUILD" : "TXT_KEY_LABOR_POWER_WHY_NO_GOLD");
+	bool bRepeat = false;
+	for(int i = 0; i < pCity->getOrderQueueLength(); i++)
+	{
+		const OrderData* pOrder = pCity->getOrderFromQueue(i);
+		bRepeat |= pOrder->eOrderType == ORDER_TRAIN && pOrder->iData1 == eUnit && pOrder->bSave;
+	}
+	lua_createtable(L, 0, 12);
+	LaborPowerInt(L, "Unit", eUnit);
+	LaborPowerInt(L, "Price", pLaborPower->GetTrainingCost());
+	LaborPowerInt(L, "GoldPrice", iGold);
+	LaborPowerInt(L, "Turns", pCity->getProductionTurnsLeft(eUnit, 0));
+	LaborPowerInt(L, "LaborPower", pCity->GetLaborPower());
+	LaborPowerInt(L, "Cap", CvLaborPower::GetCap(pCity));
+	LaborPowerInt(L, "Incoming", pLaborPower->GetIncoming(pCity->GetID()));
+	LaborPowerInt(L, "Room", std::max(0, iRoom));
+	LaborPowerInt(L, "Queued", iQueued);
+	LaborPowerBool(L, "Repeat", bRepeat);
+	LaborPowerText(L, "Why", szWhy);
+	LaborPowerText(L, "GoldWhy", szGold);
+	return 1;
 }

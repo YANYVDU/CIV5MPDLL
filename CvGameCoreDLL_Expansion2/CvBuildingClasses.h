@@ -325,7 +325,6 @@ public:
 	int GetHappinessPerXPolicies() const;
 	int GetCityCountUnhappinessMod() const;
 	int GetLocalHappinessCapModifier() const;
-	int GetLaborPowerSpeedModifier() const;
 	int GetCorruptionUnhappinessModifier() const;
 	int GetReligiousUnrestModifier() const;
 	int GetClassDivideUnrestModifier() const;
@@ -823,7 +822,6 @@ private:
 	int m_iHappinessPerXPolicies;
 	int m_iCityCountUnhappinessMod;
 	int m_iLocalHappinessCapModifier;
-	int m_iLaborPowerSpeedModifier;
 	int m_iCorruptionUnhappinessModifier;
 	int m_iReligiousUnrestModifier;
 	int m_iClassDivideUnrestModifier;

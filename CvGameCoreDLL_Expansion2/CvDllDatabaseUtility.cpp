@@ -27,6 +27,7 @@
 #include "CvPlayerRelic.h"
 #include "CvModEvents.h"
 #include "CvUnitActions.h"
+#include "CvLaborPower.h"
 #include "CvGlobals.h"
 #include "CvGrandStrategyAI.h"
 #include "CvEconomicAI.h"
@@ -463,6 +464,7 @@ bool CvDllDatabaseUtility::PrefetchGameData()
 
 	GC.GetIndependentPromotion()->Init();
 	GC.GetUnitPurchaseCollections()->Init();
+	CvLaborPower::LoadBonuses();
 
 	//Copy flavors into string array
 	{
