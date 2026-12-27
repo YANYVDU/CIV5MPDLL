@@ -1885,6 +1885,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 	m_strPlayerFiefState = "";
 	m_strPlayerRelicState = "";
 	m_strPlayerEventState = "";
+	ModEvents::InvalidatePlayerCache(*this);
 	m_strEmbarkedGraphicOverride = "";
 
 #ifdef MOD_TRAIT_RELIGION_FOLLOWER_EFFECTS
@@ -29276,6 +29277,7 @@ std::string CvPlayer::getPlayerEventState() const
 void CvPlayer::setPlayerEventState(const std::string& szNewValue)
 {
 	m_strPlayerEventState = szNewValue;
+	ModEvents::InvalidatePlayerCache(*this);
 }
 
 //	--------------------------------------------------------------------------------
@@ -33257,6 +33259,7 @@ void CvPlayer::Read(FDataStream& kStream)
 	if (uiVersion >= 22)
 	{
 		kStream >> m_strPlayerEventState;
+		ModEvents::InvalidatePlayerCache(*this);
 	}
 	// Merged tdxjk field: read last to match the Write order.
 	MOD_SERIALIZE_READ(172, kStream, m_iProvinceMobilization, 0);
