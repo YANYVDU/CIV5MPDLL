@@ -2597,6 +2597,8 @@ const char* CvLaborPower::WhyNotTransfer(const CvCity* pFrom, const CvCity* pTo,
 		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
 	if(pFrom == pTo)
 		return "TXT_KEY_LABOR_POWER_WHY_SAME_CITY";
+	if(pFrom != NULL && pFrom->GetLaborPower() < 1)
+		return "TXT_KEY_LABOR_POWER_WHY_NO_LABOR_POWER";
 	if(pFrom != NULL && iCount >= pFrom->GetLaborPower())
 		return "TXT_KEY_LABOR_POWER_WHY_KEEP_ONE";
 	if(pFrom != NULL && iCount > GetToGive(pFrom))
