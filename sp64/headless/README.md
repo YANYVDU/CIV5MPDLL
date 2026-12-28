@@ -77,6 +77,10 @@ assets/Assets/...                    all .lua files and the .Civ5Pkg files of th
 SHA256SUMS                           optional, checked by prepare
 ```
 
+The `.lua` files are map scripts and what these include. A new game on `Continents.lua` reads eight of them: `Continents`,
+`FractalWorld` and `TerrainGenerator` of the base game, and `MapGenerator`, `AssignStartingPlots`, `FeatureGenerator`,
+`MapmakerUtilities` and `NaturalWondersCustomMethods` of Expansion2. A loaded save reads none. Other maps need others.
+
 If they are in a private Git repository, clone it at a fixed commit. A cloud agent needs **read-only** access to that
 one repository: a read-only deploy key, or a fine-grained token with only `Contents: Read`. Give it to the agent as
 a secret of its environment, never in a file of a checkout, in an image or in a log.
@@ -101,8 +105,20 @@ database that the game itself wrote with these mods. Table definitions, rows and
 The order of rows comes from SQLite. The game has version 3.7.17, newer ones store ten tables in another order, among them
 the free promotions and upgrades of units. So the tools compile 3.7.17 from `deps/` with the C compiler of the machine.
 
-**Core.** On Windows `build.py` lets MSVC compile `CvGame.cpp`, because clang-cl with optimization leaves a trap in
+**Game.** `turns.lua` and `compare` show the same game line by line, with equal final summaries, for
+
+- one core built on Linux, played with Wine and on Windows: 60 turns on the tiny and the standard map;
+- one commit, built and played on Linux, and built and played on Windows: the same two games;
+- the same two builds with Wine: 100 turns on the standard map with two pairs of seeds;
+- ten runs of one build with Wine: 100 turns on the standard map.
+
+The server was the one built on Linux in all of them.
+"Windows" is the x64 emulation of Windows 11 on ARM, and Linux an amd64 container on an Apple processor. A computer with
+an x86-64 processor was not tried.
+
+**Compiler.** On Windows `build.py` lets MSVC compile `CvGame.cpp`, because clang-cl with optimization leaves a trap in
 the constructor of `CvGame`. MSVC does not run on Linux, so here clang-cl compiles this one file without optimization.
+The games above show no difference from it. If a game on Windows ever differs, look at this file first.
 `--config fast` is the release build without optimization over the whole program. Do not measure speed with it.
 
 **Not covered:** rendering, UI, the 32-bit proxy, multiplayer over a network, scripts that a mod adds to the game's UI.
