@@ -111,9 +111,10 @@ def prepare(a):
                  '(https://go.microsoft.com/fwlink/?LinkId=2086102). Read it and add --accept-license')
         print('headless: downloading the Windows headers and libraries, about 650 MB on disk', flush=True)
         download_headers()
-    subprocess.run([wine.program(), 'wineboot', '-i'], env=wine.environment(), stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL, timeout=300)
-    if not (Path(wine.environment()['WINEPREFIX']) / 'system.reg').is_file():
+    r = subprocess.run([wine.program(), 'wineboot', '-i'], env=wine.environment(), stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=300)
+    system = Path(wine.environment()['WINEPREFIX']) / 'drive_c' / 'windows' / 'system32'
+    if r.returncode or not all((system / n).is_file() for n in ('kernel32.dll', 'ucrtbase.dll', 'vcruntime140.dll')):
         fail('Wine did not set up its folder. Run it by hand: WINEPREFIX=/tmp/w wine wineboot -i')
     check_data(data())
     print(f'headless: ready. Checkout {SRC}, data {data()}, work folder {WORK}')

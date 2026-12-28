@@ -9,7 +9,7 @@ compiled with clang-cl and started with Wine. Nothing here changes the Windows b
 Ubuntu 24.04, x86-64, 4 GB of memory, 5 GB of disk. As root:
 
 ```sh
-apt-get update && apt-get install -y --no-install-recommends python3 git ca-certificates gcc libc6-dev cmake ninja-build clang-19 clang-tools-19 lld-19 llvm-19 wine wine64
+apt-get update && apt-get install -y --no-install-recommends python3 git openssh-client ca-certificates gcc libc6-dev cmake ninja-build clang-19 clang-tools-19 lld-19 llvm-19 wine wine64
 ```
 
 As any user, in the checkout:
@@ -55,6 +55,9 @@ holds `launcher.log` and `run/` with `server-report.txt`, `server.log`, `Logs/Lu
 options of [`check_core.py`](../server/README.md#core-regression-tests-without-the-game-client) work, such as `--spec`
 for another map or `--setup` for Lua before the first turn. In Lua, `assert` and `error` fail the run and
 `print("CHECK ...")` shows a value in the JSON.
+
+A game can end early, for example when player 0 has lost its last city. Such a run does not
+pass and `server-report.txt` says `GAME OVER`. For longer games use `--spec sp64/server/specs/continents-standard-fixed-seed.json`.
 
 To find the turn in which two builds start to play differently:
 
