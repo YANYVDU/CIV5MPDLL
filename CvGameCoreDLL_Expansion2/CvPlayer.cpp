@@ -719,6 +719,7 @@ CvPlayer::CvPlayer() :
 	, m_strPlayerFiefState("CvPlayer::m_strPlayerFiefState", m_syncArchive)
 	, m_strPlayerRelicState("CvPlayer::m_strPlayerRelicState", m_syncArchive)
 	, m_strPlayerEventState("CvPlayer::m_strPlayerEventState", m_syncArchive)
+	, m_iLaborPowerHash("CvPlayer::m_iLaborPowerHash", m_syncArchive)
 {
 	m_pPlayerPolicies = FNEW(CvPlayerPolicies, c_eCiv5GameplayDLL, 0);
 	m_pEconomicAI = FNEW(CvEconomicAI, c_eCiv5GameplayDLL, 0);
@@ -1707,6 +1708,7 @@ void CvPlayer::reset(PlayerTypes eID, bool bConstructorCall)
 {
 	m_syncArchive.reset();
 	m_iTeamVisibilityHash = 0;
+	m_iLaborPowerHash = 0;
 	GC.getMap().SetVisibilityHashesDirty();
 	//--------------------------------
 	// Uninit class
@@ -11755,9 +11757,9 @@ int CvPlayer::GetWorldWonderYieldChange(int iYield)
 
 //	--------------------------------------------------------------------------------
 /// Can we eBuild on pPlot?
-bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, bool bTestVisible, bool bTestGold, bool bTestPlotOwner) const
+bool CvPlayer::canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra, bool bTestVisible, bool bTestGold, bool bTestPlotOwner, bool bIgnoreSame, bool bIgnoreNextDoor) const
 {
-	if(pPlot && !(pPlot->canBuild(eBuild, GetID(), bTestVisible, bTestPlotOwner)))
+	if(pPlot && !(pPlot->CanBuildInternal(eBuild, GetID(), bTestVisible, bTestPlotOwner, bIgnoreSame, bIgnoreNextDoor)))
 	{
 		return false;
 	}
@@ -46944,6 +46946,25 @@ bool CvPlayer::IsEverConqueredBy(PlayerTypes ePlayer)
 void CvPlayer::SetTeamVisibilityHash(int iHash)
 {
 	m_iTeamVisibilityHash = iHash;
+}
+
+// Check the same stable records as the save (including in-flight orders),
+// never pointers, process-local caches or Lua query results.
+void CvPlayer::UpdateLaborPowerSync()
+{
+	if(!GC.getGame().isNetworkMultiPlayer() || !CvLaborPower::IsEnabled())
+		return;
+	FMemoryStream stream;
+	m_pLaborPower->Write(stream);
+	// Not GetBuf: the FireWorks library for x64 in deps\vp64build-rel.tar.gz does not have it
+	std::vector<unsigned char> aData(stream.GetEOF());
+	stream.Rewind();
+	if(!aData.empty())
+		stream.CopyToMem(&aData[0]);
+	uint uiHash = 2166136261u;
+	for(uint i = 0; i < aData.size(); i++)
+		uiHash = (uiHash ^ aData[i]) * 16777619u;
+	m_iLaborPowerHash = (int)uiHash;
 }
 
 const FAutoArchive& CvPlayer::getSyncArchive() const

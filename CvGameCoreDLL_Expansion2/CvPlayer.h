@@ -469,7 +469,7 @@ public:
 	void processBuilding(BuildingTypes eBuilding, int iChange, bool bFirst, CvArea* pArea);
 	int GetBuildingClassYieldChange(BuildingClassTypes eBuildingClass, YieldTypes eYieldType);
 
-	bool canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra = false, bool bTestVisible = false, bool bTestGold = true, bool bTestPlotOwner = true) const;
+	bool canBuild(const CvPlot* pPlot, BuildTypes eBuild, bool bTestEra = false, bool bTestVisible = false, bool bTestGold = true, bool bTestPlotOwner = true, bool bIgnoreSame = false, bool bIgnoreNextDoor = false) const;
 	bool IsBuildBlockedByFeature(BuildTypes eBuild, FeatureTypes eFeature) const;
 	int getBuildCost(const CvPlot* pPlot, BuildTypes eBuild) const;
 	RouteTypes getBestRoute(CvPlot* pPlot = NULL) const;
@@ -2941,6 +2941,7 @@ public:
 	CvDealAI* GetDealAI() const;
 	CvBuilderTaskingAI* GetBuilderTaskingAI() const;
 	CvLaborPower* GetLaborPower() const;
+	void UpdateLaborPowerSync();
 	CvCityConnections* GetCityConnections() const;
 	CvPlayerEspionage* GetEspionage() const;
 	CvEspionageAI* GetEspionageAI() const;
@@ -4433,6 +4434,8 @@ protected:
 	FAutoVariable<CvString, CvPlayer> m_strPlayerRelicState;
 	// Serialized per-player event state (including per-city event state); appended to the sync archive.
 	FAutoVariable<CvString, CvPlayer> m_strPlayerEventState;
+	// Derived from the LP save stream. No extra fields in the player save.
+	FAutoVariable<int, CvPlayer> m_iLaborPowerHash;
 };
 
 extern bool CancelActivePlayerEndTurn();
