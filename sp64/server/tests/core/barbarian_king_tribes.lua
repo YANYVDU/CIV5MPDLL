@@ -691,13 +691,16 @@ function test.king()
         assert(far(king():GetPlot(), HOME) > SET.BARBARIAN_KING_LEASH, "the wounded king has gone home")
     end
     upkeep = function() city:SetDamage(0) end
+    -- Keep the other troops fit for the siege while these two heal.
+    healall(t)
     heal(king(), 60)
     local beside, here
     for _, piece in ipairs(t) do if has(tribe().Units, piece) then beside = piece end end
     here = king():GetPlot()
     live(beside):SetXY(here:GetX(), here:GetY())
     heal(live(beside), 20)
-    turn()
+    local k = turn()
+    equal(k.Strategy, INVADE, "the rest of the army can keep fighting")
     equal(health(king()), 60 + SET.BARBARIAN_KING_TROOP_HEAL, "hit points of the king")
     equal(health(live(beside)), 20 + SET.BARBARIAN_KING_TROOP_HEAL, "hit points of a unit beside him")
     say("king: he healed %d tiles from home", far(here, HOME))
