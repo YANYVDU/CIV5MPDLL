@@ -66,7 +66,7 @@ public:
 		int iPhaseTurn = 0;				// turn when the phase began
 		int iMarchUntil = 0;			// whoever is not at the meeting place by then is stuck
 		int iMeetingTurn = -1;			// turn when half of the troops had come to the meeting place
-		int iCommitUntil = 0;			// an invasion is not given up before this turn
+		int iCommitUntil = 0;			// keep looking for targets until this turn while the army makes progress
 		int iStrength = 0;				// of the troops when they left, in hundredths
 		int iNextTurn = 0;				// no new campaign before this turn
 		std::vector<int> viUnits;		// the troops, without the king
@@ -81,6 +81,13 @@ public:
 		TRAINING_BOOST_USED,	// for the unit that the city is training
 		TRAINING_BOOST_SAVED,	// for the next one, or for this one as soon as the tribe has room for it
 	};
+	// This belongs to the invasion, even when the army changes targets or goes back to gathering.
+	struct Invasion
+	{
+		int iStallUntil = -1;
+		int iBestDamage = 0;
+		bool bTookTarget = false;
+	};
 	struct Tribe
 	{
 		int iKing = -1;					// row of the BarbarianKings table, and the number of the tribe (CvUnit::GetBarbarianTribe)
@@ -92,6 +99,7 @@ public:
 		int iPillageTurn = -1;			// last turn when pillaging brought it a free unit, or something for its cities
 		TrainingBoost eTrainingBoost = TRAINING_BOOST_NONE;
 		Campaign kCampaign;
+		Invasion kInvasion;
 	};
 
 	static bool IsEnabled();
@@ -143,7 +151,7 @@ public:
 	static void DoUnitDeleted(const CvUnit& kUnit);
 	static void DoUnitTrained(const CvCity& kCity, CvUnit* pUnit);
 	static void DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement);
-	static void DoCityCaptured(const CvUnit& kUnit, int iCityID);
+	static void DoCityCaptured(const CvUnit& kUnit, int iCityID, PlayerTypes eOldOwner, int iOldCityID);
 	static void DoCityLost(int iCityID, PlayerTypes eNewOwner);
 	static void DoKingBeaten(const CvUnit* pKing, PlayerTypes eVictor);
 
