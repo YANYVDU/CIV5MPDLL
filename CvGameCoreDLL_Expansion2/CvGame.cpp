@@ -9561,6 +9561,13 @@ void CvGame::updateMoves()
 
 							pLoopUnit->AutoMission();
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+							// ReadyToMove hides units on persistent province orders.
+							// A completed step can leave moves and an empty queue.
+							// Only the province can continue that order next turn.
+							if (pLoopUnit && pLoopUnit->HasProvinceOrder())
+								continue;
+#endif
 							// Does the unit still have movement points left over?
 							if(player.isHuman() && CvUnitMission::HasCompletedMoveMission(pLoopUnit) && pLoopUnit->canMove() && !pLoopUnit->IsDoingPartialMove() && !pLoopUnit->IsAutomated())
 							{

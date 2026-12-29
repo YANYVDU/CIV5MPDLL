@@ -1549,7 +1549,11 @@ int CvLuaCity::lGetPurchaseUnitTooltip(lua_State* L)
 	}
 
 	// Not enough cash money
+#if defined(MOD_GLOBAL_SUZERAIN)
+	if(pkCity->GetPurchaseCost(eUnit) > pkCity->AvailablePurchaseGold())
+#else
 	if(pkCity->GetPurchaseCost(eUnit) > GET_PLAYER(pkCity->getOwner()).GetTreasury()->GetGold())
+#endif
 	{
 		Localization::String localizedText = Localization::Lookup("TXT_KEY_CANNOT_PURCHASE_NO_GOLD");
 
@@ -1661,7 +1665,11 @@ int CvLuaCity::lGetPurchaseBuildingTooltip(lua_State* L)
 #endif
 
 	// Not enough cash money
+#if defined(MOD_GLOBAL_SUZERAIN)
+	if(pkCity->GetPurchaseCost(eBuilding) > pkCity->AvailablePurchaseGold())
+#else
 	if(pkCity->GetPurchaseCost(eBuilding) > GET_PLAYER(pkCity->getOwner()).GetTreasury()->GetGold())
+#endif
 	{
 		Localization::String localizedText = Localization::Lookup("TXT_KEY_CANNOT_PURCHASE_NO_GOLD");
 

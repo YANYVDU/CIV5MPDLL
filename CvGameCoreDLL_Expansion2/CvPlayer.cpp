@@ -2736,6 +2736,17 @@ CvCity* CvPlayer::initCity(int iX, int iY, bool bBumpUnits, bool bInitialFoundin
 		if (m_iPrayerBlessingEndTurn > 0)
 			for (size_t y = 0; y < m_aiPrayerBlessing.size() && y < NUM_YIELD_TYPES; ++y)
 				pCity->ChangeBaseYieldRateFromMisc((YieldTypes)y, m_aiPrayerBlessing[y]);
+	if (m_iBlessingEndTurn > 0)
+	{
+		pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, m_iBlessingFood);
+		pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, m_iBlessingProduction);
+		pCity->ChangeBaseYieldRateFromMisc(YIELD_CULTURE, m_iBlessingCulture);
+	}
+	if (m_iPunishEndTurn > 0)
+	{
+		pCity->ChangeBaseYieldRateFromMisc(YIELD_FOOD, -m_iPunishFood);
+		pCity->ChangeBaseYieldRateFromMisc(YIELD_PRODUCTION, -m_iPunishProduction);
+	}
 #endif
 
 #ifdef MOD_GLOBAL_CORRUPTION
@@ -6297,6 +6308,21 @@ void CvPlayer::doTurnPostDiplomacy()
 			}
 		}
 	}
+#if defined(MOD_GLOBAL_SUZERAIN)
+	if (MOD_GLOBAL_SUZERAIN && m_pNationalMilitaryDispatcher && isHuman())
+		m_pNationalMilitaryDispatcher->DefendCampaignCities();
+
+	// A workshop can finish after the normal provincial planning pass.
+	// Refill only after all cities have settled, without a second purchase.
+	if (MOD_GLOBAL_SUZERAIN && isHuman() && m_pProvinceProductionAI && IsProvincePlanningEnabled() &&
+		IsProvinceSiegeEnabled() && SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") > 0)
+	{
+		m_pProvinceProductionAI->PlanWarTrade(true);
+		for (int p = 0; p < GetProvinceCount(); ++p)
+			if (GetProvinceAutonomy(p) == 2 && !IsCapitalProvince(p))
+				m_pProvinceProductionAI->PlanProduction(p, false, true);
+	}
+#endif
 
 	// Gold
 	{
@@ -22178,6 +22204,13 @@ void CvPlayer::setCapitalCity(CvCity* pNewCapitalCity)
 
 	if(pOldCapitalCity != pNewCapitalCity)
 	{
+#if defined(MOD_GLOBAL_SUZERAIN)
+		if (MOD_GLOBAL_SUZERAIN && IsProvincePlanningEnabled())
+		{
+			if (pOldCapitalCity) SetProvinceAutonomy(GetCityProvince(pOldCapitalCity->GetID()), 0);
+			if (pNewCapitalCity) SetProvinceAutonomy(GetCityProvince(pNewCapitalCity->GetID()), 0);
+		}
+#endif
 		if(pNewCapitalCity != NULL)
 		{
 			// Need to set our original capital x,y? Barbarians have none, all of their cities can be razed
@@ -23767,6 +23800,8 @@ void CvPlayer::setAlive(bool bNewValue, bool bNotify)
 			for (size_t iVassal = 0; iVassal < m_vecVassals.size(); iVassal++)
 			{
 				PlayerTypes eVassal = (PlayerTypes)m_vecVassals[iVassal];
+				if (eVassal < 0 || eVassal >= MAX_MAJOR_CIVS) continue;
+				ResetVassalState(eVassal, false);
 				GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
 			}
 			m_vecVassals.clear();
@@ -28696,7 +28731,16 @@ CvCity* CvPlayer::addCity()
 //	--------------------------------------------------------------------------------
 void CvPlayer::deleteCity(int iID)
 {
+#if defined(MOD_GLOBAL_SUZERAIN)
+	const int iOldProvince = MOD_GLOBAL_SUZERAIN ? GetCityProvince(iID) : -1;
+	if (iOldProvince >= 0)
+		m_aiProvinceCity.setAt((size_t)iID, -1);
+#endif
 	m_cities.RemoveAt(iID);
+#if defined(MOD_GLOBAL_SUZERAIN)
+	if (iOldProvince >= 0)
+		ReconcileProvinceCapacity(iOldProvince);
+#endif
 }
 
 //	--------------------------------------------------------------------------------
@@ -32982,6 +33026,27 @@ void CvPlayer::Read(FDataStream& kStream)
 	kStream >> m_cityNames;
 
 	kStream >> m_cities;
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// The treasury and city freelist are both available now. Keep full IDs,
+	// including the generation bits, when pruning orphaned entries in old saves.
+	if (MOD_GLOBAL_SUZERAIN && m_aiProvinceCity.size() > 0)
+	{
+		const int provinces = GetProvinceCount();
+		std::vector<int> live;
+		int loop = 0;
+		for (const CvCity* city = firstCity(&loop); city; city = nextCity(&loop))
+		{
+			const int id = city->GetID();
+			const int prov = GetCityProvince(id);
+			if (prov < 0 || prov >= provinces) continue;
+			if ((size_t)id >= live.size()) live.resize((size_t)id + 1, -1);
+			live[id] = prov;
+		}
+		m_aiProvinceCity = live;
+		for (int i = 0; i < provinces; ++i)
+			ReconcileProvinceCapacity(i);
+	}
+#endif
 	kStream >> m_units;
 	kStream >> m_armyAIs;
 
@@ -35660,6 +35725,18 @@ int CvPlayer::GetExtraUnitPlayerInstances() const
 // Vassal Suzerain Relationship
 #if defined(MOD_GLOBAL_SUZERAIN)
 
+// These SQL lists are ordered Quick, Standard, Epic, Marathon, independently of database IDs.
+static int SuzerainSpeedIndex()
+{
+	if (GC.getGame().getGameSpeedType() == NO_GAMESPEED) return -1;
+	const CvString sSpeed = GC.getGame().getGameSpeedInfo().GetType();
+	if (sSpeed == "GAMESPEED_QUICK") return 0;
+	if (sSpeed == "GAMESPEED_STANDARD") return 1;
+	if (sSpeed == "GAMESPEED_EPIC") return 2;
+	if (sSpeed == "GAMESPEED_MARATHON") return 3;
+	return -1;
+}
+
 //--------------------------------------------------------------------------------
 // Reads a Tiandao balance value from Defines. A missing row reads as 0, which means
 // "feature off" for the new data columns; there is no hardcoded balance fallback.
@@ -35873,15 +35950,14 @@ bool CvPlayer::CanRankUpVassal(PlayerTypes eVassal) const
 }
 
 //--------------------------------------------------------------------------------
-void CvPlayer::DoVassalRankUp(PlayerTypes eVassal)
+bool CvPlayer::DoVassalRankUp(PlayerTypes eVassal)
 {
-	if (!MOD_GLOBAL_SUZERAIN) return;
-	if (!CanRankUpVassal(eVassal)) return;
+	if (!CanRankUpVassal(eVassal)) return false;
 
 	int iGold = GetVassalRankUpGold(eVassal);
 	if (iGold > 0)
 	{
-		if (GetTreasury()->GetGold() < iGold) return;
+		if (GetTreasury()->GetGold() < iGold) return false;
 		GetTreasury()->ChangeGold(-iGold);
 	}
 
@@ -35900,6 +35976,7 @@ void CvPlayer::DoVassalRankUp(PlayerTypes eVassal)
 	int iDao = SuzerainDefineListInt("SUZERAIN_RANK_UP_DAO", iOldRank, 0);
 	if (iDao != 0)
 		ChangeDaoPoints(iDao);
+	return true;
 }
 
 //--------------------------------------------------------------------------------
@@ -37784,15 +37861,22 @@ bool CvPlayer::CreateProvince(int iNameIndex)
 bool CvPlayer::SetCityProvince(int iCityID, int iProv)
 {
 	if (!MOD_GLOBAL_SUZERAIN) return false;
-	if (iCityID < 0) return false;
-	if (iProv >= GetProvinceCount()) return false;
+	if (iCityID < 0 || iProv < -1 || iProv >= GetProvinceCount()) return false;
+	const CvCity* city = getCity(iCityID);
+	if (!city || city->GetID() != iCityID || city->getOwner() != GetID()) return false;
+	const int old = GetCityProvince(iCityID);
+	if (old == iProv) return true;
 	if ((size_t)iCityID >= m_aiProvinceCity.size())
 	{
 		std::vector<int> v = m_aiProvinceCity;
 		v.resize((size_t)iCityID + 1, -1);
 		m_aiProvinceCity = v;
 	}
+	const bool capitalMoves = city == getCapitalCity() && IsProvincePlanningEnabled();
+	if (capitalMoves && old >= 0) SetProvinceAutonomy(old, 0);
 	m_aiProvinceCity.setAt((size_t)iCityID, iProv);
+	if (capitalMoves && iProv >= 0) SetProvinceAutonomy(iProv, 0);
+	if (old >= 0) ReconcileProvinceCapacity(old);
 	AddChronicle(CHRONICLE_PROVINCE_CITY, iProv, iCityID, 0);
 	return true;
 }
@@ -37807,12 +37891,11 @@ int CvPlayer::GetCityProvince(int iCityID) const
 int CvPlayer::GetProvinceCityCount(int iProv) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return 0;
-	if (iProv < 0) return 0;
+	if (iProv < 0 || iProv >= GetProvinceCount()) return 0;
 	int iCount = 0;
-	for (size_t i = 0; i < m_aiProvinceCity.size(); i++)
-	{
-		if (m_aiProvinceCity[i] == iProv) iCount++;
-	}
+	int loop = 0;
+	for (const CvCity* city = firstCity(&loop); city; city = nextCity(&loop))
+		if (GetCityProvince(city->GetID()) == iProv) ++iCount;
 	return iCount;
 }
 
@@ -37829,6 +37912,8 @@ bool CvPlayer::AppointProvinceOfficial(int iProv, int iPost, int iCandidate)
 		m_aiProvinces = v;
 	}
 	int iBase = iProv * 13 + 1 + iPost * 4;
+	if (GetProvinceField(iProv, 1 + iPost * 4) > 0)
+		DismissProvinceOfficial(iProv, iPost, true);
 	for (int f = 0; f < 4; f++)
 		m_aiProvinces.setAt((size_t)(iBase + f), GetOfficialCandidateField(iCandidate, f));
 
@@ -37846,12 +37931,14 @@ bool CvPlayer::AppointProvinceOfficial(int iProv, int iPost, int iCandidate)
 	if (m_iOfficialExamStart > iCandidate)
 		m_iOfficialExamStart = m_iOfficialExamStart - 1;
 
+	if (iPost == 0) ReconcileProvinceCapacity(iProv);
 	AddChronicle(CHRONICLE_PROVINCE_APPOINT, iProv, iPost, GetProvinceField(iProv, 1 + iPost * 4));
-	AddProvinceReport(iProv, SuzerainReportType("SUZERAIN_REPORT_OFFICIAL_APPOINTED", 13), iPost, 0);
+	AddProvinceReport(iProv, SuzerainReportType("SUZERAIN_REPORT_OFFICIAL_APPOINTED", 13), iPost,
+		IsProvinceGovernanceEnabled() ? GetProvinceField(iProv, 1 + iPost * 4) : 0);
 	return true;
 }
 
-void CvPlayer::DismissProvinceOfficial(int iProv, int iPost)
+void CvPlayer::DismissProvinceOfficial(int iProv, int iPost, bool replacing)
 {
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	if (iProv < 0 || iProv >= GetProvinceCount()) return;
@@ -37872,9 +37959,13 @@ void CvPlayer::DismissProvinceOfficial(int iProv, int iPost)
 		}
 	}
 
+	if (IsProvinceGovernanceEnabled() && GetProvinceField(iProv, 1 + iPost * 4) > 0)
+		AddProvinceReport(iProv, SuzerainReportType("SUZERAIN_REPORT_OFFICIAL_LEFT", 21),
+			iPost, GetProvinceField(iProv, 1 + iPost * 4));
 	AddChronicle(CHRONICLE_PROVINCE_DISMISS, iProv, iPost, 0);
 	for (int f = 0; f < 4; f++)
 		m_aiProvinces.setAt((size_t)(iBase + f), 0);
+	if (iPost == 0 && !replacing) ReconcileProvinceCapacity(iProv);
 }
 
 //--------------------------------------------------------------------------------
@@ -38000,6 +38091,7 @@ int CvPlayer::GetNationalStrategy() const
 //	--------------------------------------------------------------------------------
 void CvPlayer::SetNationalStrategy(int iStrategy)
 {
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
 	if (iStrategy < 0 || iStrategy > 4) return;
 	int iOld = m_iNationalStrategy;
 	m_iNationalStrategy = iStrategy;
@@ -38085,6 +38177,9 @@ void CvPlayer::DoProvinceTurn()
 		&& GetOfficialCandidateCount() > 0)
 	{
 		int iMargin = SuzerainDefineInt("SUZERAIN_AI_OFFICIAL_UPGRADE_MARGIN");
+		// Leave the examination cohort available to the human court for one turn.
+		const bool reserveExam = isHuman() && m_iOfficialExamStart >= 0 &&
+			m_iOfficialExamTurn == GC.getGame().getGameTurn();
 
 		for (int p = 0; p < iCount; p++)
 		{
@@ -38093,11 +38188,19 @@ void CvPlayer::DoProvinceTurn()
 			{
 				int iBest = -1;
 				int iBestAbility = -1;
-				for (int c = 0; c < GetOfficialCandidateCount(); c++)
+				int bestFit = -1;
+				const bool select = IsProvinceGovernanceEnabled() && GetOfficialField(1, 0) > 0;
+				const int preferred = iPost == 0 ? (GetProvinceBorder(p) ? 2 : 1) : (iPost == 1 ? 4 : 3);
+				const int available = reserveExam ? GetOfficialExamStart() : GetOfficialCandidateCount();
+				for (int c = 0; c < available; c++)
 				{
 					int iAbility = GetOfficialCandidateField(c, 1);
-					if (iAbility > iBestAbility)
+					// Personnel only breaks ties. Never relax the upgrade margin.
+					const int fit = select ? (GetOfficialCandidateField(c, 3) == preferred ? 3 : 0)
+						+ (3 - GetOfficialCandidateField(c, 2)) : 0;
+					if (iAbility > iBestAbility || (iAbility == iBestAbility && fit > bestFit))
 					{
+						bestFit = fit;
 						iBestAbility = iAbility;
 						iBest = c;
 					}
@@ -38107,10 +38210,11 @@ void CvPlayer::DoProvinceTurn()
 				int iIncumbentName = GetProvinceField(p, 1 + iPost * 4);
 				if (iIncumbentName != 0)
 				{
+					// In a human realm, upgrades require an explicit appointment.
+					if (isHuman() && IsProvincePlanningEnabled()) continue;
 					int iIncumbentAbility = GetProvinceField(p, 2 + iPost * 4);
 					if (iBestAbility * 100 < iIncumbentAbility * (100 + iMargin))
 						continue;
-					DismissProvinceOfficial(p, iPost);
 				}
 				AppointProvinceOfficial(p, iPost, iBest);
 			}
@@ -38159,6 +38263,14 @@ void CvPlayer::DoProvinceTurn()
 	}
 
 	DoProvinceWarTurn();
+	if (IsProvinceGovernanceEnabled() && m_pProvinceProductionAI)
+	{
+		for (int province = 0; province < iCount; ++province)
+		{
+			const CvProvinceProductionAI::Council state = m_pProvinceProductionAI->AssessCouncil(province, false);
+			RecordProvinceConditions(province, state.hungry, state.damaged);
+		}
+	}
 
 	// AI provinces raise their own raid missions before dispatch
 	DoAIProvinceMissionTurn();
@@ -38173,13 +38285,13 @@ void CvPlayer::DoProvinceTurn()
 	// dispatcher so they override any stale AI orders.
 	DoProvinceMissionTurn();
 
-	// Levied units are excluded from the dispatcher, so their local defence is
-	// handled here. Patrol and province defence stay folded into the dispatcher.
-	DoLevyDefenseTurn();
+	// Player levies answer explicit orders. Do not send a second automatic
+	// pursuit after a tactical defence, or override the player's reserve.
+	if (!IsProvinceTacticsEnabled()) DoLevyDefenseTurn();
 	// DoProvinceDefenseTurn();
 	// DoProvincePatrolTurn();
 
-	DoAutoProductionTurn();
+	// DoProvinceBuildTurn dispatches explicit orders before any idle production.
 	DoBackstabWarningTurn();
 }
 
@@ -38192,7 +38304,15 @@ void CvPlayer::AutoFillProvinceProduction()
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	// One production path for every player: the province production AI owns
 	// autonomous province choices, so AI realms no longer diverge from humans.
+	DoProvinceQueueTurn();
 	if (SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") <= 0) return;
+	if (IsProvincePlanningEnabled() && m_pProvinceProductionAI)
+	{
+		for (int p = 0; p < GetProvinceCount(); ++p)
+			if (GetProvinceAutonomy(p) > 0 || IsCapitalProductionDelegated(p))
+				m_pProvinceProductionAI->PlanProduction(p, false);
+		return;
+	}
 
 	int iLoop = 0;
 	for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
@@ -38247,7 +38367,7 @@ void CvPlayer::DoProvinceDefenseTurn()
 		const int iCities = GetProvinceCityCount(p);
 		if (iCities <= 0) continue;
 
-		int iCanSend = GetProvinceGarrisonCount(p) - iCities * iMinDefend;
+		int iCanSend = GetProvinceGarrisonCount(p, true) - iCities * iMinDefend;
 		if (iCanSend <= 0) continue;
 
 		// Nearest enemy unit near any city of this province.
@@ -38523,20 +38643,44 @@ void CvPlayer::DoProvincePatrolTurn()
 //--------------------------------------------------------------------------------
 // Garrison helpers for the province panel: how many combat units the province
 // currently keeps, and the target set by the per-city garrison define.
-int CvPlayer::GetProvinceGarrisonCount(int iProv) const
+int CvPlayer::GetProvinceGarrisonCount(int iProv, bool landOnly, bool includeSupport) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return 0;
 	if (iProv < 0 || iProv >= GetProvinceCount()) return 0;
 
+	const bool tactical = IsProvinceTacticsEnabled();
 	int iCount = 0;
 	int iUnitLoop = 0;
 	for (const CvUnit* pUnit = firstUnit(&iUnitLoop); pUnit != NULL; pUnit = nextUnit(&iUnitLoop))
 	{
 		if (pUnit->IsDead()) continue;
-		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		const DomainTypes eDomain = pUnit->getDomainType();
-		if (eDomain != DOMAIN_LAND && eDomain != DOMAIN_SEA) continue;
+		if (eDomain != DOMAIN_LAND && (landOnly || eDomain != DOMAIN_SEA)) continue;
+
+		// A guard committed this turn offsets production only at the
+		// defended province. It is not idle and cannot also cover its source.
+		if (tactical && (pUnit->GetProvinceTask() == PROVINCE_TASK_DEFEND ||
+			pUnit->GetProvinceTask() == PROVINCE_TASK_DEFEND_SEA))
+		{
+			if (includeSupport && pUnit->GetTaskProvince() == iProv && !pUnit->isDelayedDeath() &&
+				pUnit->GetCurrHitPoints() * 2 > pUnit->GetMaxHitPoints()) ++iCount;
+			continue;
+		}
+
+		// A confirmed support march fills a production vacancy at its destination.
+		// It cannot be dispatched again, and a recall or rally does not count.
+		if (pUnit->HasProvinceOrder())
+		{
+			if (includeSupport && pUnit->GetProvinceTask() == PROVINCE_TASK_ORDER_MOVE &&
+				pUnit->GetTaskProvince() == iProv && pUnit->GetProvinceLevy() == iProv)
+			{
+				const CvPlot* goal = GC.getMap().plotByIndex(pUnit->GetTaskPriority());
+				const CvCity* city = goal ? goal->getPlotCity() : NULL;
+				if (city && city->getOwner() == GetID() && GetCityProvince(city->GetID()) == iProv) ++iCount;
+			}
+			continue;
+		}
 
 		const CvCity* pNearest = NULL;
 		int iBestDistance = INT_MAX;
@@ -38826,6 +38970,12 @@ void CvPlayer::SetProvinceMobilization(int iValue)
 	m_iProvinceMobilization = iValue > 0 ? 1 : 0;
 }
 
+bool CvPlayer::IsProvinceTacticsEnabled() const
+{
+	return MOD_GLOBAL_SUZERAIN && IsSuzerainCiv() && SuzerainDefineInt("SUZERAIN_PROVINCE_TACTICS") > 0 &&
+		SuzerainDefineInt("SUZERAIN_DISPATCH_TURN_LIMIT") > 0;
+}
+
 bool CvPlayer::IsProvinceInWar(int iProv) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return false;
@@ -38835,6 +38985,7 @@ bool CvPlayer::IsProvinceInWar(int iProv) const
 	int iRadius = SuzerainDefineInt("SUZERAIN_PROVINCE_WAR_RADIUS");
 	if (iRadius <= 0) return false; // not configured = no wartime detection
 
+	const bool visibleOnly = IsProvinceTacticsEnabled();
 	// Collect the province's cities once.
 	std::vector<const CvCity*> vCities;
 	int iCityLoop = 0;
@@ -38857,6 +39008,8 @@ bool CvPlayer::IsProvinceInWar(int iProv) const
 		for (CvUnit* pUnit = kOther.firstUnit(&iUnitLoop); pUnit != NULL; pUnit = kOther.nextUnit(&iUnitLoop))
 		{
 			if (pUnit->IsDead()) continue;
+			if (visibleOnly && (pUnit->isDelayedDeath() || pUnit->isCargo() || !pUnit->IsCombatUnit() ||
+				!pUnit->plot() || !pUnit->plot()->isVisible(getTeam()) || pUnit->isInvisible(getTeam(), false))) continue;
 			for (size_t c = 0; c < vCities.size(); c++)
 			{
 				if (plotDistance(pUnit->getX(), pUnit->getY(), vCities[c]->getX(), vCities[c]->getY()) <= iRadius)
@@ -38867,6 +39020,7 @@ bool CvPlayer::IsProvinceInWar(int iProv) const
 		int iEnemyCityLoop = 0;
 		for (CvCity* pCity = kOther.firstCity(&iEnemyCityLoop); pCity != NULL; pCity = kOther.nextCity(&iEnemyCityLoop))
 		{
+			if (visibleOnly && !pCity->plot()->isVisible(getTeam())) continue;
 			for (size_t c = 0; c < vCities.size(); c++)
 			{
 				if (plotDistance(pCity->getX(), pCity->getY(), vCities[c]->getX(), vCities[c]->getY()) <= iRadius)
@@ -39025,6 +39179,15 @@ int CvPlayer::GetProvinceReportCount(int iProv) const
 	return iCount;
 }
 
+void CvPlayer::CopyProvinceReports(int province, std::vector<int>& fields) const
+{
+	fields.clear();
+	if (!IsProvinceGovernanceEnabled() || province < 0 || province >= GetProvinceCount()) return;
+	for (size_t i = 0; i + PROVINCE_REPORT_STRIDE <= m_aiProvinceReport.size(); i += PROVINCE_REPORT_STRIDE)
+		if (m_aiProvinceReport[i] == province)
+			for (int k = 1; k < PROVINCE_REPORT_STRIDE; ++k) fields.push_back(m_aiProvinceReport[i+k]);
+}
+
 int CvPlayer::GetProvinceReportField(int iProv, int iIndex, int iField) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return 0;
@@ -39180,7 +39343,7 @@ void CvPlayer::DoProvinceUnitOrders()
 	std::vector<int> vUnits;
 	int iLoop = 0;
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
-		if (pUnit->HasProvinceOrder()) vUnits.push_back(pUnit->GetID());
+		if (pUnit->HasProvinceOrder() && pUnit->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY) vUnits.push_back(pUnit->GetID());
 
 	const bool bWasDispatching = CvUnit::dispatchingNetMessage();
 	CvUnit::dispatchingNetMessage(true);
@@ -39231,6 +39394,8 @@ void CvPlayer::DoProvinceUnitOrders()
 			for (CvUnit* pBarb = kBarb.firstUnit(&iBarbLoop); pBarb != NULL; pBarb = kBarb.nextUnit(&iBarbLoop))
 			{
 				if (pBarb->IsDead()) continue;
+				if (IsProvinceTacticsEnabled() && (!pBarb->plot() || !pBarb->plot()->isVisible(getTeam()) ||
+					pBarb->isInvisible(getTeam(), false) || pBarb->isDelayedDeath() || pBarb->isCargo())) continue;
 				int iDistance = plotDistance(pAnchor->getX(), pAnchor->getY(), pBarb->getX(), pBarb->getY());
 				if (iDistance <= iRadius && iDistance < iBest)
 				{ iBest = iDistance; pTarget = pBarb->plot(); }
@@ -39239,10 +39404,16 @@ void CvPlayer::DoProvinceUnitOrders()
 				for (int dy = -iRadius; dy <= iRadius && pTarget == NULL; dy++)
 				{
 					CvPlot* pPlot = GC.getMap().plot(pAnchor->getX() + dx, pAnchor->getY() + dy);
-					if (pPlot != NULL && pPlot->HasBarbarianCamp()) pTarget = pPlot;
+					if (pPlot && (!IsProvinceTacticsEnabled() || pPlot->isVisible(getTeam())) && pPlot->HasBarbarianCamp()) pTarget = pPlot;
 				}
 			if (pTarget == NULL)
 			{
+				if (IsProvinceTacticsEnabled() && !pAnchor->isVisible(getTeam()))
+				{
+					pUnit->ClearMissionQueue();
+					pUnit->SetActivityType(ACTIVITY_HOLD);
+					continue;
+				}
 				SetProvinceMissionStateAt(iProv, iSlot, 2);
 				AddProvinceReport(iProv, SuzerainReportType("SUZERAIN_REPORT_RAID_DONE", 5), 0, 0);
 				pUnit->CancelProvinceOrder(false);
@@ -39451,7 +39622,9 @@ void CvPlayer::UpdateProvinceBorderFlags()
 
 //--------------------------------------------------------------------------------
 // Province military mission. Type 0 is idle, type 1 hunts barbarians near the
-// target plot. State 0 pending, 1 marching, 2 done, 3 expired, 4 waiting for
+// target plot, 2 attacks one city, 3 continues against the same enemy.
+// State 5 holds a captured city until the next turn's target review.
+// State 0 pending, 1 marching, 2 done, 3 expired, 4 waiting for
 // troops. A province can run several missions at once; slots are packed from 0
 // and a type of 0 marks the end of the list.
 static const int PROVINCE_MISSION_FIELDS = 8;
@@ -39509,7 +39682,30 @@ void CvPlayer::SetProvinceMission(int iProv, int iType, int iX, int iY, int iDea
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	if (iProv < 0 || iProv >= GetProvinceCount()) return;
 	if (IsCapitalProvince(iProv)) return;
-	if (iType != 1) return; // only the exterminate mission exists
+	CvCity* target = NULL;
+	if (iType == 2 || iType == 3)
+	{
+		// A province may only engage a city explicitly authorized in an existing war.
+		if (!isHuman() || !IsProvinceSiegeEnabled() || GetProvinceAutonomy(iProv) != 2 ||
+			!bCrossBorder || iDeadline <= GC.getGame().getGameTurn()) return;
+		CvPlot* tile = GC.getMap().plot(iX, iY);
+		if (!tile || tile->getX() != iX || tile->getY() != iY || !tile->isVisible(getTeam())) return;
+		target = tile->getPlotCity();
+		if (!target || !GET_PLAYER(target->getOwner()).isMajorCiv() ||
+			!GET_TEAM(getTeam()).isAtWar(target->getTeam())) return;
+		bool inReach = false;
+		int loop = 0;
+		for (CvCity* home = firstCity(&loop); home; home = nextCity(&loop))
+			if (GetCityProvince(home->GetID()) == iProv && home->plot()->getArea() == tile->getArea() &&
+				plotDistance(home->getX(), home->getY(), iX, iY) <= 15) { inReach = true; break; }
+		if (!inReach) return;
+		for (int slot = 0; slot < GetProvinceMissionCount(iProv); ++slot)
+		{
+			const int state = GetProvinceMissionFieldAt(iProv,slot,4);
+			if (GetProvinceMissionFieldAt(iProv,slot,0) >= 2 && state != 2 && state != 3) return;
+		}
+	}
+	else if (iType != 1) return;
 
 	// Recycle slots held by finished or expired missions so they do not block
 	// new orders.
@@ -39547,9 +39743,91 @@ void CvPlayer::SetProvinceMission(int iProv, int iType, int iX, int iY, int iDea
 	m_aiProvinceMission.setAt(iPos + 3, iDeadline);
 	m_aiProvinceMission.setAt(iPos + 4, 0);
 	m_aiProvinceMission.setAt(iPos + 5, bCrossBorder ? 1 : 0);
-	m_aiProvinceMission.setAt(iPos + 6, 0);
-	m_aiProvinceMission.setAt(iPos + 7, 0);
-	if (isHuman() && isTurnActive()) DoProvinceMissionTurn();
+	// Two reserved integers in the existing eight-field mission record.
+	m_aiProvinceMission.setAt(iPos + 6, target ? (int)target->getOwner() + 1 : 0);
+	m_aiProvinceMission.setAt(iPos + 7, target ? target->GetID() : 0);
+	if (!target && isHuman() && isTurnActive()) DoProvinceMissionTurn();
+}
+
+// Only an explicitly authorized campaign can change its objective. Reuse
+// the eight saved fields; never extend the original deadline or change sides.
+void CvPlayer::ContinueProvinceCampaign(int province, int slot)
+{
+	if (!isHuman() || !IsProvinceSiegeEnabled() || GetProvinceMissionFieldAt(province,slot,0) != 3 ||
+		GetProvinceMissionFieldAt(province,slot,4) != 5) return;
+	const int id = GetProvinceMissionFieldAt(province,slot,6) - 1;
+	CvPlot* base = GC.getMap().plot(GetProvinceMissionFieldAt(province,slot,1),GetProvinceMissionFieldAt(province,slot,2));
+	if (!base || !base->isVisible(getTeam()) || !base->isCity() || id < 0 || id >= MAX_MAJOR_CIVS ||
+		IsCapitalProvince(province) || GetProvinceAutonomy(province) != 2 || GetProvinceCityCount(province) <= 0 ||
+		!GetProvinceMissionFieldAt(province,slot,5))
+	{
+		SetProvinceMissionStateAt(province,slot,3);
+		return;
+	}
+	CvPlayer& enemy = GET_PLAYER((PlayerTypes)id);
+	CvCity* next = NULL;
+	int best = INT_MAX;
+	if (enemy.isAlive() && GET_TEAM(getTeam()).isAtWar(enemy.getTeam()) &&
+		GC.getGame().getGameTurn() <= GetProvinceMissionFieldAt(province,slot,3))
+	{
+		// A counterattack can create a new ID in the first interturn.
+		// Reacquire only a visible recapture by the same foe.
+		if (base->getOwner() == id && base->getPlotCity()->getPreviousOwner() == GetID())
+		{
+			const size_t pos = (size_t)province * ProvinceMissionBlock() + (size_t)slot * PROVINCE_MISSION_FIELDS;
+			m_aiProvinceMission.setAt(pos+7,base->getPlotCity()->GetID());
+			SetProvinceMissionStateAt(province,slot,0);
+			return;
+		}
+		if (base->getOwner() != GetID())
+		{
+			SetProvinceMissionStateAt(province,slot,3);
+			return;
+		}
+		for (int x = -15; x <= 15; ++x)
+		for (int y = -15; y <= 15; ++y)
+		{
+			CvPlot* tile = plotXYWithRangeCheck(base->getX(),base->getY(),x,y,15);
+			if (!tile || !tile->isVisible(getTeam()) || tile->getOwner() != id || !tile->isCity() ||
+				tile->getArea() != base->getArea()) continue;
+			int loop = 0;
+			bool close = false;
+			for (CvCity* c = firstCity(&loop); c; c = nextCity(&loop))
+				if (GetCityProvince(c->GetID()) == province && c->plot()->getArea() == tile->getArea() &&
+					plotDistance(c->getX(), c->getY(), tile->getX(), tile->getY()) <= 15) { close = true; break; }
+			if (!close) continue;
+			CvCity* city = tile->getPlotCity();
+			const int score = plotDistance(base->getX(),base->getY(),tile->getX(),tile->getY()) * 10 -
+				(city->getOriginalOwner() == GetID() || city->getPreviousOwner() == GetID() ? 120 : 0) - (city->isCapital() ? 4 : 0);
+			if (score < best) { best = score; next = city; }
+		}
+	}
+	if (!next)
+	{
+		// Recheck newly visible towns for six turns after a capture. Keep
+		// the original deadline, and release idle units to local defense.
+		if (base->getOwner() == GetID() && base->getPlotCity()->getPreviousOwner() == id &&
+			enemy.isAlive() && GET_TEAM(getTeam()).isAtWar(enemy.getTeam()) &&
+			GC.getGame().getGameTurn() < GetProvinceMissionFieldAt(province,slot,3) &&
+			GC.getGame().getGameTurn() - base->getPlotCity()->getGameTurnAcquired() < 6)
+			return;
+		SetProvinceMissionStateAt(province,slot,2);
+		return;
+	}
+	const size_t pos = (size_t)province * ProvinceMissionBlock() + (size_t)slot * PROVINCE_MISSION_FIELDS;
+	m_aiProvinceMission.setAt(pos+1,next->getX());
+	m_aiProvinceMission.setAt(pos+2,next->getY());
+	m_aiProvinceMission.setAt(pos+7,next->GetID());
+	SetProvinceMissionStateAt(province,slot,0);
+	int units = 0;
+	for (CvUnit* u = firstUnit(&units); u; u = nextUnit(&units))
+	{
+		if (u->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY || u->GetTaskProvince() != province ||
+			u->GetTaskPriority() != base->GetPlotIndex()) continue;
+		if (u->plot() == base || u->GetCurrHitPoints()*2 <= u->GetMaxHitPoints())
+			u->CancelProvinceOrder(false);
+		else u->SetTaskPriority(next->plot()->GetPlotIndex());
+	}
 }
 
 void CvPlayer::SetProvinceMissionStateAt(int iProv, int iIndex, int iState)
@@ -39572,7 +39850,7 @@ void CvPlayer::SetProvinceMissionState(int iProv, int iState)
 	const int iCount = GetProvinceMissionCount(iProv);
 	for (int s = 0; s < iCount; s++)
 	{
-		if (GetProvinceMissionFieldAt(iProv, s, 0) == 0) continue;
+		if (GetProvinceMissionFieldAt(iProv, s, 0) != 1) continue;
 		const int iOld = GetProvinceMissionFieldAt(iProv, s, 4);
 		if (iOld == 2 || iOld == 3) continue;
 		SetProvinceMissionStateAt(iProv, s, iState);
@@ -39590,7 +39868,7 @@ bool CvPlayer::RemoveProvinceMissionAt(int iProv, int iIndex)
 	CvPlot* pAnchor = GC.getMap().plot(GetProvinceMissionFieldAt(iProv, iIndex, 1), GetProvinceMissionFieldAt(iProv, iIndex, 2));
 	int iLoop = 0;
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
-		if (pAnchor != NULL && pUnit->GetProvinceTask() == PROVINCE_TASK_ORDER_RAID
+		if (pAnchor != NULL && pUnit->GetProvinceTask() == (GetProvinceMissionFieldAt(iProv, iIndex, 0) >= 2 ? PROVINCE_TASK_ORDER_CITY : PROVINCE_TASK_ORDER_RAID)
 			&& pUnit->GetTaskProvince() == iProv && pUnit->GetTaskPriority() == pAnchor->GetPlotIndex())
 			pUnit->CancelProvinceOrder(false);
 	size_t iBase = (size_t)iProv * ProvinceMissionBlock();
@@ -39615,7 +39893,7 @@ void CvPlayer::ClearProvinceMission(int iProv)
 
 	int iLoop = 0;
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
-		if (pUnit->GetProvinceTask() == PROVINCE_TASK_ORDER_RAID && pUnit->GetTaskProvince() == iProv)
+		if ((pUnit->GetProvinceTask() == PROVINCE_TASK_ORDER_RAID || pUnit->GetProvinceTask() == PROVINCE_TASK_ORDER_CITY) && pUnit->GetTaskProvince() == iProv)
 			pUnit->CancelProvinceOrder(false);
 	size_t iBase = (size_t)iProv * ProvinceMissionBlock();
 	if (iBase >= m_aiProvinceMission.size()) return;
@@ -39665,6 +39943,8 @@ int CvPlayer::LaunchGlobalRaidMissions()
 		for (CvUnit* pBarb = kBarb.firstUnit(&iBarbLoop); pBarb != NULL; pBarb = kBarb.nextUnit(&iBarbLoop))
 		{
 			if (pBarb->IsDead()) continue;
+			if (IsProvinceTacticsEnabled() && (!pBarb->plot() || !pBarb->plot()->isVisible(getTeam()) ||
+				pBarb->isInvisible(getTeam(), false) || pBarb->isDelayedDeath() || pBarb->isCargo())) continue;
 			int iDistance = plotDistance(pCentre->getX(), pCentre->getY(), pBarb->getX(), pBarb->getY());
 			if (iDistance <= iRadius && iDistance < iBestDistance)
 			{
@@ -39680,7 +39960,7 @@ int CvPlayer::LaunchGlobalRaidMissions()
 				for (int dy = -iRadius; dy <= iRadius; dy++)
 				{
 					CvPlot* pPlot = GC.getMap().plot(pCentre->getX() + dx, pCentre->getY() + dy);
-					if (pPlot == NULL) continue;
+					if (!pPlot || (IsProvinceTacticsEnabled() && !pPlot->isVisible(getTeam()))) continue;
 					if (!pPlot->HasBarbarianCamp()) continue;
 					pTarget = pPlot;
 					break;
@@ -39775,6 +40055,8 @@ void CvPlayer::DoAIProvinceMissionTurn()
 		for (CvUnit* pBarb = kBarb.firstUnit(&iBarbLoop); pBarb != NULL; pBarb = kBarb.nextUnit(&iBarbLoop))
 		{
 			if (pBarb->IsDead()) continue;
+			if (IsProvinceTacticsEnabled() && (!pBarb->plot() || !pBarb->plot()->isVisible(getTeam()) ||
+				pBarb->isInvisible(getTeam(), false) || pBarb->isDelayedDeath() || pBarb->isCargo())) continue;
 			int iDistance = plotDistance(pCentre->getX(), pCentre->getY(), pBarb->getX(), pBarb->getY());
 			if (iDistance <= iRadius && iDistance < iBestDistance)
 			{
@@ -39790,7 +40072,7 @@ void CvPlayer::DoAIProvinceMissionTurn()
 				for (int dy = -iRadius; dy <= iRadius; dy++)
 				{
 					CvPlot* pPlot = GC.getMap().plot(pCentre->getX() + dx, pCentre->getY() + dy);
-					if (pPlot == NULL) continue;
+					if (!pPlot || (IsProvinceTacticsEnabled() && !pPlot->isVisible(getTeam()))) continue;
 					if (pPlot->HasBarbarianCamp())
 					{
 						pTarget = pPlot;
@@ -39859,6 +40141,8 @@ void CvPlayer::DoProvinceMissionTurn()
 			for (CvUnit* pBarb = kBarb.firstUnit(&iBarbLoop); pBarb != NULL; pBarb = kBarb.nextUnit(&iBarbLoop))
 			{
 				if (pBarb->IsDead()) continue;
+				if (IsProvinceTacticsEnabled() && (!pBarb->plot() || !pBarb->plot()->isVisible(getTeam()) ||
+					pBarb->isInvisible(getTeam(), false) || pBarb->isDelayedDeath() || pBarb->isCargo())) continue;
 				int iDistance = plotDistance(iX, iY, pBarb->getX(), pBarb->getY());
 				if (iDistance <= iRadius && iDistance < iBestDistance)
 				{
@@ -39874,7 +40158,7 @@ void CvPlayer::DoProvinceMissionTurn()
 					for (int dy = -iRadius; dy <= iRadius; dy++)
 					{
 						CvPlot* pPlot = GC.getMap().plot(iX + dx, iY + dy);
-						if (pPlot == NULL) continue;
+						if (!pPlot || (IsProvinceTacticsEnabled() && !pPlot->isVisible(getTeam()))) continue;
 						if (!pPlot->HasBarbarianCamp()) continue;
 						pTarget = pPlot;
 						break;
@@ -39884,6 +40168,8 @@ void CvPlayer::DoProvinceMissionTurn()
 
 			if (pTarget == NULL)
 			{
+				CvPlot* anchor = GC.getMap().plot(iX, iY);
+				if (IsProvinceTacticsEnabled() && (!anchor || !anchor->isVisible(getTeam()))) continue;
 				// Nothing left to hunt: the mission is complete.
 				SetProvinceMissionStateAt(p, s, 2);
 				AddProvinceReport(p, SuzerainReportType("SUZERAIN_REPORT_RAID_DONE", 5), 0, 0);
@@ -39916,7 +40202,7 @@ void CvPlayer::DoProvinceMissionTurn()
 
 			// Keep a minimum garrison at home; the rest march out.
 			const int iKeep = GetProvinceCityCount(p) * iMinDefend;
-			const int iSend = GetProvinceGarrisonCount(p) - iKeep;
+			const int iSend = GetProvinceGarrisonCount(p, true) - iKeep;
 			if (iSend < iMinUnits)
 			{
 				// Not enough troops. State 4 marks "waiting for troops" so the
@@ -39938,6 +40224,9 @@ void CvPlayer::DoProvinceMissionTurn()
 				if (iSent >= iSend) break;
 				if (pUnit->IsDead()) continue;
 				if (pUnit->HasProvinceOrder() || pUnit->GetProvinceTask() == PROVINCE_TASK_PLAYER) continue;
+				if (IsProvinceTacticsEnabled() && (pUnit->GetProvinceTask() != PROVINCE_TASK_NONE ||
+					pUnit->GetActivityType() != ACTIVITY_AWAKE || pUnit->getArmyID() != -1 ||
+					pUnit->GetCurrHitPoints() * 2 <= pUnit->GetMaxHitPoints())) continue;
 				if (!pUnit->IsCombatUnit()) continue;
 				if (pUnit->GetProvinceLevy() >= 0) continue;
 				if (pUnit->getDomainType() != DOMAIN_LAND) continue;
@@ -39992,11 +40281,24 @@ int CvPlayer::GetProvinceTreasuryCap(int iProv) const
 	if (iProv < 0 || iProv >= GetProvinceCount()) return 0;
 
 	int iCities = GetProvinceCityCount(iProv);
+	if (iCities == 0) return 0;
 	int iAbility = GetProvinceField(iProv, 2); // governor ability
 	int iCap = SuzerainDefineInt("SUZERAIN_PROVINCE_TREASURY_BASE")
 		+ iCities * SuzerainDefineInt("SUZERAIN_PROVINCE_TREASURY_PER_CITY")
 		+ iAbility * SuzerainDefineInt("SUZERAIN_PROVINCE_TREASURY_PER_ABILITY");
 	return std::max(0, iCap);
+}
+
+void CvPlayer::ReconcileProvinceCapacity(int iProv)
+{
+	if (iProv < 0 || iProv >= GetProvinceCount()) return;
+	const int balance = GetProvinceTreasury(iProv);
+	const int cap = GetProvinceTreasuryCap(iProv);
+	if (balance > cap)
+	{
+		m_aiProvinceTreasury.setAt((size_t)iProv, cap);
+		GetTreasury()->ChangeGold(balance - cap);
+	}
 }
 
 void CvPlayer::ChangeProvinceTreasury(int iProv, int iChange)
@@ -40047,6 +40349,76 @@ bool CvPlayer::IsCapitalProvince(int iProv) const
 //--------------------------------------------------------------------------------
 // Autonomy: 0 = the player runs the province by hand, 1 = the province builds
 // but asks before spending gold, 2 = full autonomy. The capital is always 0.
+bool CvPlayer::IsProvinceGovernanceEnabled() const
+{
+	return IsProvincePlanningEnabled() && SuzerainDefineInt("SUZERAIN_PROVINCE_GOVERNANCE") > 0;
+}
+
+bool CvPlayer::IsProvinceSiegeEnabled() const
+{
+	return IsProvinceTacticsEnabled() && SuzerainDefineInt("SUZERAIN_PROVINCE_SIEGE") > 0;
+}
+
+// Single reverse pass through the existing 173 report ledger. Never infer a
+// tenure or a recovery date from the absolute age of an older save.
+int CvPlayer::GetProvinceLastEvent(int province, int type, int& a, int& b) const
+{
+	a = b = 0;
+	if (province < 0 || province >= GetProvinceCount()) return -1;
+	for (size_t i = m_aiProvinceReport.size(); i >= PROVINCE_REPORT_STRIDE; i -= PROVINCE_REPORT_STRIDE)
+	{
+		const size_t base = i - PROVINCE_REPORT_STRIDE;
+		if (m_aiProvinceReport[base] != province || m_aiProvinceReport[base+2] != type) continue;
+		a = m_aiProvinceReport[base+3];
+		b = m_aiProvinceReport[base+4];
+		return m_aiProvinceReport[base+1];
+	}
+	return -1;
+}
+
+void CvPlayer::RecordProvinceConditions(int province, int hunger, int damage)
+{
+	int oldHunger, oldDamage;
+	const int type = SuzerainReportType("SUZERAIN_REPORT_CONDITIONS", 20);
+	GetProvinceLastEvent(province, type, oldHunger, oldDamage);
+	if (hunger != oldHunger || damage != oldDamage)
+		AddProvinceReport(province, type, hunger, damage);
+}
+
+bool CvPlayer::IsProvincePlanningEnabled() const
+{
+	return MOD_GLOBAL_SUZERAIN && IsSuzerainCiv() && SuzerainDefineInt("SUZERAIN_PROVINCE_PLANNING") > 0 &&
+		SuzerainDefineInt("SUZERAIN_PROVINCE_WORK_HORIZON") > 0;
+}
+
+// The capital province remains directly ruled. Its existing review setting
+// grants production only, never treasury, military or purchase authority.
+bool CvPlayer::IsCapitalProductionDelegated(int province) const
+{
+	return IsProvincePlanningEnabled() && province >= 0 && province < GetProvinceCount() &&
+		IsCapitalProvince(province) && (size_t)province < m_aiProvinceAutonomy.size() &&
+		m_aiProvinceAutonomy[province] == 1;
+}
+
+bool CvPlayer::SetCapitalProductionDelegated(int province, int capitalID, bool enable)
+{
+	const CvCity* capital = getCapitalCity();
+	if (!capital || capital->GetID() != capitalID || province < 0 || province >= GetProvinceCount() ||
+		!IsProvincePlanningEnabled() || !IsCapitalProvince(province)) return false;
+	if (IsCapitalProductionDelegated(province) == enable) return false;
+	SetProvinceAutonomy(province, 0);
+	if (enable) m_aiProvinceAutonomy.setAt((size_t)province, 1);
+	return true;
+}
+
+bool CvPlayer::CanPlanProvinceCity(int province, const CvCity* city) const
+{
+	if (!MOD_GLOBAL_SUZERAIN || !city || province < 0 || province >= GetProvinceCount() ||
+		city->getOwner() != GetID() || GetCityProvince(city->GetID()) != province || city->isCapital()) return false;
+	if (IsProvincePlanningEnabled() && (city->IsPuppet() || city->IsRazing() || city->IsResistance())) return false;
+	return IsCapitalProvince(province) ? IsCapitalProductionDelegated(province) : GetProvinceAutonomy(province) > 0;
+}
+
 int CvPlayer::GetProvinceAutonomy(int iProv) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return 0;
@@ -40114,6 +40486,9 @@ bool CvPlayer::AddProvinceQueueItem(int iProv, int iType, int iTarget, int iCoun
 {
 	if (!MOD_GLOBAL_SUZERAIN) return false;
 	if (iType < 0 || iType > 2 || iTarget < 0 || iCount <= 0) return false;
+	if ((iType == 0 && iTarget >= GC.getNumBuildingInfos()) ||
+		(iType == 1 && iTarget >= GC.getNumUnitInfos()) ||
+		(iType == 2 && iTarget >= GC.getNumProjectInfos())) return false;
 	if (iProv < 0 || iProv >= GetProvinceCount()) return false;
 
 	size_t iBase = (size_t)iProv * PROVINCE_QUEUE_STRIDE;
@@ -40134,6 +40509,7 @@ bool CvPlayer::AddProvinceQueueItem(int iProv, int iType, int iTarget, int iCoun
 		size_t iTail = iBase + 1 + (size_t)(iQueueCount - 1) * 3;
 		if (m_aiProvinceQueue[iTail] == iType && m_aiProvinceQueue[iTail + 1] == iTarget)
 		{
+			if (m_aiProvinceQueue[iTail + 2] > INT_MAX - iCount) return false;
 			m_aiProvinceQueue.setAt(iTail + 2, m_aiProvinceQueue[iTail + 2] + iCount);
 			return true;
 		}
@@ -40184,8 +40560,7 @@ void CvPlayer::DoProvinceQueueTurn()
 
 	for (int p = 0; p < GetProvinceCount(); p++)
 	{
-		if (IsCapitalProvince(p)) continue;
-		if (GetProvinceAutonomy(p) < 1) continue;
+		if ((GetProvinceAutonomy(p) < 1 && !IsCapitalProductionDelegated(p)) || GetProvinceCityCount(p) == 0) continue;
 
 		while (GetProvinceQueueCount(p) > 0)
 		{
@@ -40193,12 +40568,22 @@ void CvPlayer::DoProvinceQueueTurn()
 			const int iTarget = GetProvinceQueueField(p, 0, 1);
 			int iCountLeft = GetProvinceQueueField(p, 0, 2);
 
+			if (iTarget < 0 || iCountLeft <= 0 || iType < 0 || iType > 2 ||
+				(iType == 0 && iTarget >= GC.getNumBuildingInfos()) ||
+				(iType == 1 && iTarget >= GC.getNumUnitInfos()) ||
+				(iType == 2 && iTarget >= GC.getNumProjectInfos()))
+			{
+				RemoveProvinceQueueItem(p, 0);
+				continue;
+			}
 			bool bStarted = false;
+			const bool planning = IsProvincePlanningEnabled() && m_pProvinceProductionAI;
+			CvCity* selected = planning ? m_pProvinceProductionAI->OrderCity(p, iType, iTarget) : NULL;
 			int iLoop = 0;
 			for (CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
 			{
-				if (GetCityProvince(pCity->GetID()) != p) continue;
-				if (pCity->getOrderQueueLength() > 0) continue;
+				if (planning && selected != pCity) continue;
+				if (!CanPlanProvinceCity(p, pCity) || pCity->getOrderQueueLength() > 0) continue;
 
 				if (iType == 0)
 				{
@@ -40211,7 +40596,7 @@ void CvPlayer::DoProvinceQueueTurn()
 					if (pCity->canConstruct(eBuilding, false, false, false, false))
 					{
 						pCity->pushOrder(ORDER_CONSTRUCT, eBuilding, -1, false, false, true);
-						bStarted = true;
+						bStarted = pCity->getProductionBuilding() == eBuilding;
 					}
 				}
 				else if (iType == 1)
@@ -40220,7 +40605,7 @@ void CvPlayer::DoProvinceQueueTurn()
 					if (pCity->canTrain(eUnit, false, false, false, false))
 					{
 						pCity->pushOrder(ORDER_TRAIN, eUnit, -1, false, false, true);
-						bStarted = true;
+						bStarted = pCity->getProductionUnit() == eUnit;
 					}
 				}
 				else
@@ -40229,7 +40614,7 @@ void CvPlayer::DoProvinceQueueTurn()
 					if (pCity->canCreate(eProject, false, false))
 					{
 						pCity->pushOrder(ORDER_CREATE, eProject, -1, false, false, true);
-						bStarted = true;
+						bStarted = pCity->getProductionProject() == eProject;
 					}
 				}
 
@@ -40252,13 +40637,13 @@ void CvPlayer::DoProvinceQueueTurn()
 				// A building that every city of the province already owns is a
 				// dead order: recycle it and try the next queue item. Anything
 				// else waits (tech, resources or an occupied queue may free up).
-				if (iType == 0)
+				if (iType == 0 && (!IsCapitalProvince(p) || GetProvinceCityCount(p) > 1))
 				{
 					bool bAllHave = true;
 					int iScanLoop = 0;
 					for (CvCity* pCity = firstCity(&iScanLoop); pCity != NULL; pCity = nextCity(&iScanLoop))
 					{
-						if (GetCityProvince(pCity->GetID()) != p) continue;
+						if (GetCityProvince(pCity->GetID()) != p || pCity->isCapital()) continue;
 						if (pCity->GetCityBuildings()->GetNumBuilding((BuildingTypes)iTarget) <= 0)
 						{
 							bAllHave = false;
@@ -40281,6 +40666,11 @@ void CvPlayer::DoProvinceTreasuryTurn()
 {
 	if (!MOD_GLOBAL_SUZERAIN) return;
 
+	// Close the previous volume before distributing this turn's revenue.
+	if (m_pProvinceChronicle != NULL && IsSuzerainCiv()) m_pProvinceChronicle->DoTurn();
+
+	const bool coordinated = m_pCentralTreasury && m_pCentralTreasury->IsCoordinated();
+	std::vector<int> retention(coordinated ? GetProvinceCount() : 0, 0);
 	const int iBaseKeepPercent = SuzerainDefineInt("SUZERAIN_PROVINCE_KEEP_PERCENT");
 	if (iBaseKeepPercent <= 0) return;
 	const int iWarKeepPercent = SuzerainDefineInt("SUZERAIN_PROVINCE_KEEP_WAR_PERCENT");
@@ -40318,6 +40708,12 @@ void CvPlayer::DoProvinceTreasuryTurn()
 		if (iKeep <= 0) continue;
 		if (iKeep > iSpace) iKeep = iSpace;
 
+		if (coordinated)
+		{
+			retention[p] = iKeep;
+			continue;
+		}
+
 		// Never push the national treasury below zero.
 		int iTreasuryGold = (int)GetTreasury()->GetGold();
 		if (iKeep > iTreasuryGold) iKeep = iTreasuryGold;
@@ -40330,41 +40726,91 @@ void CvPlayer::DoProvinceTreasuryTurn()
 	// Run central treasury for resource allocation
 	if (m_pCentralTreasury != NULL)
 	{
-		m_pCentralTreasury->DoTurn();
-	}
-
-	// Run province chronicle system
-	if (m_pProvinceChronicle != NULL)
-	{
-		m_pProvinceChronicle->DoTurn();
+		if (coordinated) m_pCentralTreasury->SettleProvinces(retention);
+		else m_pCentralTreasury->DoTurn();
 	}
 }
 
 //--------------------------------------------------------------------------------
-// Province build turn: with gold in its own treasury a province staffs and
-// improves its cities without troubling the capital. Workers first, then the
-// building it most needs, then a combat unit. Anything already queued can be
-// bought outright when it would otherwise take too long.
+// A review is a live quote for a single untouched order. No new save fields.
+int CvPlayer::GetProvincePurchaseQuote(int p, int cityID, int& kind, int& target)
+{
+	kind = target = -1;
+	if (!MOD_GLOBAL_SUZERAIN || cityID < 0 || !IsSuzerainCiv() || GetProvinceAutonomy(p) < 1) return 0;
+	CvCity* city = getCity(cityID);
+	if (!city || city->GetID() != cityID || city->getOwner() != GetID() || GetCityProvince(cityID) != p) return 0;
+	if (IsProvincePlanningEnabled() && !CanPlanProvinceCity(p, city)) return 0;
+	const OrderData* order = city->headOrderQueueNode();
+	if (!order || order->bSave || city->getOrderQueueLength() != 1 || city->getProduction() > 0) return 0;
+	const UnitTypes unit = city->getProductionUnit();
+	const BuildingTypes building = city->getProductionBuilding();
+	int cost = 0;
+	if (unit != NO_UNIT)
+	{
+		kind = 1;
+		target = (int)unit;
+		cost = city->GetPurchaseCost(unit);
+	}
+	else if (building != NO_BUILDING)
+	{
+		CvBuildingEntry* info = GC.getBuildingInfo(building);
+		if (!info || isLimitedWonderClass(info->GetBuildingClassInfo())) return 0;
+		kind = 0;
+		target = (int)building;
+		cost = city->GetPurchaseCost(building);
+	}
+	int percent = SuzerainDefineInt("SUZERAIN_PROVINCE_TREASURY_RESERVE_PERCENT");
+	if (percent < 0) percent = 0;
+	if (percent > 100) percent = 100;
+	const int reserve = GetProvinceTreasuryCap(p) * percent / 100;
+	if (cost <= 0 || GetProvinceTreasury(p) - reserve < cost) return 0;
+	return city->IsCanPurchase(true, true, unit, building, NO_PROJECT, YIELD_GOLD) ? cost : 0;
+}
+
+bool CvPlayer::ApproveProvincePurchase(int p, int cityID, int kind, int target, int cost, int turn)
+{
+	if (turn != GC.getGame().getGameTurn() || cost <= 0 || GetProvinceAutonomy(p) != 1) return false;
+	int currentKind, currentTarget;
+	if (cost != GetProvincePurchaseQuote(p, cityID, currentKind, currentTarget) ||
+		kind != currentKind || target != currentTarget) return false;
+	return CompleteProvincePurchase(p, cityID, kind, target, cost);
+}
+
+bool CvPlayer::CompleteProvincePurchase(int p, int cityID, int kind, int target, int cost)
+{
+	CvCity* city = getCity(cityID);
+	const UnitTypes unit = kind == 1 ? (UnitTypes)target : NO_UNIT;
+	const BuildingTypes building = kind == 0 ? (BuildingTypes)target : NO_BUILDING;
+	if (!city || !city->PurchaseWithGold(unit, building, NO_PROJECT, p)) return false;
+	// Building purchases clean their own queue. A bought unit fulfils its order.
+	city = getCity(cityID);
+	if (unit != NO_UNIT && city && city->GetID() == cityID && city->getProductionUnit() == unit)
+		city->popOrder(0, false, false);
+	AddProvinceReport(p, SuzerainReportType("SUZERAIN_REPORT_BUY", 7), cost, cityID);
+	return true;
+}
+
 void CvPlayer::DoProvinceBuildTurn()
 {
-	if (!MOD_GLOBAL_SUZERAIN) return;
+	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
 
-	// Player-ordered queue first; only empty cities fall back to AI choice.
+	// Player orders are filled before the governor chooses a new order.
 	DoProvinceQueueTurn();
-
-	int iReservePercent = SuzerainDefineInt("SUZERAIN_PROVINCE_TREASURY_RESERVE_PERCENT");
-	if (iReservePercent < 0) iReservePercent = 0;
-	if (iReservePercent > 100) iReservePercent = 100;
+	if (isHuman() && m_pProvinceProductionAI && IsProvinceSiegeEnabled() && IsProvincePlanningEnabled() &&
+		SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") > 0)
+		m_pProvinceProductionAI->PlanWarTrade(false);
 	int iBuyTurns = SuzerainDefineInt("SUZERAIN_PROVINCE_BUY_TURNS");
 	int iWorkersPerCity = SuzerainDefineInt("SUZERAIN_PROVINCE_WORKERS_PER_CITY");
-	int iBorderPerCity = SuzerainDefineInt("SUZERAIN_PROVINCE_BORDER_GARRISON_PER_CITY");
-	int iInlandPerCity = SuzerainDefineInt("SUZERAIN_PROVINCE_INLAND_GARRISON_PER_CITY");
-	int iBorderWarPerCity = SuzerainDefineInt("SUZERAIN_PROVINCE_BORDER_WAR_GARRISON_PER_CITY");
-	int iInlandWarPerCity = SuzerainDefineInt("SUZERAIN_PROVINCE_INLAND_WAR_GARRISON_PER_CITY");
 
 	const int iCount = GetProvinceCount();
 	for (int p = 0; p < iCount; p++)
 	{
+		if (IsProvincePlanningEnabled() && m_pProvinceProductionAI && SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") > 0)
+		{
+			if (GetProvinceAutonomy(p) > 0 || IsCapitalProductionDelegated(p))
+				m_pProvinceProductionAI->PlanProduction(p, GetProvinceAutonomy(p) == 2);
+			continue;
+		}
 		if (IsCapitalProvince(p)) continue;
 
 		const int iAutonomy = GetProvinceAutonomy(p);
@@ -40374,17 +40820,7 @@ void CvPlayer::DoProvinceBuildTurn()
 		if (iCities <= 0) continue;
 
 		const bool bWarProvince = (GetProvinceWar(p) > 0) || (GetProvinceMobilization() > 0);
-		const bool bBorderProvince = (GetProvinceBorder(p) > 0);
-		const bool bAnyWar = (GET_TEAM(getTeam()).getAtWarCount(true) > 0)
-			|| (GetProvinceMobilization() > 0);
-		int iPerCity;
-		if (bWarProvince)
-			iPerCity = iBorderWarPerCity; // a province under attack always stands at full strength
-		else if (bAnyWar)
-			iPerCity = bBorderProvince ? iBorderPerCity : iInlandWarPerCity; // quiet rear keeps a lower guard
-		else
-			iPerCity = bBorderProvince ? iBorderPerCity : iInlandPerCity;
-		const int iGarrisonTarget = iCities * iPerCity;
+		const int iGarrisonTarget = GetProvinceGarrisonTarget(p);
 
 		int iCoastalCities = 0;
 		int iCoastLoop = 0;
@@ -40395,7 +40831,7 @@ void CvPlayer::DoProvinceBuildTurn()
 		}
 
 		int iWorkers = 0;
-		int iMilitaryUnits = 0;
+		int iMilitaryUnits = GetProvinceGarrisonCount(p, true, true);
 		int iNavalUnits = 0;
 		int iUnitLoop = 0;
 		for (CvUnit* pUnit = firstUnit(&iUnitLoop); pUnit != NULL; pUnit = nextUnit(&iUnitLoop))
@@ -40409,22 +40845,25 @@ void CvPlayer::DoProvinceBuildTurn()
 
 			if (pUnit->AI_getUnitAIType() == UNITAI_WORKER)
 				iWorkers++;
-			else if (pUnit->IsCombatUnit() && pUnit->getDomainType() == DOMAIN_LAND)
-				iMilitaryUnits++;
 			else if (pUnit->IsCombatUnit() && pUnit->getDomainType() == DOMAIN_SEA)
 				iNavalUnits++;
 		}
-
-		int iReserve = GetProvinceTreasuryCap(p) * iReservePercent / 100;
-		int iTreasury = GetProvinceTreasury(p);
 
 		int iCityLoop = 0;
 		for (CvCity* pCity = firstCity(&iCityLoop); pCity != NULL; pCity = nextCity(&iCityLoop))
 		{
 			if (GetCityProvince(pCity->GetID()) != p) continue;
 
+			// For human realms only the governor's own new order may be auto-bought.
+			const bool fresh = pCity->getOrderQueueLength() == 0;
+			if (fresh && m_pProvinceProductionAI && SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") > 0)
+			{
+				m_pProvinceProductionAI->ChooseProduction(p, pCity);
+				if (pCity->getOrderQueueLength() == 0) continue;
+			}
 			if (pCity->getOrderQueueLength() > 0)
 			{
+				if (iAutonomy != 2 || (!fresh && isHuman())) continue;
 				// Only buy an urgent item that has not been worked on yet:
 				// paying gold for a partly built project wastes that production.
 				if (pCity->getProduction() > 0) continue;
@@ -40432,8 +40871,6 @@ void CvPlayer::DoProvinceBuildTurn()
 
 				UnitTypes eUnit = pCity->getProductionUnit();
 				BuildingTypes eBuilding = pCity->getProductionBuilding();
-				ProjectTypes eProject = pCity->getProductionProject();
-
 				bool bUrgent = false;
 				if (eBuilding != NO_BUILDING)
 				{
@@ -40455,37 +40892,28 @@ void CvPlayer::DoProvinceBuildTurn()
 					}
 				}
 
-				int iCost = 0;
-				if (eUnit != NO_UNIT) iCost = pCity->GetPurchaseCost(eUnit);
-				else if (eBuilding != NO_BUILDING) iCost = pCity->GetPurchaseCost(eBuilding);
-				else if (eProject != NO_PROJECT) iCost = pCity->GetPurchaseCost(eProject);
-
-				if (iAutonomy >= 2 && bUrgent && iCost > 0 && iTreasury - iReserve >= iCost
-					&& pCity->IsCanPurchase(true, true, eUnit, eBuilding, eProject, YIELD_GOLD))
+				int kind, target;
+				if (bUrgent)
 				{
-					pCity->Purchase(eUnit, eBuilding, eProject, YIELD_GOLD);
-					AddProvinceReport(p, SuzerainReportType("SUZERAIN_REPORT_BUY", 7), iCost, 0);
-					iTreasury = GetProvinceTreasury(p);
+					const int cost = GetProvincePurchaseQuote(p, pCity->GetID(), kind, target);
+					if (cost > 0 && CompleteProvincePurchase(p, pCity->GetID(), kind, target, cost))
+					{
+						CvUnitEntry* bought = eUnit != NO_UNIT ? GC.getUnitInfo(eUnit) : NULL;
+						if (bought && bought->GetDefaultUnitAIType() == UNITAI_WORKER) ++iWorkers;
+						else if (bought && bought->GetDomainType() == DOMAIN_SEA) ++iNavalUnits;
+						else if (bought) ++iMilitaryUnits;
+					}
 				}
 				continue;
 			}
 
-			const bool bNeedGarrison = iMilitaryUnits < iGarrisonTarget;
-
-			// Unified path: the province production AI chooses for every
-			// autonomous city, human or AI. The legacy fallback below only runs
-			// when that AI is unavailable or auto-fill is switched off.
-			if (m_pProvinceProductionAI != NULL && SuzerainDefineInt("SUZERAIN_AUTO_FILL_PRODUCTION") > 0)
-			{
-				m_pProvinceProductionAI->ChooseProduction(p, pCity);
-				continue;
-			}
-
+			const bool bNeedGarrison = iMilitaryUnits + CvProvinceProductionAI::CountTraining(this, p, false) < iGarrisonTarget;
 			// AI cities run their own city AI, but the province still tops up
 			// their garrison: that is the one thing the city AI will not keep.
 			if (!isHuman() && !bNeedGarrison) continue;
 
-			if (isHuman() && iWorkersPerCity > 0 && iWorkers < iCities * iWorkersPerCity)
+			if (isHuman() && iWorkersPerCity > 0 && (m_pProvinceProductionAI ?
+				m_pProvinceProductionAI->NeedWorkers(p, pCity) : iWorkers < iCities * iWorkersPerCity))
 			{
 				UnitTypes eWorker = (UnitTypes)GC.getInfoTypeForString("UNIT_WORKER", true);
 				if (eWorker != NO_UNIT && pCity->canTrain(eWorker, false, false, false, false))
@@ -40660,7 +41088,7 @@ void CvPlayer::DoOfficialTurn()
 	// Imperial examination: a whole cohort arrives on the exam turn. The pool
 	// has no cap; the player keeps or dismisses each candidate.
 	int iExamEvery = SuzerainDefineListInt("SUZERAIN_OFFICIAL_EXAM_INTERVAL_BY_SPEED",
-		GC.getGame().getGameSpeedType(), 0);
+		SuzerainSpeedIndex(), 0);
 	if (iExamEvery <= 0)
 		iExamEvery = SuzerainDefineInt("SUZERAIN_OFFICIAL_CANDIDATE_INTERVAL");
 	int iExamCount = SuzerainDefineInt("SUZERAIN_OFFICIAL_EXAM_COUNT");
@@ -41085,6 +41513,8 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 	int iType = GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TYPE);
 	PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_VASSAL);
 
+	// Type 12 stores a foreign party in the sender field. It has no vassal loyalty.
+	if (iType != 12 && !IsLiveVassal(eVassal)) return false;
 	bool bOk = false;
 	switch (iType)
 	{
@@ -41095,8 +41525,7 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 	{
 		if (bApprove)
 		{
-			bOk = CanRankUpVassal(eVassal);
-			if (bOk) DoVassalRankUp(eVassal);
+			bOk = DoVassalRankUp(eVassal);
 		}
 		else
 		{
@@ -41166,11 +41595,7 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 			bOk = true;
 		}
 		break;
-	case 12: // rites ministry: intercede with a third party; terms are set by the UI
-		if (bApprove)
-			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_PEACE_LOYALTY"));
-		else
-			ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_PEACE_DENY"));
+	case 12: // The diplomatic action is resolved separately by the UI or AI.
 		bOk = true;
 		break;
 	case 15: // personnel ministry: request for an appraisal
@@ -41209,9 +41634,9 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 		if (bApprove)
 		{
 			int iCity = GetVassalMemorialField(iIndex, SUZERAIN_MEMORIAL_TARGET);
-			if (iCity >= 0)
+			CvCity* pCity = iCity >= 0 ? getCity(iCity) : NULL;
+			if (pCity && pCity->getPreviousOwner() == eVassal && DoReturnCityToVassal(pCity))
 			{
-				DoReturnCityToVassalByID(iCity);
 				ChangeVassalLoyalty(eVassal, SuzerainDefineInt("SUZERAIN_MEMORIAL_FIEF_LOYALTY"));
 				bOk = true;
 			}
@@ -41487,8 +41912,10 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 			GET_TEAM(GET_PLAYER(eVassal).getTeam()).setHasTech(eTech, true, eVassal, false, true);
 			int iGain = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_LOYALTY");
 			if (iGain != 0) ChangeVassalLoyalty(eVassal, iGain);
+			bOk = true;
 		}
-		bOk = true;
+		else if (!bApprove)
+			bOk = true;
 		break;
 	}
 	default:
@@ -41499,7 +41926,7 @@ bool CvPlayer::ResolveVassalMemorial(int iIndex, bool bApprove)
 		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_MEMORIAL"));
 
 	// A favoured concubine from this vassal quietly pleads its case.
-	if (bApprove && bOk)
+	if (bApprove && bOk && iType != 12 && IsLiveVassal(eVassal))
 	{
 		int iDoorFavor = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOOR_FAVOR");
 		int iDoorLoyalty = SuzerainDefineInt("SUZERAIN_CONCUBINE_DOOR_LOYALTY");
@@ -41990,62 +42417,6 @@ void CvPlayer::DoVassalMemorialTurn()
 	if (!bAnyExpired && IsVassalCourtTurn())
 		ChangeDaoPoints(SuzerainDefineInt("SUZERAIN_DAO_POINT_COURT_CLEAN"));
 
-	// AI overlords run their own court: settle every pending memorial now,
-	// judging each by the vassal's loyalty instead of the player's defaults.
-	if (!isHuman())
-	{
-		int iAiCount = GetVassalMemorialCount();
-		for (int m = 0; m < iAiCount; m++)
-		{
-			if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
-			int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
-			PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
-
-			bool bApprove = false;
-			switch (iType)
-			{
-			case 0: // call to arms
-			case 1: // material aid
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID"));
-				break;
-			case 2: // reward
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_REWARD"));
-				break;
-			case 3: // hardship
-				bApprove = true;
-				break;
-			case 4: // request for a title
-				bApprove = CanRankUpVassal(eVassal)
-					&& GetTreasury()->GetGold() >= GetVassalRankUpGold(eVassal);
-				break;
-			case 5: // request for a gift
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_GIFT"));
-				break;
-			case 6: // plea for forgiveness
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_APOLOGY"));
-				break;
-			case 24: // intercede in a war
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_PEACE"));
-				break;
-			case 25: // arrange a marriage
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_MARRY"));
-				break;
-			case 26: // attend the sacrifice
-				bApprove = true;
-				break;
-			case 27: // ritual vessels
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_RELIC"));
-				break;
-			case 28: // temple and posthumous name
-				bApprove = (GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_TEMPLE"));
-				break;
-			default:
-				bApprove = (GetMemorialDefault(iType) > 0);
-				break;
-			}
-			ResolveVassalMemorial(m, bApprove);
-		}
-	}
 }
 
 //--------------------------------------------------------------------------------
@@ -42055,7 +42426,7 @@ int CvPlayer::GetVassalCourtInterval() const
 
 	// A game-speed table keeps the court at roughly the same amount of game
 	// progress on Quick and Marathon as it is on Standard.
-	int iSpeed = (int)GC.getGame().getGameSpeedType();
+	int iSpeed = SuzerainSpeedIndex();
 	int iCount = SuzerainDefineListCount("SUZERAIN_COURT_INTERVAL_BY_SPEED");
 	if (iSpeed >= 0 && iSpeed < iCount)
 	{
@@ -42293,7 +42664,7 @@ bool CvPlayer::DoVassalPunish(PlayerTypes eVassal)
 	TeamTypes eOverlordTeam = getTeam();
 	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
 
-	RemoveVassal(eVassal);
+	RemoveVassal(eVassal, true);
 	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
 
 	if (eVassalTeam != NO_TEAM && eVassalTeam != eOverlordTeam
@@ -42302,6 +42673,7 @@ bool CvPlayer::DoVassalPunish(PlayerTypes eVassal)
 	{
 		GET_TEAM(eOverlordTeam).declareWar(eVassalTeam, false, GetID());
 	}
+	ClearVassalPunishRight(eVassal);
 	AddChronicle(CHRONICLE_VASSAL_PUNISH, eVassal, 0, 0);
 	return true;
 }
@@ -42810,6 +43182,7 @@ bool CvPlayer::CanTianfa(PlayerTypes eTarget) const
 	// Heaven's punishment falls on our own vassals, not on foreign civs.
 	if (!IsOverlordOf(eTarget)) return false;
 	if (kTarget.IsUnderMandatePunishment()) return false;
+	if (SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_TURNS") <= 0) return false;
 
 	int iCost = SuzerainDefineInt("SUZERAIN_MANDATE_TIANFA_COST");
 	return iCost > 0 && m_iMandate >= iCost;
@@ -42908,7 +43281,7 @@ bool CvPlayer::IsTradeBlockedWith(PlayerTypes eOther) const
 //--------------------------------------------------------------------------------
 void CvPlayer::DoMandatePunishmentTurn()
 {
-	if (!IsSuzerainCiv()) return;
+	// The target owns the timer, including after release or a change of overlord.
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	if (m_iPunishEndTurn <= 0) return;
 	if (GC.getGame().getGameTurn() < m_iPunishEndTurn) return;
@@ -43589,7 +43962,8 @@ bool CvPlayer::DoInviteVassal(PlayerTypes eTarget)
 	bool bAccept = (iAcceptPercent > 0 && iOurMight * 100 >= iTargetMight * iAcceptPercent);
 	bool bThreatAccept = false;
 
-	if (!bAccept && iThreatPercent > 0)
+	// Threat also overrides a hostile approach when we already meet the strength threshold.
+	if (iThreatPercent > 0)
 	{
 		for (int i = 0; i < MAX_MAJOR_CIVS; i++)
 		{
@@ -43703,12 +44077,12 @@ int CvPlayer::CanSurrenderTo(PlayerTypes eWinner) const
 {
 	if (!MOD_GLOBAL_SUZERAIN) return 5;
 	if (!isAlive() || !isMajorCiv()) return 5;
-	if (eWinner == NO_PLAYER || eWinner == GetID()) return 5;
-	if (GetOverlord() != NO_PLAYER) return 1;
+	if (eWinner < 0 || eWinner >= MAX_MAJOR_CIVS || eWinner == GetID()) return 5;
+	if (GetOverlord() != NO_PLAYER || HasAnyVassal()) return 1;
 
 	CvPlayer& kWinner = GET_PLAYER(eWinner);
 	if (!kWinner.isAlive() || !kWinner.isMajorCiv()) return 5;
-	if (!kWinner.IsSuzerainCiv()) return 2;
+	if (!kWinner.IsSuzerainCiv() || kWinner.GetOverlord() != NO_PLAYER) return 2;
 	if (!GET_TEAM(getTeam()).isAtWar(kWinner.getTeam())) return 3;
 	if (!GET_TEAM(kWinner.getTeam()).canChangeWarPeace(getTeam())) return 4;
 	// Another human decides for itself; not supported yet.
@@ -43726,7 +44100,7 @@ int CvPlayer::CanSurrenderTo(PlayerTypes eWinner) const
 	if (pOriginalCapital == NULL || pOriginalCapital->getOwner() != eWinner) return 6;
 
 	if (kWinner.GetDiplomacyAI()->GetPlayerNumTurnsAtWar(GetID()) < iTurns) return 6;
-	if (kWinner.GetMilitaryMight() * 100 < GetMilitaryMight() * iMilPercent) return 6;
+	if ((long long)kWinner.GetMilitaryMight() * 100 < (long long)GetMilitaryMight() * iMilPercent) return 6;
 
 	return 0;
 }
@@ -44058,7 +44432,7 @@ void CvPlayer::DoMonopolyTurn()
 				m_aiMonopolyYieldBonuses.setAt((size_t)y, m_aiMonopolyYieldBonuses[y] + iBonus);
 		}
 
-		CvString sHappyKey = "TIANDAO_MONOPOLY_";
+		CvString sHappyKey = "SUZERAIN_MONOPOLY_";
 		sHappyKey += sResource;
 		sHappyKey += "_HAPPINESS";
 
@@ -44179,6 +44553,23 @@ PlayerTypes CvPlayer::GetOverlord() const
 //--------------------------------------------------------------------------------
 void CvPlayer::SetOverlord(PlayerTypes e)
 {
+	if (m_eOverlord != e)
+	{
+		if (m_iPendingInviteFrom != NO_PLAYER)
+		{
+			m_iPendingInviteFrom = NO_PLAYER;
+			m_iPendingInviteTurn = 0;
+		}
+		m_iPendingWarOrderFrom = NO_PLAYER;
+		m_iPendingWarOrderTarget = NO_PLAYER;
+		m_iPendingWarOrderTurn = 0;
+		m_aiPendingDecrees.clear();
+		m_iWonderRequest = NO_BUILDING;
+		m_iWonderConditionType = 0;
+		m_iWonderConditionValue = 0;
+		m_iWonderConditionTarget = NO_PLAYER;
+		m_iWonderConditionDeadline = 0;
+	}
 	if (m_eOverlord != NO_PLAYER && m_eOverlord != e)
 	{
 		CvLeague* pLeague = GC.getGame().GetGameLeagues()->GetActiveLeague();
@@ -44237,19 +44628,19 @@ void CvPlayer::AddVassal(PlayerTypes e, int iHow)
 	if (e < 0 || e >= MAX_MAJOR_CIVS || e == GetID()) return;
 	if (!IsOverlordOf(e))
 	{
+		// Older saves may have residual state from an earlier relationship.
+		ResetVassalState(e, false);
 		m_vecVassals.push_back((int)e);
 		GET_TEAM(getTeam()).UpdateVassalVisionSources();
-		// Initialize this vassal's tax cache slot so it reads as zero before the first taxation pass
-		m_aScienceTimes100FromVassals[e] = 0;
-		m_aCultureFromVassals[e] = 0;
-		m_aFaithFromVassals[e] = 0;
-		m_aGoldFromVassals[e] = 0;
+		// An imposed submission starts on the same terms as a military one.
+		if (iHow == 5)
+			ChangeVassalLoyalty(e, SuzerainDefineInt("SUZERAIN_LOYALTY_SUBJUGATE_START"));
 		AddChronicle(CHRONICLE_VASSAL_BECOME, e, iHow, GetVassalLoyalty(e));
 	}
 }
 
 //--------------------------------------------------------------------------------
-void CvPlayer::RemoveVassal(PlayerTypes e)
+void CvPlayer::RemoveVassal(PlayerTypes e, bool bDeclaringPunitiveWar)
 {
 	if (e < 0 || e >= MAX_MAJOR_CIVS) return;
 	for (size_t i = 0; i < m_vecVassals.size(); i++)
@@ -44261,6 +44652,13 @@ void CvPlayer::RemoveVassal(PlayerTypes e)
 			break;
 		}
 	}
+	ResetVassalState(e, bDeclaringPunitiveWar);
+	RefreshUCFromVassals();
+}
+
+//--------------------------------------------------------------------------------
+void CvPlayer::ResetVassalState(PlayerTypes e, bool bDeclaringPunitiveWar)
+{
 	// Clear tax caches for this vassal
 	m_aScienceTimes100FromVassals[e] = 0;
 	m_aCultureFromVassals[e] = 0;
@@ -44278,7 +44676,47 @@ void CvPlayer::RemoveVassal(PlayerTypes e)
 		m_aiVassalGiftCount.setAt((size_t)e, 0);
 	if ((size_t)e < m_aiVassalProtectHandled.size())
 		m_aiVassalProtectHandled.setAt((size_t)e, 0);
-	RefreshUCFromVassals();
+	if ((size_t)e < m_aiVassalTitle.size())
+		m_aiVassalTitle.setAt((size_t)e, 0);
+	if ((size_t)e < m_aiVassalBreachCount.size())
+		m_aiVassalBreachCount.setAt((size_t)e, 0);
+	if ((size_t)e < m_aiVassalBreachTurn.size())
+		m_aiVassalBreachTurn.setAt((size_t)e, 0);
+	if ((size_t)e < m_aiVassalRevoltPrep.size())
+		m_aiVassalRevoltPrep[e] = 0;
+	if ((size_t)e < m_aiVassalWonderApproval.size())
+		m_aiVassalWonderApproval.setAt((size_t)e, NO_BUILDING);
+	if ((size_t)e < m_aiPrayerDenyStreak.size())
+		m_aiPrayerDenyStreak[e] = 0;
+	if ((size_t)(e * 2 + 1) < m_aiWorksOrder.size())
+	{
+		m_aiWorksOrder[e * 2] = 0;
+		m_aiWorksOrder[e * 2 + 1] = 0;
+	}
+	SetTributeRelief(e, 0);
+	SetLoan(e, 0, 0);
+	if (!bDeclaringPunitiveWar)
+		ClearVassalPunishRight(e);
+
+	for (size_t i = m_aiVassalWarSeen.size() / 2; i > 0; --i)
+	{
+		size_t k = (i - 1) * 2;
+		if (m_aiVassalWarSeen[k] == (int)e)
+			m_aiVassalWarSeen.erase(m_aiVassalWarSeen.begin() + k, m_aiVassalWarSeen.begin() + k + 2);
+	}
+	for (size_t i = m_vPrayerRequests.size(); i > 0; --i)
+		if (m_vPrayerRequests[i - 1].eVassal == e)
+			m_vPrayerRequests.erase(m_vPrayerRequests.begin() + (i - 1));
+
+	// Expire in place to keep UI indices stable. The current verdict is written by the caller.
+	for (int m = 0; m < GetVassalMemorialCount(); ++m)
+	{
+		if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_STATE) != 0) continue;
+		int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
+		if (GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL) == (int)e
+			|| (iType == 7 && GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET) == (int)e))
+			m_aiVassalMemorials.setAt(m * SUZERAIN_MEMORIAL_STRIDE + SUZERAIN_MEMORIAL_STATE, 3);
+	}
 }
 
 //--------------------------------------------------------------------------------
@@ -49532,9 +49970,10 @@ bool CvPlayer::SpawnUnitForVassal(PlayerTypes eVassal)
 	CvCity* pCapital = GET_PLAYER(eVassal).getCapitalCity();
 	if (pCapital == NULL) return false;
 
-	GetTreasury()->ChangeGold(-iCost);
 	CvUnit* pNew = GET_PLAYER(eVassal).initUnit(eBest, pCapital->getX(), pCapital->getY());
-	return pNew != NULL;
+	if (pNew == NULL) return false;
+	GetTreasury()->ChangeGold(-iCost);
+	return true;
 }
 
 //--------------------------------------------------------------------------------
@@ -49718,8 +50157,7 @@ void CvPlayer::DoVassalAIMemorialTurn()
 {
 	if (!MOD_GLOBAL_SUZERAIN || !IsSuzerainCiv()) return;
 	if (isHuman() || !isAlive() || !isMajorCiv()) return;
-	if (!IsVassalCourtTurn()) return;
-
+	// Petitions can arrive between courts. Resolve urgent requests before their short deadlines.
 	// Every gold-spending memorial draws from the same reserve, so one greedy
 	// vassal cannot empty the treasury before the others are heard.
 	int iReserve = SuzerainDefineInt("SUZERAIN_AI_MEMORIAL_GOLD_RESERVE");
@@ -49731,6 +50169,18 @@ void CvPlayer::DoVassalAIMemorialTurn()
 
 		int iType = GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TYPE);
 		PlayerTypes eVassal = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
+		if (iType == 12)
+		{
+			bool bPeace = false;
+			if (CanDemandPeaceFrom(eVassal))
+			{
+				int iResult = ProposePeaceDemand(eVassal, GetID(),
+					SuzerainDefineInt("SUZERAIN_MEMORIAL_PEACE_GOLD_PERCENT"), true, false, true);
+				bPeace = iResult == 0 || (iResult > 0 && AcceptPeaceCounter(eVassal, GetID()));
+			}
+			ResolveVassalMemorial(m, bPeace);
+			continue;
+		}
 		if (!IsLiveVassal(eVassal)) continue;
 
 		if (iType == 0)
@@ -49741,11 +50191,15 @@ void CvPlayer::DoVassalAIMemorialTurn()
 				|| GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID");
 			ResolveVassalMemorial(m, bProtect);
 		}
+		else if (iType == 1 || iType == 2 || iType == 3)
+		{
+			const char* szThreshold = iType == 2 ? "SUZERAIN_AI_APPROVE_REWARD" : "SUZERAIN_AI_APPROVE_AID";
+			ResolveVassalMemorial(m, iType == 3 || GetVassalLoyalty(eVassal) >= SuzerainDefineInt(szThreshold));
+		}
 		else if (iType == 4)
 		{
 			int iCost = GetVassalRankUpGold(eVassal);
 			bool bRank = CanRankUpVassal(eVassal)
-				&& GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_TITLE")
 				&& GetTreasury()->GetGold() - iReserve >= iCost;
 			ResolveVassalMemorial(m, bRank);
 		}
@@ -49753,61 +50207,66 @@ void CvPlayer::DoVassalAIMemorialTurn()
 		{
 			int iCost = SuzerainDefineInt("SUZERAIN_MEMORIAL_AID_GOLD");
 			bool bGift = GetTreasury()->GetGold() - iReserve >= iCost
+				&& GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_GIFT")
 				&& GetVassalLoyalty(eVassal) < GetVassalLoyaltyCap(eVassal);
 			ResolveVassalMemorial(m, bGift);
 		}
 		else if (iType == 6)
 		{
-			// Pardon a shaken vassal; a secure one does not need the mercy.
-			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) < SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID"));
+			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_APOLOGY"));
 		}
 		else if (iType == 7)
 		{
-			// The war itself is settled by DoVassalAIDiplomacyTurn.
-			ResolveVassalMemorial(m, true);
+			PlayerTypes eOther = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
+			bool bSettled = IsLiveVassal(eOther)
+				&& (!GET_TEAM(GET_PLAYER(eVassal).getTeam()).isAtWar(GET_PLAYER(eOther).getTeam())
+					|| DoVassalMediate(eVassal, eOther));
+			ResolveVassalMemorial(m, bSettled);
 		}
 		else if (iType == 8)
 		{
 			int iCost = GetStrongestLandUnitCost();
 			bool bGive = (iCost > 0 && GetTreasury()->GetGold() - iReserve >= iCost
 				&& GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID"));
-			if (bGive)
-				SpawnUnitForVassal(eVassal);
-			ResolveVassalMemorial(m, bGive);
+			ResolveVassalMemorial(m, bGive && SpawnUnitForVassal(eVassal));
 		}
-		else if (iType == 9)
+		else if (iType == 9 || iType == 11)
 		{
-			// Only call vassals loyal enough to obey; skip the rest instead of
-			// forcing a refusal that would cost loyalty.
-			PlayerTypes eWarTarget = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
-			if (eWarTarget != NO_PLAYER)
+			PlayerTypes eTarget = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
+			if (eTarget < 0 || eTarget >= MAX_MAJOR_CIVS || eTarget == GetID() || IsOverlordOf(eTarget)
+				|| !GET_PLAYER(eTarget).isAlive() || GET_PLAYER(eTarget).getTeam() == getTeam()
+				|| !GET_TEAM(GET_PLAYER(eVassal).getTeam()).isAtWar(GET_PLAYER(eTarget).getTeam()))
 			{
-				for (size_t i = 0; i < m_vecVassals.size(); i++)
-				{
-					PlayerTypes eCall = (PlayerTypes)m_vecVassals[i];
-					if (!IsLiveVassal(eCall)) continue;
-					if (GetVassalLoyalty(eCall) < SuzerainDefineInt("SUZERAIN_CALL_TO_ARMS_MIN_LOYALTY")) continue;
-					OrderVassalJoinWar(eCall, eWarTarget);
-				}
+				ResolveVassalMemorial(m, false);
+				continue;
 			}
-			ResolveVassalMemorial(m, true);
+			if (iType == 11)
+			{
+				bool bBlocked = DoTradeBlock(eTarget);
+				if (bBlocked)
+				{
+					DoEmbargoMonopoly(eTarget);
+					DenounceTarget(eTarget);
+					OrderPermanentAllyCityStatesWar(eTarget);
+				}
+				ResolveVassalMemorial(m, bBlocked);
+				continue;
+			}
+			bool bCalled = false;
+			for (size_t i = 0; i < m_vecVassals.size(); i++)
+			{
+				PlayerTypes eCall = (PlayerTypes)m_vecVassals[i];
+				if (!IsLiveVassal(eCall) || eCall == eVassal) continue;
+				if (GetVassalLoyalty(eCall) < SuzerainDefineInt("SUZERAIN_CALL_TO_ARMS_MIN_LOYALTY")) continue;
+				if (OrderVassalJoinWar(eCall, eTarget) || GET_PLAYER(eCall).GetPendingWarOrder(1) == (int)eTarget)
+					bCalled = true;
+			}
+			ResolveVassalMemorial(m, bCalled);
 		}
 		else if (iType == 10)
 		{
 			// Grant the technology only to a reasonably loyal vassal.
 			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID"));
-		}
-		else if (iType == 11)
-		{
-			PlayerTypes eBlockTarget = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_TARGET);
-			if (eBlockTarget != NO_PLAYER)
-			{
-				DoTradeBlock(eBlockTarget);
-				DoEmbargoMonopoly(eBlockTarget);
-				DenounceTarget(eBlockTarget);
-				OrderPermanentAllyCityStatesWar(eBlockTarget);
-			}
-			ResolveVassalMemorial(m, true);
 		}
 		else if (iType == 13)
 		{
@@ -49851,16 +50310,17 @@ void CvPlayer::DoVassalAIMemorialTurn()
 		{
 			ResolveVassalMemorial(m, GetVassalLoyalty(eVassal) >= SuzerainDefineInt("SUZERAIN_AI_APPROVE_AID"));
 		}
-		else if (iType == 12)
+		else if (iType >= 24 && iType <= 28)
 		{
-			// Diplomacy: demand moderate terms, then take the counter if refused.
-			PlayerTypes eTargetCiv = (PlayerTypes)GetVassalMemorialField(m, SUZERAIN_MEMORIAL_VASSAL);
-			if (eTargetCiv != NO_PLAYER && CanDemandPeaceFrom(eTargetCiv))
+			const char* szThreshold = NULL;
+			switch (iType)
 			{
-				if (ProposePeaceDemand(eTargetCiv, GetID(), SuzerainDefineInt("SUZERAIN_MEMORIAL_PEACE_GOLD_PERCENT"), true, false, true) != 0)
-					AcceptPeaceCounter(eTargetCiv, GetID());
+				case 24: szThreshold = "SUZERAIN_AI_APPROVE_PEACE"; break;
+				case 25: szThreshold = "SUZERAIN_AI_APPROVE_MARRY"; break;
+				case 27: szThreshold = "SUZERAIN_AI_APPROVE_RELIC"; break;
+				case 28: szThreshold = "SUZERAIN_AI_APPROVE_TEMPLE"; break;
 			}
-			ResolveVassalMemorial(m, true);
+			ResolveVassalMemorial(m, !szThreshold || GetVassalLoyalty(eVassal) >= SuzerainDefineInt(szThreshold));
 		}
 	}
 }
@@ -52706,7 +53166,7 @@ bool CvPlayer::PunishVassal(PlayerTypes eVassal)
 
 	TeamTypes eVassalTeam = GET_PLAYER(eVassal).getTeam();
 	if (!GET_TEAM(getTeam()).canDeclareWar(eVassalTeam, GetID(), true)) return false;
-	RemoveVassal(eVassal);
+	RemoveVassal(eVassal, true);
 	GET_PLAYER(eVassal).SetOverlord(NO_PLAYER);
 
 	// Keep the right until declaration callbacks have assessed this target.

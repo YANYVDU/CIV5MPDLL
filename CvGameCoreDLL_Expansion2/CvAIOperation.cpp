@@ -1629,12 +1629,12 @@ private:
 typedef FStaticVector< CvOperationSearchUnit, 128, true, c_eCiv5GameplayDLL > CvOperationSearchUnitList;
 
 /// Those with the most power of the units that are at most 10 tiles away
-static void GetStrongestUnits(const CvOperationSearchUnitList& kSearchList, CvOperationSearchUnitList& kStrongestList)
+static void GetStrongestUnits(const CvOperationSearchUnitList& kSearchList, CvOperationSearchUnitList& kStrongestList, const CvMilitaryAI& military)
 {
 	int iBestPower = 0;
 	for(CvOperationSearchUnitList::const_iterator it = kSearchList.begin(); it != kSearchList.end(); ++it)
 	{
-		const int iPower = it->GetUnit()->GetPower();
+		const int iPower = military.TribeRecruitScore(*it->GetUnit());
 		if(it->GetDistance() > 10 || iPower < iBestPower)
 		{
 			continue;
@@ -1804,7 +1804,7 @@ bool CvAIOperation::FindBestFitReserveUnit(OperationSlot thisOperationSlot, CvPl
 			if(bBarbarianSiege)
 			{
 				CvOperationSearchUnitList kStrongestList;
-				GetStrongestUnits(kSearchList, kStrongestList);
+				GetStrongestUnits(kSearchList, kStrongestList, *ownerPlayer.GetMilitaryAI());
 				pBestUnit = GetClosestUnit(kStrongestList, pMusterPlot, pTargetToUse, NeedToCheckPathToTarget());
 			}
 			if(pBestUnit == NULL)
@@ -1897,7 +1897,7 @@ bool CvAIOperation::FindBestFitReserveUnit(OperationSlot thisOperationSlot, CvPl
 			if(bBarbarianSiege)
 			{
 				CvOperationSearchUnitList kStrongestList;
-				GetStrongestUnits(kSearchList, kStrongestList);
+				GetStrongestUnits(kSearchList, kStrongestList, *ownerPlayer.GetMilitaryAI());
 				pBestUnit = GetClosestUnit(kStrongestList, pMusterPlot, pTargetToUse, NeedToCheckPathToTarget());
 			}
 			if(pBestUnit == NULL)

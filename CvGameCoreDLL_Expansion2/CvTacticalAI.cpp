@@ -16,8 +16,83 @@
 #include "cvStopWatch.h"
 #include "CvMilitaryAI.h"
 #include "CvTypes.h"
+#include <map>
 
 #include "LintFree.h"
+
+namespace
+{
+	// Only the Tiandao AI controls offensive bombardment. Human province
+	// delegation is defensive and never grants permission to attack a city.
+	bool ProvinceSiege(CvPlayer* player, CvPlot* plot)
+	{
+		return plot && plot->isCity() && player && !player->isHuman() &&
+			player->IsProvinceSiegeEnabled() && plot->isVisible(player->getTeam()) &&
+			GET_TEAM(player->getTeam()).isAtWar(plot->getTeam());
+	}
+
+	// The mod assigns archers to UNITCOMBAT_SIEGE too. Rank the actual
+	// damage against this city, not the combat class or base ranged power.
+	int BombardValue(CvUnit* unit, CvCity* city)
+	{
+		if (!unit || !unit->IsCanAttackRanged()) return 0;
+		const int damage = unit->GetRangeCombatDamage(NULL, city, false);
+		if (damage <= 0) return 0;
+		const bool artillery = unit->getUnitInfo().GetDefaultUnitAIType() == UNITAI_CITY_BOMBARD ||
+			unit->cityAttackModifier() >= 50 || unit->IsCityAttackOnly();
+		return std::min(10000, damage) * 10 + (artillery ? 5 : 0);
+	}
+
+	// A battery can overcome regeneration even when a single shot cannot.
+	// Count legal shots only, never hypothetical support behind terrain.
+	bool ProductiveBombard(CvPlayer* owner, const list<int>& pool, CvUnit* shooter, CvCity* city, int damage)
+	{
+		const int hp = city->GetMaxHitPoints() - city->getDamage();
+		if (damage <= 0 || hp <= 1) return false;
+		const int heal = std::max(0, city->GetHealingPerTurn());
+		const int goal = heal + std::max(1, hp / 12);
+		if (damage >= goal) return true;
+		const int x = city->getX(), y = city->getY();
+		const int floor = std::max(1, std::min(heal / 6, city->GetMaxHitPoints() / 50));
+		const bool chip = damage <= floor;
+		int fire = 0, small = 0, melee = 0;
+		for (list<int>::const_iterator it = pool.begin(); it != pool.end(); ++it)
+		{
+			CvUnit* unit = owner->getUnit(*it);
+			if (!unit || unit->isDelayedDeath() || !unit->canMove() || unit->isOutOfAttacks() ||
+				unit->isEmbarked() || unit->isCargo()) continue;
+			const int distance = plotDistance(unit->getX(), unit->getY(), x, y);
+			if (!unit->IsCanAttackRanged())
+			{
+				if (distance == 1 && unit->IsCombatUnit() && !unit->isNoCapture() && !unit->isOnlyDefensive() &&
+					unit->canMoveInto(*city->plot(), CvUnit::MOVEFLAG_ATTACK | CvUnit::MOVEFLAG_DESTINATION))
+				{
+					const int attack = unit->GetMaxAttackStrength(unit->plot(), city->plot(), NULL);
+					if (attack > 0)
+						melee = std::max(melee, unit->getCombatDamage(attack, city->getStrengthValue(), unit->getDamage(), false, false, true));
+				}
+				continue;
+			}
+			if (distance > unit->GetRange()) continue;
+			const bool setup = unit->canSetUpForRangedAttack(NULL);
+			if (!unit->canRangeStrikeAt(x, y) && !(setup && unit->getMoves() > GC.getMOVE_DENOMINATOR() &&
+				unit->canEverRangeStrikeAt(x, y))) continue;
+			const int hit = unit == shooter ? damage : unit->GetRangeCombatDamage(NULL, city, false);
+			if (hit <= 0) continue;
+			// Count one legal mission per unit. Remaining attacks are
+			// re-evaluated when that unit is released from the queue.
+			if (hit <= floor) small += hit;
+			else fire += hit;
+			if (fire >= goal && !chip) return true;
+			if (fire + melee >= hp && melee > 0) return !chip;
+		}
+		// A battery must not turn every one-damage archer into a siege
+		// specialist. Permit their volley only to close a capture gap.
+		const bool finish = melee > 0 && fire + small + melee >= hp;
+		if (chip) return finish && fire + melee < hp;
+		return finish || fire + melee >= goal || (fire >= hp - 1 && hp > heal);
+	}
+}
 
 CvTacticalUnit::CvTacticalUnit() :
 	m_iID(0)
@@ -431,11 +506,171 @@ void CvTacticalAI::DoTurn()
 {
 }
 
+// Resolve short attacks before zone assignment disperses the battery.
+// Only use units already under tactical control, with a legal shot or
+// adjacent attack this turn. No path estimates are counted as damage.
+void CvTacticalAI::TryBarbarianBreakthrough()
+{
+	if (!m_pPlayer->GetMilitaryAI() || !m_pPlayer->GetMilitaryAI()->UsesTribeCampaign()) return;
+	const TeamTypes team = m_pPlayer->getTeam();
+	CvPlayer& barbs = GET_PLAYER(BARBARIAN_PLAYER);
+	if (!GET_TEAM(team).isAtWar(barbs.getTeam()) || !barbs.getNumCities()) return;
+	// Keep only plot IDs across combat. A surrender can transfer several
+	// cities, remove an entire tribe and free the original defender.
+	std::vector<std::pair<int,int> > goals;
+	int loop;
+	// A king is worth a decisive strike, but distant sightings must not
+	// pull the garrison away. Other targets must threaten a nearby city.
+	for (CvUnit* enemy = barbs.firstUnit(&loop); enemy; enemy = barbs.nextUnit(&loop))
+	{
+		CvPlot* plot = enemy->plot();
+		if (!plot || plot->isCity() || enemy->isDelayedDeath() || !enemy->IsCombatUnit() ||
+			!plot->isVisible(team) || enemy->isInvisible(team, false) ||
+			plot->getVisibleEnemyDefender(m_pPlayer->GetID()) != enemy) continue;
+		const bool king = CvBarbarianTribes::IsKing(enemy);
+		int priority = king ? 3000 : 0;
+		int homeLoop;
+		for (CvCity* home = m_pPlayer->firstCity(&homeLoop); home; home = m_pPlayer->nextCity(&homeLoop))
+		{
+			const int distance = plotDistance(home->getX(), home->getY(), plot->getX(), plot->getY());
+			if (distance > 3) continue;
+			const bool occupier = enemy->IsCanAttackWithMove() && CvBarbarianTribes::CanCapture(*enemy);
+			const bool firing = enemy->IsCanAttackRanged() && distance <= enemy->GetRange();
+			if (distance > 1 && !firing && (!occupier || distance > enemy->baseMoves())) continue;
+			const int urgency = 500 + (3 - distance) * 150 + (home->isCapital() ? 100 : 0) +
+				(occupier && distance == 1 ? 500 : 0) + (firing ? 200 : 0) +
+				500 * home->getDamage() / std::max(1, home->GetMaxHitPoints());
+			priority = std::max(priority, urgency);
+		}
+		if (priority)
+		{
+			const int wounds = 100 * enemy->getDamage() / std::max(1, enemy->GetMaxHitPoints());
+			goals.push_back(std::make_pair(-priority - wounds, plot->GetPlotIndex()));
+		}
+	}
+	for (CvCity* city = barbs.firstCity(&loop); city; city = barbs.nextCity(&loop))
+	{
+		if (!city->plot()->isVisible(team)) continue;
+		const int damage = 100 * city->getDamage() / std::max(1, city->GetMaxHitPoints());
+		goals.push_back(std::make_pair(-damage, city->plot()->GetPlotIndex()));
+	}
+	std::sort(goals.begin(), goals.end());
+	for (size_t g = 0; g < goals.size(); ++g)
+	{
+		CvPlot* plot = GC.getMap().plotByIndexUnchecked(goals[g].second);
+		if (!plot || !plot->isVisible(team) || PlotAlreadyTargeted(plot) != -1) continue;
+		CvCity* city = plot->getPlotCity();
+		CvUnit* defender = city ? NULL : plot->getVisibleEnemyDefender(m_pPlayer->GetID());
+		if (city ? !city->isBarbarian() : (!defender || !defender->isBarbarian() || defender->isDelayedDeath())) continue;
+		const bool king = defender && CvBarbarianTribes::IsKing(defender);
+		const int x = plot->getX(), y = plot->getY();
+		const int hp = city ? city->GetMaxHitPoints() - city->getDamage() : defender->GetCurrHitPoints();
+		if (hp <= 0) continue;
+		m_CurrentMoveUnits.clear();
+		m_CurrentMoveCities.clear();
+#if defined(MOD_AI_SMART_V3)
+		m_CurrentAirUnits.clear();
+#endif
+		for (list<int>::const_iterator it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); ++it)
+		{
+			CvUnit* unit = m_pPlayer->getUnit(*it);
+			if (!unit || !unit->canMove() || unit->isOutOfAttacks() || unit->isDelayedDeath() ||
+				unit->TurnProcessed() || !unit->IsCombatUnit() || unit->isEmbarked() || unit->isCargo() ||
+				unit->getDomainType() == DOMAIN_AIR || unit->HasProvinceOrder() || unit->GetProvinceLevy() >= 0) continue;
+			const int range = plotDistance(x, y, unit->getX(), unit->getY());
+			if (unit->IsCanAttackRanged())
+			{
+				if (range > unit->GetRange() || (city && hp <= 1) || (!city && unit->IsCityAttackOnly())) continue;
+				if (!unit->canRangeStrikeAt(x, y) && !(unit->canSetUpForRangedAttack(NULL) &&
+					unit->getMoves() > GC.getMOVE_DENOMINATOR() && unit->canEverRangeStrikeAt(x, y))) continue;
+			}
+			else if (range != 1 || unit->isOnlyDefensive() || unit->plot()->isCity() ||
+				(city && unit->isNoCapture()) || !unit->canMoveInto(*plot, CvUnit::MOVEFLAG_ATTACK | CvUnit::MOVEFLAG_DESTINATION))
+				continue;
+			CvTacticalUnit candidate;
+			candidate.SetID(*it);
+			candidate.SetHealthPercent(unit->GetCurrHitPoints(), unit->GetMaxHitPoints());
+			candidate.SetAttackStrength(unit->GetPower());
+			m_CurrentMoveUnits.push_back(candidate);
+		}
+		if (defender) FindCitiesWithinStrikingDistance(plot);
+		if (m_CurrentMoveUnits.empty() && m_CurrentMoveCities.empty()) continue;
+		CvTacticalTarget target;
+		target.Clear();
+		target.SetTargetType(city ? AI_TACTICAL_TARGET_CITY : AI_TACTICAL_TARGET_HIGH_PRIORITY_UNIT);
+		target.SetTargetPlayer(BARBARIAN_PLAYER);
+		target.SetTargetX(x);
+		target.SetTargetY(y);
+		target.SetAuxData(city ? (void*)city : (void*)defender);
+		target.SetAuxIntData(hp);
+		ComputeTotalExpectedDamage(&target, plot);
+		int fire = defender ? ComputeTotalExpectedBombardDamage(UnitHandle(defender)) : 0;
+		int melee = 0, best = 0, shooters = 0;
+		std::vector<CvTacticalUnit> use;
+		for (size_t i = 0; i < m_CurrentMoveUnits.size(); ++i)
+		{
+			CvTacticalUnit& attack = m_CurrentMoveUnits[i];
+			CvUnit* unit = m_pPlayer->getUnit(attack.GetID());
+			const int hit = attack.GetExpectedTargetDamage();
+			if (!unit || hit <= 0) continue;
+			if (unit->IsCanAttackRanged())
+			{
+				if (city && hit <= std::max(1, city->GetMaxHitPoints() / 50)) continue;
+				fire += hit;
+				++shooters;
+			}
+			else
+			{
+				const int loss = attack.GetExpectedSelfDamage();
+				if (loss >= unit->GetCurrHitPoints()) continue;
+				if (!king && !city && (hit < loss || unit->GetCurrHitPoints() - loss < unit->GetMaxHitPoints() / 3)) continue;
+				melee += hit;
+				best = std::max(best, hit);
+			}
+			use.push_back(attack);
+		}
+		// Require a viable finisher. A king can be killed by city fire
+		// alone, but an exposed city always needs a surviving occupier.
+		if (city && (!best || (fire + best < hp && (shooters < 2 ||
+			fire <= city->GetHealingPerTurn() || fire + melee < hp)))) continue;
+		// Do not send a wave of melee defenders into a losing fight.
+		// For a normal raider at most one safe finisher is justified.
+		if (defender && fire + (king ? melee : best) < hp) continue;
+		bool needMelee = city || fire < hp;
+		std::stable_sort(use.begin(), use.end(), [](const CvTacticalUnit& a, const CvTacticalUnit& b)
+		{
+			return a.GetExpectedTargetDamage() - a.GetExpectedSelfDamage() >
+				b.GetExpectedTargetDamage() - b.GetExpectedSelfDamage();
+		});
+		m_CurrentMoveUnits.clear();
+		for (size_t i = 0; i < use.size(); ++i)
+		{
+			CvUnit* unit = m_pPlayer->getUnit(use[i].GetID());
+			if (!unit) continue;
+			if (!unit->IsCanAttackRanged())
+			{
+				if (!needMelee) continue;
+				if (defender && !king)
+				{
+					if (fire + use[i].GetExpectedTargetDamage() < hp) continue;
+					needMelee = false;
+				}
+			}
+			m_CurrentMoveUnits.push_back(use[i]);
+		}
+		ExecuteAttack(&target, plot, false, true, true);
+	}
+	m_CurrentMoveCities.clear();
+	m_CurrentMoveUnits.clear();
+}
+
 /// Update the AI for units
 void CvTacticalAI::Update()
 {
 	AI_PERF_FORMAT("AI-perf.csv", ("Tactical AI, Turn %03d, %s", GC.getGame().getElapsedGameTurns(), m_pPlayer->getCivilizationShortDescription()) );
 
+	// Refresh targets after a surrender, before computing zone postures.
+	TryBarbarianBreakthrough();
 	FindTacticalTargets();
 
 	// Loop through each dominance zone assigning moves
@@ -664,6 +899,17 @@ void CvTacticalAI::LaunchAttack(void* pAttacker, CvTacticalTarget* pTarget, bool
 		CvAssertMsg(!pUnit->isOutOfAttacks(), "Tactical AI is going to push a mission on the queue to attack, but the unit is out of attacks.");
 
 		bool bSendAttack = pUnit->getMoves() > 0 && !pUnit->isOutOfAttacks();
+		// Earlier shots may have rolled high. Release surplus artillery
+		// through CombatResolved so the melee tail still gets its turn.
+		if (bSendAttack && bRanged && pUnit->getDomainType() == DOMAIN_LAND && pTarget->GetTargetType() == AI_TACTICAL_TARGET_CITY)
+		{
+			CvPlot* target = GC.getMap().plot(pTarget->GetTargetX(), pTarget->GetTargetY());
+			if (ProvinceSiege(m_pPlayer, target))
+			{
+				CvCity* city = target->getPlotCity();
+				if (city && city->getDamage() + 1 >= city->GetMaxHitPoints()) bSendAttack = false;
+			}
+		}
 		if(bSendAttack)
 		{
 			auto x = pTarget->GetTargetX();
@@ -6367,7 +6613,7 @@ void CvTacticalAI::ExecuteParadropPillage(CvPlot* pTargetPlot)
 }
 
 /// Attack a defended space
-void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot, bool bInflictWhatWeTake, bool bMustSurviveAttack)
+void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot, bool bInflictWhatWeTake, bool bMustSurviveAttack, bool directVolley)
 {
 	void* pFirstAttacker = NULL;
 	bool bFirstAttackRanged = false;
@@ -6724,7 +6970,7 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 				if(pUnit->getMoves() > 0 && (!bMustSurviveAttack || ((m_CurrentMoveUnits[iI].GetExpectedSelfDamage() + pUnit->getDamage()) < pUnit->GetMaxHitPoints())))
 				{
 					// Are we a melee unit
-					if(!(pUnit->IsCanAttackRanged() && pUnit->isOnlyDefensive()))
+					if(!(pUnit->IsCanAttackRanged() && (directVolley || pUnit->isOnlyDefensive())))
 					{
 #if defined(MOD_AI_SMART_V3)
 						if (MOD_AI_SMART_V3)
@@ -7822,10 +8068,27 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 	}
 
 	// For each of our ranged units, see if they are already in a plot that can bombard that can't be attacked.
-	// If so, bombs away!
+	// Keep the turn list intact for later attacks against field units.
 	m_CurrentMoveUnits.clear();
+	list<int> battery;
+	list<int>* firingOrder = &m_CurrentTurnUnits;
+	CvCity* siege = ProvinceSiege(m_pPlayer, pTargetPlot) ? pTargetPlot->getPlotCity() : NULL;
+	if (siege)
+	{
+		std::map<int, int> power;
+		for (list<int>::iterator id = m_CurrentTurnUnits.begin(); id != m_CurrentTurnUnits.end(); ++id)
+		{
+			CvUnit* gun = m_pPlayer->getUnit(*id);
+			if (!gun || !gun->IsCanAttackRanged() || gun->isOutOfAttacks() ||
+				plotDistance(gun->getX(), gun->getY(), siege->getX(), siege->getY()) > gun->GetRange()) continue;
+			power[*id] = BombardValue(gun, siege);
+			battery.push_back(*id);
+		}
+		battery.sort([&power](int a, int b) { return power[a] > power[b]; });
+		firingOrder = &battery;
+	}
 	list<int>::iterator it;
-	for(it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); it++)
+	for(it = firingOrder->begin(); it != firingOrder->end(); it++)
 	{
 		UnitHandle pUnit = m_pPlayer->getUnit(*it);
 		if(pUnit && pUnit->IsCanAttackRanged() && !pUnit->isOutOfAttacks())
@@ -7860,9 +8123,11 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 						pFirstAttacker = (void*)pUnit.pointer();
 					}
 
+					if (siege) iRequiredDamage -= pUnit->GetRangeCombatDamage(NULL, siege, false);
 					// Save off ID so can be cleared from list to process for turn
 					unit.SetID(pUnit->GetID());
 					m_CurrentMoveUnits.push_back(unit);
+					if (siege && iRequiredDamage <= 1) break;
 				}
 			}
 		}
@@ -7882,7 +8147,7 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 	int iPlotIndex;
 	CvTacticalAnalysisCell* pCell;
 
-	for(int iTurnsToReach = 0; iTurnsToReach <= 2; iTurnsToReach++)
+	for(int iTurnsToReach = 0; iTurnsToReach <= 2 && (!siege || iRequiredDamage > 1); iTurnsToReach++)
 	{
 		int iRange = m_pMap->GetBestFriendlyRange();
 
@@ -7903,7 +8168,7 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 							if(pCell->IsWithinRangeOfTarget() && !pCell->IsSubjectToAttack())
 							{
 								bool bHaveLOS = pLoopPlot->canSeePlot(pTargetPlot, m_pPlayer->getTeam(), iRange, NO_DIRECTION);
-								if(FindClosestUnit(pLoopPlot, iTurnsToReach, false/*bMustHaveHalfHP*/, true/*bMustBeRangedUnit*/, iDistance, !bHaveLOS, false/*bMustBeMeleeUnit*/, true/*bIgnoreUnits*/, pTargetPlot))
+								if((!siege || iRequiredDamage > 1) && FindClosestUnit(pLoopPlot, iTurnsToReach, false/*bMustHaveHalfHP*/, true/*bMustBeRangedUnit*/, iDistance, !bHaveLOS, false/*bMustBeMeleeUnit*/, true/*bIgnoreUnits*/, pTargetPlot))
 								{
 									UnitHandle pUnit = m_pPlayer->getUnit(m_CurrentMoveUnits[0].GetID());
 									if(pUnit)
@@ -7945,6 +8210,7 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 													LogTacticalMessage(strMsg, false);
 												}
 
+												if (siege) iRequiredDamage -= pUnit->GetRangeCombatDamage(NULL, siege, false);
 												if(QueueAttack((void*)pUnit.pointer(), &kTarget, true /*bRanged*/, false /*bCityAttack*/))
 												{
 													pFirstAttacker = (void*)pUnit.pointer();
@@ -9177,6 +9443,9 @@ bool CvTacticalAI::FindUnitsWithinStrikingDistance(CvPlot* pTarget, int iNumTurn
 					continue;
 				}
 
+				if (bIsCityTarget && bNoRangedUnits && !bWillPillage && ProvinceSiege(m_pPlayer, pTarget) &&
+					(pLoopUnit->isNoCapture() || pLoopUnit->isOnlyDefensive())) continue;
+
 				if (!bIsCityTarget && pLoopUnit->IsCityAttackOnly())
 				{
 					continue;
@@ -9451,7 +9720,13 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 				bValidUnit = false;
 			}
 
-			else if(bMustBeRangedUnit && !pLoopUnit->canEverRangeStrikeAt(pRangedAttackTarget->getX(), pRangedAttackTarget->getY()))
+			else if(bMustBeRangedUnit && pRangedAttackTarget &&
+#if defined(MOD_AI_SMART_V3)
+				!pLoopUnit->canEverRangeStrikeAt(pRangedAttackTarget->getX(), pRangedAttackTarget->getY(),
+					ProvinceSiege(m_pPlayer, pRangedAttackTarget) ? pTarget : NULL))
+#else
+				!pLoopUnit->canEverRangeStrikeAt(pRangedAttackTarget->getX(), pRangedAttackTarget->getY()))
+#endif
 			{
 				bValidUnit = false;
 			}
@@ -9501,6 +9776,11 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 					unit.SetHealthPercent(10,10);
 					unit.SetMovesToTarget(plotDistance(pLoopUnit->getX(), pLoopUnit->getY(), pTarget->getX(), pTarget->getY()));
 #endif
+					if (bMustBeRangedUnit && ProvinceSiege(m_pPlayer, pRangedAttackTarget))
+					{
+						const int power = BombardValue(pLoopUnit.pointer(), pRangedAttackTarget->getPlotCity());
+						unit.SetAttackStrength(1000 + power - iTurns * 20 - iDistance);
+					}
 					m_CurrentMoveUnits.push_back(unit);
 					rtnValue = true;
 				}
@@ -9748,7 +10028,8 @@ int CvTacticalAI::ComputeTotalExpectedDamage(CvTacticalTarget* pTarget, CvPlot* 
 			CvCity* pCity = pTargetPlot->getPlotCity();
 			if(pCity != NULL)
 			{
-				if(pAttacker->IsCanAttackRanged() && pAttacker->GetMaxRangedCombatStrength(NULL, /*pCity*/ NULL, true, true) > pAttacker->GetMaxAttackStrength(NULL, pTargetPlot, NULL))
+				if(pAttacker->IsCanAttackRanged() && (ProvinceSiege(m_pPlayer, pTargetPlot) ||
+					pAttacker->GetMaxRangedCombatStrength(NULL, /*pCity*/ NULL, true, true) > pAttacker->GetMaxAttackStrength(NULL, pTargetPlot, NULL)))
 				{
 #if defined(MOD_AI_SMART_V3)
 					iExpectedDamage = pAttacker->GetRangeCombatDamage(NULL, pCity, false) / farAwayUnitDivisor;
@@ -9779,6 +10060,14 @@ int CvTacticalAI::ComputeTotalExpectedDamage(CvTacticalTarget* pTarget, CvPlot* 
 		}
 	}
 
+	if (pTarget->GetTargetType() == AI_TACTICAL_TARGET_CITY && ProvinceSiege(m_pPlayer, pTargetPlot))
+	{
+		// The melee pass still runs after ranged fire, even at one HP.
+		std::stable_sort(m_CurrentMoveUnits.begin(), m_CurrentMoveUnits.end(),
+			[](const CvTacticalUnit& a, const CvTacticalUnit& b) {
+				return a.GetExpectedTargetDamage() > b.GetExpectedTargetDamage();
+			});
+	}
 	return rtnValue;
 }
 
@@ -9808,6 +10097,8 @@ bool CvTacticalAI::IsExpectedToDamageWithRangedAttack(UnitHandle pAttacker, CvPl
 	{
 		CvCity* pCity = pTargetPlot->getPlotCity();
 		iExpectedDamage = pAttacker->GetRangeCombatDamage(NULL, pCity, /*bIncludeRand*/ false);
+		if (ProvinceSiege(m_pPlayer, pTargetPlot) && pAttacker->getDomainType() == DOMAIN_LAND)
+			return ProductiveBombard(m_pPlayer, m_CurrentTurnUnits, pAttacker.pointer(), pCity, iExpectedDamage);
 	}
 	else
 	{

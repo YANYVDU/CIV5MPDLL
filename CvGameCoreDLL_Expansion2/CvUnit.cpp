@@ -31248,7 +31248,7 @@ void CvUnit::SetLevyTarget(int iProvince)
 bool CvUnit::HasProvinceOrder() const
 {
 	return MOD_GLOBAL_SUZERAIN && (GetProvinceTask() == PROVINCE_TASK_ORDER_RAID
-		|| GetProvinceTask() == PROVINCE_TASK_ORDER_MOVE);
+		|| GetProvinceTask() == PROVINCE_TASK_ORDER_MOVE || GetProvinceTask() == PROVINCE_TASK_ORDER_CITY);
 }
 
 void CvUnit::CancelProvinceOrder(bool bManual)
