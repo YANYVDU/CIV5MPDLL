@@ -12,6 +12,7 @@
 #include "CvBarbarianTribes.h"
 #include "CvGlobals.h"
 #include "CvCity.h"
+#include "CvLaborPower.h"
 #include "CvBuildingCityAura.h"
 #include "CvPlayerChronicle.h"
 #include "CvPlayerRelic.h"
@@ -466,6 +467,8 @@ CvCity::CvCity() :
 	, m_paiNumActiveBuildingClasses()
 	, m_bActiveBuildingClassCountsValid(false)
 	, m_aiSieges("CvCity::m_aiSieges", m_syncArchive)
+	, m_iLaborPower("CvCity::m_iLaborPower", m_syncArchive)
+	, m_iLaborPowerLevel("CvCity::m_iLaborPowerLevel", m_syncArchive)
 {
 	OBJECT_ALLOCATED
 	FSerialization::citiesToCheck.insert(this);
@@ -1241,6 +1244,8 @@ void CvCity::reset(int iID, PlayerTypes eOwner, int iX, int iY, bool bConstructo
 	m_iDemandResourceCounter = 0;
 	m_iResistanceTurns = 0;
 	m_aiSieges.reset();
+	m_iLaborPower = 0;
+	m_iLaborPowerLevel = 0;
 	m_iRazingTurns = 0;
 	m_iCountExtraLuxuries = 0;
 	m_iCheapestPlotInfluence = 0;
@@ -2257,6 +2262,10 @@ void CvCity::kill()
 
 	// clean up
 	PostKill(bCapital, pPlot, eOwner, iWorkPlotDistance);
+
+	// Its laborers are gone. A new owner does this in CvPlayer::acquireCity
+	if(GET_PLAYER(eOwner).isAlive())
+		GET_PLAYER(eOwner).GetLaborPower()->NumbersChanged();
 }
 
 //	--------------------------------------------------------------------------------
@@ -3422,6 +3431,9 @@ bool CvCity::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool b
 	{
 		return false;
 	}
+
+	if(CvLaborPower::IsWorker(eUnit))
+		return GET_PLAYER(getOwner()).GetLaborPower()->CanTrain(this, eUnit, bContinue, bTestVisible, bWillPurchase, toolTipSink);
 
 	if(!(GET_PLAYER(getOwner()).canTrain(eUnit, bContinue, bTestVisible, bIgnoreCost, false, toolTipSink)))
 	{
@@ -9017,7 +9029,7 @@ void CvCity::processSpecialist(SpecialistTypes eSpecialist, int iChange)
 //	--------------------------------------------------------------------------------
 void CvCity::initFreeUnit(CvPlayer& owningPlayer, UnitTypes eUnit, int iCount, bool bToCivType)
 {
-	if (eUnit == NO_UNIT)
+	if (eUnit == NO_UNIT || CvLaborPower::IsWorker(eUnit))
 		return;
 	int iFreeUnitLoop = 0;
 	CvUnit* pFreeUnit = NULL;
@@ -19762,7 +19774,10 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 		m_iThingsProduced++;
 	}
 
-	if(bFinish && pOrderNode->bSave)
+	// "Repeat" keeps the entry for Labor Power in its place until the city is full
+	const bool bLaborPower = pOrderNode->eOrderType == ORDER_TRAIN && CvLaborPower::IsWorker((UnitTypes)pOrderNode->iData1);
+	bool bStay = false;
+	if(bFinish && pOrderNode->bSave && !bLaborPower)
 	{
 		pushOrder(pOrderNode->eOrderType, pOrderNode->iData1, pOrderNode->iData2, true, false, true);
 		pOrderNode = getOrderFromQueue(iNum);	// appending can move the queue's storage
@@ -19798,10 +19813,13 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 
 		if(bFinish)
 		{
-			int iResult = CreateUnit(eTrainUnit, false, false, eTrainAIUnit);
+			const bool bTrained = bLaborPower && kOwner.GetLaborPower()->Train(this, false);
+			int iResult = bLaborPower ? 0 : CreateUnit(eTrainUnit, false, false, eTrainAIUnit);
 			
 			if(iResult != FFreeList::INVALID_INDEX)
 			{
+				if(!bLaborPower)
+				{
 #if defined(MOD_EVENTS_CITY)
 				if (MOD_EVENTS_CITY) {
 					GAMEEVENTINVOKE_HOOK(GAMEEVENT_CityTrained, getOwner(), GetID(), iResult, false, false);
@@ -19823,9 +19841,10 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 #if defined(MOD_EVENTS_CITY)
 				}
 #endif
+				}
 					BuildingCityAura::OnCityCompletion(GET_PLAYER(getOwner()), GetID());
 
-				iProductionNeeded = getProductionNeeded(eTrainUnit) * 100;
+				iProductionNeeded = bLaborPower && !bTrained ? 0 : getProductionNeeded(eTrainUnit) * 100;
 
 				// max overflow is the value of the item produced (to eliminate prebuild exploits)
 				int iOverflow = getUnitProductionTimes100(eTrainUnit) - iProductionNeeded;
@@ -19843,6 +19862,10 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 				{
 					kOwner.GetTreasury()->ChangeGoldTimes100(iProductionGold);
 				}
+
+				bStay = bLaborPower && order.bSave && kOwner.GetLaborPower()->WhyNotTrain(this) == NULL;
+				if(bStay)
+					kOwner.changeUnitClassMaking(((UnitClassTypes)(GC.getUnitInfo(eTrainUnit)->GetUnitClassType())), 1);
 			}
 			else
 			{
@@ -20153,7 +20176,7 @@ void CvCity::popOrder(int iNum, bool bFinish, bool bChoose)
 	}
 
 	CvAssertMsg(pOrderNode != NULL, "The order was removed from the queue while it was being finished");
-	if(pOrderNode != NULL)
+	if(pOrderNode != NULL && !bStay)
 	{
 		if(pOrderNode == headOrderQueueNode())
 		{
@@ -20393,6 +20416,7 @@ bool CvCity::CleanUpQueue(void)
 	VALIDATE_OBJECT
 	bool bOK = true;
 
+	GET_PLAYER(getOwner()).GetLaborPower()->CleanQueue(this);
 	for(int iI = (getOrderQueueLength() - 1); iI >= 0; iI--)
 	{
 		OrderData* pOrder = getOrderFromQueue(iI);
@@ -20992,6 +21016,8 @@ CvPlot* CvCity::GetUnitProductionPlot(UnitTypes eUnit, bool bCheckSpace) const
 bool CvCity::CanPlaceUnitHere(UnitTypes eUnitType)
 {
 	VALIDATE_OBJECT
+	if(CvLaborPower::IsWorker(eUnitType))
+		return true;		// no unit comes
 	CvPlot* pSpawn = GetUnitProductionPlot(eUnitType);
 	// Fort selection already checked capacity and skipped full ports.
 	return pSpawn && (pSpawn != plot() || CanPlaceUnitOnPlot(eUnitType, pSpawn));
@@ -21001,6 +21027,10 @@ bool CvCity::CanPlaceUnitHere(UnitTypes eUnitType)
 // Is this city allowed to purchase something right now?
 bool CvCity::IsCanPurchase(bool bTestPurchaseCost, bool bTestTrainable, UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectTypes eProjectType, YieldTypes ePurchaseYield)
 {
+	// Only gold purchases convert the worker into city labor.
+	if(ePurchaseYield != YIELD_GOLD && CvLaborPower::IsWorker(eUnitType))
+		return false;
+
 	CvAssertMsg(eUnitType >= 0 || eBuildingType >= 0 || eProjectType >= 0, "No valid passed in");
 	CvAssertMsg(!(eUnitType >= 0 && eBuildingType >= 0) && !(eUnitType >= 0 && eProjectType >= 0) && !(eBuildingType >= 0 && eProjectType >= 0), "Only one being passed");
 	
@@ -21490,7 +21520,13 @@ void CvCity::Purchase(UnitTypes eUnitType, BuildingTypes eBuildingType, ProjectT
 		kPlayer.GetTreasury()->ChangeGold(-iGoldCost);
 
 		bool bResult = false;
-		if(eUnitType >= 0)
+		if(CvLaborPower::IsWorker(eUnitType))
+		{
+			kPlayer.GetLaborPower()->Train(this, true);
+			BuildingCityAura::OnCityCompletion(kPlayer, GetID());
+			CleanUpQueue();
+		}
+		else if(eUnitType >= 0)
 		{
 			int iResult = CreateUnit(eUnitType, true, false);
 			CvAssertMsg(iResult != FFreeList::INVALID_INDEX, "Unable to create unit");
@@ -22976,13 +23012,22 @@ void CvCity::read(FDataStream& kStream)
 	MOD_SERIALIZE_READ(170, kStream, m_iReligiousUnrestModifier, 0);
 	MOD_SERIALIZE_READ(170, kStream, m_iClassDivideUnrestModifier, 0);
 	MOD_SERIALIZE_READ(170, kStream, m_iEthnicConflictUnrestModifier, 0);
-	MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueThreshold, 0);
-	MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueTurn, 0);
+	// The LP-only build wrote version 8 without the two upstream plague fields. Both used DLL version 173.
+	if(uiVersion != 8)
+	{
+		MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueThreshold, 0);
+		MOD_SERIALIZE_READ(173, kStream, m_iCityPlagueTurn, 0);
+	}
 	if(uiVersion >= 7)
 	{
 		kStream >> m_aiSieges;
 		if(m_aiSieges.size() % NUM_SIEGE_FIELDS != 0 || m_aiSieges.size() > MAX_PLAYERS * NUM_SIEGE_FIELDS)
 			m_aiSieges.reset();
+	}
+	if(uiVersion >= 8)
+	{
+		kStream >> m_iLaborPower;
+		kStream >> m_iLaborPowerLevel;
 	}
 
 	// The active class counter is derived state and is rebuilt lazily on first use, once the
@@ -22997,7 +23042,7 @@ void CvCity::write(FDataStream& kStream) const
 	VALIDATE_OBJECT
 
 	// Current version number
-	uint uiVersion = 7;
+	uint uiVersion = 9;
 	kStream << uiVersion;
 	MOD_SERIALIZE_INIT_WRITE(kStream);
 
@@ -23383,6 +23428,8 @@ void CvCity::write(FDataStream& kStream) const
 	MOD_SERIALIZE_WRITE(kStream, m_iCityPlagueThreshold);
 	MOD_SERIALIZE_WRITE(kStream, m_iCityPlagueTurn);
 	kStream << m_aiSieges;
+	kStream << m_iLaborPower;
+	kStream << m_iLaborPowerLevel;
 }
 
 
@@ -26499,6 +26546,13 @@ void CvCity::SetScale(CityScaleTypes eNewScale)
 
 	m_eCityScale = eNewScale;
 	UpdateScaleBuildings();
+
+	// A new city is still being set up: the rest follows at the end of CvPlayer::found and acquireCity
+	const int iLevel = GetLaborPowerLevel();
+	CvLaborPower* pLaborPower = GET_PLAYER(getOwner()).GetLaborPower();
+	pLaborPower->UpdateCity(this);
+	if (iLevel > 0 && GetLaborPowerLevel() != iLevel)
+		pLaborPower->NumbersChanged();
 
 	if (!CanGrowNormally())
 	{

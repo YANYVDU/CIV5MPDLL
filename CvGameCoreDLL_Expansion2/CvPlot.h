@@ -177,6 +177,9 @@ public:
 	bool canHaveImprovement(ImprovementTypes eImprovement, TeamTypes eTeam = NO_TEAM, bool bOnlyTestVisible = false) const;
 
 	bool canBuild(BuildTypes eBuild, PlayerTypes ePlayer = NO_PLAYER, bool bTestVisible = false, bool bTestPlotOwner = true) const;
+	// bIgnoreSame: as if the improvement of the build did not stand here yet
+	// bIgnoreNextDoor: as if nobody had begun the same build on a neighboring plot
+	bool CanBuildInternal(BuildTypes eBuild, PlayerTypes ePlayer, bool bTestVisible, bool bTestPlotOwner, bool bIgnoreSame, bool bIgnoreNextDoor) const;
 	int getBuildTime(BuildTypes eBuild, PlayerTypes ePlayer) const;
 	int getBuildTurnsTotal(BuildTypes eBuild, PlayerTypes ePlayer) const;
 	int getBuildTurnsLeft(BuildTypes eBuild, PlayerTypes ePlayer, int iNowExtra, int iThenExtra) const;
@@ -959,6 +962,12 @@ public:
 	CvSeeder GetPseudoRandomSeed() const;
 
 protected:
+	// Keep the original Lua/network entry points unambiguous. Only the LP scheduler
+	// can identify an automatic terrain build at the point it actually finishes.
+	friend class CvLaborPower;
+	bool ChangeBuildProgressInternal(BuildTypes eBuild, int iChange, PlayerTypes ePlayer, bool bAutomaticTerrain);
+	void SetImprovementInternal(ImprovementTypes eNewValue, PlayerTypes eBuilder, bool bAutomaticTerrain);
+
 	class PlotBoolField
 	{
 	public:
@@ -1074,6 +1083,7 @@ protected:
 
 	FAutoArchiveClassContainer<CvPlot> m_syncArchive; // this must appear before the first auto variable in the class
 	FAutoVariable<char, CvPlot> /*FeatureTypes*/ m_eFeatureType;
+	FAutoVariable<bool, CvPlot> m_bAutomaticTerrain; // LP may upgrade this particular improvement
 	char /*ResourceTypes*/ m_eResourceType;
 	char /*ImprovementTypes*/ m_eImprovementType;
 	char /*ImprovementTypes*/ m_eImprovementTypeUnderConstruction;

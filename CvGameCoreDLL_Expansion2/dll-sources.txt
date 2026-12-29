@@ -39,6 +39,7 @@ CvCity.cpp
 CvCityAI.cpp
 CvCityCitizens.cpp
 CvCityConnections.cpp
+CvLaborPower.cpp
 CvCitySpecializationAI.cpp
 CvCityStrategyAI.cpp
 CvCultureClasses.cpp
