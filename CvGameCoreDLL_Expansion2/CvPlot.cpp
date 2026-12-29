@@ -5945,7 +5945,7 @@ void CvPlot::setOwner(PlayerTypes eNewValue, int iAcquiringCityID, bool bCheckUn
 					ResourceTypes eResourceFromImprovement = (ResourceTypes)pImprovementInfo->GetResourceFromImprovement();
 					int iQuantity = pImprovementInfo->GetResourceQuantityFromImprovement();
 
-					if (eOldOwner != NO_PLAYER && eResourceFromImprovement != NO_RESOURCE)
+					if (eOldOwner != NO_PLAYER && eResourceFromImprovement != NO_RESOURCE && !IsImprovementPillaged())
 					{
 						GET_PLAYER(getOwner()).changeNumResourceTotal(eResourceFromImprovement, (-1 * iQuantity));
 					}
@@ -5961,7 +5961,7 @@ void CvPlot::setOwner(PlayerTypes eNewValue, int iAcquiringCityID, bool bCheckUn
 							{
 								eResource = (ResourceTypes)iResourceLoop;
 								int iQuantity = getWorkingCity()->GetResourceFromImprovement(eResource, getImprovementType());
-								if (eOldOwner != NO_PLAYER && iQuantity != 0)
+								if (eOldOwner != NO_PLAYER && iQuantity != 0 && !IsImprovementPillaged())
 								{
 									GET_PLAYER(getOwner()).changeNumResourceTotal(eResource, (-1 * iQuantity));
 								}
@@ -7630,6 +7630,7 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		}
 	}
 	bool bIgnoreResourceTechPrereq = bGiftFromMajor; // If it is a gift from a major civ, our tech limitations do not apply
+	const bool bOldPillaged = IsImprovementPillaged(); // Pillaging already took away what the old improvement gave
 
 	if(eOldImprovement != eNewValue)
 	{
@@ -7645,7 +7646,10 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 					//New improvement over old? Remove old, add new.
 					if (eOldImprovement != NO_IMPROVEMENT)
 					{
-						pOwningCity->ChangeNumImprovementWorked(eOldImprovement, -1);
+						if (!bOldPillaged)
+						{
+							pOwningCity->ChangeNumImprovementWorked(eOldImprovement, -1);
+						}
 						//We added new improvement (wasn't deleted) - add here.
 						if (eNewValue != NO_IMPROVEMENT)
 						{
@@ -7875,6 +7879,13 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 			}
 		}
 
+		// make sure this plot is not disabled. There is no improvement at this moment, because the new one is counted below
+		m_eImprovementType = NO_IMPROVEMENT;
+#if defined(MOD_EVENTS_TILE_IMPROVEMENTS)
+		SetImprovementPillaged(false, false);
+#else
+		SetImprovementPillaged(false);
+#endif
 		m_eImprovementType = eNewValue;
 
 		invalidateWaterFlags();
@@ -7920,13 +7931,6 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		}
 
 		setUpgradeProgress(0);
-
-		// make sure this plot is not disabled
-#if defined(MOD_EVENTS_TILE_IMPROVEMENTS)
-		SetImprovementPillaged(false, false);
-#else
-		SetImprovementPillaged(false);
-#endif
 
 		TeamTypes ObserverTeam = NO_TEAM;
 		if(GET_PLAYER(GC.getGame().getActivePlayer()).isObserver()) ObserverTeam = GC.getGame().getActiveTeam();
@@ -8095,7 +8099,7 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 		}
 
 		// If we're removing an Improvement that hooked up a resource then we need to take away the bonus
-		if(eOldImprovement != NO_IMPROVEMENT && !isCity())
+		if(eOldImprovement != NO_IMPROVEMENT && !isCity() && !bOldPillaged)
 		{
 			if(isOwned())
 			{
@@ -8129,55 +8133,6 @@ void CvPlot::setImprovementType(ImprovementTypes eNewValue, PlayerTypes eBuilder
 						}
 					}
 				}
-
-#if defined(MOD_ROG_CORE)
-				//Resource from improvement - change ownership if needed.
-				ResourceTypes eResourceFromImprovement = (ResourceTypes)GC.getImprovementInfo(eOldImprovement)->GetResourceFromImprovement();
-				int iQuantity = (ResourceTypes)GC.getImprovementInfo(eOldImprovement)->GetResourceQuantityFromImprovement();
-
-				if (eResourceFromImprovement != NO_RESOURCE && eNewValue != NO_IMPROVEMENT)
-				{
-
-					if (eOldImprovement != NO_IMPROVEMENT)
-					{
-						owningPlayer.changeNumResourceTotal(eResourceFromImprovement, (-1 * iQuantity));
-					}
-					else
-					{
-						owningPlayer.changeNumResourceTotal(eResourceFromImprovement, (-1 * iQuantity), true);
-					}
-				}
-#endif
-
-
-#if defined(MOD_ROG_CORE)
-				//Resource from improvement - change ownership if needed.
-				if (getWorkingCity() != NULL)
-				{
-					ResourceTypes eResource;
-					for (int iResourceLoop = 0; iResourceLoop < GC.getNumResourceInfos(); iResourceLoop++)
-					{
-						eResource = (ResourceTypes)iResourceLoop;
-
-						int iNumResource = getWorkingCity()->GetResourceFromImprovement(eResource, eOldImprovement);
-
-						if (iNumResource != 0 && eNewValue != NO_IMPROVEMENT)
-						{
-
-							if (eOldImprovement != NO_IMPROVEMENT)
-							{
-								owningPlayer.changeNumResourceTotal(eResource, (-1 * iNumResource));
-							}
-							else
-							{
-								owningPlayer.changeNumResourceTotal(eResource, (-1 * iNumResource), true);
-							}
-						}
-					}
-				}
-#endif
-
-
 			}
 		}
 
@@ -8263,7 +8218,8 @@ void CvPlot::SetImprovementPillaged(bool bPillaged)
 		{
 			if(getTeam() != NO_TEAM)
 			{
-				if(GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes) GC.getResourceInfo(getResourceType())->getTechCityTrade()))
+				if((GET_PLAYER(getOwner()).isMinorCiv() && IsImprovedByGiftFromMajor()) || // A gift ignores the tech limits, see setImprovementType
+					GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes) GC.getResourceInfo(getResourceType())->getTechCityTrade()))
 				{
 					if(GC.getImprovementInfo(getImprovementType())->IsImprovementResourceTrade(getResourceType()))
 					{

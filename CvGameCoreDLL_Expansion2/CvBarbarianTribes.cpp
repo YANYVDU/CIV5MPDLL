@@ -1318,11 +1318,16 @@ void CvBarbarianTribes::DoPillaged(CvUnit& kUnit, ImprovementTypes eImprovement)
 
 //	--------------------------------------------------------------------------------
 /// This unit took a city. What becomes of it is decided when the fight is over (DoCaptured)
-void CvBarbarianTribes::DoCityCaptured(const CvUnit& kUnit, int iCityID)
+void CvBarbarianTribes::DoCityCaptured(const CvUnit& kUnit, int iCityID, PlayerTypes eOldOwner, int iOldCityID)
 {
 	Tribe* pTribe = FindTribe(kUnit);
-	if(pTribe != NULL)
-		pTribe->viCaptured.push_back(iCityID);
+	if(pTribe == NULL)
+		return;
+	// The captured city gets a new ID and may burn before the army chooses its next target.
+	const Campaign& kCampaign = pTribe->kCampaign;
+	if(kCampaign.eStrategy == STRATEGY_INVADE && kCampaign.eEnemy == eOldOwner && kCampaign.iCityID == iOldCityID)
+		pTribe->kInvasion.bTookTarget = true;
+	pTribe->viCaptured.push_back(iCityID);
 }
 
 //	--------------------------------------------------------------------------------
@@ -1835,7 +1840,7 @@ static void ReadOldRaid(FDataStream& kStream, std::vector<int>& viUnits)
 
 //	--------------------------------------------------------------------------------
 /// Serialization Read. The version is that of CvBarbarians: 2 = kings, 3 = their raids, 4 = tribes,
-/// 5 = promotions of beaten kings, 6 = all the cities that they lose
+/// 5 = promotions of beaten kings, 6 = all the cities that they lose, 7 = invasion progress
 void CvBarbarianTribes::Read(FDataStream& kStream, uint uiVersion)
 {
 	int iCount = 0;
@@ -1861,6 +1866,8 @@ void CvBarbarianTribes::Read(FDataStream& kStream, uint uiVersion)
 			kStream >> kTribe.iBurned >> kTribe.iPillageTurn;
 			UnpackTrainingBoost(kTribe);
 			ReadCampaign(kStream, kTribe.kCampaign);
+			if(uiVersion >= 7)
+				kStream >> kTribe.kInvasion.iStallUntil >> kTribe.kInvasion.iBestDamage >> kTribe.kInvasion.bTookTarget;
 		}
 		else if(uiVersion == 3)
 		{
@@ -1960,6 +1967,7 @@ void CvBarbarianTribes::Write(FDataStream& kStream)
 		WriteList(kStream, kTribe.viCaptured);
 		kStream << kTribe.iBurned << PackTrainingBoost(kTribe);
 		WriteCampaign(kStream, kTribe.kCampaign);
+		kStream << kTribe.kInvasion.iStallUntil << kTribe.kInvasion.iBestDamage << kTribe.kInvasion.bTookTarget;
 	}
 
 	kStream << (int)m_vSurrenders.size();
