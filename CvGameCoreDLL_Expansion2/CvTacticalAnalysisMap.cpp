@@ -49,9 +49,9 @@ void CvTacticalAnalysisCell::Clear()
 	m_iDominanceZoneID = -1;
 }
 
-bool CvTacticalAnalysisCell::CanUseForOperationGathering()
+bool CvTacticalAnalysisCell::CanUseForOperationGathering(bool allowFriendlyEnd)
 {
-	if(IsImpassableTerrain() || IsImpassableTerritory() || GetEnemyMilitaryUnit() || GetNeutralMilitaryUnit() || GetNeutralCivilianUnit() || IsFriendlyTurnEndTile() || IsEnemyCity() || IsNeutralCity())
+	if(IsImpassableTerrain() || IsImpassableTerritory() || GetEnemyMilitaryUnit() || GetNeutralMilitaryUnit() || GetNeutralCivilianUnit() || (!allowFriendlyEnd && IsFriendlyTurnEndTile()) || IsEnemyCity() || IsNeutralCity())
 	{
 		return false;
 	}

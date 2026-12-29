@@ -17,11 +17,14 @@ local function add(name)
     assert(unit:JumpToNearestValidPlot(), name)
     unit:FinishMoves()
 end
--- Each role has a different expected count. Several units have overlapping abilities.
+-- Pikes and flak also use counter AI. Only the three anti-armor classes count together.
 add("INFANTRY")
 add("MOTORISED_INFANTRY")
 add("MECHANIZED_INFANTRY")
+add("PIKEMAN")
 add("ANTI_TANK_GUN")
+add("TANK_DESTROYER")
+add("ATGM_VEHICLE")
 add("TANK")
 add("MONGOLIAN_KESHIK")
 add("ARTILLERY")

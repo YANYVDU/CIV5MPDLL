@@ -351,7 +351,7 @@ public:
 		m_eTargetType = eTargetType;
 	};
 
-	bool CanUseForOperationGathering();
+	bool CanUseForOperationGathering(bool allowFriendlyEnd = false);
 	bool CanUseForOperationGatheringCheckWater(bool bWater=false);
 
 private:

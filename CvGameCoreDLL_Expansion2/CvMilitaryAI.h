@@ -382,6 +382,8 @@ private:
 	int m_iNumRangedLandUnits;
 	int m_iNumMobileLandUnits;
 	int m_iNumMeleeLandUnits;
+	int m_iNumAntiTankLandUnits;
+	int m_iSPVisibleArmor;
 	int m_iNumNavalUnits;
 	int m_iNumLandUnitsInArmies;
 	int m_iNumNavalUnitsInArmies;

@@ -15,6 +15,7 @@
 #include "CvUnitCombat.h"
 #include "cvStopWatch.h"
 #include "CvMilitaryAI.h"
+#include "CvNationalMilitaryDispatcher.h"
 #include "CvTypes.h"
 
 #include "CvDiplomacyAI.h"
@@ -896,6 +897,183 @@ void SPLogRelief(CvTacticalAI& ai, const char* action, int id, CvPlot* origin, C
 		action, origin->getX(), origin->getY(), id, post->getX(), post->getY(),
 		actual ? actual->getX() : -1, actual ? actual->getY() : -1, outgoing);
 	ai.LogTacticalMessage(message);
+}
+
+// Leave operation units, provincial levies and unfinished missions alone.
+bool SPAvailableForCover(CvUnit* unit)
+{
+	return unit->plot() && unit->IsCombatUnit() && !unit->IsImmobile() &&
+		unit->getArmyID() == FFreeList::INVALID_INDEX && unit->GetProvinceTask() == PROVINCE_TASK_NONE &&
+		unit->GetProvinceLevy() < 0 && !unit->isCargo() && !unit->hasCargo() &&
+		!unit->IsBusy() && unit->GetLengthMissionQueue() == 0;
+}
+
+int SPCoverHealth(CvUnit* unit)
+{
+	return unit->GetCurrHitPoints() * 100 / max(1, unit->GetMaxHitPoints());
+}
+
+// A tactical gun may use a screen already in place, including a defender
+// who finished his turn. Sharing a post never transfers command of him.
+bool SPTacticalGun(CvUnit* gun)
+{
+	return gun && !gun->isDelayedDeath() && gun->getDomainType() == DOMAIN_LAND &&
+		!gun->isEmbarked() && !gun->isCargo() && gun->getArmyID() == FFreeList::INVALID_INDEX &&
+		gun->getUnitInfo().GetDefaultUnitAIType() == UNITAI_CITY_BOMBARD &&
+		gun->IsCanAttackRanged() && gun->GetRange() > 1 && !gun->IsCanAttackWithMove();
+}
+
+bool SPGunGuard(CvUnit* guard, CvUnit* gun, CvPlot* post)
+{
+	return guard && guard != gun && guard->getOwner() == gun->getOwner() &&
+		guard->getDomainType() == DOMAIN_LAND && !guard->isEmbarked() && !guard->isCargo() &&
+		!guard->isDelayedDeath() && guard->IsCanAttackWithMove() && guard->IsCanDefend(post) &&
+		SPCoverHealth(guard) >= 35 &&
+		guard->GetMaxDefenseStrength(post, NULL) > gun->GetMaxDefenseStrength(post, NULL);
+}
+
+bool SPCanShareGunPost(CvUnit* gun, CvPlot* post)
+{
+	if(!SPTacticalGun(gun) || post->isCity() || post->isWater())
+		return false;
+	UnitHandle guard = post->getBestDefender(gun->getOwner());
+	return SPGunGuard(guard.pointer(), gun, post) &&
+		(gun->plot() == post || gun->canMoveInto(*post, CvUnit::MOVEFLAG_DESTINATION));
+}
+
+// Don't interrupt a muster or remove a potential capturer from a city.
+bool SPFreeGunGuard(CvTacticalAI& ai, CvUnit* unit)
+{
+	if(!SPFreeDefender(ai, unit) || !SPAvailableForCover(unit) ||
+		unit->AI_getUnitAIType() == UNITAI_UNKNOWN || unit->GetID() == ai.m_SPMuster.line ||
+		unit->GetID() == ai.m_SPMuster.escort || unit->GetID() == ai.m_SPMuster.battery)
+		return false;
+	for(int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+	{
+		CvPlot* nearCity = plotDirection(unit->getX(), unit->getY(), (DirectionTypes)dir);
+		if(nearCity && nearCity->isVisible(unit->getTeam(), false) && nearCity->isEnemyCity(*unit))
+			return false;
+	}
+	return true;
+}
+
+// Don't allow another assignment to peel a free guard off a battery that
+// actually arrived. A stationary guard keeps his movement for healing.
+bool SPKeepGunGuard(CvTacticalAI& ai, CvUnit* gun)
+{
+	CvPlot* post = gun->plot();
+	UnitHandle guard = post->getBestDefender(gun->getOwner());
+	if(!SPGunGuard(guard.pointer(), gun, post))
+		return false;
+	if(SPFreeGunGuard(ai, guard.pointer()))
+		ai.UnitProcessed(guard->GetID());
+	return true;
+}
+
+bool SPHasGunTarget(CvPlayer* player, CvUnit* gun, CvPlot* alternative = NULL)
+{
+	const int range = gun->GetRange();
+	for(int dx = -range; dx <= range; ++dx)
+		for(int dy = -range; dy <= range; ++dy)
+		{
+			CvPlot* plot = plotXYWithRangeCheck(gun->getX(), gun->getY(), dx, dy, range);
+			if(!plot || !plot->isVisible(player->getTeam(), false))
+				continue;
+			if((plot->isEnemyCity(*gun) || (!gun->IsCityAttackOnly() && SPVisibleEnemy(player, plot))) &&
+				SPBatteryReady(gun, plot) && (!alternative || gun->canEverRangeStrikeAt(plot->getX(), plot->getY(), alternative)))
+				return true;
+		}
+	return false;
+}
+
+// Unlike the preliminary reposition scan, check stacking along the path
+// and the real set-up cost at the firing position.
+bool SPGunCanJoin(CvUnit* gun, CvPlot* post)
+{
+	if(!SPCanShareGunPost(gun, post) || gun->plot() == post ||
+		TurnsToReachTarget(UnitHandle(gun), post, false, false, false, 0) != 0)
+		return false;
+	if(!gun->isMustSetUpToRangedAttack())
+		return true;
+	const CvAStarNode* path = GC.GetTacticalAnalysisMapFinder().GetLastNode();
+	return path && path->m_iData1 > GC.getMOVE_DENOMINATOR() * gun->GetSetUpCostModifier() / 100;
+}
+
+// Look only at exposed positions or a real firing opportunity, after city
+// relief and assault assignments. Never order the gun or delay its shot.
+void SPCoverBatteries(CvTacticalAI& ai)
+{
+	CvPlayer* player = ai.m_pPlayer;
+	std::vector<std::pair<int, int> > guns;
+	for(std::list<int>::const_iterator it = ai.m_CurrentTurnUnits.begin(); it != ai.m_CurrentTurnUnits.end(); ++it)
+	{
+		CvUnit* gun = player->getUnit(*it);
+		if(!SPTacticalGun(gun) || !SPFreeDefender(ai, gun) || !SPAvailableForCover(gun))
+			continue;
+		CvPlot* post = gun->plot();
+		if(post->isCity() || post->isWater() || post->getUnitLimit() == 1)
+			continue;
+		const int danger = player->GetPlotDanger(*post);
+		if(danger <= 0 && !SPHasGunTarget(player, gun))
+			continue;
+		const int rank = (danger > 0 ? 0 : 100) + SPCoverHealth(gun);
+		guns.push_back(std::make_pair(rank, *it));
+	}
+
+	// UnitProcessed removes IDs from the live list. Re-read each unit after
+	// earlier moves and never reassign an escort already covering a stack.
+	std::sort(guns.begin(), guns.end());
+	for(size_t i = 0; i < guns.size(); ++i)
+	{
+		CvUnit* gun = player->getUnit(guns[i].second);
+		if(!SPTacticalGun(gun) || !SPFreeDefender(ai, gun) || !SPAvailableForCover(gun) || SPKeepGunGuard(ai, gun))
+			continue;
+		CvPlot* post = gun->plot();
+		std::vector<std::pair<int, int> > guards;
+		for(int dx = -2; dx <= 2; ++dx)
+			for(int dy = -2; dy <= 2; ++dy)
+			{
+				CvPlot* from = plotXYWithRangeCheck(post->getX(), post->getY(), dx, dy, 2);
+				if(!from || from == post || from->isCity() || from->isWater() || from->getArea() != post->getArea() ||
+					from->getNumUnits() != 1)
+					continue;
+				CvUnit* unit = from->getUnitByIndex(0);
+				if(!unit || unit->getOwner() != player->GetID() || unit->hasMoved() || !unit->ReadyToMove() ||
+					!SPGunGuard(unit, gun, post) || !SPFreeGunGuard(ai, unit) ||
+					SPCoverHealth(unit) < 70 ||
+					SPProtectSource(player, from, NULL) || SPInContact(player, from) ||
+					!unit->canMoveInto(*post, CvUnit::MOVEFLAG_DESTINATION))
+					continue;
+				const int rank = SPDistance(from, post) * 1000 - min(999, unit->GetBaseCombatStrengthConsideringDamage());
+				guards.push_back(std::make_pair(rank, unit->GetID()));
+			}
+		std::sort(guards.begin(), guards.end());
+		for(size_t j = 0; j < guards.size() && j < 4; ++j)
+		{
+			const int id = guards[j].second;
+			CvUnit* unit = player->getUnit(id);
+			if(!unit || TurnsToReachTarget(UnitHandle(unit), post, false, false, false, 1) > 1)
+				continue;
+			CvPlot* from = unit->plot();
+			// Safe bombard can bring the gun to this guard. Don't send him
+			// the opposite way just before the gun vacates its exposed tile.
+			if(ai.m_pMap->GetCell(post->GetPlotIndex())->IsSubjectToAttack() &&
+				!ai.m_pMap->GetCell(from->GetPlotIndex())->IsSubjectToAttack() &&
+				SPGunCanJoin(gun, from) && SPHasGunTarget(player, gun, from))
+				break;
+			unit->PushMission(CvTypes::getMISSION_MOVE_TO(), post->getX(), post->getY());
+			unit = player->getUnit(id);
+			gun = player->getUnit(guns[i].second);
+			if(unit && !unit->isDelayedDeath() && unit->plot() != from)
+			{
+				ai.UnitProcessed(id);
+				const bool arrived = unit->plot() == post && SPTacticalGun(gun) && gun->plot() == post &&
+					SPGunGuard(unit, gun, post) && post->getBestDefender(player->GetID()).pointer() == unit;
+				SPLogRelief(ai, arrived ? "GuardGun" : "MissGun", id, from, post, unit->plot(), guns[i].second);
+			}
+			break;
+		}
+	}
 }
 
 // CommandeerUnits can leave quiet rear units out of the tactical list.
@@ -2627,6 +2805,7 @@ void CvTacticalAI::Update()
 		SPRotateWounded(*this);
 		ReassembleSPAssault();
 		SPRebuildSieges(*this);
+		SPCoverBatteries(*this);
 	}
 
 	FindTacticalTargets();
@@ -9233,6 +9412,18 @@ void CvTacticalAI::ExecuteAttack(CvTacticalTarget* pTarget, CvPlot* pTargetPlot,
 		}
 	}
 
+	// Wait for melee assignments before keeping any free guards at the new
+	// firing positions. A queued attacker must still take its turn.
+	if(pFirstAttacker && UseSPTactics(m_pPlayer))
+	{
+		for(size_t i = 0; i < m_CurrentMoveUnits.size(); ++i)
+		{
+			CvUnit* gun = m_pPlayer->getUnit(m_CurrentMoveUnits[i].GetID());
+			if(SPTacticalGun(gun) && IsInQueuedAttack(gun) && !gun->plot()->isCity())
+				SPKeepGunGuard(*this, gun);
+		}
+	}
+
 	// Start up first attack
 	if(pFirstAttacker)
 	{
@@ -10308,7 +10499,7 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 					{
 						iPlotIndex = GC.getMap().plotNum(pLoopPlot->getX(), pLoopPlot->getY());
 						pCell = m_pMap->GetCell(iPlotIndex);
-						if(pCell->IsRevealed() && pCell->CanUseForOperationGathering())
+						if(pCell->IsRevealed() && pCell->CanUseForOperationGathering(UseSPTactics(m_pPlayer)))
 						{
 							if(pCell->IsWithinRangeOfTarget() && !pCell->IsSubjectToAttack())
 							{
@@ -10320,11 +10511,15 @@ bool CvTacticalAI::ExecuteSafeBombards(CvTacticalTarget& kTarget)
 									{
 										// Check for presence of unmovable friendly units
 										UnitHandle pBlockingUnit = pLoopPlot->getBestDefender(m_pPlayer->GetID());
-										if(!pBlockingUnit || ExecuteMoveOfBlockingUnit(pBlockingUnit))
+										const bool share = UseSPTactics(m_pPlayer) && SPCanShareGunPost(pUnit.pointer(), pLoopPlot);
+										if(!pBlockingUnit || share || ExecuteMoveOfBlockingUnit(pBlockingUnit))
 										{
-											pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pLoopPlot->getX(), pLoopPlot->getY());
+											if(!share || pUnit->plot() != pLoopPlot)
+												pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pLoopPlot->getX(), pLoopPlot->getY());
 											if(!SPStillThere(m_pPlayer, m_CurrentMoveUnits[0].GetID()))
 												continue;
+											if(share && pUnit->plot() == pLoopPlot)
+												SPKeepGunGuard(*this, pUnit.pointer());
 
 											if(GC.getLogging() && GC.getAILogging())
 											{
@@ -10449,7 +10644,7 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 				{
 					iPlotIndex = GC.getMap().plotNum(pAttackPlot->getX(), pAttackPlot->getY());
 					pCell = m_pMap->GetCell(iPlotIndex);
-					if(pCell->IsRevealed() && pCell->CanUseForOperationGathering())
+					if(pCell->IsRevealed() && pCell->CanUseForOperationGathering(UseSPTactics(m_pPlayer)))
 					{
 						if(pCell->IsWithinRangeOfTarget())
 						{
@@ -10594,6 +10789,8 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 			{
 				if(pAttackPlot != pUnit->plot())
 				{
+					if(UseSPTactics(m_pPlayer) && SPTacticalGun(pUnit) && !pUnit->canMoveInto(*pAttackPlot, CvUnit::MOVEFLAG_DESTINATION))
+						return false;
 					pUnit->PushMission(CvTypes::getMISSION_MOVE_TO(), pAttackPlot->getX(), pAttackPlot->getY());
 					if(!SPStillThere(m_pPlayer, iAttackingUnitID))
 						return false;
@@ -10607,6 +10804,8 @@ bool CvTacticalAI::ExecuteOneProtectedBombard(CvTacticalTarget& kTarget)
 					}
 				}
 
+				if(UseSPTactics(m_pPlayer) && pUnit->plot() == pAttackPlot && SPTacticalGun(pUnit) && !pAttackPlot->isCity())
+					SPKeepGunGuard(*this, pUnit);
 #if defined(MOD_AI_SMART_V3)
 				if (!MOD_AI_SMART_V3)
 #endif
@@ -11423,7 +11622,24 @@ CvPlot* CvTacticalAI::GetBestRepositionPlot(UnitHandle unitH, CvPlot* plotTarget
 {
 	CvPlot* pBestRepositionPlot = NULL;
 	std::vector<CvPlot*> movePlotList;
-	unitH -> GetMovablePlotListOpt(movePlotList, plotTarget, false);
+	const bool gun = UseSPTactics(m_pPlayer) && SPTacticalGun(unitH.pointer());
+	unitH->GetMovablePlotListOpt(movePlotList, plotTarget, false, gun);
+	if(gun)
+	{
+		// The initial scan ignores stacking. Only admit occupied positions
+		// with a real path leaving movement for a shot. Prefer cover on ties.
+		std::vector<CvPlot*> legal;
+		for(size_t i = 0; i < movePlotList.size(); ++i)
+		{
+			CvPlot* post = movePlotList[i];
+			if(post->isUnit() && SPGunCanJoin(unitH.pointer(), post))
+				legal.push_back(post);
+		}
+		for(size_t i = 0; i < movePlotList.size(); ++i)
+			if(!movePlotList[i]->isUnit())
+				legal.push_back(movePlotList[i]);
+		movePlotList.swap(legal);
+	}
 
 	if(movePlotList.size() >= 1)
 	{
@@ -11856,8 +12072,15 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 	list<int>::iterator it;
 	UnitHandle pLoopUnit;
 
+	// Only a legal siege/guard pair can reuse a friendly end tile. Other
+	// moves, including ordinary archer fire, keep the gathering exclusion.
+	const bool bombard = bMustBeRangedUnit && pRangedAttackTarget && UseSPTactics(m_pPlayer);
+	const bool reserved = bombard && m_pMap->GetCell(pTarget->GetPlotIndex())->IsFriendlyTurnEndTile();
+	const bool occupied = bombard && pTarget->isUnit();
 	bool rtnValue = false;
 	m_CurrentMoveUnits.clear();
+	if(reserved && (!occupied || pTarget->isCity() || pTarget->isWater()))
+		return false;
 
 	// Loop through all units available to tactical AI this turn
 	for(it = m_CurrentTurnUnits.begin(); it != m_CurrentTurnUnits.end(); it++)
@@ -11865,6 +12088,9 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 		pLoopUnit = m_pPlayer->getUnit(*it);
 		if(pLoopUnit)
 		{
+			const bool share = occupied && SPCanShareGunPost(pLoopUnit.pointer(), pTarget);
+			if(reserved && !share)
+				continue;
 			bool bValidUnit = true;
 
 			// don't use non-combat units (but consider embarked for now)
@@ -11898,7 +12124,11 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 				bValidUnit = false;
 			}
 
+#if defined(MOD_AI_SMART_V3)
+			else if(bMustBeRangedUnit && !pLoopUnit->canEverRangeStrikeAt(pRangedAttackTarget->getX(), pRangedAttackTarget->getY(), share ? pTarget : NULL))
+#else
 			else if(bMustBeRangedUnit && !pLoopUnit->canEverRangeStrikeAt(pRangedAttackTarget->getX(), pRangedAttackTarget->getY()))
+#endif
 			{
 				bValidUnit = false;
 			}
@@ -11924,14 +12154,14 @@ bool CvTacticalAI::FindClosestUnit(CvPlot* pTarget, int iNumTurnsAway, bool bMus
 			}
 
 			int iDistance = plotDistance(pLoopUnit->getX(), pLoopUnit->getY(), pTarget->getX(), pTarget->getY());
-			if(iNumTurnsAway == 0 && iDistance > (m_iRecruitRange / 2) || iNumTurnsAway == 1 && iDistance > m_iRecruitRange)
+			if((iNumTurnsAway == 0 && iDistance > (m_iRecruitRange / 2)) || (iNumTurnsAway == 1 && iDistance > m_iRecruitRange))
 			{
 				bValidUnit = false;
 			}
 
 			if(bValidUnit)
 			{
-				int iTurns = TurnsToReachTarget(pLoopUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits, (iNumTurnsAway==0), iNumTurnsAway);
+				int iTurns = TurnsToReachTarget(pLoopUnit, pTarget, false /*bReusePaths*/, bIgnoreUnits && !share, (iNumTurnsAway==0) && !share, iNumTurnsAway);
 				if(iTurns <= iNumTurnsAway)
 				{
 					CvTacticalUnit unit;
@@ -13058,7 +13288,11 @@ bool CvTacticalAI::CanCoverFromEnemy(CvPlot* pPlot, int& iNumUnitsRequiredToCove
 			return false;
 		}
 
-		// Have some unit that can cover each hex this turn?
+		// A melee guard at the firing position should not be sent off to
+		// an adjacent blocking position while the gun moves in.
+		int guardID = -1;
+		if(UseSPTactics(m_pPlayer) && SPCanShareGunPost(m_pPlayer->getUnit(iAttackingUnitID), pPlot))
+			guardID = pPlot->getBestDefender(m_pPlayer->GetID())->GetID();
 		m_PotentialBlocks.clear();
 		for(int iI = 0; iI < NUM_DIRECTION_TYPES; iI++)
 		{
@@ -13074,19 +13308,24 @@ bool CvTacticalAI::CanCoverFromEnemy(CvPlot* pPlot, int& iNumUnitsRequiredToCove
 					}
 					else
 					{
-						// Save off the units that could get here
-						for(unsigned int iJ = 0; iJ < m_CurrentMoveUnits.size(); iJ++)
+						// Each plot's choice count is the stride used by ChooseRemainingAssignments.
+						const size_t first = m_PotentialBlocks.size();
+						for(size_t iJ = 0; iJ < m_CurrentMoveUnits.size(); ++iJ)
 						{
-							if(m_CurrentMoveUnits[iJ].GetID() != iAttackingUnitID)
-							{
-								CvBlockingUnit block;
-								block.SetUnitID(m_CurrentMoveUnits[iJ].GetID());
-								block.SetPlot(pLoopPlot);
-								block.SetNumChoices((int)m_CurrentMoveUnits.size());
-								block.SetDistanceToTarget(m_CurrentMoveUnits[iJ].GetMovesToTarget());
-								m_PotentialBlocks.push_back(block);
-							}
+							const int id = m_CurrentMoveUnits[iJ].GetID();
+							if(id == iAttackingUnitID || id == guardID)
+								continue;
+							CvBlockingUnit block;
+							block.SetUnitID(id);
+							block.SetPlot(pLoopPlot);
+							block.SetDistanceToTarget(m_CurrentMoveUnits[iJ].GetMovesToTarget());
+							m_PotentialBlocks.push_back(block);
 						}
+						const int choices = (int)(m_PotentialBlocks.size() - first);
+						if(!choices)
+							return false;
+						for(size_t iJ = first; iJ < m_PotentialBlocks.size(); ++iJ)
+							m_PotentialBlocks[iJ].SetNumChoices(choices);
 					}
 				}
 			}
