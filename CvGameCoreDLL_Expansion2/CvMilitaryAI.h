@@ -13,6 +13,7 @@
 #include "SPWarLosses.h"
 #include "SPCampaignMemory.h"
 #include "SPRegroup.h"
+#include "CvCivArmies.h"
 
 struct SPMilitaryPlan;
 
@@ -201,6 +202,9 @@ public:
 	bool ShouldSPRegroup(PlayerTypes enemy) const;
 	bool IsSPRebuilding(PlayerTypes enemy) const;
 	bool IsSPResuming(PlayerTypes enemy) const;
+	bool IsSPTribeNear();
+	/// The field armies of this civilization. Every player has the object; only an AI civilization with the new war AI on has armies in it
+	CvCivArmies* GetArmies() { return &m_kArmies; }
 	int GetSPFrontStretch(CvPlot* target) const;
 	int GetSPBuildPercent(UnitTypes type, bool threatened, const CvCity& city) const;
 #if defined(MOD_API_EXTENSIONS)
@@ -234,12 +238,17 @@ public:
 
 	// Planned sieges of barbarian cities
 	static bool PlansBarbarianSieges();
+	bool IsNeededAtHome();
 	bool IsAtHome(const CvUnit& kUnit) const;
-	std::vector<int> GetCityGuards() const;
+	std::vector<int> GetCityGuards(bool bFieldArmy = false) const;
 	CvAIOperation* GetBarbarianSiege();
-	int GetNumSpareLandUnits() const;
+	int GetNumSpareLandUnits(bool bFieldArmy = false) const;
 	bool IsFreeForBarbarianSiege(const CvUnit& kUnit, const CvPlot* pMusterPlot, const std::vector<int>& viCityGuards, int iSpareLandUnits) const;
-	MultiunitFormationTypes GetBarbarianSiegeFormation(const CvPlot* pMusterPlot, int* piPower = NULL) const;
+	MultiunitFormationTypes GetBarbarianSiegeFormation(const CvPlot* pMusterPlot, int* piPower = NULL, std::vector<int>* pviUnits = NULL) const;
+
+	/// Do the land attacks of this civilization on cities of others go as field armies? Then the old operation does not start
+	bool UsesWarArmies() const;
+	void GetNavalRecruits(std::vector<int>& viUnits) const;
 
 	// Emergency purchases
 	CvUnit* BuyEmergencyUnit(UnitAITypes eUnitType, CvCity* pCity);
@@ -328,21 +337,47 @@ private:
 	void ThreatIncrease(ThreatTypes eNewThreat, ThreatTypes eOldThreat);
 	void ThreatDecrease(ThreatTypes eNewThreat, ThreatTypes eOldThreat);
 	void UpdateWars();
-	void UpdateDefenseState();
+	int UpdateDefenseState();
 	void WarStateChange(PlayerTypes ePlayer, WarStateTypes eNewWarState, WarStateTypes eOldWarState);
 	void UpdateMilitaryStrategies(const SPMilitaryPlan& plan);
 	void UpdateSPBudget(const SPMilitaryPlan& plan);
 	SPReplacementBudget::WarDemand GetSPWarDemand() const;
 	void RebuildSPArmy(const SPMilitaryPlan& plan);
-	void UpdateOperations();
+	void UpdateOperations(int iNavySize);
 	CvAIOperation* FindWarOperation(AIOperationTypes eType);
-	bool IsNeededAtHome();
-	bool FindBarbarianSiegeForce(MultiunitFormationTypes eFormation, const CvPlot* pMusterPlot, int& iPower) const;
+	bool FindBarbarianSiegeForce(MultiunitFormationTypes eFormation, const CvPlot* pMusterPlot, int& iPower, std::vector<int>* pviUnits = NULL) const;
 	bool CanReachBarbarianCity(const CvPlot* pMusterPlot, CvPlot* pTargetPlot);
 	int GetBarbarianDefense(const CvCity& kCity) const;
 	int GetBarbarianCityValue(const CvCity& kCity) const;
 	void ReviewBarbarianSiege();
-	void StartBarbarianSiege();
+	// Local to one UpdateOperations. Only a completed land choice permits a raid. Any possible or unassessed attack rules it out
+	struct RaidCheck
+	{
+		bool bLandChecked = false;
+		bool bBlocked = false;
+	};
+	void StartBarbarianSiege(RaidCheck& kRaid);
+	void StartKingHunt(const CvMilitaryTarget& kTarget, RaidCheck& kRaid);
+
+	// Field armies against other civilizations. They know of an enemy city what the game shows a human in the same place
+	typedef CvCivArmies::Target ArmyTarget;
+	int GetArmyTargetWorth(const CvCity& kCity, const CvCity& kHomeCity) const;
+	void FindArmyTargets(std::vector<ArmyTarget>& vTargets, bool bRaid = false) const;
+	int GetNumSpareForArmy() const;
+	int LandAvailableForInvasion(PlayerTypes eEnemy) const;
+	void FindArmyRecruits(const CvCity& kCenter, std::vector<int>& viUnits, bool bReinforcing = false, const CvCity* pLandingTarget = NULL);
+	bool IsNeededForOperation();
+	bool IsArmyEnemy(PlayerTypes eEnemy) const;
+	int CountFreeLandTroops() const;
+	CvMilitaryTarget FindKnownHunt();
+	CvMilitaryTarget FindKnownNavalTarget(PlayerTypes eEnemy, bool bFleet, int* piScore = NULL);
+	bool CanReinforceSiege(const CvCivArmy& kArmy) const;
+	void ReinforceSieges();
+	int OfferLanding(ArmyTarget& kTarget, const CvCity& kPort, int iNavySize);
+	bool StartWarArmy(RaidCheck& kRaid, int iNavySize);
+	bool HandOverSneakAttack(RaidCheck& kRaid);
+	void StartNavalPatrols(MilitaryAIStrategyTypes eStrategyBarbs, MilitaryAIStrategyTypes eStrategyFightAWar);
+	void FindRaid();
 	void MakeEmergencyPurchases();
 	void MakeOffensivePurchases();
 	void RequestImprovements();
@@ -393,16 +428,23 @@ private:
 	int m_iVisibleBarbarianCount;
 	int m_iRecommendedMilitarySize;
 	int m_iMandatoryReserveSize;
+	int m_iNavyReserve = -1;
 	int m_iNumLandAttacksRequested;
 	int m_iNumNavalAttacksRequested;
 	DefenseState m_eLandDefenseState;
 	DefenseState m_eNavalDefenseState;
 
-	SPWarLosses m_spWarLosses[MAX_MAJOR_CIVS];
+	// One slot for each major civilization, and the last for the tribes of barbarian kings (SPSlot)
+	enum { SP_ENEMIES = MAX_MAJOR_CIVS + 1 };
+	SPWarLosses m_spWarLosses[SP_ENEMIES];
 	SPCampaignMemory m_spCampaign;
 	SPReplacementBudget m_spBudget;
-	SPCampaignProgress m_spProgress[MAX_MAJOR_CIVS];
-	SPRegroup::Cycle m_spCycles[MAX_MAJOR_CIVS];
+	SPCampaignProgress m_spProgress[SP_ENEMIES];
+	SPRegroup::Cycle m_spCycles[SP_ENEMIES];
+	// IsSPTribeNear: the answer, and the elapsed turn it was worked out in. Not saved
+	bool m_bSPTribeNear;
+	int m_iSPTribeNearTurn;
+	CvCivArmies m_kArmies;
 };
 
 namespace MilitaryAIHelpers

@@ -2253,6 +2253,12 @@ void CvUnit::convert(CvUnit* pUnit, bool bIsUpgrade)
 		}
 	}
 
+	// An upgraded unit takes the old one's place in its field army
+	if(bIsUpgrade && pUnit->getOwner() == getOwner() && CvCivArmies::IsCommanded(*pUnit))
+	{
+		GET_PLAYER(getOwner()).GetMilitaryAI()->GetArmies()->OnUnitReplaced(pUnit->GetID(), GetID());
+	}
+
 	pUnit->kill(true);
 }
 
@@ -8239,6 +8245,11 @@ TacticalAIMoveTypes CvUnit::getTacticalMove() const
 bool CvUnit::canRecruitFromTacticalAI() const
 {
 	VALIDATE_OBJECT
+	// The unit of a field army has a master already
+	if(CvCivArmies::IsCommanded(*this))
+	{
+		return false;
+	}
 	if(m_eTacticalMove != NO_TACTICAL_MOVE)
 	{
 		return GC.GetGameTacticalMoves()->GetEntry(m_eTacticalMove)->CanRecruitForOperations();
@@ -22139,16 +22150,16 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 					}
 #endif
 
-					const PlayerTypes eOldCityOwner = pNewCity->getOwner();
-					const int iOldCityID = pNewCity->GetID();
 					// Audit the actual occupier separately from planned attacks.
 					if(GC.getLogging() && GC.getAILogging() && SP_SMART_WAR_AI_ON &&
-						GET_PLAYER(getOwner()).isMajorCiv() && !isHuman() && eOldCityOwner < MAX_MAJOR_CIVS)
+						GET_PLAYER(getOwner()).isMajorCiv() && !isHuman() && pNewCity->getOwner() < MAX_MAJOR_CIVS)
 					{
 						FILogFile* log = LOGFILEMGR.GetLog("SPConquest.csv", FILogFile::kDontTimeStamp);
 						log->Msg("%d,%d,%d,%d,%d,%d,%d", GC.getGame().getGameTurn(), getOwner(),
-							eOldCityOwner, iX, iY, GetID(), eNewOwner);
+							pNewCity->getOwner(), iX, iY, GetID(), eNewOwner);
 					}
+					const PlayerTypes eOldCityOwner = pNewCity->getOwner();
+					const int iOldCityID = pNewCity->GetID();
 					GET_PLAYER(eNewOwner).acquireCity(pNewCity, true, false); // will delete the pointer
 					pNewCity = NULL;
 					if(m_iBarbarianTribe >= 0 && pNewPlot->getPlotCity() != NULL && pNewPlot->getOwner() == getOwner())
@@ -23066,7 +23077,7 @@ int CvUnit::setDamage(int iNewValue, PlayerTypes ePlayer, float fAdditionalTextD
 				GET_PLAYER(ePlayer).GetPlayerTraits()->SetDefeatedBarbarianCampGuardType(getUnitType());
 			}
 
-			GET_PLAYER(ePlayer).DoUnitKilledCombat(NULL, getOwner(), getUnitType(), this);
+			GET_PLAYER(ePlayer).DoUnitKilledCombat(NULL, getOwner(), getUnitType(), this, iUnit);
 
 #if defined(MOD_API_UNIT_STATS)
 			if (iUnit != -1) {

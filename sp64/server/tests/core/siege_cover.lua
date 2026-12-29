@@ -60,7 +60,7 @@ GameEvents.BattleJoined.Add(function(player, id, role, city)
     if player ~= 1 or city or role ~= 0 or id ~= gun or SiegeCover.fired then return end
     local a, b = us:GetUnitByID(gun), us:GetUnitByID(guard)
     SiegeCover.fired = true
-    SiegeCover.covered = b and not b:IsDelayedDeath()
+    SiegeCover.covered = b and not b:IsDelayedDeath() and a:GetFieldArmy() == 0 and b:GetFieldArmy() == 0
         and ((a:GetX() == row[1]:GetX() and a:GetY() == row[1]:GetY())
             or (a:GetX() == row[2]:GetX() and a:GetY() == row[2]:GetY()))
         and a:GetX() == b:GetX() and a:GetY() == b:GetY()

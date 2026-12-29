@@ -9,6 +9,7 @@
 #include "CustomMods.h"
 #include "CvGameCoreDLLPCH.h"
 #include "CvBarbarianTribes.h"
+#include "CvSiegeLog.h"
 #include "CvPromotionRank.h"
 #include "CvPolicySlots.h"
 #include "CvBuildingCityAura.h"
@@ -2786,6 +2787,7 @@ static void QueueProvinceMove(CvUnit* pUnit, CvPlot* pTarget, int iProvince);
 CvCity* CvPlayer::acquireCity(CvCity* pOldCity, bool bConquest, bool bGift, bool bKeepResources, bool bIsMajorCivBuyout, bool bNoKillPunishment)
 {
 	if(pOldCity == NULL) return NULL;
+	CvSiegeLog::City(pOldCity->getOwner(), GetID(), pOldCity->GetID(), pOldCity->getX(), pOldCity->getY(), pOldCity->getPopulation());
 
 	// RAII window guard: defers empire-wide happiness/religion/corruption publishes
 	// for the whole acquisition. Guaranteed to be released on every exit path
@@ -7985,6 +7987,7 @@ void CvPlayer::unraze(CvCity* pCity)
 //	--------------------------------------------------------------------------------
 void CvPlayer::disband(CvCity* pCity)
 {
+	CvSiegeLog::City(GetID(), NO_PLAYER, pCity->GetID(), pCity->getX(), pCity->getY(), pCity->getPopulation());
 	CvPlot* pPlot = pCity->plot();
 
 	if(getNumCities() == 1)
@@ -9520,7 +9523,8 @@ void CvPlayer::found(int iX, int iY)
 }
 
 //	--------------------------------------------------------------------------------
-bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool bIgnoreCost, bool bIgnoreUniqueUnitStatus, CvString* toolTipSink) const
+/// bKingsArmy: the unit is for the army of a barbarian king (CvBarbarianTribes::IsArmyUnit)
+bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool bIgnoreCost, bool bIgnoreUniqueUnitStatus, CvString* toolTipSink, bool bKingsArmy) const
 {
 	CvUnitEntry* pUnitInfoPtr = GC.getUnitInfo(eUnit);
 	if(pUnitInfoPtr == NULL || CvLaborPower::IsWorker(eUnit))
@@ -9654,9 +9658,10 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 	}
 
 	// A barbarian king's city trains what barbarian camps may spawn, on the same terms: no resources needed, no limit of
-	// the units of one class, and the last unit of each line stays available
+	// the units of one class, and the last unit of each line stays available. A king can have an army of his own, and then
+	// only the technology of its units counts
 	const bool bBarbarianCity = isBarbarian() && CvBarbarianTribes::IsEnabled();
-	if(bBarbarianCity && !pUnitInfo.IsBarbarianCanTrait())
+	if(bBarbarianCity && !bKingsArmy && !pUnitInfo.IsBarbarianCanTrait())
 	{
 		return false;
 	}
@@ -9680,7 +9685,7 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 	}
 
 	// Obsolete Tech
-	if((TechTypes)pUnitInfo.GetObsoleteTech() != NO_TECH && !(bBarbarianCity && pUnitInfo.IsBarbarianTraitTechObsolete()))
+	if((TechTypes)pUnitInfo.GetObsoleteTech() != NO_TECH && !bKingsArmy && !(bBarbarianCity && pUnitInfo.IsBarbarianTraitTechObsolete()))
 	{
 		if(GET_TEAM(getTeam()).GetTeamTechs()->HasTech((TechTypes)(pUnitInfo.GetObsoleteTech())))
 		{
@@ -9734,7 +9739,7 @@ bool CvPlayer::canTrain(UnitTypes eUnit, bool bContinue, bool bTestVisible, bool
 		}
 
 		// Project required?
-		ProjectTypes ePrereqProject = (ProjectTypes) pUnitInfo.GetProjectPrereq();
+		ProjectTypes ePrereqProject = bKingsArmy ? NO_PROJECT : (ProjectTypes) pUnitInfo.GetProjectPrereq();
 		if(ePrereqProject != NO_PROJECT)
 		{
 			CvProjectEntry* pkProjectInfo = GC.getProjectInfo(ePrereqProject);
@@ -18167,9 +18172,22 @@ void static DoSpreadReligionAfterKilling(CvPlayer* pKillingPlayer, CvUnit* pKill
 #endif
 
 //	--------------------------------------------------------------------------------
-/// Do effects when a unit is killed in combat
-void CvPlayer::DoUnitKilledCombat(CvUnit* pKillingUnit, PlayerTypes eKilledPlayer, UnitTypes eUnitType, CvUnit* pKilledUnit)
+/// The siege log's line for a unit killed in combat. iKillerID: the unit of eKiller that did it, -1 = not known
+static void LogKill(PlayerTypes eKiller, int iKillerID, PlayerTypes eKilled, UnitTypes eUnitType, const CvUnit* pKilledUnit)
 {
+	if(!CvSiegeLog::IsOn())
+		return;
+	const CvUnit* pKiller = (iKillerID != -1) ? GET_PLAYER(eKiller).getUnit(iKillerID) : NULL;
+	CvSiegeLog::Kill(eKiller, pKiller ? pKiller->GetBarbarianTribe() : -1, eKilled, pKilledUnit ? pKilledUnit->GetBarbarianTribe() : -1,
+		eUnitType, pKilledUnit ? pKilledUnit->getX() : -1, pKilledUnit ? pKilledUnit->getY() : -1);
+}
+
+//	--------------------------------------------------------------------------------
+/// Do effects when a unit is killed in combat. pKillingUnit is NULL after most fights. iKillerID is our unit then, or -1 if none of ours did it,
+/// and only the new war AI and the siege log look at it: scripts and traits get what they always got
+void CvPlayer::DoUnitKilledCombat(CvUnit* pKillingUnit, PlayerTypes eKilledPlayer, UnitTypes eUnitType, CvUnit* pKilledUnit, int iKillerID)
+{
+	LogKill(GetID(), pKillingUnit ? pKillingUnit->GetID() : (iKillerID > 0 ? iKillerID : -1), eKilledPlayer, eUnitType, pKilledUnit);	// some callers say 0 for "nobody"
 	ICvEngineScriptSystem1* pkScriptSystem = gDLL->GetScriptSystem();
 	if(pkScriptSystem)
 	{
@@ -18196,6 +18214,18 @@ void CvPlayer::DoUnitKilledCombat(CvUnit* pKillingUnit, PlayerTypes eKilledPlaye
 		{
 			GetMilitaryAI()->RecordSPCombat(eKilledPlayer, false);
 			pKilledPlayer.GetMilitaryAI()->RecordSPCombat(GetID(), true);
+		}
+	}
+	// A civilization remembers its fights with the troops of barbarian kings, but not those with wild barbarians
+	else if(SP_SMART_WAR_AI_ON && ((isMajorCiv() && pKilledPlayer.isBarbarian()) || (isBarbarian() && pKilledPlayer.isMajorCiv())))
+	{
+		const CvUnit* pKiller = (pKillingUnit == NULL && iKillerID > 0) ? getUnit(iKillerID) : pKillingUnit;	// some callers say 0 for "nobody"
+		const CvUnit* pBarbarian = isBarbarian() ? pKiller : pKilledUnit;
+		const CvUnitEntry* casualty = GC.getUnitInfo(eUnitType);
+		if(pBarbarian != NULL && pBarbarian->GetBarbarianTribe() >= 0 && casualty && (casualty->GetCombat() > 0 || casualty->GetRangedCombat() > 0))
+		{
+			CvPlayer& kCivilization = isBarbarian() ? (CvPlayer&)pKilledPlayer : *this;
+			kCivilization.GetMilitaryAI()->RecordSPCombat(BARBARIAN_PLAYER, isBarbarian());
 		}
 	}
 	ModEvents::OnUnitKilled((PlayerTypes)GetID(), eKilledPlayer);
@@ -33052,6 +33082,8 @@ void CvPlayer::Read(FDataStream& kStream)
 
 	kStream >> m_cities;
 	kStream >> m_units;
+	if(SP_SMART_WAR_AI_ON)
+		m_pMilitaryAI->GetArmies()->OnUnitsLoaded();
 	kStream >> m_armyAIs;
 
 	{
@@ -38489,6 +38521,7 @@ void CvPlayer::DoLevyDefenseTurn()
 	for (CvUnit* pUnit = firstUnit(&iUnitLoop); pUnit != NULL; pUnit = nextUnit(&iUnitLoop))
 	{
 		if (pUnit->IsDead()) continue;
+		if (CvCivArmies::IsCommanded(*pUnit)) continue;
 		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		if (pUnit->getDomainType() != DOMAIN_LAND) continue;
@@ -38716,6 +38749,7 @@ int CvPlayer::LevyProvinceGarrison(int iProv)
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
 	{
 		if (pUnit->IsDead()) continue;
+		if (CvCivArmies::IsCommanded(*pUnit)) continue;
 		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		if (pUnit->GetProvinceLevy() >= 0) continue;
@@ -38803,6 +38837,7 @@ int CvPlayer::LevyProvinceGarrisonUpTo(int iProv, int iCount, bool bMarchToBorde
 	{
 		if (iTaken >= iCount) break;
 		if (pUnit->IsDead()) continue;
+		if (CvCivArmies::IsCommanded(*pUnit)) continue;
 		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		if (pUnit->GetProvinceLevy() >= 0) continue;
@@ -39158,6 +39193,7 @@ bool CvPlayer::LevyProvinceUnitTo(int iSourceProv, int iTargetProv)
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
 	{
 		if (pUnit->IsDead()) continue;
+		if (CvCivArmies::IsCommanded(*pUnit)) continue;
 		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		if (pUnit->GetProvinceLevy() >= 0) continue;
@@ -39409,6 +39445,7 @@ int CvPlayer::DispatchSupportToProvince(int iTargetProv, int iSourceProv, int iC
 	for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
 	{
 		if (pUnit->IsDead()) continue;
+		if (CvCivArmies::IsCommanded(*pUnit)) continue;
 		if (pUnit->HasProvinceOrder()) continue;
 		if (!pUnit->IsCombatUnit()) continue;
 		if (pUnit->IsAutomated()) continue;
@@ -40016,6 +40053,7 @@ void CvPlayer::DoProvinceMissionTurn()
 			{
 				if (iSent >= iSend) break;
 				if (pUnit->IsDead()) continue;
+				if (CvCivArmies::IsCommanded(*pUnit)) continue;
 				if (pUnit->HasProvinceOrder() || pUnit->GetProvinceTask() == PROVINCE_TASK_PLAYER) continue;
 				if (!pUnit->IsCombatUnit()) continue;
 				if (pUnit->GetProvinceLevy() >= 0) continue;
@@ -50550,6 +50588,7 @@ bool CvPlayer::ResolveDecree(int iIndex, bool bAccept)
 			for (CvUnit* pUnit = firstUnit(&iLoop); pUnit != NULL; pUnit = nextUnit(&iLoop))
 			{
 				if (!pUnit->IsCombatUnit()) continue;
+				if (CvCivArmies::IsCommanded(*pUnit)) continue;
 				if (pUnit->GetPower() > iBestPower)
 				{
 					iBestPower = pUnit->GetPower();

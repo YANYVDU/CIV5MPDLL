@@ -42,6 +42,7 @@ CvCityConnections.cpp
 CvLaborPower.cpp
 CvCitySpecializationAI.cpp
 CvCityStrategyAI.cpp
+CvCivArmies.cpp
 CvCultureClasses.cpp
 CvDangerPlots.cpp
 CvDatabaseUtility.cpp
@@ -52,6 +53,7 @@ CvDiplomacyRequests.cpp
 CvEconomicAI.cpp
 CvEmphasisClasses.cpp
 CvEspionageClasses.cpp
+CvFieldArmy.cpp
 CvFlavorManager.cpp
 CvFractal.cpp
 CvGame.cpp
@@ -99,6 +101,7 @@ CvRandom.cpp
 CvReligionClasses.cpp
 CvReplayInfo.cpp
 CvReplayMessage.cpp
+CvSiegeLog.cpp
 CvSiteEvaluationClasses.cpp
 CvStartPositioner.cpp
 cvStopWatch.cpp

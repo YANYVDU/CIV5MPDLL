@@ -82,7 +82,7 @@ its provenance. A standalone server build may have copied an older core from its
 - For tactical stacking, use the same new-game settings with two land slots and
   `--setup sp64/server/tests/core/siege_cover.lua --check sp64/server/tests/core/siege_cover.lua --steps 1`.
   This creates an isolated artillery unit, infantry guard and enemy tank and checks the
-  artillery's first attack. The guard and gun must share a plot at the time of firing.
+  artillery's first attack. The guard and gun must share a plot outside a field army.
   With `--ai-logs`, `SP10 GuardGun` records an escort reaching a gun. An artillery unit
   moving onto an existing guard does not issue an escort mission.
 - To check sieges on wartime saves with the new war AI on, run with `--ai-logs`, then use

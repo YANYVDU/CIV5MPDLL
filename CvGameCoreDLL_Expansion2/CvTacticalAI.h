@@ -12,6 +12,7 @@
 
 #include "SPSiegeHistory.h"
 #include "SPAssaultGroup.h"
+#include "SPCityEntry.h"
 
 class FDataStream;
 
@@ -781,6 +782,8 @@ public:
 	// Public routines to handle multiple unit attacks
 	// Check actual city orders, including non-tactical movement missions.
 	bool SPAdvancedAgainst(PlayerTypes enemy) const;
+	// Ask before the army decides to storm. This never records or issues an order.
+	SPCityEntry::Order SPAssessEntry(CvUnit& unit, CvCity& city);
 	bool DelaySPCityEntry(CvUnit& unit, CvCity& city, bool path);
 	void InitializeQueuedAttacks();
 	bool QueueAttack(void* pAttacker, CvTacticalTarget* pTarget, bool bRanged, bool bCityAttack);
