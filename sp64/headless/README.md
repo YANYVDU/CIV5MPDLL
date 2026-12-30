@@ -25,6 +25,8 @@ hl play --steps 30
 - **Files:** the container sees the home folder read-only, so every path is the same on both sides. A path outside of it,
   like `/tmp`, does not work. Results are in `~/sp64-headless/<checkout>-<hash>/`: `build`, `play.db`, `runs`. Each checkout has its own.
 - **Uncommitted changes** are built as they are. Linked worktrees work.
+- **Times** on an Apple M5 Pro with 4 cores: `prepare` 3 to 5 minutes, the first `build` 1.5 minutes, `build --what core` 35 seconds, 30 turns
+  on the tiny map 4 seconds and on the standard map 5 seconds.
 - **Speed:** the runs are on the disk of the Mac, so that you can read them there. `--runs /work/runs` keeps the run inside the
   container, a game is then about 20% faster. `docker exec sp64-headless ls /work/runs` shows it. Remove it yourself.
 - **To free the memory:** `docker stop sp64-headless`. The next command starts it again. This ends a game that waits for orders.
@@ -133,7 +135,9 @@ beginning of the text of each option, in whole words. It stops at the first text
 - **If the game fails**, `autosave` in the JSON is the save of the start of the last turn. Load it in the same way.
 - **`hl order <folder> --json`** prints all fields of the menu, also the land around units that need no order.
 - The game waits for up to seven days, `--timeout SECONDS` changes that. Several games can run at the same time.
-- The answers, `--stop` and the autosave need a `server.exe` that is built from a checkout with these functions.
+- Server and scripts come from `SP64_SRC`. For the core of a checkout without these functions, build it as usual, then set `SP64_SRC` to a
+  checkout that has them, `build` there once, and play with `--core <results>/build/core/CvGameCore_Expansion2.dll --db <results>/play.db`,
+  where `<results>` is the folder of the older checkout with its build.
 
 There is no menu for: starting diplomacy, accepting trades (they can only be refused), trade routes, religions after the pantheon,
 specialists, gold purchases, great people, roads, a move over several tiles, or a change of the current production or research. If
