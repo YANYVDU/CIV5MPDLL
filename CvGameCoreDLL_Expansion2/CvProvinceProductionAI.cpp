@@ -514,22 +514,32 @@ namespace
 	{
 		int units[FIELD_ROLES], dao, ports;
 		UnitTypes horse, ship;
+		bool daoRoles;
+		FieldRole Role(const CvUnitEntry& info) const
+		{
+			const FieldRole role = ProvinceRole(info);
+			if (!daoRoles || role != RIDER) return role;
+			const int infantry = GC.getInfoTypeForString("UNITCOMBAT_MELEE",true);
+			return infantry >= 0 && info.GetUnitCombatType() == infantry ? LINE : role;
+		}
 		void Add(UnitTypes type)
 		{
 			CvUnitEntry* entry = GC.getUnitInfo(type);
 			if (!entry || (entry->GetDomainType() != DOMAIN_LAND && entry->GetDomainType() != DOMAIN_SEA) ||
 				(entry->GetCombat() <= 0 && entry->GetRangedCombat() <= 0)) return;
-			++units[ProvinceRole(*entry)];
+			++units[Role(*entry)];
 			if (type == horse) ++dao;
 		}
 	};
 
 	// Count each existing or queued unit once, including units in the column.
 	// The home garrison ledger separately decides how many replacements to train.
+	bool DaoDoctrine(CvPlayer* owner);
 	FieldArmy ProvinceArmy(CvPlayer* owner, int province)
 	{
 		FieldArmy army = {};
 		army.horse = (UnitTypes)GC.getInfoTypeForString("UNIT_TIANDAO_DAO_ARMY",true);
+		army.daoRoles = army.horse != NO_UNIT && DaoDoctrine(owner);
 		army.ship = (UnitTypes)GC.getInfoTypeForString("UNIT_TIANDAO_WAR_GALLEY",true);
 		int loop = 0;
 		for (CvUnit* u = owner->firstUnit(&loop); u; u = owner->nextUnit(&loop))
@@ -645,13 +655,20 @@ namespace
 			return std::max(0,goal - guns - pending);
 		}
 
-		UnitTypes Signature(CvCity* city)
+		UnitTypes Signature(CvCity* city, const FieldArmy& army)
 		{
 			const bool port = city->isCoastal(GC.getMIN_WATER_SIZE_FOR_OCEAN());
-			const UnitTypes type = port ? ship : dao;
 			const WorkshopMix& mix = shops[city->GetID()];
-			if (2 * (port ? mix.ships : mix.dao) > mix.total) return NO_UNIT;
-			return type != NO_UNIT && city->canTrain(type) ? type : NO_UNIT;
+			const int line = army.units[LINE], riders = army.units[RIDER];
+			const int fleet = army.units[FLEET];
+			// A port can replace a lost flagship, but cannot starve the land screen.
+			const bool wantShip = port && ship != NO_UNIT && mix.ships * 2 <= mix.total &&
+				fleet < 2 * army.ports && (fleet == 0 || line >= army.ports);
+			if (wantShip && fleet == 0 && city->canTrain(ship)) return ship;
+			if (line < army.units[BATTERY] || line < riders) return NO_UNIT;
+			if (dao != NO_UNIT && mix.dao * 2 <= mix.total && army.dao * 3 <= line + riders &&
+				city->canTrain(dao)) return dao;
+			return wantShip && city->canTrain(ship) ? ship : NO_UNIT;
 		}
 	};
 
@@ -675,6 +692,24 @@ namespace
 
 	// Resource requirements distinguish heavy equipment from common manpower.
 	// canTrain is authoritative for stocks, local infrastructure and class caps.
+	// Account for queued units before assigning another workshop.
+	int DaoDemand(FieldRole role, const int* n)
+	{
+		const int line = n[LINE], front = line + n[RIDER];
+		if (!line || line < n[BATTERY] || line * 2 < front)
+			return role == LINE ? 4 : (role == RIDER ? 1 : 0);
+		if (front >= 2 && n[RIDER] * 3 < front)
+			return role == RIDER ? 4 : (role == LINE ? 1 : 0);
+		if (front >= 3 && (n[MISSILE] + n[RAIDER]) * 3 < front)
+		{
+			if (role == MISSILE) return 3;
+			if (role == RAIDER && front >= 6 && n[RAIDER] * 6 < front) return 3;
+		}
+		if (role == LINE || role == RIDER)
+			return (role == LINE) == (line * 5 <= front * 3) ? 2 : 1;
+		return 0;
+	}
+
 	UnitTypes ProvinceRecruit(CvPlayer* owner, CvCity* city, const FieldArmy& army, bool naval, bool reserveIron = false)
 	{
 		const int* count = army.units;
@@ -683,8 +718,7 @@ namespace
 		const int horse = doctrine ? GC.getInfoTypeForString("RESOURCE_HORSE",true) : -1;
 		const int iron = doctrine ? GC.getInfoTypeForString("RESOURCE_IRON",true) : -1;
 		const int infantry = doctrine ? GC.getInfoTypeForString("UNITCOMBAT_MELEE",true) : -1;
-		UnitTypes heavy = NO_UNIT;
-		int strength = -1;
+		int bestDemand = -1;
 		const int manpower = GC.getInfoTypeForString("RESOURCE_MANPOWER",true);
 		UnitTypes best = NO_UNIT;
 		int high = INT_MIN;
@@ -701,17 +735,12 @@ namespace
 			if (horse >= 0 && type != army.horse && info->GetResourceQuantityRequirement(horse) > 0) continue;
 			const int steel = iron >= 0 ? info->GetResourceQuantityRequirement(iron) : 0;
 			if (reserveIron && steel > 0 && owner->getNumResourceAvailable((ResourceTypes)iron) <= steel) continue;
-			const FieldRole role = ProvinceRole(*info);
+			const FieldRole role = army.Role(*info);
 			const int turns = city->getProductionTurnsLeft(type,0);
 			if (turns <= 0 || turns == INT_MAX) continue;
-			// Choose the strongest unlocked iron infantry for the line, including
-			// later upgrades with more than two moves. Never substitute a rider.
-			if (steel > 0 && infantry >= 0 && info->GetUnitCombatType() == infantry &&
-				info->GetRangedCombat() == 0 && info->GetCombat() > strength)
-			{
-				heavy = type;
-				strength = info->GetCombat();
-			}
+			const bool heavy = steel > 0 && infantry >= 0 &&
+				info->GetUnitCombatType() == infantry && info->GetRangedCombat() == 0;
+			const int demand = doctrine ? DaoDemand(role,count) : 0;
 			int equipment = 0;
 			for (int r = 0; r < GC.getNumResourceInfos(); ++r)
 				if (r != manpower && info->GetResourceQuantityRequirement(r) > 0) ++equipment;
@@ -730,9 +759,15 @@ namespace
 				if (need) score += 500;
 				else score -= 2000;
 			}
-			if (score > high) { high = score; best = type; }
+			if (heavy) score += 400;
+			if (demand > bestDemand || (demand == bestDemand && score > high))
+			{
+				bestDemand = demand;
+				high = score;
+				best = type;
+			}
 		}
-		return heavy != NO_UNIT ? heavy : best;
+		return best;
 	}
 
 	// Avoid a permanent militia loop when the first armory is missing.
@@ -1380,7 +1415,7 @@ void CvProvinceProductionAI::PlanProduction(int province, bool buy, bool refill)
 		if (surge && !city->getOrderQueueLength())
 		{
 			// The local defense floor is not a ceiling on wartime production.
-			UnitTypes choice = muster.Signature(city);
+			UnitTypes choice = muster.Signature(city,army);
 			const bool battery = muster.Needed(muster.land + 1) > 0;
 			if (choice == NO_UNIT && battery)
 				choice = ProvinceBattery(m_pPlayer,city);

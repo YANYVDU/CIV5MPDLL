@@ -2499,6 +2499,9 @@ public:
 	void DoProvinceMissionTurn();
 	void DoProvinceUnitOrders();
 	void DoAIProvinceMissionTurn();
+private:
+	void QueueProvinceMission(int iProv, int iType, int iX, int iY, int iDeadline, bool bCrossBorder);
+public:
 	// One-click orders: raise raid missions in every province, or rush aid to
 	// every province currently at war.
 	int LaunchGlobalRaidMissions();

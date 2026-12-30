@@ -8241,6 +8241,10 @@ TacticalAIMoveTypes CvUnit::getTacticalMove() const
 bool CvUnit::canRecruitFromTacticalAI() const
 {
 	VALIDATE_OBJECT
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// A district column must not also fill a national operation slot.
+	if (MOD_GLOBAL_SUZERAIN && GetProvinceTask() == PROVINCE_TASK_ORDER_CITY) return false;
+#endif
 	if(m_eTacticalMove != NO_TACTICAL_MOVE)
 	{
 		return GC.GetGameTacticalMoves()->GetEntry(m_eTacticalMove)->CanRecruitForOperations();

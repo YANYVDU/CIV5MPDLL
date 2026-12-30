@@ -221,7 +221,19 @@ void CvNationalMilitaryDispatcher::DoTurn(void)
 		if (!posts.empty()) HoldCampaignGains(*m_pPlayer,posts);
 	}
 	else DispatchByPriority();
-	if (m_pPlayer->isHuman() && m_pPlayer->GetProvinceCount() > 0) DispatchCityMissions();
+	if (m_pPlayer->GetProvinceCount() > 0)
+	{
+		DispatchCityMissions();
+		// The tactical and homeland passes run later this turn. Only reserve
+		// units that still belong to a valid provincial column.
+		if (!m_pPlayer->isHuman() && m_pPlayer->IsProvinceSiegeEnabled())
+		{
+			int loop = 0;
+			for (CvUnit* u = m_pPlayer->firstUnit(&loop); u; u = m_pPlayer->nextUnit(&loop))
+				if (u->GetProvinceTask() == PROVINCE_TASK_ORDER_CITY && u->getArmyID() == -1)
+					u->SetTurnProcessed(true);
+		}
+	}
 	ReturnIdleGarrison();
 	if (tactics) CvUnit::dispatchingNetMessage(previous);
 }
@@ -1992,6 +2004,7 @@ namespace
 			{
 				CvUnit* ally = owner.getUnit(column[i]);
 				if (!ally || ally->IsDead() || ally->isDelayedDeath() || ally->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY ||
+					ally->isEmbarked() || ally->GetCurrHitPoints() * 2 <= ally->GetMaxHitPoints() ||
 					ally->IsCanAttackRanged() == gun || DefenseDistance(tile,ally->plot()) > 2) continue;
 				if (!gun || DefenseDistance(ally->plot(),target) <= next) { support = true; break; }
 			}
@@ -2026,6 +2039,31 @@ namespace
 			!unit->IsBatchMark() && unit->GetProvinceLevy() < 0 && unit->getArmyID() == -1 &&
 			!unit->GetLengthMissionQueue() && unit->canMove() && !unit->isOutOfAttacks() &&
 			(unit->GetActivityType() == ACTIVITY_AWAKE || unit->GetActivityType() == ACTIVITY_HOLD);
+	}
+
+	// Give wounded members a safe step before their task is released.
+	void WithdrawWounded(CvPlayer& owner, CvUnit* u, std::set<int>& reserved)
+	{
+		if (!CampaignReady(u) || u->getDomainType() != DOMAIN_LAND || u->IsDoingPartialMove() ||
+			!u->plot() || u->plot()->isCity()) return;
+		CvCity* refuge = owner.findClosestCity(*u->plot());
+		if (!refuge || refuge->plot()->getArea() != u->plot()->getArea()) return;
+		CvPlot* safe = NULL;
+		int distance = DefenseDistance(u->plot(),refuge->plot());
+		for (int dir = 0; dir < NUM_DIRECTION_TYPES; ++dir)
+		{
+			CvPlot* next = plotDirection(u->getX(),u->getY(),(DirectionTypes)dir);
+			if (!next || next->isWater() || !next->isVisible(owner.getTeam()) ||
+				next->getNumUnits() || reserved.count(next->GetPlotIndex()) ||
+				owner.GetPlotDanger(*next) > 0 || !u->canMoveInto(*next,CvUnit::MOVEFLAG_DESTINATION)) continue;
+			const int d = DefenseDistance(next,refuge->plot());
+			if (d < distance) { safe = next; distance = d; }
+		}
+		if (safe)
+		{
+			reserved.insert(safe->GetPlotIndex());
+			u->PushMission(CvTypes::getMISSION_MOVE_TO(),safe->getX(),safe->getY(),CvUnit::MOVEFLAG_STAY_ON_LAND);
+		}
 	}
 
 	// When no advance is possible, a waiting battery may still
@@ -2107,7 +2145,7 @@ namespace
 }
 
 // Defense has first choice of idle units. Preserve the origin on each march.
-// Only an explicit human city order enables this code, never the global raid button.
+// Only validated city missions may draw troops, never a barbarian raid.
 void CvNationalMilitaryDispatcher::DispatchCityMissions()
 {
 	CvPlayer& owner = *m_pPlayer;
@@ -2161,7 +2199,8 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 			owner.SetProvinceMissionStateAt(p,s,2);
 			continue;
 		}
-		if (!enabled || owner.IsCapitalProvince(p) || owner.GetProvinceAutonomy(p) != 2 ||
+		if (!enabled || (!owner.isHuman() && !owner.IsProvincePlanningEnabled()) ||
+			owner.IsCapitalProvince(p) || owner.GetProvinceAutonomy(p) != 2 ||
 			owner.GetProvinceCityCount(p) <= 0 || !tile || id < 0 || id >= MAX_MAJOR_CIVS ||
 			!GET_TEAM(owner.getTeam()).isAtWar(GET_PLAYER((PlayerTypes)id).getTeam()) ||
 			now > owner.GetProvinceMissionFieldAt(p,s,3) || !owner.GetProvinceMissionFieldAt(p,s,5) ||
@@ -2170,7 +2209,9 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 			owner.SetProvinceMissionStateAt(p,s,3);
 			continue;
 		}
-		if (type == 3)
+		// A computer column uses the same covered advance, but its single
+		// objective cannot authorize pursuit into a second city.
+		if (type == 3 || !owner.isHuman())
 		{
 			campaign.insert(p);
 			if (urgent[p]) aid[tile->GetPlotIndex()] = urgent[p];
@@ -2182,6 +2223,8 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 	typedef std::vector<int> UnitIDs;
 	typedef std::map<int, UnitIDs> Columns;
 	Columns groups;
+	std::set<int> reserved;
+	UnitIDs wounded;
 	std::vector<UnitIDs> pool(count);
 	std::vector<int> deployed(count,0);
 	int loop = 0;
@@ -2195,12 +2238,17 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 				if (orders[k].province == source && orders[k].index == u->GetTaskPriority()) { valid = true; break; }
 			// A close breach recalls local reserves. Do not strand a battery
 			// already screened at the objective by cancelling its escort.
-			if (!valid || source < 0 || source >= count || !u->plot() || u->GetCurrHitPoints() * 2 <= u->GetMaxHitPoints() ||
+			if (!valid || source < 0 || source >= count || !u->plot() ||
 				(emergency[source] && HomeGround(owner,u->plot()) &&
 				 DefenseDistance(u->plot(), GC.getMap().plotByIndex(u->GetTaskPriority())) > 2) ||
 				u->GetProvinceLevy() >= 0 || u->IsAutomated() || u->getArmyID() != -1)
 			{
 				u->CancelProvinceOrder(false);
+				continue;
+			}
+			if (u->GetCurrHitPoints() * 2 <= u->GetMaxHitPoints())
+			{
+				wounded.push_back(u->GetID());
 				continue;
 			}
 			groups[u->GetTaskPriority()].push_back(u->GetID());
@@ -2221,6 +2269,7 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 				++defending[p];
 			continue;
 		}
+		if (!owner.isHuman() && (u->TurnProcessed() || u->AI_getUnitAIType() == UNITAI_EXPLORE)) continue;
 		if (orders.empty() || !IsUnitAvailable(u) || !AvailableGuard(u) || (u->isNoCapture() && !u->IsCanAttackRanged()) ||
 			u->GetCurrHitPoints() * 4 < u->GetMaxHitPoints() * 3) continue;
 		CvCity* home = owner.findClosestCity(*u->plot());
@@ -2235,6 +2284,19 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 			continue;
 		}
 		pool[p].push_back(u->GetID());
+	}
+	// Resolve by ID outside the unit iterator as movement may kill a unit.
+	for (size_t i = 0; i < wounded.size(); ++i)
+	{
+		CvUnit* u = owner.getUnit(wounded[i]);
+		if (!u || u->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY) continue;
+		WithdrawWounded(owner,u,reserved);
+		u = owner.getUnit(wounded[i]);
+		if (u && u->GetProvinceTask() == PROVINCE_TASK_ORDER_CITY)
+		{
+			if (!owner.isHuman() && u->hasMoved()) u->SetTurnProcessed(true);
+			u->CancelProvinceOrder(false);
+		}
 	}
 	if (orders.empty()) return;
 	const int keep = std::max(1, GC.getDefineINT("SUZERAIN_DISPATCH_MIN_GARRISON_PER_CITY", false));
@@ -2356,7 +2418,6 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 		owner.SetProvinceMissionStateAt(o.province,o.slot,deployed[o.province] ? 1 : 4);
 	}
 
-	std::set<int> reserved;
 	for (Columns::iterator it = groups.begin(); it != groups.end(); ++it)
 	{
 		CvPlot* tile = GC.getMap().plotByIndex(it->first);
@@ -2385,6 +2446,8 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 			CvUnit* u = owner.getUnit(ids[i]);
 			if (!u || u->IsDead() || u->isDelayedDeath() || u->IsCanAttackRanged() || u->isNoCapture() ||
 				u->isOnlyDefensive() || u->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY) continue;
+			if (u->isEmbarked() || u->getDomainType() != DOMAIN_LAND ||
+				u->GetCurrHitPoints() * 2 <= u->GetMaxHitPoints()) continue;
 			++melee;
 			if (campaign.count(u->GetTaskProvince())) followThrough = true;
 			if (DefenseDistance(u->plot(),tile) <= 3) ++screens;
@@ -2432,15 +2495,21 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 						ProtectFooting(owner,v,v->plot(),enemy);
 				}
 			}
-			if (step == 5) { screens = 0; fire = false; }
-			if ((step == 4 || step == 5) && !screens)
+			if (step == 5) fire = false;
+			if (step == 4 || step == 5)
+			{
+				screens = 0;
 				for (size_t j = 0; j < ids.size(); ++j)
 				{
 					CvUnit* escort = owner.getUnit(ids[j]);
-					if (escort && campaign.count(escort->GetTaskProvince()) && !escort->IsDead() && !escort->isDelayedDeath() &&
+					if (escort && (step == 4 || campaign.count(escort->GetTaskProvince())) &&
+						!escort->IsDead() && !escort->isDelayedDeath() &&
+						escort->getDomainType() == DOMAIN_LAND && !escort->isEmbarked() &&
+						escort->GetCurrHitPoints() * 2 > escort->GetMaxHitPoints() &&
 						!escort->IsCanAttackRanged() && !escort->isNoCapture() && !escort->isOnlyDefensive() &&
 						escort->GetProvinceTask() == PROVINCE_TASK_ORDER_CITY && DefenseDistance(escort->plot(),tile) <= 3) ++screens;
 				}
+			}
 			if (phase == 1 && screens && tile->isVisible(owner.getTeam()) && !tile->isFighting() &&
 				GET_TEAM(owner.getTeam()).isAtWar(GET_PLAYER(enemy).getTeam()))
 			{
@@ -2507,7 +2576,8 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 							continue;
 						}
 					}
-					const bool waitForEscort = ranged && !screens && DefenseDistance(u->plot(),tile) <= 3;
+					const bool waitForEscort = ranged && u->getDomainType() == DOMAIN_LAND &&
+						!screens && DefenseDistance(u->plot(),tile) <= 3;
 					if (!waitForEscort && (AdvanceColumn(owner,u,tile,enemy,reserved) ||
 						(extended && BoundForward(owner,u,tile,enemy,ids,reserved)))) continue;
 					if (ranged && (!extended || !CanCover(u,u->plot(),tile) || !screens))

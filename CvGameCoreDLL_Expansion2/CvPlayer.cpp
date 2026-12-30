@@ -39679,6 +39679,13 @@ int CvPlayer::GetProvinceMissionField(int iProv, int iField) const
 
 void CvPlayer::SetProvinceMission(int iProv, int iType, int iX, int iY, int iDeadline, bool bCrossBorder)
 {
+	// Scripted city orders remain exclusive to the human commander.
+	if (!MOD_GLOBAL_SUZERAIN || (iType >= 2 && !isHuman())) return;
+	QueueProvinceMission(iProv,iType,iX,iY,iDeadline,bCrossBorder);
+}
+
+void CvPlayer::QueueProvinceMission(int iProv, int iType, int iX, int iY, int iDeadline, bool bCrossBorder)
+{
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	if (iProv < 0 || iProv >= GetProvinceCount()) return;
 	if (IsCapitalProvince(iProv)) return;
@@ -39686,7 +39693,7 @@ void CvPlayer::SetProvinceMission(int iProv, int iType, int iX, int iY, int iDea
 	if (iType == 2 || iType == 3)
 	{
 		// A province may only engage a city explicitly authorized in an existing war.
-		if (!isHuman() || !IsProvinceSiegeEnabled() || GetProvinceAutonomy(iProv) != 2 ||
+		if (!IsProvinceSiegeEnabled() || GetProvinceAutonomy(iProv) != 2 ||
 			!bCrossBorder || iDeadline <= GC.getGame().getGameTurn()) return;
 		CvPlot* tile = GC.getMap().plot(iX, iY);
 		if (!tile || tile->getX() != iX || tile->getY() != iY || !tile->isVisible(getTeam())) return;
@@ -40000,6 +40007,49 @@ int CvPlayer::ReinforceAllWarProvinces()
 void CvPlayer::DoAIProvinceMissionTurn()
 {
 	if (!MOD_GLOBAL_SUZERAIN) return;
+	// AI districts only support current wars. Select a visible local city
+	// and authorize one objective, never an open-ended human campaign.
+	if (!isHuman() && IsProvinceSiegeEnabled() && IsProvincePlanningEnabled())
+	{
+		for (int p = 0; p < GetProvinceCount(); ++p)
+		{
+			if (IsCapitalProvince(p) || GetProvinceAutonomy(p) != 2 || !GetProvinceWar(p)) continue;
+			bool assigned = false;
+			for (int k = 0; k < GetProvinceMissionCount(p); ++k)
+			{
+				const int state = GetProvinceMissionFieldAt(p,k,4);
+				if (GetProvinceMissionFieldAt(p,k,0) >= 2 && state != 2 && state != 3) assigned = true;
+			}
+			if (assigned) continue;
+			CvCity* objective = NULL;
+			int best = INT_MAX;
+			for (int id = 0; id < MAX_MAJOR_CIVS; ++id)
+			{
+				CvPlayer& enemy = GET_PLAYER((PlayerTypes)id);
+				if (!enemy.isAlive() || !GET_TEAM(getTeam()).isAtWar(enemy.getTeam())) continue;
+				int cities = 0;
+				for (CvCity* target = enemy.firstCity(&cities); target; target = enemy.nextCity(&cities))
+				{
+					if (!target->plot()->isVisible(getTeam())) continue;
+					int homes = 0;
+					for (CvCity* home = firstCity(&homes); home; home = nextCity(&homes))
+					{
+						if (GetCityProvince(home->GetID()) != p || home->plot()->getArea() != target->plot()->getArea()) continue;
+						const int distance = plotDistance(home->getX(),home->getY(),target->getX(),target->getY());
+						if (distance > 15) continue;
+						const int score = 100 * distance - 100 * target->getDamage() / std::max(1,target->GetMaxHitPoints());
+						if (score < best) { best = score; objective = target; }
+					}
+				}
+			}
+			if (objective)
+			{
+				const int turns = SuzerainDefineInt("SUZERAIN_AI_RAID_DEADLINE_TURNS");
+				if (turns > 0)
+					QueueProvinceMission(p,2,objective->getX(),objective->getY(),GC.getGame().getGameTurn()+turns,true);
+			}
+		}
+	}
 	// Human players may opt in so autonomous provinces hunt barbarians on
 	// their own instead of waiting for a manual order.
 	if (isHuman() && SuzerainDefineInt("SUZERAIN_AUTO_RAID_MISSIONS_HUMAN") <= 0) return;
