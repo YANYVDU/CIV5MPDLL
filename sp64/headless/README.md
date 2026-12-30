@@ -95,29 +95,46 @@ by the AI of the game. Your side has no autoplay.
 ```sh
 hl play --player external --steps 20 --spec <checkout>/sp64/server/specs/continents-standard-fixed-seed.json --sp-lua "<Super Power>"
 hl order <folder> --pick SEQ CHOICE     # one order, returns with the next menu
+hl order <folder> --do "move 16385 (10,33)" "skip 24578" "research TECH_POTTERY" end      # several orders by their text
 hl order <folder>                       # the open menu again
 hl order <folder> --stop                # save the game in this turn and end it
 ```
 
-`play` starts the game in the background and prints its folder and the first menu. `SEQ` is the number in the line
-`seq N, choose one:`, `CHOICE` the number in front of an option. A wrong or old number changes nothing and gives exit code 1.
+`play` starts the game in the background and prints its folder and the first menu. `<checkout>` is the one of `SP64_SRC`.
+`SEQ` is the number in the line `seq N, choose one:`, `CHOICE` the number in front of an option. A wrong or old number changes
+nothing and gives exit code 1. **The numbers of the options change after every order.** For several orders at once use `--do` with the
+beginning of the text of each option, in whole words. It stops at the first text that does not fit exactly one option, and says which.
 
-- **The menu** shows only what your civilization sees. First the state of the turn, your cities and units, then the options.
-  Every unit with moves left needs an order: `move` one tile, `found` a city, `build`, `attack`, `shoot`, or `skip` for this turn.
-  A move names the tile it leads to, `reveals N` counts the unknown tiles around it, and `can improve it` marks work for a
-  worker. A city that makes nothing offers `train` and `construct`, and without a current research there are `research` options.
-- **`end`** ends the turn. It appears only when nothing is left to choose. North is y + 1. In odd rows (y) tiles are half a tile further east.
+- **The menu** shows only what your civilization sees. First the state of the turn, your cities and units, then the options:
+
+  | Option | Meaning |
+  |---|---|
+  | `move`, `attack` | go one tile, or attack the enemy on it. A move names the tile, `reveals N` counts the unknown tiles around it, `can improve it` marks work for a worker |
+  | `shoot`, `bombard` | ranged attack of a unit, of a city |
+  | `found`, `build`, `promote` | found a city, improve the tile, take a promotion |
+  | `skip` | nothing more this turn. A damaged unit heals. It gets no other order in this turn |
+  | `train`, `construct` | for a city that makes nothing, with the turns that it takes |
+  | `research`, `free_tech`, `branch`, `policy`, `pantheon` | when there is something to choose. `branch` opens a policy tree |
+  | `answer` | a leader of the AI wants something. The line `leader ...` says what. Answer first, then the other options come back |
+  | `end` | ends the turn. It appears only when nothing is left to choose |
+
+- **After `end`** the menu can still show the same turn, for example when an enemy comes near a worker and stops its work. Give the orders and `end` again.
+- **Units:** `moves` counts tiles of flat land, below 0 after rough land. A unit that builds has no options until it is finished.
+  Enemies are shown as `[type of owner strength damage]`. `owner` is a player: 0 is you, 63 the barbarians, 22 to 62 are city-states.
+- **The map:** north is y + 1. In odd rows (y) tiles are half a tile further east.
+- **Nothing reports events.** Compare your units, gold and cities with the last menu to see losses, ruins and rewards.
 - **`--sp-lua`** runs the gameplay scripts of Super Power, its project folder is the same as for `database --mod`. Without it the
   game has only the rules of the database and of the DLL.
 - **At the end**, after `--steps` turns or `--stop`, the last call prints the line of JSON of `play`. `orders` is the journal of
   all orders and `checkpoint` the save. Go on with `hl play --player external --load <checkpoint> --steps 20 --sp-lua "<Super Power>"`.
+- **If the game fails**, `autosave` in the JSON is the save of the start of the last turn. Load it in the same way.
 - **`hl order <folder> --json`** prints all fields of the menu, also the land around units that need no order.
 - The game waits for up to seven days, `--timeout SECONDS` changes that. Several games can run at the same time.
-- `--stop` needs a `server.exe` that is built from a checkout with this function. With an older one the game ends without a save.
+- The answers, `--stop` and the autosave need a `server.exe` that is built from a checkout with these functions.
 
-There is no menu for diplomacy, trade routes, religions after the pantheon, specialists, gold purchases, great people, roads,
-a move over several tiles, or a change of the current production or research. If the game demands such a choice before the end of
-the turn, the run fails and says `unsupported end-turn blocker`.
+There is no menu for: starting diplomacy, accepting trades (they can only be refused), trade routes, religions after the pantheon,
+specialists, gold purchases, great people, roads, a move over several tiles, or a change of the current production or research. If
+the game demands such a choice before the end of the turn, the run fails and says `unsupported end-turn blocker`.
 
 ## Compare two builds
 

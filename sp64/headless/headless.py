@@ -7,7 +7,7 @@
     headless.py play --steps N [...]            play and check a game, prints one line of JSON, exit code 0 if it passed
  and with --player external:
                                                 play the human side: the game waits, this returns with the first menu
-    headless.py order FOLDER [--pick SEQ CHOICE | --stop]
+    headless.py order FOLDER [--pick SEQ CHOICE | --do TEXT ... | --stop]
                                                 read the menu, choose, or save and end such a game
     headless.py compare RUN_A RUN_B             the first turn in which two runs with --setup turns.lua differ
 
@@ -219,7 +219,7 @@ def start_external(command, env, runs):
     os.replace(out.name, folder / RESULT)
     (folder / PROCESS).write_text(str(game.pid))
     print(f'headless: the game waits for orders in {folder}', file=sys.stderr, flush=True)
-    return order(argparse.Namespace(folder=folder, pick=None, stop=False, wait=120, json=False))
+    return order(argparse.Namespace(folder=folder, pick=None, do=None, stop=False, wait=120, json=False))
 
 
 def order(a):
@@ -228,7 +228,7 @@ def order(a):
     if not result.is_file():
         fail(f'{a.folder} is not the folder of a game with --player external')
     command = [sys.executable, OWN / 'sp64' / 'server' / 'player_order.py', a.folder, '--wait', str(a.wait)] + ([] if a.json else ['--brief'])
-    command += ['--pick', *map(str, a.pick)] if a.pick else ['--stop'] if a.stop else []
+    command += ['--pick', *map(str, a.pick)] if a.pick else ['--do', *a.do] if a.do else ['--stop'] if a.stop else []
     r = subprocess.run(list(map(str, command)), capture_output=True, text=True)
     process = int((a.folder / PROCESS).read_text())
     if r.returncode == 0 and '"finished": true' not in r.stdout:
@@ -282,6 +282,7 @@ def main():
     p.add_argument('folder', type=Path, help='the folder that "play --player external" printed')
     group = p.add_mutually_exclusive_group()
     group.add_argument('--pick', nargs=2, type=int, metavar=('SEQ', 'CHOICE'), help='seq of the menu, number of the option from 1')
+    group.add_argument('--do', nargs='+', metavar='TEXT', help='options by the start of their text, one after another')
     group.add_argument('--stop', action='store_true', help='save the game in this turn and end it')
     p.add_argument('--wait', type=float, default=60, help='seconds to wait for the next menu')
     p.add_argument('--json', action='store_true', help='the whole menu as JSON, also the land around every unit')

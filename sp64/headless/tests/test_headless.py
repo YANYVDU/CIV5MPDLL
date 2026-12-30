@@ -158,7 +158,7 @@ class ExternalPlayer(unittest.TestCase):
             done = types.SimpleNamespace(returncode=server[0], stdout=server[1], stderr='no menu yet\n')
             out = io.StringIO()
             with mock.patch.object(subprocess, 'run', return_value=done), redirect_stdout(out), redirect_stderr(io.StringIO()):
-                code = headless.order(types.SimpleNamespace(folder=folder, wait=1, **{'pick': None, 'stop': False, 'json': False, **options}))
+                code = headless.order(types.SimpleNamespace(folder=folder, wait=1, **{'pick': None, 'do': None, 'stop': False, 'json': False, **options}))
             return code, out.getvalue()
 
     def test_result_at_the_end(self):
