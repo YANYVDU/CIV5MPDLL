@@ -1,5 +1,5 @@
 -- Runs in a private run directory. The outside controller can only select an
--- index in the current menu. Never evaluate commands or Lua from its replies.
+-- index in the current menu, or 0 to stop. Never evaluate commands or Lua from its replies.
 local inspect = dofile("../player_options.lua")
 
 local function json(value)
@@ -125,7 +125,7 @@ return function(mode)
         end
         seq = seq + 1
         local i = choose(s, options, seq)
-        local order = assert(options[i], "invalid selection for decision " .. seq)
+        local order = i == 0 and {kind = "stop"} or assert(options[i], "invalid selection for decision " .. seq)
         local kind = order.kind
         if kind == "attack" or kind == "shoot" then
             order.attacks = Players[s.player]:GetUnitByID(order.id):GetNumAttacksMadeThisTurn()
@@ -145,6 +145,6 @@ return function(mode)
             PlayerOrder(kind, order.id, order.item)
         end
         last = nil
-        if kind ~= "end" then last = order end
+        if kind ~= "end" and kind ~= "stop" then last = order end
     end
 end

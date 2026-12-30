@@ -173,7 +173,10 @@ python sp64/server/check_core.py @common --spec "$t/germany.json" --setup "$t/sp
 ```powershell
 python sp64/server/player_order.py $folder
 python sp64/server/player_order.py $folder --pick 1 1
+python sp64/server/player_order.py $folder --stop
 ```
+
+`--stop` saves the game in the current turn and ends the run as after its last turn. `--brief` prints the menu as short text.
 
 Each call returns the pending JSON menu (`seq`, `state`, `options`) or a completion signal.
 Check the launcher's exit status and final JSON for success. The controller only needs this menu.

@@ -1085,6 +1085,8 @@ namespace
 		return true;
 	}
 
+	int GameTurn();
+
 	int PlayerOrder(lua_State* L)
 	{
 		if(s_bOrdered)
@@ -1092,6 +1094,11 @@ namespace
 		const char* kind = luaL_checkstring(L, 1);
 		if(!strcmp(kind, "end"))
 			s_bEnded = true;
+		else if(!strcmp(kind, "stop"))
+		{
+			s_iTargetTurn = GameTurn();	// end the run in this turn, with the usual summary and save
+			Report("PLAYER: stopped at turn %d", s_iTargetTurn);
+		}
 		else
 		{
 			const int id = luaL_checkint(L, 2);
@@ -1265,6 +1272,8 @@ namespace
 		{
 			if(s_eHuman != NO_PLAYER && !s_bEnded && !PlayerStep(iTurn, lastEndTurn))
 				break;
+			if(iTurn >= s_iTargetTurn)
+				break;	// the controller stopped the run
 			if(!OneUpdate())
 			{
 				Fail("exception in Update");
