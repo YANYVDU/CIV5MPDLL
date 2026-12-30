@@ -80,6 +80,7 @@ def main(packages):
     env = {k: v for k, v in os.environ.items() if k.startswith('SP64_')}
     env.update(SP64_SRC=SRC, SP64_WORK='/work', SP64_OUT=checkout_folder(), SP64_CORES=CORES, PYTHONUTF8='1',
                PYTHONDONTWRITEBYTECODE='1', SP64_DATA=data,
+               SP64_DB_KEEP_LOCK=os.environ.get('SP64_DB_KEEP_LOCK') or '1',  # fewer requests to the shared folder
                # the files belong to the user of the Mac, and their times and numbers differ in the container
                GIT_OPTIONAL_LOCKS='0', GIT_CONFIG_COUNT='2', GIT_CONFIG_KEY_0='safe.directory', GIT_CONFIG_VALUE_0='*',
                GIT_CONFIG_KEY_1='core.checkStat', GIT_CONFIG_VALUE_1='minimal')

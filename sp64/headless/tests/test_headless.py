@@ -130,6 +130,15 @@ class Runs(unittest.TestCase):
         with mock.patch.dict(os.environ, DISPLAY=':0'):
             self.assertNotIn('DISPLAY', wine.environment())
 
+    def test_only_a_switch_keeps_the_lock_of_the_database(self):
+        for value, last in (('1', 'db_keep_lock=1'), ('0', 'db=Z:\\r\\a.db'), ('', 'db=Z:\\r\\a.db')):
+            with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, SP64_DB_KEEP_LOCK=value, WINEPREFIX=f'{d}/wine'), \
+                    mock.patch.object(wine, 'program', lambda: 'wine'), mock.patch.object(subprocess, 'run'):
+                config = Path(d) / 'server.cfg'
+                config.write_text('turns=1\ndb=/r/a.db\n')
+                wine.run(['server.exe', '--config', str(config)])
+                self.assertEqual(config.read_text().splitlines()[-1], last)
+
 
 class Compiler(unittest.TestCase):
     def test_sources_below_users_are_no_option(self):

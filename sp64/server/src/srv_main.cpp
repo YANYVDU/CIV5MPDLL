@@ -536,6 +536,13 @@ namespace
 			Fail("cannot open the gameplay database");
 			return;
 		}
+		// SQLite locks and unlocks the file for every query. Under Wine that took a third of a game. Only this connection
+		// uses the run's copy, so it can keep the lock (sp64/headless/wine.py sets the key).
+		if(CfgInt("db_keep_lock", 0) != 0 && !s_pDb->Execute("PRAGMA locking_mode=EXCLUSIVE"))
+		{
+			Fail("cannot keep the lock of the gameplay database");
+			return;
+		}
 		// Issue 2802: the localization database attached as the EXE attaches it (direct mode: only with loc_attach=1;
 		// the 32-bit headless reference attaches nothing).
 		if(!LocAttachGameDb(*s_pDb, NULL, why))
