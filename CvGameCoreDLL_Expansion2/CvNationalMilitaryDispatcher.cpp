@@ -1686,6 +1686,30 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 		if (commit > 0 && commit < 100) budget[sea] = budget[sea] * commit / 100;
 	}
 
+	// A new AI push needs two idle guards per city above the local
+	// defense floor. Once marching, those troops leave the idle pool.
+	// Keep the same approach protected until the order stops advancing.
+	std::vector<CvPlot*> objectives(count, NULL);
+	bool hasObjective = false;
+	if (!owner.isHuman() && owner.IsProvincePlanningEnabled() && owner.IsProvinceSiegeEnabled())
+	{
+		const SiegeSlots active = ActiveCityOrders(owner,false);
+		for (SiegeSlots::const_iterator it = active.begin(); it != active.end(); ++it)
+		{
+			const int p = it->first, slot = it->second;
+			const int cities = owner.GetProvinceCityCount(p);
+			if (cities <= 0 || (owner.GetProvinceMissionFieldAt(p,slot,4) != 1 &&
+				land[p] < floor[p] + 2 * cities)) continue;
+			CvPlot* goal = GC.getMap().plot(owner.GetProvinceMissionFieldAt(p,slot,1),
+				owner.GetProvinceMissionFieldAt(p,slot,2));
+			if (goal && goal->isVisible(owner.getTeam()))
+			{
+				objectives[p] = goal;
+				hasObjective = true;
+			}
+		}
+	}
+
 	// A distant contact can use a stationary volley, but it must not
 	// draw the expedition away from its axis before muster.
 	std::set<int> campaigning;
@@ -1849,6 +1873,10 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 				if (committed[i] >= task.iUnitsNeeded || (pass && budget[sea] <= 0) ||
 					task.pTarget->isFighting() || !VisibleInvaders(owner, task.pTarget)) continue;
 
+				// Allow immediate strikes and relief of a threatened city. A distant
+				// patrol must not spend the moves of a unit already at the siege.
+				CvCity* home = !sea && hasObjective ? owner.findClosestCity(*task.pTarget) : NULL;
+				const bool distant = home && DefenseDistance(home->plot(),task.pTarget) > 2;
 				const LocalTasks& local = fronts[task.pTarget->GetPlotIndex()];
 				typedef std::pair<int, int> Rank;
 				std::vector<std::pair<Rank, int> > shortlist;
@@ -1864,6 +1892,8 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 					// Keep the last city defender in place, but allow it to fire.
 					const bool anchor = !sea && unit->plot()->isCity() && unit->plot()->getNumDefenders(owner.GetID()) <= 1;
 					if (!anchor || unit->IsCanAttackRanged()) ConsiderStrike(unit, g.source, task.pTarget, plan);
+					CvPlot* goal = objectives[g.source];
+					if (distant && goal && !unit->plot()->isCity() && DefenseDistance(unit->plot(),goal) <= 3) continue;
 					if (anchor || unit->isOutOfAttacks()) continue;
 					if (!sea && muster.count(g.source))
 					{
@@ -2127,6 +2157,14 @@ namespace
 
 	// Estimate only attacks that the column can actually launch this turn.
 	// A coordinated breach may justify an uneven trade, never a suicide.
+	// Apply the same risk limit when planning a volley and committing a
+	// non-lethal melee attack. Preserve more of a delegated player's force.
+	bool CanSustainBreach(CvUnit* unit, int hit, int loss, bool delegated)
+	{
+		return hit > 0 && unit->GetCurrHitPoints() - loss > unit->GetMaxHitPoints()/2 &&
+			(!delegated || 3 * hit >= 2 * loss);
+	}
+
 	int BreachDamage(CvUnit* unit, CvCity* city, int& loss)
 	{
 		if (!CampaignReady(unit) || unit->GetProvinceTask() != PROVINCE_TASK_ORDER_CITY ||
@@ -2421,7 +2459,23 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 	for (Columns::iterator it = groups.begin(); it != groups.end(); ++it)
 	{
 		CvPlot* tile = GC.getMap().plotByIndex(it->first);
-		const UnitIDs& ids = it->second;
+		UnitIDs& ids = it->second;
+		// Order the AI column by movement left after a direct approach.
+		// This is a priority estimate. Actual moves still require a legal path.
+		if (!owner.isHuman() && ids.size() > 1)
+		{
+			const int cost = GC.getMOVE_DENOMINATOR();
+			std::stable_sort(ids.begin(),ids.end(),[&owner,tile,cost](int a, int b)
+			{
+				CvUnit* x = owner.getUnit(a);
+				CvUnit* y = owner.getUnit(b);
+				const bool validX = x && x->plot();
+				const bool validY = y && y->plot();
+				if (!validX || !validY) return validX && !validY;
+				return x->getMoves() - cost * DefenseDistance(x->plot(),tile) >
+					y->getMoves() - cost * DefenseDistance(y->plot(),tile);
+			});
+		}
 		if (ids.empty()) continue;
 		PlayerTypes enemy = NO_PLAYER;
 		for (size_t k = 0; k < orders.size(); ++k)
@@ -2491,7 +2545,9 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 						if (step == 7 && CanCover(v,v->plot(),tile) && fire) continue;
 						ClearApproach(owner,v,tile,enemy);
 					}
-					else if (DefenseDistance(v->plot(),tile) > 1)
+					// Let mobile AI units try to advance before a local skirmish.
+					// A failed advance still gets a chance to protect its position.
+					else if (DefenseDistance(v->plot(),tile) > (owner.isHuman() ? 1 : std::max(2,v->baseMoves())))
 						ProtectFooting(owner,v,v->plot(),enemy);
 				}
 			}
@@ -2527,7 +2583,10 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 						{
 							int loss = 0;
 							const int hit = BreachDamage(unit,city,loss);
-							if (unit->GetCurrHitPoints() - loss > unit->GetMaxHitPoints()/3 || breach + hit >= hp)
+							if (hit <= 0) continue;
+							const int left = unit->GetCurrHitPoints() - loss;
+							if (CanSustainBreach(unit,hit,loss,owner.isHuman()) ||
+								(hit >= loss && left > unit->GetMaxHitPoints()/3) || breach + hit >= hp)
 								breach += hit;
 						}
 						else if (unit->canRangeStrikeAt(x,y,true,false))
@@ -2536,7 +2595,9 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 							if (hit > std::max(1,city->GetMaxHitPoints()/50)) salvo += hit;
 						}
 					}
-					fire = salvo > city->GetHealingPerTurn() || salvo + breach >= hp;
+					// Count safe melee hits towards net progress, including when no
+					// battery can beat the healing rate on its own.
+					fire = salvo + breach > city->GetHealingPerTurn() || salvo + breach >= hp;
 				}
 			}
 			for (size_t i = 0; i < ids.size(); ++i)
@@ -2620,7 +2681,7 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 							combined += hit;
 					}
 				}
-				if (combined >= hp || dealt >= loss)
+				if (combined >= hp || dealt >= loss || (fire && CanSustainBreach(u,dealt,loss,owner.isHuman())))
 					u->PushMission(CvTypes::getMISSION_MOVE_TO(),x,y,CvUnit::MOVEFLAG_STAY_ON_LAND);
 			}
 		}
