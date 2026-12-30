@@ -13165,14 +13165,6 @@ void CvGame::DoTestConquestVictory()
 
 	CvAssertMsg(iNumOriginalCapitals > 0, "No one controls an original capital. This is wrong.");
 
-#if defined(MOD_GLOBAL_SUZERAIN)
-	// Count vassal capitals only under the legacy rules. Otherwise submission
-	// could trigger conquest even with the overlord victory switched off.
-	const bool bCountVassalCapitals = MOD_GLOBAL_SUZERAIN &&
-		GC.getInfoTypeForString("VICTORY_TIANXIA_GONGZHU", true) == NO_VICTORY &&
-		GC.getInfoTypeForString("VICTORY_WANGUO_LAICHAO", true) == NO_VICTORY;
-#endif
-
 	// find out if any team controls all the capitals
 	for(int iTeamLoop = 0; iTeamLoop < MAX_CIV_TEAMS; iTeamLoop++)
 	{
@@ -13196,7 +13188,8 @@ void CvGame::DoTestConquestVictory()
 					}
 
 #if defined(MOD_GLOBAL_SUZERAIN)
-					if (bCountVassalCapitals && GET_PLAYER(eLoopPlayer).HasAnyVassal())
+					// Overlord counts its vassals' original capitals as its own for domination victory
+					if (MOD_GLOBAL_SUZERAIN && GET_PLAYER(eLoopPlayer).HasAnyVassal())
 					{
 						const std::vector<int>& vecVassals = GET_PLAYER(eLoopPlayer).GetVassals();
 						for (size_t iVassal = 0; iVassal < vecVassals.size(); iVassal++)
