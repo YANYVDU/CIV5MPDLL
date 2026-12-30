@@ -1706,9 +1706,8 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 		if (commit > 0 && commit < 100) budget[sea] = budget[sea] * commit / 100;
 	}
 
-	// A thin muster can lose its only escort to a distant patrol before
-	// the column even forms. Protect the approach for one infantry move
-	// beyond the three-tile screen, then narrow it once the order advances.
+	// Protect the second wave from distant patrols until the column forms.
+	// An advancing column only needs the three-tile screen.
 	std::vector<CvPlot*> objectives(count, NULL);
 	std::vector<int> approach(count, 3);
 	bool hasObjective = false;
@@ -1725,8 +1724,17 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 			if (goal && goal->isVisible(owner.getTeam()))
 			{
 				objectives[p] = goal;
-				if (owner.GetProvinceMissionFieldAt(p,slot,4) != 1 && land[p] < floor[p] + 2 * cities)
-					approach[p] = 5;
+				if (owner.GetProvinceMissionFieldAt(p,slot,4) != 1)
+				{
+					if (SP_SMART_WAR_AI_ON && owner.isMajorCiv())
+					{
+						// A small mixed column needs another tile of protection.
+						// Below three units it cannot launch a new assault.
+						const int spare = land[p] - floor[p];
+						approach[p] = spare >= 3 && spare < 2 * NUM_DIRECTION_TYPES ? 6 : 5;
+					}
+					else if (land[p] < floor[p] + 2 * cities) approach[p] = 5;
+				}
 				hasObjective = true;
 			}
 		}
@@ -1931,7 +1939,11 @@ void CvNationalMilitaryDispatcher::DispatchTacticalDefense()
 					if (sea && unit->plot()->isWater() && unit->plot()->getArea() != task.pTarget->getArea()) continue;
 					// Keep the last city defender in place, but allow it to fire.
 					const bool anchor = !sea && unit->plot()->isCity() && unit->plot()->getNumDefenders(owner.GetID()) <= 1;
-					if (patrol && reserveGun(unit,g.source) && DefenseDistance(unit->plot(),task.pTarget) > 1) continue;
+					// Keep a delegated column together when the nearest city is secure.
+					// Always allow adjacent attacks and relief in home territory.
+					if (patrol && DefenseDistance(unit->plot(),task.pTarget) > 1 &&
+						(reserveGun(unit,g.source) || (campaigning.count(g.source) &&
+						!unit->plot()->isCity() && home->getDamage() == 0))) continue;
 					CvPlot* goal = objectives[g.source];
 					// An isolated contact outside the gates should not pull every
 					// ready escort off the same approach. Keep the city garrison,
@@ -2036,36 +2048,48 @@ namespace
 		typedef std::pair<int, int> Spot;
 		std::vector<Spot> spots;
 		const int radius = u->IsCanAttackRanged() ? std::min(4, u->GetRange()) : 1;
+		const bool reserve = !minRange || owner.isHuman();
+		const int exposurePenalty = 20; // Greater than the 16-turn search limit.
 		for (int dx = -radius; dx <= radius; ++dx)
 		for (int dy = -radius; dy <= radius; ++dy)
 		{
 			CvPlot* tile = plotXYWithRangeCheck(target->getX(), target->getY(), dx, dy, radius);
 			if (!tile || tile == target || !tile->isRevealed(owner.getTeam()) || tile->isWater() ||
-				tile->isMountain() || (!minRange && reserved.count(tile->GetPlotIndex())) || !CanCover(u, tile, target)) continue;
+				tile->isMountain() || (reserve && reserved.count(tile->GetPlotIndex())) || !CanCover(u, tile, target)) continue;
 			if (tile->isVisible(owner.getTeam()) && (tile->isVisibleEnemyUnit(u) ||
 				!u->canMoveInto(*tile, CvUnit::MOVEFLAG_DESTINATION))) continue;
-			const int exposure = radius > 1 && DefenseDistance(tile, target) == 1 ? 20 : 0;
+			const int exposure = radius > 1 && DefenseDistance(tile, target) == 1 ? exposurePenalty : 0;
 			spots.push_back(Spot(DefenseDistance(u->plot(), tile) + exposure, tile->GetPlotIndex()));
 		}
 		std::sort(spots.begin(), spots.end());
+		CvPlot* bestStop = NULL;
+		CvPlot* bestGoal = NULL;
+		int best = INT_MAX;
 		for (size_t i = 0; i < spots.size() && i < 6; ++i)
 		{
 			CvPlot* stop = NULL;
 			CvPlot* goal = GC.getMap().plotByIndex(spots[i].second);
 			int eta = 0;
 			if (!DefenseRoute(owner, u, goal, 16, stop, eta, enemy, minRange ? target : NULL, minRange) || !stop->isVisible(owner.getTeam()) ||
-				(!minRange && reserved.count(stop->GetPlotIndex())) || stop->isCity()) continue;
-			// A staged field move is resolved immediately. The next unit
-			// checks the live stack limit instead of claiming a distant goal.
-			if (!minRange)
-			{
-				reserved.insert(goal->GetPlotIndex());
-				reserved.insert(stop->GetPlotIndex());
-			}
-			u->PushMission(CvTypes::getMISSION_MOVE_TO(), stop->getX(), stop->getY(), CvUnit::MOVEFLAG_STAY_ON_LAND);
-			return true;
+				(reserve && reserved.count(stop->GetPlotIndex())) || stop->isCity()) continue;
+			// Prefer the earliest arrival. Do not shorten a
+			// ranged route by exposing a gun on the city perimeter.
+			const int adjacent = radius > 1 && DefenseDistance(goal,target) == 1 ? exposurePenalty : 0;
+			const int score = eta + adjacent;
+			if (score >= best) continue;
+			best = score;
+			bestStop = stop;
+			bestGoal = goal;
+			if (best == 1 || radius == 1) break;
 		}
-		return false;
+		if (!bestStop) return false;
+		if (reserve)
+		{
+			reserved.insert(bestGoal->GetPlotIndex());
+			reserved.insert(bestStop->GetPlotIndex());
+		}
+		u->PushMission(CvTypes::getMISSION_MOVE_TO(), bestStop->getX(), bestStop->getY(), CvUnit::MOVEFLAG_STAY_ON_LAND);
+		return true;
 	}
 
 	// If the long route is blocked by fog or another unit, advance
@@ -2214,6 +2238,31 @@ namespace
 		}
 		if (plan.unitID >= 0 && plan.action == GUARD_MELEE)
 			unit->PushMission(CvTypes::getMISSION_MOVE_TO(),plan.stop->getX(),plan.stop->getY(),CvUnit::MOVEFLAG_STAY_ON_LAND);
+	}
+
+	// Count occupied hexes, not individual units in a stack.
+	int CountCityScreen(CvPlayer& owner, CvPlot* tile, PlayerTypes enemy)
+	{
+		int guards = 0;
+		for (int dx = -2; dx <= 2; ++dx)
+		for (int dy = -2; dy <= 2; ++dy)
+		{
+			CvPlot* post = plotXYWithRangeCheck(tile->getX(),tile->getY(),dx,dy,2);
+			if (!post || post == tile || !post->isVisible(owner.getTeam())) continue;
+			for (int k = 0; k < post->getNumUnits(); ++k)
+			{
+				CvUnit* defender = post->getUnitByIndex(k);
+				if (defender && defender->getOwner() == enemy && defender->IsCombatUnit() &&
+					!defender->IsDead() && !defender->isDelayedDeath() && !defender->isCargo() &&
+					!defender->isInvisible(owner.getTeam(),false) && !defender->isEmbarked() &&
+					defender->getDomainType() == DOMAIN_LAND)
+				{
+					++guards;
+					break;
+				}
+			}
+		}
+		return guards;
 	}
 
 	// Estimate only attacks that the column can actually launch this turn.
@@ -2436,7 +2485,13 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 			if (!u || u->plot()->getArea() != target->getArea() || u->plot()->isCity()) continue;
 			const bool ranged = u->IsCanAttackRanged();
 			if (!ranged && (u->isNoCapture() || u->isOnlyDefensive())) continue;
-			const int bias = u->AI_getUnitAIType() == UNITAI_CITY_BOMBARD ? -20 : 0;
+			int bias = u->AI_getUnitAIType() == UNITAI_CITY_BOMBARD ? -20 : 0;
+			if (owner.isHuman() && campaign.count(p) && d.spare < NUM_DIRECTION_TYPES)
+			{
+				// Favor mobile escorts and guns that can actually breach walls.
+				if (ranged && u->isMustSetUpToRangedAttack()) bias = -20;
+				if (!ranged) bias -= std::min(5,u->baseMoves()) + u->GetBaseCombatStrength()/5;
+			}
 			d.arm[ranged ? 1 : 0].push_back(Candidate(DefenseDistance(u->plot(),target) + bias,u->GetID()));
 		}
 		for (int a = 0; a < 2; ++a) std::sort(d.arm[a].begin(),d.arm[a].end());
@@ -2704,6 +2759,30 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 					// Count safe melee hits towards net progress, including when no
 					// battery can beat the healing rate on its own.
 					fire = salvo + breach > city->GetHealingPerTurn() || salvo + breach >= hp;
+					// Counter a field army before starting an unsupported siege.
+					// Leave a likely two-turn breach focused on the objective.
+					if (step == 1 && ((local && smartApproach) || (owner.isHuman() && followThrough)) &&
+						hp > salvo + breach &&
+						2 * (salvo + breach) <= hp + city->GetHealingPerTurn())
+					{
+						const int guards = CountCityScreen(owner,tile,enemy);
+						if (guards >= 3 && guards + 1 >= screens)
+						{
+							fire = false;
+							for (int pass = 0; pass < 2; ++pass)
+							for (size_t j = 0; j < ids.size(); ++j)
+							{
+								CvUnit* v = owner.getUnit(ids[j]);
+								if (!CampaignReady(v) || v->GetProvinceTask() != expectedTask ||
+									v->IsCanAttackRanged() != (pass == 0)) continue;
+								if (local ? (!IsUnitAvailable(v) || v->TurnProcessed()) : !campaign.count(v->GetTaskProvince())) continue;
+								if (!tile->isVisible(owner.getTeam()) || tile->getOwner() != enemy ||
+									!tile->isCity() || !GET_TEAM(owner.getTeam()).isAtWar(GET_PLAYER(enemy).getTeam())) break;
+								if (!pass) ClearApproach(owner,v,tile,enemy,true);
+								else if (DefenseDistance(v->plot(),tile) <= 3) ProtectFooting(owner,v,v->plot(),enemy);
+							}
+						}
+					}
 				}
 			}
 			for (size_t i = 0; i < ids.size(); ++i)
@@ -2746,8 +2825,28 @@ void CvNationalMilitaryDispatcher::DispatchCityMissions()
 					const bool waitForEscort = ranged && u->getDomainType() == DOMAIN_LAND &&
 						!screens && DefenseDistance(u->plot(),tile) <= 3;
 					if (local && CanCover(u,u->plot(),tile)) continue;
-					if (!waitForEscort && (AdvanceColumn(owner,u,tile,enemy,reserved) ||
-						(extended && BoundForward(owner,u,tile,enemy,ids,reserved)))) continue;
+					// Keep a small escort within reach of its supporting guns.
+					int standoff = 0;
+					if (extended && owner.isHuman() && !ranged && melee <= 3 && DefenseDistance(u->plot(),tile) > 1)
+					{
+						int gap = INT_MAX;
+						for (size_t n = 0; n < ids.size(); ++n)
+						{
+							CvUnit* gun = owner.getUnit(ids[n]);
+							if (gun && !gun->IsDead() && !gun->isDelayedDeath() && gun->plot() &&
+								gun->GetProvinceTask() == expectedTask && gun->IsCanAttackRanged() &&
+								campaign.count(gun->GetTaskProvince()))
+								gap = std::min(gap,DefenseDistance(gun->plot(),tile) - gun->GetRange());
+						}
+						if (gap > 1 && gap < INT_MAX) standoff = std::min(3,gap);
+					}
+					if (standoff && DefenseDistance(u->plot(),tile) <= standoff)
+					{
+						ProtectFooting(owner,u,u->plot(),enemy);
+						continue;
+					}
+					if (!waitForEscort && (AdvanceColumn(owner,u,tile,enemy,reserved,standoff) ||
+						(extended && !standoff && BoundForward(owner,u,tile,enemy,ids,reserved)))) continue;
 					if (ranged && (!extended || !CanCover(u,u->plot(),tile) || !screens))
 						ClearApproach(owner,u,tile,enemy);
 					else if (!ranged && extended && DefenseDistance(u->plot(),tile) > 1)
