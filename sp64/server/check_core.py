@@ -164,6 +164,9 @@ def main():
         result['ok'] = True
     except (OSError, ValueError, IndexError, struct.error) as exc:
         result['error'] = str(exc)
+        autosave = Path(result.get('folder', '')) / 'run' / 'autosave.Civ5Save'
+        if a.player and autosave.is_file():  # the start of the last turn
+            result['autosave'] = str(autosave)
     result['seconds'] = round(time.monotonic() - t, 3)
     print(json.dumps(result))
     return 0 if result['ok'] else 1

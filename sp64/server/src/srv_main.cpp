@@ -1053,36 +1053,55 @@ namespace
 	// before the next Update, so callbacks can run and the next observation sees the result.
 	PlayerTypes s_eHuman = NO_PLAYER;
 	bool s_bOrdered = false, s_bEnded = false;
-	std::vector<std::pair<PlayerTypes, DiploUIStateTypes>> s_leaders;
+	struct LeaderMessage { PlayerTypes from; DiploUIStateTypes state; int iData; };
+	std::vector<LeaderMessage> s_leaders;	// the first one waits for the answer of the player
+
+	void CloseLeader()
+	{
+		ICvGame1* game = s_pContext->GetGame();
+		ICvPlayer1* player = game->GetPlayer(s_eHuman);
+		if(player)
+		{
+			player->ActiveDiplomacyRequestComplete();
+			player->Destroy();
+		}
+		game->Destroy();
+		s_leaders.erase(s_leaders.begin());
+	}
 
 	// The DLL sets the pending request *after* its leader-message callback.
-	// Close information screens between Updates, never accept a deal by default.
-	bool FinishGreetings()
+	// Close information screens between Updates. Everything else is a question: player.lua offers the answers.
+	void FinishGreetings()
 	{
-		for(const auto& msg : s_leaders)
+		while(!s_leaders.empty())
 		{
-			Report("PLAYER: leader %d, screen %d", (int)msg.first, (int)msg.second);
-			switch(msg.second)
+			switch(s_leaders.front().state)
 			{
 			case DIPLO_UI_STATE_DEFAULT_ROOT:
+			case DIPLO_UI_STATE_WAR_DECLARED_BY_HUMAN:
 			case DIPLO_UI_STATE_BLANK_DISCUSSION:
 			case DIPLO_UI_STATE_BLANK_DISCUSSION_RETURN_TO_ROOT:
+			case DIPLO_UI_STATE_BLANK_DISCUSSION_MEAN_HUMAN:
+			case DIPLO_UI_STATE_BLANK_DISCUSSION_MEAN_AI:
 			case DIPLO_UI_STATE_AI_DECLARED_WAR:
+			case DIPLO_UI_STATE_DISCUSS_HUMAN_INVOKED:	// the reply to an answer
+				CloseLeader();
 				break;
 			default:
-				return Fail("diplomatic response required, see PLAYER screen in server-report.txt");
+				return;
 			}
-			ICvGame1* game = s_pContext->GetGame();
-			ICvPlayer1* player = game->GetPlayer(s_eHuman);
-			if(player)
-			{
-				player->ActiveDiplomacyRequestComplete();
-				player->Destroy();
-			}
-			game->Destroy();
 		}
-		s_leaders.clear();
-		return true;
+	}
+
+	// from, screen, data of the question that waits, or nothing
+	int PlayerLeader(lua_State* L)
+	{
+		if(s_leaders.empty())
+			return 0;
+		lua_pushinteger(L, s_leaders.front().from);
+		lua_pushinteger(L, s_leaders.front().state);
+		lua_pushinteger(L, s_leaders.front().iData);
+		return 3;
 	}
 
 	int GameTurn();
@@ -1098,6 +1117,12 @@ namespace
 		{
 			s_iTargetTurn = GameTurn();	// end the run in this turn, with the usual summary and save
 			Report("PLAYER: stopped at turn %d", s_iTargetTurn);
+		}
+		else if(!strcmp(kind, "answer"))
+		{
+			if(s_leaders.empty())
+				return luaL_error(L, "no leader waits for an answer");
+			CloseLeader();	// player.lua has sent the answer
 		}
 		else
 		{
@@ -1149,6 +1174,7 @@ namespace
 		SrvWaitForPlayer(s_eHuman);
 		lua_register(LuaMain(), "PlayerOrder", PlayerOrder);
 		lua_register(LuaMain(), "PlayerWait", PlayerWait);
+		lua_register(LuaMain(), "PlayerLeader", PlayerLeader);
 		std::string err;
 		if(!LuaRunString("Game.SetOption('GAMEOPTION_QUICK_COMBAT', true); Game.SetOption('GAMEOPTION_QUICK_MOVEMENT', true)",
 		                 "=player options", &err) || !LuaRunFile(Cfg("player_script").c_str(), &err))
@@ -1162,6 +1188,7 @@ namespace
 
 	bool PlayerStep(int iTurn, int& lastEndTurn)
 	{
+		FinishGreetings();
 		ICvGame1* game = s_pContext->GetGame();
 		ICvPlayer1* p = game->GetPlayer(s_eHuman);
 		const bool human = p && p->IsAlive() && p->IsHuman() && game->GetActivePlayer() == s_eHuman;
@@ -1171,7 +1198,7 @@ namespace
 		game->Destroy();
 		if(!human)
 			return Fail("active human player unavailable");
-		if(!active)
+		if(!active && s_leaders.empty())
 			return true;
 		std::string err;
 		s_bOrdered = false;
@@ -1270,7 +1297,7 @@ namespace
 		const int nIdle = s_eHuman == NO_PLAYER ? CfgInt("idle_updates", 10) : 0;
 		while(iTurn < s_iTargetTurn)
 		{
-			if(s_eHuman != NO_PLAYER && !s_bEnded && !PlayerStep(iTurn, lastEndTurn))
+			if(s_eHuman != NO_PLAYER && (!s_bEnded || !s_leaders.empty()) && !PlayerStep(iTurn, lastEndTurn))
 				break;
 			if(iTurn >= s_iTargetTurn)
 				break;	// the controller stopped the run
@@ -1279,8 +1306,7 @@ namespace
 				Fail("exception in Update");
 				break;
 			}
-			if(!s_leaders.empty() && !FinishGreetings())
-				break;
+			FinishGreetings();
 			++lTurnUpdates;
 			const int t = GameTurn();
 			if(t == iTurn && s_bEnded && SrvPlayerWaiting())
@@ -1309,6 +1335,12 @@ namespace
 				       lTurnUpdates, t, pmc.WorkingSetSize / 1048576.0);
 				SrvRenderEvents::TurnDone(iTurn);   // ticket 4932: render-events-per-turn.tsv (only when the DLL sends)
 				iTurn = t;
+				if(s_eHuman != NO_PLAYER && iTurn < s_iTargetTurn)	// a player may meet a question without an answer
+				{
+					PhaseSave(const_cast<char*>((std::string(s_szRunDir) + "\\autosave").c_str()));
+					if(s_bFailed)
+						break;
+				}
 				tTurn = now;
 				lTurnUpdates = 0;
 			}
@@ -1402,9 +1434,10 @@ f:close()
 // Issue 2703: srv_guard writes its fail-closed line (a veto that failed on a later thread) here as well.
 static void GuardLogSink(const char* szLine) { SrvLog("%s", szLine); }
 
-void SrvLeaderMessage(PlayerTypes from, DiploUIStateTypes state)
+void SrvLeaderMessage(PlayerTypes from, DiploUIStateTypes state, int iData)
 {
-	s_leaders.emplace_back(from, state);
+	Report("PLAYER: leader %d, screen %d, data %d", (int)from, (int)state, iData);
+	s_leaders.push_back({from, state, iData});
 }
 
 int main(int argc, char** argv)
@@ -1490,7 +1523,8 @@ int main(int argc, char** argv)
 		SrvLog("server: pid %lu, %s; %s", GetCurrentProcessId(), szState, szGuard);
 		SrvLog("server: %s", szPower);	// bug 0118
 		SrvLog("server: %s", SrvCrashDumpInstall(s_szRunDir));	// issue 3522: <run>\server-<pid>-<stamp>.dmp on a crash
-		SrvLog("server: %s", SrvCrashDumpInstallAbort(s_szRunDir));	// vp64 patch: abort() leaves no dump otherwise		SrvLog("server: %s", SrvCrashDumpInstallCppThrow(s_szRunDir));	// vp64 patch (temporary diagnostic)
+		SrvLog("server: %s", SrvCrashDumpInstallAbort(s_szRunDir));	// vp64 patch: abort() leaves no dump otherwise
+		SrvLog("server: %s", SrvCrashDumpInstallCppThrow(s_szRunDir));	// vp64 patch (temporary diagnostic)
 		if(iGuard == SRV_GUARD_FAILED)
 		{
 			SrvLog("server: FAILED: CIVBG_GUARD=1 and the window guard could not be installed; exit 0x%08lX before "
