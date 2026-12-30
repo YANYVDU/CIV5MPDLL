@@ -43052,12 +43052,24 @@ void CvPlayer::DoMandatePunishmentTurn()
 }
 
 //--------------------------------------------------------------------------------
+// Only databases predating both dedicated victories use the old victory types.
+// A disabled or missing victory in a new ruleset must not fall back to a stock win.
+static VictoryTypes GetSuzerainVictoryType(bool bMandate)
+{
+	const int iMandate = GC.getInfoTypeForString("VICTORY_WANGUO_LAICHAO", true);
+	const int iOverlord = GC.getInfoTypeForString("VICTORY_TIANXIA_GONGZHU", true);
+	if (iMandate != NO_VICTORY || iOverlord != NO_VICTORY)
+		return (VictoryTypes)(bMandate ? iMandate : iOverlord);
+
+	return (VictoryTypes)GC.getInfoTypeForString(bMandate ? "VICTORY_DIPLOMATIC" : "VICTORY_DOMINATION", true);
+}
+
+//--------------------------------------------------------------------------------
 bool CvPlayer::CanMandateVictory() const
 {
-	const VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DIPLOMATIC", true);
+	if (!isAlive() || !isMajorCiv() || !IsSuzerainCiv() || !IsMandateFull()) return false;
+	const VictoryTypes eVictory = GetSuzerainVictoryType(true);
 	if (eVictory == NO_VICTORY || !GC.getGame().isVictoryValid(eVictory) || GC.getGame().getWinner() != NO_TEAM) return false;
-	if (!MOD_GLOBAL_SUZERAIN) return false;
-	if (!IsMandateFull()) return false;
 
 	// Early eras may spend a full mandate on rewards, but cannot end the game.
 	CvString sRequiredEra = GC.getDefineSTRING("SUZERAIN_MANDATE_VICTORY_ERA", false);
@@ -43089,9 +43101,7 @@ bool CvPlayer::DoMandateVictory()
 {
 	if (!CanMandateVictory()) return false;
 
-	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DIPLOMATIC", true);
-	if (eVictory == NO_VICTORY) return false;
-
+	const VictoryTypes eVictory = GetSuzerainVictoryType(true);
 	ChangeMandate(-GetMandateMax());
 	GC.getGame().setWinner(getTeam(), eVictory);
 	return true;
@@ -43100,10 +43110,9 @@ bool CvPlayer::DoMandateVictory()
 //--------------------------------------------------------------------------------
 bool CvPlayer::CanVassalOverlordVictory() const
 {
-	const VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DOMINATION", true);
+	if (!isAlive() || !isMajorCiv() || !IsSuzerainCiv()) return false;
+	const VictoryTypes eVictory = GetSuzerainVictoryType(false);
 	if (eVictory == NO_VICTORY || !GC.getGame().isVictoryValid(eVictory) || GC.getGame().getWinner() != NO_TEAM) return false;
-	if (!MOD_GLOBAL_SUZERAIN) return false;
-	if (!isAlive() || !isMajorCiv()) return false;
 
 	int iAliveMajors = 0;
 	int iVassals = 0;
@@ -43123,10 +43132,7 @@ bool CvPlayer::DoVassalOverlordVictory()
 {
 	if (!CanVassalOverlordVictory()) return false;
 
-	VictoryTypes eVictory = (VictoryTypes)GC.getInfoTypeForString("VICTORY_DOMINATION", true);
-	if (eVictory == NO_VICTORY) return false;
-
-	GC.getGame().setWinner(getTeam(), eVictory);
+	GC.getGame().setWinner(getTeam(), GetSuzerainVictoryType(false));
 	return true;
 }
 
@@ -43136,12 +43142,11 @@ void CvPlayer::DoVassalOverlordVictoryCheck()
 	if (!MOD_GLOBAL_SUZERAIN) return;
 	if (!isAlive() || !isMajorCiv()) return;
 	if (GC.getGame().getWinner() != NO_TEAM) return;
-	if (CanVassalOverlordVictory())
-		DoVassalOverlordVictory();
+	if (DoVassalOverlordVictory()) return;
 
 	// AI overlords do not sit on a full mandate once the victory conditions
 	// are met; humans still press the button themselves.
-	if (!isHuman() && GC.getGame().getWinner() == NO_TEAM && CanMandateVictory())
+	if (!isHuman())
 		DoMandateVictory();
 }
 

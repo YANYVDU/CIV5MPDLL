@@ -9839,6 +9839,12 @@ bool CvGame::testVictory(VictoryTypes eVictory, TeamTypes eTeam, bool* pbEndScor
 		*pbEndScore = false;
 	}
 
+	// CvPlayer awards these wins explicitly. With no stock objectives, the
+	// generic test would otherwise pass for every team after the turn limit.
+	if (strcmp(pkVictoryInfo->GetType(), "VICTORY_WANGUO_LAICHAO") == 0 ||
+		strcmp(pkVictoryInfo->GetType(), "VICTORY_TIANXIA_GONGZHU") == 0)
+		return false;
+
 	// Can't end the game unless a certain number of turns has already passed (ignore this on Debug Micro Map because it's only for testing)
 	if(getElapsedGameTurns() <= /*10*/ GC.getMIN_GAME_TURNS_ELAPSED_TO_TEST_VICTORY() && (GC.getMap().getWorldSize() != WORLDSIZE_DEBUG))
 	{
@@ -13159,6 +13165,14 @@ void CvGame::DoTestConquestVictory()
 
 	CvAssertMsg(iNumOriginalCapitals > 0, "No one controls an original capital. This is wrong.");
 
+#if defined(MOD_GLOBAL_SUZERAIN)
+	// Count vassal capitals only under the legacy rules. Otherwise submission
+	// could trigger conquest even with the overlord victory switched off.
+	const bool bCountVassalCapitals = MOD_GLOBAL_SUZERAIN &&
+		GC.getInfoTypeForString("VICTORY_TIANXIA_GONGZHU", true) == NO_VICTORY &&
+		GC.getInfoTypeForString("VICTORY_WANGUO_LAICHAO", true) == NO_VICTORY;
+#endif
+
 	// find out if any team controls all the capitals
 	for(int iTeamLoop = 0; iTeamLoop < MAX_CIV_TEAMS; iTeamLoop++)
 	{
@@ -13182,8 +13196,7 @@ void CvGame::DoTestConquestVictory()
 					}
 
 #if defined(MOD_GLOBAL_SUZERAIN)
-					// Overlord counts its vassals' original capitals as its own for domination victory
-					if (MOD_GLOBAL_SUZERAIN && GET_PLAYER(eLoopPlayer).HasAnyVassal())
+					if (bCountVassalCapitals && GET_PLAYER(eLoopPlayer).HasAnyVassal())
 					{
 						const std::vector<int>& vecVassals = GET_PLAYER(eLoopPlayer).GetVassals();
 						for (size_t iVassal = 0; iVassal < vecVassals.size(); iVassal++)
