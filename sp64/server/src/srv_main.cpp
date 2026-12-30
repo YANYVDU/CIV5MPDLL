@@ -1523,8 +1523,7 @@ int main(int argc, char** argv)
 		SrvLog("server: pid %lu, %s; %s", GetCurrentProcessId(), szState, szGuard);
 		SrvLog("server: %s", szPower);	// bug 0118
 		SrvLog("server: %s", SrvCrashDumpInstall(s_szRunDir));	// issue 3522: <run>\server-<pid>-<stamp>.dmp on a crash
-		SrvLog("server: %s", SrvCrashDumpInstallAbort(s_szRunDir));	// vp64 patch: abort() leaves no dump otherwise
-		SrvLog("server: %s", SrvCrashDumpInstallCppThrow(s_szRunDir));	// vp64 patch (temporary diagnostic)
+		SrvLog("server: %s", SrvCrashDumpInstallAbort(s_szRunDir));	// vp64 patch: abort() leaves no dump otherwise		SrvLog("server: %s", SrvCrashDumpInstallCppThrow(s_szRunDir));	// vp64 patch (temporary diagnostic)
 		if(iGuard == SRV_GUARD_FAILED)
 		{
 			SrvLog("server: FAILED: CIVBG_GUARD=1 and the window guard could not be installed; exit 0x%08lX before "
