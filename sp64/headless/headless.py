@@ -231,9 +231,10 @@ def order(a):
     command += ['--pick', *map(str, a.pick)] if a.pick else ['--do', *a.do] if a.do else ['--stop'] if a.stop else []
     r = subprocess.run(list(map(str, command)), capture_output=True, text=True)
     process = int((a.folder / PROCESS).read_text())
-    if r.returncode == 0 and '"finished": true' not in r.stdout:
+    if r.stdout and '"finished": true' not in r.stdout:
         print(r.stdout, end='')
-        return 0
+        sys.stderr.write(r.stderr)  # an order of --do that is not in the menu
+        return r.returncode
     deadline = time.monotonic() + (60 if r.returncode == 0 else 0)
     while True:
         last = result.read_text(encoding='utf-8').splitlines()[-1:]

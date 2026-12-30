@@ -103,7 +103,7 @@ hl order <folder> --stop                # save the game in this turn and end it
 `play` starts the game in the background and prints its folder and the first menu. `<checkout>` is the one of `SP64_SRC`.
 `SEQ` is the number in the line `seq N, choose one:`, `CHOICE` the number in front of an option. A wrong or old number changes
 nothing and gives exit code 1. **The numbers of the options change after every order.** For several orders at once use `--do` with the
-beginning of the text of each option, in whole words. It stops at the first text that does not fit exactly one option, and says which.
+beginning of the text of each option, in whole words. It stops at the first text that does not fit exactly one option, says which, and shows the menu.
 
 - **The menu** shows only what your civilization sees. First the state of the turn, your cities and units, then the options:
 
@@ -119,6 +119,9 @@ beginning of the text of each option, in whole words. It stops at the first text
   | `end` | ends the turn. It appears only when nothing is left to choose |
 
 - **After `end`** the menu can still show the same turn, for example when an enemy comes near a worker and stops its work. Give the orders and `end` again.
+  While leaders wait, the menu can show the old turn too. The new turn begins after the last answer.
+- **Cities and units** have separate numbers, so a city and a unit can have the same one. `no way to` lists the tiles next to a unit
+  that it cannot enter now. Enemies are shown only next to your units and as targets of `shoot` and `bombard`.
 - **Units:** `moves` counts tiles of flat land, below 0 after rough land. A unit that builds has no options until it is finished.
   Enemies are shown as `[type of owner strength damage]`. `owner` is a player: 0 is you, 63 the barbarians, 22 to 62 are city-states.
 - **The map:** north is y + 1. In odd rows (y) tiles are half a tile further east.

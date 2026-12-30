@@ -170,6 +170,7 @@ class ExternalPlayer(unittest.TestCase):
     def test_menu_and_no_menu(self):
         self.assertEqual(self.order('', (0, '{"seq": 1}\n')), (0, '{"seq": 1}\n'))
         self.assertEqual(self.order('', (1, '')), (1, ''))
+        self.assertEqual(self.order('', (1, 'turn 3\n')), (1, 'turn 3\n'))  # --do with a wrong text
 
 
 class Mac(unittest.TestCase):

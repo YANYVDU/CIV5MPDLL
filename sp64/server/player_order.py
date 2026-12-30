@@ -102,7 +102,7 @@ def brief(menu):
                    f"strength {u['combat']}" + (f"  damage {u['damage']}" if u['damage'] else '')
                    + (f"  {u['build']}" if u.get('build') else '') + ('  needs an order' if u['ready'] else '')
                    + f"  on {words(u['plot'])}")
-        near = u['neighbors'] if u['ready'] else []
+        near = u['neighbors'] if u['ready'] and not s.get('leader') else []
         closed = [f"({t['x']},{t['y']}) {words(t)}" for t in near if (u['id'], t['x'], t['y']) not in offered]
         if closed:
             out.append('  no way to ' + ', '.join(closed))
@@ -144,11 +144,16 @@ def main():
             answer(run, *args.pick)
         if args.stop:
             stop(run)
-        for text in args.do or []:
+        for i, text in enumerate(args.do or []):
             menu = wait(run, args.wait)
             if not menu:
                 raise ValueError(f'the game has ended before "{text}"')
-            answer(run, menu['seq'], find(menu, text))
+            try:
+                choice = find(menu, text)
+            except ValueError as exc:
+                print(brief(menu) if args.brief else json.dumps(menu))
+                raise ValueError(f'{exc}. Orders done before it: {i} of {len(args.do)}') from None
+            answer(run, menu['seq'], choice)
         menu = wait(run, args.wait)
         if menu:
             print(brief(menu) if args.brief else json.dumps(menu))
