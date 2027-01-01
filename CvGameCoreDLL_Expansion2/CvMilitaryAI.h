@@ -240,7 +240,7 @@ public:
 
 	// Planned sieges of barbarian cities
 	static bool PlansBarbarianSieges();
-	bool IsNeededAtHome();
+	bool IsNeededAtHome(bool bUnderWay = false);
 	bool UsesTribeCampaign() const;
 	int TribeRecruitScore(const CvUnit& unit) const;
 	bool IsAtHome(const CvUnit& kUnit) const;
@@ -255,7 +255,10 @@ public:
 	void GetNavalRecruits(std::vector<int>& viUnits) const;
 
 	// Emergency purchases
-	CvUnit* BuyEmergencyUnit(UnitAITypes eUnitType, CvCity* pCity);
+	bool IsSurplusWarship(UnitTypes eUnit, const CvCity* pChoosing) const;
+	CvUnit* BuyEmergencyUnit(CvCity* pCity, DomainTypes eDomain, UnitAITypes eJob, UnitAITypes eSecondJob = NO_UNITAI, UnitAITypes eThirdJob = NO_UNITAI);
+	CvUnit* BuyEmergencyUnit(UnitTypes eType, CvCity* pCity);
+	CvUnit* BuyUnitForOperation(UnitAITypes eJob, CvCity* pCity);
 	bool BuyEmergencyBuilding(CvCity* pCity);
 
 	// Finding best cities to target
@@ -372,7 +375,7 @@ private:
 	void FindArmyRecruits(const CvCity& kCenter, std::vector<int>& viUnits, bool bReinforcing = false, const CvCity* pLandingTarget = NULL);
 	bool IsNeededForOperation();
 	bool IsArmyEnemy(PlayerTypes eEnemy) const;
-	int CountFreeLandTroops() const;
+	int CountFreeLandTroops(bool bOnTheMove = false) const;
 	CvMilitaryTarget FindKnownHunt();
 	CvMilitaryTarget FindKnownNavalTarget(PlayerTypes eEnemy, bool bFleet, int* piScore = NULL);
 	bool CanReinforceSiege(const CvCivArmy& kArmy) const;
@@ -421,8 +424,6 @@ private:
 	int m_iNumRangedLandUnits;
 	int m_iNumMobileLandUnits;
 	int m_iNumMeleeLandUnits;
-	int m_iNumAntiTankLandUnits;
-	int m_iSPVisibleArmor;
 	int m_iNumNavalUnits;
 	int m_iNumLandUnitsInArmies;
 	int m_iNumNavalUnitsInArmies;
