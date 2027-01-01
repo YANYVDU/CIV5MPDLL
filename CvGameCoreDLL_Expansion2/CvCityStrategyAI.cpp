@@ -13,6 +13,7 @@
 #include "ICvDLLUserInterface.h"
 #include "CvGameCoreUtils.h"
 #include "CvLaborPower.h"
+#include "CvUnitShares.h"
 #include "CvInternalGameCoreUtils.h"
 #include "CvDiplomacyAIEnums.h"
 #include "CvDiplomacyAI.h"
@@ -832,6 +833,7 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 
 	// Reset vector holding items we can currently build
 	m_Buildables.clear();
+	std::vector<CvCityBuildable> aHeldBack;	// units that only the strategies keep off this list, see CvUnitShares::IsHeldBack
 
 	EconomicAIStrategyTypes eStrategyEnoughSettlers = (EconomicAIStrategyTypes) GC.getInfoTypeForString("ECONOMICAISTRATEGY_ENOUGH_EXPANSION");
 	bool bEnoughSettlers = kPlayer.GetEconomicAI()->IsUsingStrategy(eStrategyEnoughSettlers);
@@ -1191,6 +1193,9 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 				buildable.m_iTurnsToConstruct = GetCity()->getProductionTurnsLeft((UnitTypes)iUnitLoop, 0);
 
 				iTempWeight = m_pUnitProductionAI->GetWeight((UnitTypes)iUnitLoop);
+				const bool bHeldBack = CvUnitShares::IsHeldBack(*m_pCity, (UnitTypes)iUnitLoop);
+				if(bHeldBack)
+					iTempWeight = 100;	// not its score, but the other checks can still set it to 0
 
 				CvUnitEntry* pkUnitEntry = GC.getUnitInfo((UnitTypes)iUnitLoop);
 #if defined(MOD_GLOBAL_SUZERAIN)
@@ -1259,9 +1264,12 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 #endif
 				if(CvLaborPower::IsWorker((UnitTypes)iUnitLoop) && !kPlayer.GetLaborPower()->WantsTraining(m_pCity, false))
 					iTempWeight = 0;
+				if(kPlayer.GetMilitaryAI()->IsSurplusWarship((UnitTypes)iUnitLoop, m_pCity))
+					iTempWeight = 0;
 
-
-				if(iTempWeight > 0)
+				if(iTempWeight > 0 && bHeldBack)
+					aHeldBack.push_back(buildable);
+				else if(iTempWeight > 0)
 					m_Buildables.push_back(buildable, iTempWeight);
 			}
 		}
@@ -1311,6 +1319,7 @@ void CvCityStrategyAI::ChooseProduction(bool bUseAsyncRandom, BuildingTypes eIgn
 	}
 
 	ReweightByCost();
+	ReweightByUnitShares(aHeldBack);
 
 	m_Buildables.SortItems();
 
@@ -1968,6 +1977,43 @@ void CvCityStrategyAI::ReweightByCost()
 		// Compute the new weight and change it
 		int iNewWeight = CityStrategyAIHelpers::ReweightByTurnsLeft(m_Buildables.GetWeight(iI), buildable.m_iTurnsToConstruct);
 		m_Buildables.SetWeight(iI, iNewWeight);
+	}
+}
+
+/// Raise the scores of units that the army has too few of and lower those that it has too many of, see AI_UnitShareGroups.
+/// Of the units that the strategies hold back, a kind that is missing can take the place of the best unit
+void CvCityStrategyAI::ReweightByUnitShares(const std::vector<CvCityBuildable>& aHeldBack)
+{
+	const CvPlayer& kPlayer = GET_PLAYER(m_pCity->getOwner());
+	std::vector<CvUnitShareRule::Candidate> aCandidates;
+	std::vector<int> aiItems;
+	for(int iI = 0; iI < m_Buildables.size(); iI++)
+	{
+		const CvCityBuildable& kItem = m_Buildables.GetElement(iI);
+		const bool bAsked = kItem.m_eBuildableType == CITY_BUILDABLE_UNIT_FOR_OPERATION || kItem.m_eBuildableType == CITY_BUILDABLE_UNIT_FOR_ARMY;
+		if(!bAsked && kItem.m_eBuildableType != CITY_BUILDABLE_UNIT)
+			continue;
+		const UnitTypes eUnit = (UnitTypes)kItem.m_iIndex;
+		const CvUnitShareRule::Candidate kCandidate = CvUnitShares::GetCandidate(kPlayer, eUnit, m_Buildables.GetWeight(iI), bAsked);
+		if(kCandidate.iGroup < 0 || kCandidate.iScore <= 0)
+			continue;
+		aCandidates.push_back(kCandidate);
+		aiItems.push_back(iI);
+	}
+
+	CvUnitShares::Reweight(*m_pCity, aCandidates);
+	if(!aHeldBack.empty())
+	{
+		for(size_t i = 0; i < aHeldBack.size(); i++)
+			aCandidates.push_back(CvUnitShares::GetCandidate(kPlayer, (UnitTypes)aHeldBack[i].m_iIndex, 0));
+		CvUnitShares::Replace(*m_pCity, aCandidates);
+	}
+	for(size_t i = 0; i < aiItems.size(); i++)
+		m_Buildables.SetWeight(aiItems[i], aCandidates[i].iScore);
+	for(size_t i = aiItems.size(); i < aCandidates.size(); i++)
+	{
+		if(aCandidates[i].iScore > 0)
+			m_Buildables.push_back(aHeldBack[i - aiItems.size()], aCandidates[i].iScore);
 	}
 }
 

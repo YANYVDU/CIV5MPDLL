@@ -206,6 +206,7 @@ public:
 private:
 
 	void ReweightByCost();
+	void ReweightByUnitShares(const std::vector<CvCityBuildable>& aHeldBack);
 
 	// Logging functions
 	void LogFlavors(FlavorTypes eFlavor = NO_FLAVOR);

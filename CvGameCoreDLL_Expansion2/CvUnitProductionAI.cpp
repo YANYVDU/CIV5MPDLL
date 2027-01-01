@@ -10,6 +10,7 @@
 #include "CvUnitProductionAI.h"
 #include "CvGameCoreUtils.h"
 #include "CvInfosSerializationHelper.h"
+#include "CvUnitShares.h"
 // include this after all other headers
 #include "LintFree.h"
 #if defined(MOD_AI_SMART_V3)
@@ -257,6 +258,12 @@ UnitTypes CvUnitProductionAI::RecommendUnit(UnitAITypes eUnitAIType)
 				continue;
 			}
 
+			// With enough units of its kind in the army, recommend another one for the job
+			if(CvUnitShares::IsFull(GET_PLAYER(m_pCity->getOwner()), eUnit))
+			{
+				continue;
+			}
+
 			// Make sure this unit can be built now
 			if(m_pCity->canTrain(eUnit))
 			{
@@ -282,6 +289,25 @@ UnitTypes CvUnitProductionAI::RecommendUnit(UnitAITypes eUnitAIType)
 	{
 		return NO_UNIT;
 	}
+}
+
+/// Which unit to buy now: one of this domain that is good for one of the jobs, and that the player needs most by its shares (CvUnitShares)
+UnitTypes CvUnitProductionAI::RecommendPurchase(DomainTypes eDomain, const UnitAITypes* aeJobs, int iNumJobs, bool bForOperation) const
+{
+	const CvPlayerAI& kPlayer = GET_PLAYER(m_pCity->getOwner());
+	std::vector<UnitTypes> aUnits;
+	for(int i = 0; i < GC.GetGameUnits()->GetNumUnits(); i++)
+	{
+		const UnitTypes eUnit = (UnitTypes)i;
+		const CvUnitEntry* pkUnit = GC.getUnitInfo(eUnit);
+		bool bFits = false;
+		for(int iJob = 0; pkUnit && pkUnit->GetDomainType() == eDomain && iJob < iNumJobs; iJob++)
+			bFits = bFits || (aeJobs[iJob] != NO_UNITAI && pkUnit->GetUnitAIType(aeJobs[iJob]));
+		if(bFits && !CvUnitShares::IsFull(kPlayer, eUnit) && (bForOperation || !kPlayer.GetMilitaryAI()->IsSurplusWarship(eUnit, NULL)) &&
+			(m_pCity->IsCanPurchase(true, true, eUnit, NO_BUILDING, NO_PROJECT, YIELD_GOLD) || m_pCity->IsCanPurchase(true, true, eUnit, NO_BUILDING, NO_PROJECT, YIELD_FAITH)))
+			aUnits.push_back(eUnit);
+	}
+	return CvUnitShares::Choose(*m_pCity, aUnits);
 }
 
 /// Log all potential builds
