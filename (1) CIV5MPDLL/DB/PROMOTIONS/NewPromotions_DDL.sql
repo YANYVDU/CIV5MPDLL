@@ -68,6 +68,7 @@ create table UnitPromotions_PromotionModifiers (
 --******************** New Abilities ********************--
 alter table UnitPromotions add IsCanParadropUnLimit boolean default 0;
 alter table UnitPromotions add CanParadropAnyWhere boolean default 0;
+alter table UnitPromotions add XcomDropEffect boolean default 0; -- paradrop plays ART_DEF_VEFFECT_XCOM_DROP instead of ART_DEF_VEFFECT_PARADROP
 alter table UnitPromotions add FeatureInvisible text references Features(Type);
 alter table UnitPromotions add FeatureInvisible2 text references Features(Type);
 

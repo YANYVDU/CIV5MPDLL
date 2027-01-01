@@ -11,7 +11,7 @@
 class CvDllUnit : public ICvUnit2
 {
 public:
-	CvDllUnit(_In_ CvUnit* pUnit);
+	CvDllUnit(_In_ CvUnit* pUnit, bool bXcomDropEffect = false);
 	~CvDllUnit();
 
 	void* DLLCALL QueryInterface(GUID guidInterface);
@@ -95,4 +95,5 @@ private:
 
 	unsigned int m_uiRefCount;
 	CvUnit* m_pUnit;
+	bool m_bXcomDropEffect;
 };

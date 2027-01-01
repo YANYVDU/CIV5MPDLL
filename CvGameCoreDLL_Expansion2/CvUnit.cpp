@@ -9606,7 +9606,9 @@ bool CvUnit::paradrop(int iX, int iY)
 	//play paradrop animation
 	if(pPlot->isActiveVisible(false))
 	{
-		auto_ptr<ICvUnit1> pDllUnit(new CvDllUnit(this));
+		// XcomDropEffect: hand the engine the XCOM squad's UnitInfo so it plays ART_DEF_VEFFECT_XCOM_DROP
+		// (the EXE picks XCOM_DROP vs PARADROP by GetUnitInfo()->GetType() == "UNIT_XCOM_SQUAD")
+		auto_ptr<ICvUnit1> pDllUnit(new CvDllUnit(this, HasXcomDropEffect()));
 		gDLL->GameplayUnitParadrop(pDllUnit.get());
 	}
 	setXY(pPlot->getX(), pPlot->getY(), true, true, false);
@@ -35229,6 +35231,7 @@ void CvUnit::UpdatePromotionEffects()
 		const std::vector<std::pair<int, int> >& vRewards = pkPromotion->GetKillRewards();
 		kEffects.vKillRewards.insert(kEffects.vKillRewards.end(), vRewards.begin(), vRewards.end());
 		kEffects.bNoAutoDisband = kEffects.bNoAutoDisband || pkPromotion->IsNoAutoDisband();
+		kEffects.bXcomDrop = kEffects.bXcomDrop || pkPromotion->IsXcomDropEffect();
 
 		for(int iFeature = 0; iFeature < iNumFeatures; iFeature++)
 		{

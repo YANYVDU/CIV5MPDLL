@@ -1112,6 +1112,10 @@ public:
 
 	void UpdatePromotionEffects();
 	int GetNearbyEnemyStrengthBonus() const;
+	// Does this unit's paradrop play ART_DEF_VEFFECT_XCOM_DROP (the XCOM squad's Skyranger drop) instead of
+	// ART_DEF_VEFFECT_PARADROP? True when a promotion has UnitPromotions.XcomDropEffect. Read from the cache
+	// UpdatePromotionEffects() builds (not saved; rebuilt on load).
+	bool HasXcomDropEffect() const { return m_kPromotionEffects.bXcomDrop; }
 	// Ignore this feature's movement cost, keeping the terrain underneath. Every step of every path asks this, so it is inline
 	bool IsIgnoreFeatureCost(FeatureTypes eFeature) const
 	{
@@ -2907,6 +2911,7 @@ protected:
 		int iSiegeCaptureDamage = 0;
 		int iGarrisonedFortHeal = 0;
 		bool bNoAutoDisband = false;
+		bool bXcomDrop = false;
 		std::vector<std::pair<int, int> > vKillRewards;	// defeated unit class and granted promotion
 		std::vector<bool> vbIgnoreFeatureCost;		// by feature, or empty
 		std::vector<int> viFeatureFirstAttackDamage;			// by feature, or empty

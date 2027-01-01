@@ -360,6 +360,7 @@ CvPromotionEntry::CvPromotionEntry():
 	m_bCanParadropAnyWhere(false),
 	m_bCanPlunderWithoutWar(false),
 	m_bIsCanParadropUnLimit(false),
+	m_bXcomDropEffect(false),
 	m_bImmueMeleeAttack(false),
 	m_bHasPostCombatPromotions(false),
 	m_bPostCombatPromotionsExclusive(false),
@@ -678,6 +679,7 @@ bool CvPromotionEntry::CacheResults(Database::Results& kResults, CvDatabaseUtili
 	m_bCanParadropAnyWhere = kResults.GetBool("CanParadropAnyWhere");
 	m_bCanPlunderWithoutWar = kResults.GetBool("CanPlunderWithoutWar");
 	m_bIsCanParadropUnLimit = kResults.GetBool("IsCanParadropUnLimit");
+	m_bXcomDropEffect = kResults.GetBool("XcomDropEffect");
 	m_bImmueMeleeAttack = kResults.GetBool("ImmueMeleeAttack");
 	m_bHasPostCombatPromotions = kResults.GetBool("HasPostCombatPromotions");
 	m_bPostCombatPromotionsExclusive = kResults.GetBool("PostCombatPromotionsExclusive");
@@ -1027,7 +1029,8 @@ bool CvPromotionEntry::CacheResults(Database::Results& kResults, CvDatabaseUtili
 	m_bKeepBaseCombatOnUpgrade = kResults.GetBool("KeepBaseCombatOnUpgrade");
 	m_bUnitEffects = m_iNearbyEnemyStrengthPercent != 0 || m_iRangedStrengthFromCombatPercent != 0 || m_iMoveShotDamagePercent != 0 ||
 		m_iImprovementPillageGoldModifier != 0 || m_iImprovementPillageHeal != 0 || m_iCityAttackPillagePlots != 0 || m_iPillageExtraPlots != 0 ||
-		m_iCityAttackSiegeTurns != 0 || m_iSiegeCaptureRadius != 0 || m_iSiegeCaptureDamage != 0 || m_iGarrisonedFortHeal != 0 || m_bNoAutoDisband;
+		m_iCityAttackSiegeTurns != 0 || m_iSiegeCaptureRadius != 0 || m_iSiegeCaptureDamage != 0 || m_iGarrisonedFortHeal != 0 || m_bNoAutoDisband ||
+		m_bXcomDropEffect;
 
 	m_iFixDamagePerPromotionMod = kResults.GetInt("FixDamagePerPromotionMod");
 	m_iFixReducePerPromotionMod = kResults.GetInt("FixReducePerPromotionMod");
@@ -3523,6 +3526,11 @@ bool CvPromotionEntry::IsCanPlunderWithoutWar() const
 bool CvPromotionEntry::IsCanParadropUnLimit() const
 {
 	return m_bIsCanParadropUnLimit;
+}
+
+bool CvPromotionEntry::IsXcomDropEffect() const
+{
+	return m_bXcomDropEffect;
 }
 
 /// Accessor: Is this a Sapper unit (when next to a city, provides city attack bonus to nearby units)?

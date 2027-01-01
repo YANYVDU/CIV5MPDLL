@@ -430,6 +430,7 @@ public:
 	bool IsCanParadropAnyWhere() const;
 	bool IsCanPlunderWithoutWar() const;
 	bool IsCanParadropUnLimit() const;
+	bool IsXcomDropEffect() const;
 	bool IsImmueMeleeAttack() const;
 	bool IsSapper() const;
 	bool IsCanHeavyCharge() const;
@@ -985,6 +986,7 @@ protected:
 	bool m_bCanParadropAnyWhere;
 	bool m_bCanPlunderWithoutWar;
 	bool m_bIsCanParadropUnLimit;
+	bool m_bXcomDropEffect;
 	bool m_bImmueMeleeAttack;
 	bool m_bHasPostCombatPromotions;
 	bool m_bPostCombatPromotionsExclusive;

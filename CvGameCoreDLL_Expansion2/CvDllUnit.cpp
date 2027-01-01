@@ -12,9 +12,10 @@
 #include "CvDllPlot.h"
 #include "CvDllUnitInfo.h"
 
-CvDllUnit::CvDllUnit(CvUnit* pUnit)
+CvDllUnit::CvDllUnit(CvUnit* pUnit, bool bXcomDropEffect)
 	: m_pUnit(pUnit)
 	, m_uiRefCount(1)
+	, m_bXcomDropEffect(bXcomDropEffect)
 {
 	FAssertMsg(pUnit != NULL, "SHOULD NOT HAPPEN");
 }
@@ -164,6 +165,22 @@ ICvPlot1* CvDllUnit::GetPlot() const
 //------------------------------------------------------------------------------
 ICvUnitInfo1* DLLCALL CvDllUnit::GetUnitInfo() const
 {
+	// XCOM drop: the EXE picks the paradrop VisEffect by the UnitInfo type name
+	// ("UNIT_XCOM_SQUAD" -> ART_DEF_VEFFECT_XCOM_DROP), so report the XCOM squad's
+	// UnitInfo for this one call; every other method still reports this unit.
+	if (m_bXcomDropEffect)
+	{
+		const int iXcomType = GC.getInfoTypeForString("UNIT_XCOM_SQUAD", true);
+		if (iXcomType >= 0)
+		{
+			CvUnitEntry* pkXcomInfo = GC.getUnitInfo((UnitTypes)iXcomType);
+			if (pkXcomInfo != NULL)
+			{
+				return new CvDllUnitInfo(pkXcomInfo);
+			}
+		}
+	}
+
 	return new CvDllUnitInfo(&m_pUnit->getUnitInfo());
 }
 //------------------------------------------------------------------------------
